@@ -9,7 +9,7 @@
 // (roles.ts); [platform.<name>.roles] sets the roles base <name> has of its own, such as Material's md.sys.*.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { BasePart, Mapping, Permutation, Token, TokenTree } from "./addon.ts";
+import type { BasePart, InputPart, InputResult, Mapping, Permutation, Token, TokenTree } from "./addon.ts";
 import { srgb } from "./color.mjs";
 import { resolve } from "./resolve.mjs";
 import { ROLES, roleAt } from "./roles.ts";
@@ -135,6 +135,23 @@ export interface ResolverDocument {
   resolutionOrder: { $ref: string }[];
 }
 
+// Every input of the project, run before the bases, with what it returned. An input's name is its set's name, so it
+// cannot take the theme's or a base's.
+export const loadInputs = async (inputs: InputPart[], resultOf: (input: InputPart) => ReturnType<InputPart["load"]>) => {
+  const loaded: { name: string; result: InputResult }[] = [];
+  for (const input of inputs) {
+    if (input.name === "theme") fail('an input cannot be named "theme"; the theme\'s own set has that name');
+    const result = await resultOf(input);
+    if (!isTable(result)) throw new Error(`input ${input.name}: load() must return { palette?, tokens? }`);
+    for (const [key, hex] of Object.entries(result.palette ?? {})) {
+      if (!NAME.test(key) || typeof hex !== "string" || !HEX.test(hex)) throw new Error(`input ${input.name}: palette ${JSON.stringify(key)} must be a name and a hex like #rrggbb`);
+    }
+    if (result.tokens !== undefined && !isTable(result.tokens)) throw new Error(`input ${input.name}: tokens must be a token tree`);
+    loaded.push({ name: input.name, result });
+  }
+  return loaded;
+};
+
 // A base's tree gives each core role it sets the role's type. Its mapping table, when it returns one, holds core
 // roles and the base's own paths, each with a source that matches the tree: a kept core role is not set, and every
 // other row is. Two rows never name the same platform token, so each platform token stands for one role.
@@ -184,11 +201,17 @@ export const loadBases = async (theme: Theme, bases: BasePart[], tokensOf: (base
 // The theme over its loaded base chain. A [roles] path must be a core role, and a [platform.<name>.roles] path one
 // that base <name>, in the chain, has of its own; each value must have the role's type. So a misspelled role, a
 // platform's role set as a core one, or a colour given to a corner fails here.
-export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]): ResolverDocument => {
+// Each input's tokens are a set after the bases, and its palette sits under the theme's own.
+export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[], inputs: { name: string; result: InputResult }[] = []): ResolverDocument => {
   const sets: ResolverDocument["sets"] = Object.fromEntries(bases.map(({ name, tree }) => [name, { sources: [tree] }]));
+  for (const { name, result } of inputs) {
+    if (sets[name]) fail(`input "${name}" has the name of a base; a part's name is unique`);
+    if (result.tokens) sets[name] = { sources: [result.tokens] };
+  }
+  const given = Object.assign({}, ...inputs.map(({ result }) => result.palette), theme.palette) as Record<string, string>;
   const roles: TokenTree = {};
   const set = (table: string, path: string, value: string | number, type: unknown) => {
-    const token = roleToken(table, path, value, theme.palette);
+    const token = roleToken(table, path, value, given);
     if (type !== undefined && token.$type !== type) fail(`[${table}] ${path} is a ${type}, not a ${token.$type}`);
     put(roles, path, token);
   };
@@ -218,7 +241,7 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
       set(`platform.${name}.roles`, path, value, known!.type);
     }
   }
-  const palette = Object.fromEntries(Object.entries(theme.palette).map(([key, hex]) => [key, { $value: srgb(hex) }]));
+  const palette = Object.fromEntries(Object.entries(given).map(([key, hex]) => [key, { $value: srgb(hex) }]));
   sets.theme = { sources: [{ ...(Object.keys(palette).length && { palette: { $type: "color", ...palette } }), ...roles }] };
   return { version: "2025.10", name: theme.name, sets, resolutionOrder: Object.keys(sets).map((name) => ({ $ref: `#/sets/${name}` })) };
 };
@@ -233,7 +256,7 @@ export const apply = (document: ResolverDocument): Permutation[] => {
     if (!set) throw new Error(`resolver: ${$ref} is not one of this document's sets`);
     return set.sources.map((tree) => ({ tree, file: `set ${name}` }));
   });
-  const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description }) =>
-    ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }) }) as Token);
+  const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions }) =>
+    ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }) }) as Token);
   return [{ input: {}, tokens }];
 };
