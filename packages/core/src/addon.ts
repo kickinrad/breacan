@@ -122,14 +122,19 @@ export interface CommandContext<O> {
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
 }
 
-/** One `breacan lint` rule. It sees a line at a time and returns each hand-typed value it finds there. */
+/** One value a lint rule flags: where it starts in the file's text, and the text to show. */
+export interface LintFinding {
+  index: number;
+  value: string;
+}
+/** One `breacan lint` rule. It sees a whole file, so it can read a declaration that spans lines. */
 export interface LintRule {
   /** Names the rule in each finding: `path:line: <name>: <value>`. */
   name: string;
   /** File extensions it reads, with the dot. It reads every linted file when unset. */
   extensions?: string[];
-  /** The values on `line` this rule flags; empty when the line is fine. */
-  check(line: string, file: string): string[];
+  /** The values in `text` this rule flags; empty when the file is fine. */
+  check(text: string, file: string): LintFinding[];
 }
 
 interface PartShape<S extends OptionsSchema> {
