@@ -26,7 +26,8 @@
     "./scheme": "./src/scheme.ts"
   },
   "dependencies": {
-    "@material/material-color-utilities": "latest"
+    "@material/material-color-utilities": "latest",
+    "magicast": "latest"
   },
   "files": [
     "bin",
