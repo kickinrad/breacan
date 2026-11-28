@@ -7,10 +7,15 @@
 // packages the core depends on; it never publishes to npm. The studio, design-md and tailwind packages are still
 // stubs, so init and add wire them but they build no files of their own.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRegistry } from "../../../scripts/local-registry.mjs";
+
+// The registry publishes a package as it is once it has an entry point, and as a stub until then.
+const tailwind = JSON.parse(readFileSync(join(import.meta.dir, "../../tailwind/package.json"), "utf8"));
+const tailwindIsReal = Boolean(tailwind.exports || tailwind.main);
+if (!tailwindIsReal) test.todo("add tailwind builds its file (waiting on #189, the real @breacan/tailwind)");
 
 let registry: Awaited<ReturnType<typeof startRegistry>>;
 const dirs: string[] = [];
@@ -22,7 +27,7 @@ afterAll(() => {
 
 // `bunx breacan@latest`, because a breacan on the PATH would answer a bare `bunx breacan` first.
 const breacan = (dir: string, ...args: string[]) => {
-  const { exitCode, stdout, stderr } = Bun.spawnSync(["bunx", "breacan@latest", ...args], { cwd: dir, env: { ...process.env, ...registry.env } });
+  const { exitCode, stdout, stderr } = Bun.spawnSync(["bunx", "breacan@latest", ...args], { cwd: dir, env: registry.env });
   return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
 };
 
@@ -34,6 +39,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   expect(init.exitCode).toBe(0);
   const name = dir.split("/").pop();
   expect(init.stdout).toContain("installed breacan, @breacan/studio, @breacan/design-md");
+  for (const file of ["package.json", "bun.lock", "breacan.receipt.json"]) expect(init.stdout.split("\n")).toContain(`wrote ${file}`);
   for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${name}"\nbase = "scheme"\n`);
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
@@ -49,8 +55,9 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   expect(added.stdout).toContain("added @breacan/tailwind to breacan.config.ts");
   expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).devDependencies).toHaveProperty(["@breacan/tailwind"]);
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("addons: [scheme, dtcg, studio, designMd, tailwind]");
-  // The stub has no parts, so the build writes the same files and nothing of tailwind's own.
-  expect(existsSync(join(dir, "tailwind.css"))).toBe(false);
+  // A stub has no parts, so the build writes nothing of tailwind's own; the real package writes its file.
+  if (tailwindIsReal) expect(added.stdout).toMatch(/wrote .*tailwind/i);
+  else expect(added.stdout).not.toMatch(/wrote .*tailwind/i);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
 
   // A misspelled option fails, lists the known ones, and leaves the config as it was.

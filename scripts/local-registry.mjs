@@ -23,6 +23,23 @@ export const STUBS = {
   "@breacan/tailwind": "the Tailwind stylesheet",
 };
 
+/** The registry a `bun publish --dry-run` reports it would publish to. */
+export const destinationOf = (output) => output.match(/^Registry: (\S+)/m)?.[1];
+
+/** Refuses any destination but this machine: localhost or 127.0.0.1. */
+export const assertLocal = (destination) => {
+  let host;
+  try { host = new URL(destination).hostname; } catch { /* a missing or unreadable destination is refused below */ }
+  if (host !== "127.0.0.1" && host !== "localhost") throw new Error(`refusing to publish to ${destination ?? "an unknown registry"}; only http://localhost or http://127.0.0.1 is allowed`);
+};
+
+// The environment a bun process runs in here: no inherited registry, scope, token or config. Only this registry is
+// known, through the explicit HOME and the bunfig.toml in it.
+const isolated = (home, url) => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(bun_config_|npm_config_|node_auth_token|npm_token)/i.test(key)));
+  return { ...env, HOME: home, XDG_CONFIG_HOME: join(home, ".config"), BUN_CONFIG_REGISTRY: url };
+};
+
 const run = (cmd, options) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(cmd, options);
   if (exitCode !== 0) throw new Error(`${cmd.join(" ")} failed:\n${stdout}${stderr}`.trimEnd());
@@ -60,6 +77,8 @@ packages:
     proxy: npmjs
 log: { type: stdout, format: pretty, level: warn }
 `);
+  const home = join(dir, "home");
+  mkdirSync(home);
   const log = join(dir, "verdaccio.log");
   const server = Bun.spawn(["bunx", "--bun", "verdaccio", "--config", join(dir, "config.yaml"), "--listen", `127.0.0.1:${port}`], { cwd: dir, stdout: Bun.file(log), stderr: Bun.file(log) });
   const stop = () => { server.kill(); rmSync(dir, { recursive: true, force: true }); };
@@ -76,6 +95,9 @@ log: { type: stdout, format: pretty, level: warn }
       body: JSON.stringify({ name: "local", password: "local-password", email: "local@localhost", type: "user" }),
     });
     const { token } = await created.json();
+    // Bun reads this before any other config, so the @breacan scope is this registry and no other.
+    writeFileSync(join(home, ".bunfig.toml"), `[install]\nregistry = "${url}"\n\n[install.scopes]\n"@breacan" = { url = "${url}", token = "${token}" }\n`);
+    const env = isolated(home, url);
 
     for (const folder of readdirSync(join(root, "packages"))) {
       const tarballs = join(dir, "tarballs", folder);
@@ -96,14 +118,17 @@ log: { type: stdout, format: pretty, level: warn }
       }
       writeFileSync(file, JSON.stringify(manifest, null, 2));
       writeFileSync(join(pack, ".npmrc"), `//127.0.0.1:${port}/:_authToken=${token}\n`);
-      run(["bun", "publish"], { cwd: pack, env: { ...process.env, BUN_CONFIG_REGISTRY: url } });
+      writeFileSync(join(pack, "bunfig.toml"), `[install]\nregistry = "${url}"\n\n[install.scopes]\n"@breacan" = { url = "${url}", token = "${token}" }\n`);
+      const dry = Bun.spawnSync(["bun", "publish", "--dry-run"], { cwd: pack, env });
+      assertLocal(destinationOf(`${dry.stdout}${dry.stderr}`));
+      run(["bun", "publish"], { cwd: pack, env });
     }
   } catch (error) {
     stop();
     throw error;
   }
   // The cache is the registry's own, so a package republished at the same version is not served stale from bun's.
-  return { url, env: { BUN_CONFIG_REGISTRY: url, BUN_INSTALL_CACHE_DIR: join(dir, "cache") }, stop };
+  return { url, env: { ...isolated(home, url), BUN_INSTALL_CACHE_DIR: join(dir, "cache") }, stop };
 };
 
 if (import.meta.main) {

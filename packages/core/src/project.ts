@@ -33,10 +33,13 @@ export interface Project {
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
+/** No project here or above: the one failure that `--help` may answer without one. */
+export class NoProject extends Error {}
+
 export const findRoot = (from: string): string => {
   for (let dir = resolve(from); ; dir = dirname(dir)) {
     if (existsSync(join(dir, CONFIG)) || existsSync(join(dir, THEME))) return dir;
-    if (dirname(dir) === dir) throw new Error(`no ${THEME} or ${CONFIG} here or in any folder above ${resolve(from)}; run breacan init to start one`);
+    if (dirname(dir) === dir) throw new NoProject(`no ${THEME} or ${CONFIG} here or in any folder above ${resolve(from)}; run breacan init to start one`);
   }
 };
 

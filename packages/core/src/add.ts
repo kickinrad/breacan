@@ -29,10 +29,11 @@ export const addonModule = (name: string) =>
   CORE.includes(name) ? `breacan/${name}` : /^(@[^/]+\/|breacan[-/])/.test(name) ? name : `@breacan/${name}`;
 export const installable = (from: string) => !from.startsWith("breacan/");
 
-/** Installs packages as dev dependencies through bun, the project's package manager. */
+/** Installs packages as dev dependencies through bun, the project's package manager, and prints the files it wrote. */
 export const install = (root: string, packages: string[]) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", "add", "-d", ...packages], { cwd: root });
   if (exitCode !== 0) throw new Error(`bun add ${packages.join(" ")} failed:\n${stdout}${stderr}`.trimEnd());
+  for (const file of ["package.json", "bun.lock", "bun.lockb"]) if (existsSync(join(root, file))) console.log(`wrote ${file}`);
 };
 
 /**
@@ -47,6 +48,19 @@ export const buildFresh = (root: string) => {
 
 // The options the addon's parts take, by name.
 const schemaOf = (addon: Addon) => Object.assign({}, ...addon.parts.map((part) => part.options ?? {})) as Record<string, OptionSpec>;
+
+// An option's value as its schema types it. A boolean is true or false, and a number is a number.
+const typed = (key: string, type: OptionSpec["type"] | undefined, value: string) => {
+  if (type === "boolean") {
+    if (value !== "true" && value !== "false") throw new Error(`add: the option "${key}" is true or false, not ${JSON.stringify(value)}`);
+    return value === "true";
+  }
+  if (type === "number") {
+    if (value.trim() === "" || Number.isNaN(Number(value))) throw new Error(`add: the option "${key}" is a number, not ${JSON.stringify(value)}`);
+    return Number(value);
+  }
+  return value;
+};
 
 export const add = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("add", args, ADD_FLAGS);
@@ -64,14 +78,13 @@ export const add = async (root: string, args: string[]) => {
   for (const given of flags.option ?? []) {
     const [key, ...rest] = given.split("=");
     if (!rest.length) throw new Error(`add: --option takes name=value, not "${given}"`);
-    const value = rest.join("=");
-    options[key] = schema[key]?.type === "number" ? Number(value) : schema[key]?.type === "boolean" ? value === "true" : value;
+    options[key] = typed(key, schema[key]?.type, rest.join("="));
   }
   for (const [key, spec] of Object.entries(schema)) {
     if (!spec.required || options[key] !== undefined) continue;
     const answer = ask(`${addon.name}: ${spec.description} (${key})`, "", false);
     if (!answer) throw new Error(`add: ${addon.name} needs the option "${key}" (${spec.description}); pass --option ${key}=<value>`);
-    options[key] = spec.type === "number" ? Number(answer) : spec.type === "boolean" ? answer === "true" : answer;
+    options[key] = typed(key, spec.type, answer);
   }
 
   const file = join(root, CONFIG);

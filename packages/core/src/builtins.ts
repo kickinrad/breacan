@@ -10,6 +10,7 @@ import { cssValue, cssVar } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { lint } from "./lint.ts";
 import { mapping, neutral } from "./neutral.ts";
+import { RECEIPT } from "./receipt.mjs";
 
 export const builtins = defineAddon({
   name: "breacan",
@@ -41,6 +42,7 @@ export const builtins = defineAddon({
       summary: "Build every output from theme.toml and write breacan.receipt.json.",
       run: async ({ build }) => {
         for (const { path } of await build()) console.log(`wrote ${path}`);
+        console.log(`wrote ${RECEIPT}`);
       },
     }),
     defineCommand({
