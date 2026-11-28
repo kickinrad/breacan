@@ -27,14 +27,14 @@ export const bestOn = (fill, candidates) => candidates
   .sort((x, y) => y[1] - x[1])[0];
 // A Material state layer: `pct` percent of the accent over a surface, as a solid hex.
 export const stateLayer = (surface, accent, pct) => mix(surface, accent, pct);
-// The smallest mix of `accent` toward `text` that reaches AA (4.5:1) on every surface given.
-export const textSafe = (accent, text, surfaces) => {
+// The smallest mix of `accent` toward `text` that reaches `min`:1 (AA's 4.5 by default) on every surface given.
+export const textSafe = (accent, text, surfaces, min = 4.5) => {
   for (let pct = 0; pct <= 100; pct += 1) {
     const value = pct ? mix(accent, text, pct) : accent;
     const worst = Math.min(...surfaces.map((s) => contrast(value, s)));
-    if (worst >= 4.5) return { value, pct, worst };
+    if (worst >= min) return { value, pct, worst };
   }
-  throw new Error(`No AA mix for ${accent}`);
+  throw new Error(`No ${min === 4.5 ? "AA" : `${min}:1`} mix for ${accent}`);
 };
 // Tokens keyed by path, for targets that look roles up by name.
 export const byPath = (tokens) => new Map(tokens.map((t) => [t.path, t]));

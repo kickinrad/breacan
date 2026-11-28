@@ -12,22 +12,87 @@ The package `breacan` in `packages/core` builds `theme.toml` into files through 
 
 A project's root is the nearest folder, from the cwd up, that holds `breacan.config.ts` or `theme.toml`. The commands run with the cwd at the root.
 
-`theme.toml` holds four keys:
+`theme.toml` holds five keys:
 
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
 | `base` | The base the theme starts from. The default is `neutral`, the core's built-in base. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
-| `[roles]` | Role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
+| `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
+| `[platform.<name>.roles]` | Role paths that base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. |
 
-A role must be one the base chain defines, with the same type. A misspelled role, or a colour given to a corner, fails and names the role.
+A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
+
+A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a base in the theme's chain. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles`.
 
 `breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options })`:
 
 - `addons` lists the addons beyond the built-ins, in order.
 - `paths.theme` moves `theme.toml`.
 - `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`.
+
+## Roles
+
+The core defines neutral roles, named `<property>.<role>.<emphasis>`, in `packages/core/src/roles.ts`. The public API exports them as `ROLES` and `roleAt(path)` finds one. Each role is `{ path, type, job, contrast?, optional? }`: `job` says what the role is for, and `contrast` is `{ ratio, on }`, the roles it must read on.
+
+| Family | Roles | Type |
+| --- | --- | --- |
+| Surface | `color.surface.{default,raised,overlay,sunken,inverse}` | `color` |
+| Text | `color.text.{default,muted,subtle,inverse,accent,danger}` | `color` |
+| Accent | `color.accent.{default,muted}`, `color.on-accent.{default,muted}` | `color` |
+| Fill | `color.fill.{default,muted}` | `color` |
+| Border | `color.border.{default,strong}` | `color` |
+| Status | `color.status.<kind>.{default,muted}`, `color.on-status.<kind>.{default,muted}`, for `danger`, `success`, `warning` and `info` | `color` |
+| Focus and scrim | `color.focus`, `color.scrim` | `color` |
+| Optional accents | `color.accent-2.*`, `color.on-accent-2.*`, `color.accent-3.*`, `color.on-accent-3.*`, each `{default,muted}` | `color` |
+| Type | `type.{display,title,heading,body,label,caption}` | `typography` |
+| Fonts and icons | `font.{body,display,mono}`; `icon.set` | `fontFamily`; `string` |
+| Shape | `corner.{control,container,overlay,full}` | `dimension` |
+| Space and size | `space.{3xs,2xs,xs,sm,md,lg,xl,2xl,3xl}`, `size.touch` | `dimension` |
+| Density | `density` | `number` |
+| Elevation | `elevation.{raised,overlay}` | `dimension` |
+| Motion | `motion.duration.{short,medium,long}`; `motion.easing.{standard,enter,exit}` | `duration`; `cubicBezier` |
+| State | `state.{hover,pressed,focus,disabled}`, each an opacity | `number` |
+
+`color.surface.sunken` is an inset well, such as a code block. `color.fill.*` is a control's fill: a text field, a switch or slider track, progress, a chip or a skeleton. `color.border.default` is the everyday divider, and `color.border.strong` is a control's outline.
+
+The contrast pairs follow [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 1.4.3 and 1.4.11:
+
+| Role | Reads on | Ratio |
+| --- | --- | --- |
+| `color.text.default`, `color.text.muted` | the four surfaces below inverse, and `color.fill.default` | 4.5:1 |
+| `color.text.subtle` | the same | 3:1, so only for large text, icons and placeholders |
+| `color.text.accent`, `color.text.danger` | the four surfaces below inverse | 4.5:1 |
+| `color.text.inverse` | `color.surface.inverse` | 4.5:1 |
+| each `color.on-*` role | its fill | 4.5:1 |
+| `color.border.strong`, `color.focus` | the four surfaces below inverse | 3:1 |
+
+The optional families alias `color.accent.*` and `color.on-accent.*` in the neutral base, so a theme's accent fills them until a base or the theme sets them. `color.focus` and `color.text.accent` alias `color.accent.default` there too. Each type role's face aliases a font role, so a theme's font moves every type role that uses it.
+
+A base chain must give every core role a value; a chain that leaves one unset fails and lists the roles. A base that gives a core role another type fails and names the role. The neutral base gives every role a value, so a chain rooted at `neutral` always passes.
+
+### Fill order and mapping tables
+
+A base fills each core role in the fill order:
+
+1. **published:** the platform's own value, from its tokens or its spec.
+2. **derived:** a value computed from published values, or an alias of another role.
+3. **judged:** a value we chose, where the platform has none to derive from.
+4. **kept:** no value of its own, so the role keeps the value of the base below.
+
+A base returns its mapping table as `mapping`, keyed by path: one row per core role, and optionally rows for the base's own tokens. A row is `{ source, token?, value?, modes?, cite?, note?, symbols? }`:
+
+- `source` is the fill-order step.
+- `token` is the platform's own name for the role. Two rows never share a token, so a platform token stands for one role.
+- `value` is the value the base gives the role, and `modes` maps a mode name to its value when modes differ.
+- `cite` is where the value comes from: a token path or a URL.
+- `note` says why: the derivation, the judgment, or why the platform has no value.
+- `symbols` maps a platform API to its symbol for the role, such as `{ swiftui: "Color(.systemBackground)" }`.
+
+The core checks the table against the tokens. A row must name a core role or one of the base's own tokens, with one of the four sources. A kept core role must be absent from the base's tokens, and every other row's path must be present. Two rows with the same `token` fail. A base that returns no table passes, and each role it leaves unset is kept.
+
+The neutral base's table is `packages/core/src/neutral.json`, and the base builds its tokens from the rows' values. The `scheme` base returns a table too.
 
 ## Addons and parts
 
@@ -38,7 +103,7 @@ Each part has a `kind` and a `name`. A part's name is unique across all the proj
 | Kind | Method | Gets | Returns |
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
-| `base` | `tokens` | `options`, `mode`, `platform`, and the helpers `read`, `log` and `warn` | `{ tokens, modes?, mapping? }` |
+| `base` | `tokens` | `options`, `mode`, `platform`, and the helpers `read`, `log` and `warn` | `{ tokens, modes?, mapping? }`, `mapping` being its mapping table |
 | `output` | `write` | `theme: { name }`, `permutations`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }` |
 | `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()` and `parts(kind)` | Nothing; it throws to fail |
 
@@ -68,7 +133,7 @@ The verbs `init`, `add`, `build`, `check` and `lint` belong to the core. `studio
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output (option `path`, default `src/styles/tokens.css`), and the `build` and `check` commands.
+The built-ins are the `neutral` base, which gives every core role a value, the `css` output (option `path`, default `src/styles/tokens.css`), and the `build` and `check` commands.
 
 ### Colour helpers
 
@@ -82,6 +147,23 @@ Two addons live in the core and a project lists them, as it lists any addon: `im
 - `dtcg` is an output with the option `path`, default `ports/tokens`. It writes `<name>.tokens.json`, the resolved tokens as DTCG 2025.10, and `<name>.resolver.json`, a resolver over it. The bytes match the 0.x dtcg output's for the same tokens.
 
 Two inputs ship as separate packages. `@breacan/image` takes `file` and gives the palette names `image-1` to `image-3`. `@breacan/website` takes `url` and `snapshot` (default `design/site.json`), gives `site-1` to `site-3` and the `site.*` primitives, and adds the command `breacan site`. An addon's options are keyed by its package name, such as `options: { "@breacan/image": { file: "logo.png" } }`.
+
+## The material base
+
+The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `neutral`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. The `dark` mode builds the dark scheme, and any other mode builds the light one.
+
+`packages/material/mapping.json` is its mapping table, and it drives the base:
+
+- A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
+- A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
+- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed, harmonized to the scheme's primary.
+- A kept row leaves the role to `neutral`.
+
+The base also sets every `md.sys.color.*` role under its own name. One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
+
+Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged.
+
+`color.text.subtle` is Material's outline, mixed toward on-surface-variant until it reads at 3:1 on each role its contrast lists. `color.text.accent`, `color.text.danger` and `color.focus` alias `color.accent.default`, `color.status.danger.default` and `color.accent-2.default`, since Material colours them primary, error and secondary. `color.scrim` is Material's scrim at its 32% opacity. `font.mono`, the `space.*` scale and `density` are kept.
 
 ## Lint
 
@@ -101,16 +183,24 @@ Before it writes anything, the build checks every output path. It fails, naming 
 
 - An input cannot make roles by itself: it gives palette names and primitives, and a theme (or a later seed-reading base) points roles at them. The 0.x sources grew every role from their seeds through a colour engine.
 - An input reads text through `read`. A binary file such as an image goes through `read` only to record it as a build input, then through `Bun.file`.
-- `@breacan/website` reads the page with `breacan site`, not on build, so a build never touches the network. It needs Chrome, from `$CHROME`, the PATH or Playwright's download, and it keeps `design/site.json`, which the receipt holds. Its `site.brand` and `site.plain` fonts are primitives, since the neutral base has no font roles yet.
-- A base that returns `modes` fails, and the core does not read a base's `mapping`. The full role set brings both.
+- `@breacan/website` reads the page with `breacan site`, not on build, so a build never touches the network. It needs Chrome, from `$CHROME`, the PATH or Playwright's download, and it keeps `design/site.json`, which the receipt holds. Its `site.brand` and `site.plain` fonts are primitives, since `[roles]` takes no font value yet.
+- A base that returns `modes` fails, and the build passes every base the mode `default`. A build on `material` is light until theme.toml has `[modes]`.
+- `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. The `type.*`, `font.*`, `icon.set`, `motion.*` and `elevation.*` roles come from bases until theme.toml has `[fonts]` and `[tokens]`.
+- A `[platform.<name>]` table names a base in the theme's chain. A platform output that layers its base in through the dial needs this to widen.
+- The mapping check does not hold a row's `cite`, `token` or `value` to the base's tokens. The material coverage test holds the cites and tokens, for that base alone.
 - `permutations` holds one entry with an empty `input`, and the `css` output writes only that one, in one `:root` block. Modes and the dial add more.
 - The core reads only the resolver documents it writes: references to its own sets with inline sources. Modifiers and file references come with the dial.
 - The receipt holds `theme.toml`, `breacan.config.ts` and each file a base reads. It does not hold an addon's own files, so an addon upgrade that changes no output passes `check`.
-- `scheme` makes one variant, since bases return no modes yet: a file gives its own, and a seed gives the one `dark` picks. The 0.x source took a light and a dark file together. It sets four roles and not Material's whole set, which the full role set brings.
+- `scheme` makes one variant, since bases return no modes yet: a file gives its own, and a seed gives the one `dark` picks. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
 - `dtcg` writes the one permutation, so it has no mode or platform files yet. Those come with modes and the dial.
 - `ctx.log` and `ctx.warn` print straight to the console, so `breacan check` prints them too. An output that logs is noisy on every check.
 - `ctx.output` returns another output's files before their path check, so it can hand back a path the build then refuses for the other output. The path check runs after every output has run, so a file any output read is an input.
-- The neutral base holds five roles: `color.surface.default`, `color.text.default`, `color.accent.default`, `color.on-accent.default` and `corner.control`.
+- `@breacan/material` reads the vendored tokens from the repo's `material/` folder, outside its package, so it cannot publish until it carries them. It sets Material's platform roles for colour only; `md.sys.*` names for type, shape and motion come with the Material output.
+- The status seeds (`#1a7f37`, `#9a6700`, `#0969da`) and most neutral values are our judgment, marked `judged`. The neutral colours follow GitHub Primer's light theme.
+- shortcut: `elevation.*` is a height and `state.*` a state-layer opacity, which are Material's models. Revisit both when the Apple or Fluent base needs shadows or another state model.
+- shortcut: `type.title` sits above `type.heading` in size, as a page title over a section heading. Revisit the order when a platform base's scale disagrees, such as Apple's title and headline.
+- shortcut: a theme has one linear base chain, so one `theme.toml` cannot hold both `[platform.material.roles]` and `[platform.apple.roles]`. Revisit it in task 18, when Boombox builds on both.
+- `color.surface.sunken` is Material's `surface-dim`, which equals `surface` in the dark scheme, so a dark sunken well has no step of its own.
 - The `css` output writes every resolved token, the palette included.
 - An output's file content is text. Binary files arrive with the Material addon.
 - Lint reads each file whole, so it flags a value split across lines, but not one built from parts in a template literal. A `#abc` is a reference, not a colour, after `href=` or in `url(`, and an unquoted one before a `{` is a selector; a quoted selector such as `querySelector("#abc")` is flagged. It checks no theme values: it flags the shape of a hand-typed value, not whether the theme defines that exact value.

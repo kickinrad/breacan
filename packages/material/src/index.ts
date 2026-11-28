@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The material addon's base: Material 3's baseline values as the core's roles, starting from `neutral`. The mapping
+// table (mapping.json) holds one row per core role and drives the base in the fill order. A published row takes the
+// Material token it names, or its own value. A derived row takes its value, an alias of another role, or runs its
+// derivation below on the published values. A judged row grows Material's custom colour from our seed. A kept row
+// leaves the role to `neutral`. The base also sets every md.sys.color.* role under its own name, for
+// [platform.material.roles]: the ones a core role takes alias that role, and the rest hold Material's values. The
+// `dark` mode builds the dark scheme; any other mode, the light one.
+import { argbFromHex, customColor, hexFromArgb } from "@material/material-color-utilities";
+import { defineAddon, defineBase, roleAt, type Mapping, type MappingRow, type TokenTree } from "breacan";
+import { srgb, textSafe } from "breacan/color";
+import table from "../mapping.json" with { type: "json" };
+import { colors, vendored } from "./colors.ts";
+
+/** A row of mapping.json: the core's mapping row, and for a judged status colour its seed and its part of the group. */
+export interface MaterialRow extends MappingRow {
+  seed?: string;
+  part?: "color" | "colorContainer" | "onColor" | "onColorContainer";
+}
+export const rows = table.roles as Record<string, MaterialRow>;
+
+type Scheme = Record<string, string>;
+const COLOR = "md.sys.color.";
+const ROLES_PAGE = "https://m3.material.io/styles/color/roles";
+
+// A vendored token by path, such as md.sys.shape.corner.small.
+const tokenAt = (path: string): { $value: any } => {
+  const node = path.split(".").reduce<any>((at, part) => at?.[part], vendored);
+  if (node?.$value === undefined) throw new Error(`material: mapping.json names ${path}, which is not a Material token`);
+  return node;
+};
+// A {md.ref.typeface.*} alias, followed to its value.
+const follow = (value: unknown) => typeof value === "string" && /^\{.+\}$/.test(value) ? tokenAt(value.slice(1, -1)).$value : value;
+const colour = (hex: string, alpha?: number) => {
+  const { hex: plain, ...value } = srgb(hex);
+  return { ...value, ...(alpha !== undefined && { alpha }), hex: plain };
+};
+
+// A Material type style as a DTCG typography value. Its face aliases the core's font role, so a theme's font moves
+// it; the brand face is font.display and the plain one font.body. Line height becomes DTCG's ratio to the size.
+const typography = (style: string) => {
+  const part = (name: string) => tokenAt(`${style}.${name}`).$value;
+  const size = part("size");
+  return {
+    fontFamily: part("font") === "{md.ref.typeface.brand}" ? "{font.display}" : "{font.body}",
+    fontSize: size,
+    fontWeight: follow(part("weight")),
+    lineHeight: Math.round(part("line-height").value / size.value * 1e4) / 1e4,
+    letterSpacing: part("tracking"),
+  };
+};
+
+const published = (token: string, scheme: Scheme) => {
+  if (token.startsWith(COLOR)) return colour(scheme[token.slice(COLOR.length)]);
+  if (token.startsWith("md.sys.typescale.")) return typography(token);
+  return tokenAt(token).$value;
+};
+
+interface Context { scheme: Scheme; dark: boolean; hexOf(role: string): string }
+
+/** Each derived role without a value of its own, and its derivation; mapping.json cites each one. */
+export const derivations: Record<string, (context: Context) => unknown> = {
+  // Read on every role text.subtle's contrast list names, at its ratio.
+  "color.text.subtle": ({ scheme, hexOf }) => {
+    const { ratio, on } = roleAt("color.text.subtle")!.contrast!;
+    return colour(textSafe(scheme.outline, scheme["on-surface-variant"], on.map(hexOf), ratio).value);
+  },
+  "color.scrim": ({ scheme }) => colour(scheme.scrim, tokenAt("md.comp.scrim.container-opacity").$value),
+};
+
+// Material's custom colour for a status: our seed harmonized to the scheme's primary, at Material's tones.
+const judged = (role: string, { seed, part }: MaterialRow, dark: boolean) => {
+  if (!seed || !part) throw new Error(`material: mapping.json's judged row ${role} needs a seed and a part`);
+  const group = customColor(argbFromHex(colors("light").primary), { value: argbFromHex(seed), name: seed, blend: true });
+  return colour(hexFromArgb((dark ? group.dark : group.light)[part]));
+};
+
+const put = (tree: TokenTree, path: string, token: unknown) => {
+  const parts = path.split(".");
+  let node = tree;
+  for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as TokenTree;
+  node[parts.at(-1)!] = token;
+};
+
+/** Material's values as the core's roles, for the light or the dark scheme, and the mapping table. */
+export const materialTokens = (dark: boolean) => {
+  const scheme = colors(dark ? "dark" : "light");
+  const values = new Map<string, unknown>();
+  const hexOf = (role: string) => {
+    const value = values.get(role) as { hex?: string } | undefined;
+    if (!value?.hex) throw new Error(`material: a derivation reads ${role}, which has no published colour`);
+    return value.hex;
+  };
+  const value = (role: string, row: MaterialRow) => {
+    const given = row.modes ? row.modes[dark ? "dark" : "light"] : row.value;
+    if (row.source === "published") return given ?? published(row.token!, scheme);
+    if (row.source === "judged") return judged(role, row, dark);
+    if (given !== undefined) return given;
+    const derive = derivations[role];
+    if (!derive) throw new Error(`material: mapping.json says ${role} is derived, and gives no value or derivation`);
+    return derive({ scheme, dark, hexOf });
+  };
+  // The fill order: every published value first, since a derivation reads them.
+  const order = ["published", "derived", "judged"];
+  const filled = Object.entries(rows).filter(([, row]) => row.source !== "kept")
+    .sort(([, a], [, b]) => order.indexOf(a.source) - order.indexOf(b.source));
+  for (const [role, row] of filled) values.set(role, value(role, row));
+
+  const tokens: TokenTree = {};
+  const mapping: Mapping = {};
+  const taken = new Map<string, string>();
+  for (const [role, { seed, part, modes, ...row }] of Object.entries(rows)) {
+    const type = roleAt(role)?.type;
+    if (!type) throw new Error(`material: mapping.json names ${role}, which is not a core role`);
+    if (row.token?.startsWith(COLOR)) taken.set(row.token, role);
+    if (!values.has(role)) { mapping[role] = row; continue; }
+    mapping[role] = { ...row, value: values.get(role) };
+    put(tokens, role, { $type: type, $value: values.get(role) });
+  }
+  for (const [name, hex] of Object.entries(scheme)) {
+    const role = taken.get(`${COLOR}${name}`);
+    put(tokens, `${COLOR}${name}`, { $type: "color", $value: role ? `{${role}}` : colour(hex) });
+    if (!role) mapping[`${COLOR}${name}`] = { source: "published", value: colour(hex), cite: ROLES_PAGE };
+  }
+  return { tokens, mapping };
+};
+
+/** The material addon: `addons: [material]` in breacan.config.ts, then `base = "material"` in theme.toml. */
+export default defineAddon({
+  name: "@breacan/material",
+  parts: [defineBase({ name: "material", base: "neutral", tokens: ({ mode }) => materialTokens(mode === "dark") })],
+});

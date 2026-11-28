@@ -72,17 +72,27 @@ export interface OutputFile {
   content: string;
 }
 
-/** Where a base's value comes from: the platform's own, derived from others, or kept from the base below. */
-export type Mapping = Record<string, { source: "published" | "derived" | "kept"; from?: string }>;
-
-/** What every part may do besides return its result: read a project file, and tell the person running the build. */
-export interface Talk {
-  /** Reads a file from the project root and records it as a build input, so `breacan check` holds it. */
-  read(path: string): Promise<string>;
-  /** Prints a line to stdout, prefixed with the part's name. */
-  log(message: string): void;
-  /** Prints a line to stderr, prefixed with `warning:` and the part's name. The build goes on. */
-  warn(message: string): void;
+/**
+ * A base's mapping table: a row per core role, by role path, saying where the base's value comes from, and rows for
+ * the base's own platform roles if it lists them. In the fill order a role takes the platform's own value
+ * (`published`), else one computed from published values (`derived`), else one we chose (`judged`), else it keeps
+ * the value of the base below (`kept`).
+ */
+export type Mapping = Record<string, MappingRow>;
+export interface MappingRow {
+  source: "published" | "derived" | "judged" | "kept";
+  /** The platform's own token for the role, such as `md.sys.color.surface`. Two rows never share one. */
+  token?: string;
+  /** The value the base gives the role, as DTCG writes it, when the table holds it. */
+  value?: unknown;
+  /** The value by mode name, when it differs between modes. */
+  modes?: Record<string, unknown>;
+  /** Where the value comes from: a token path or a URL. */
+  cite?: string;
+  /** Why: the derivation, the judgment, or why the platform has no value. */
+  note?: string;
+  /** The platform API's symbol for the role, by API, such as `{ swiftui: "Color(.systemBackground)" }`. */
+  symbols?: Record<string, string>;
 }
 
 export interface InputContext<O> extends Talk {

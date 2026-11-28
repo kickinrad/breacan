@@ -19,7 +19,7 @@ export function bestOn(fill: string, candidates: string[]): [string, number];
 /** `pct` percent of the accent over a surface, as a solid hex. */
 export function stateLayer(surface: string, accent: string, pct: number): string;
 /** The smallest mix of `accent` toward `text` that reaches AA (4.5:1) on every surface given. */
-export function textSafe(accent: string, text: string, surfaces: string[]): { value: string; pct: number; worst: number };
+export function textSafe(accent: string, text: string, surfaces: string[], min?: number): { value: string; pct: number; worst: number };
 /** Tokens keyed by path. */
 export function byPath<T extends { path: string }>(tokens: T[]): Map<string, T>;
 /** Hex to `[h, s, l]`, h in degrees and s, l in percent, rounded. */
