@@ -13,4 +13,4 @@ rust = "#b4441c"
 color.accent.default = "rust"
 
 [platform.material.roles]
-md.sys.color.surface-container-high = "paper"
+md.sys.color.surface-container-lowest = "paper"

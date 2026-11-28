@@ -9,8 +9,9 @@
 // writes its palette and ANSI colours as `scheme.palette.*` and `scheme.ansi.*`. Everything else comes from the
 // base it starts from, `neutral`.
 import { Hct, SchemeTonalSpot, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
-import { defineAddon, defineBase, type BaseContext, type TokenTree } from "./addon.ts";
+import { defineAddon, defineBase, type BaseContext, type Mapping, type MappingRow, type TokenTree } from "./addon.ts";
 import { bestOn, luminance, mix, srgb, textSafe } from "./color.mjs";
+import { ROLES } from "./roles.ts";
 
 const HEX = /^#?[0-9a-fA-F]{6}$/;
 // tinted-theming's base16-shell order; Base24 has its own bright colours.
@@ -87,6 +88,19 @@ const fromSeed = (seed: string, dark: boolean): TokenTree => {
   return roles(hex(scheme.surface), hex(scheme.onSurface), hex(scheme.primary), hex(scheme.onPrimary));
 };
 
+// The mapping table: the four roles the scheme sets, and every other core role kept from neutral.
+const UTILITIES = "https://github.com/material-foundation/material-color-utilities";
+const mappingOf = (set: Record<string, MappingRow>): Mapping => Object.fromEntries(ROLES.map(({ path }) =>
+  [path, set[path] ?? { source: "kept", note: "the scheme sets four roles" }]));
+const SEED_MAPPING = mappingOf(Object.fromEntries(([["surface.default", "surface"], ["text.default", "onSurface"], ["accent.default", "primary"], ["on-accent.default", "onPrimary"]] as const)
+  .map(([role, name]) => [`color.${role}`, { source: "derived", cite: UTILITIES, note: `the tonal-spot scheme's ${name}, grown from the seed` }])));
+const FILE_MAPPING = mappingOf({
+  "color.surface.default": { source: "published", note: "the scheme file's base00" },
+  "color.text.default": { source: "published", note: "the scheme file's base05" },
+  "color.accent.default": { source: "derived", note: "the scheme file's base0D, mixed toward base05 until it reads at 4.5:1 on base00 and base01" },
+  "color.on-accent.default": { source: "derived", note: "whichever of base00, base05, white and black reads best on the accent" },
+});
+
 const options = {
   seed: { type: "string", description: "A hex colour, such as #3b5bdb, that Material's tonal-spot scheme grows the colours from." },
   file: { type: "string", description: "A Base16, Base24 or iTerm2 scheme file, from the project root. Give it or a seed, not both." },
@@ -96,10 +110,10 @@ const options = {
 const tokens = async ({ options, read, warn }: BaseContext<{ seed?: string; file?: string; dark: boolean }>) => {
   const { seed, file, dark } = options;
   if ((seed === undefined) === (file === undefined)) throw new Error("scheme: give one of the options seed and file");
-  if (seed !== undefined) return { tokens: fromSeed(seed, dark) };
+  if (seed !== undefined) return { tokens: fromSeed(seed, dark), mapping: SEED_MAPPING };
   const scheme = readScheme(file!, await read(file!));
   if (dark) warn(`${file} is a ${scheme.variant} scheme; the option dark does not apply to a file`);
-  return { tokens: fromFile(scheme) };
+  return { tokens: fromFile(scheme), mapping: FILE_MAPPING };
 };
 
 /** The scheme addon: `addons: [scheme]` in breacan.config.ts, then `base = "scheme"` in theme.toml. */

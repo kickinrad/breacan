@@ -18,7 +18,7 @@ export const THEME = "theme.toml";
 export const DEFAULT_BASE = "neutral";
 const KEYS = ["name", "base", "palette", "roles", "platform"];
 const PLATFORM_KEYS = ["roles"];
-const SOURCES = ["published", "derived", "kept"];
+const SOURCES = ["published", "derived", "judged", "kept"];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const LENGTH = /^(-?\d*\.?\d+)(px|rem)$/;
@@ -135,8 +135,9 @@ export interface ResolverDocument {
   resolutionOrder: { $ref: string }[];
 }
 
-// A base's tree gives each core role it sets the role's type, and its mapping table, when it returns one, holds
-// core roles only, each with a source that matches the tree: a published or derived role is set, a kept one is not.
+// A base's tree gives each core role it sets the role's type. Its mapping table, when it returns one, holds core
+// roles and the base's own paths, each with a source that matches the tree: a kept core role is not set, and every
+// other row is. Two rows never name the same platform token, so each platform token stands for one role.
 const checkBase = (base: string, tree: TokenTree, mapping: Mapping | undefined) => {
   for (const role of ROLES) {
     const found = lookup(tree, role.path);
@@ -144,12 +145,23 @@ const checkBase = (base: string, tree: TokenTree, mapping: Mapping | undefined) 
   }
   if (mapping === undefined) return;
   if (!isTable(mapping)) throw new Error(`base ${base}: mapping must map role paths to rows`);
+  const tokens = new Map<string, string>();
   for (const [path, row] of Object.entries(mapping)) {
-    if (!roleAt(path)) throw new Error(`base ${base}: its mapping names ${path}, which is not a core role`);
     if (!SOURCES.includes(row?.source)) throw new Error(`base ${base}: its mapping gives ${path} the source ${JSON.stringify(row?.source)} (expected ${SOURCES.join(", ")})`);
     const sets = lookup(tree, path) !== undefined;
+    if (!roleAt(path) && !sets) throw new Error(`base ${base}: its mapping names ${path}, which is neither a core role nor one of the base's tokens`);
     if ((row.source === "kept") === sets) throw new Error(`base ${base}: its mapping says ${path} is ${row.source}, but the base ${sets ? "sets" : "does not set"} it`);
+    if (row.token === undefined) continue;
+    if (tokens.has(row.token)) throw new Error(`base ${base}: its mapping gives ${tokens.get(row.token)} and ${path} the same token ${row.token}; alias one role to the other instead`);
+    tokens.set(row.token, path);
   }
+};
+
+// The core role a base's own token aliases, such as color.surface.default for md.sys.color.surface.
+const aliasedRole = (tree: TokenTree, path: string) => {
+  const value = path.split(".").reduce<unknown>((node, part) => isTable(node) ? node[part] : undefined, tree);
+  const target = isTable(value) && typeof value.$value === "string" ? value.$value.match(/^\{(.+)\}$/)?.[1] : undefined;
+  return target !== undefined && roleAt(target) ? target : undefined;
 };
 
 // Each base in the theme's chain, root first, with the tree it returns. Together they give every core role a value.
@@ -184,9 +196,12 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
     const role = roleAt(path);
     if (!role) {
       const owner = bases.findLast(({ tree }) => lookup(tree, path));
-      fail(owner
-        ? `[roles] ${path} is not a core role; it is base ${owner.name}'s own, so set it under [platform.${owner.name}.roles]`
-        : `[roles] ${path} is not a role (docs/core.md lists the core roles)`);
+      const core = owner && aliasedRole(owner.tree, path);
+      fail(core
+        ? `[roles] ${path} is base ${owner!.name}'s name for the core role ${core}; set ${core} instead`
+        : owner
+          ? `[roles] ${path} is not a core role; it is base ${owner.name}'s own, so set it under [platform.${owner.name}.roles]`
+          : `[roles] ${path} is not a role (docs/core.md lists the core roles)`);
     }
     set("roles", path, value, role!.type);
   }
@@ -198,6 +213,8 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
       if (roleAt(path)) fail(`[platform.${name}.roles] ${path} is a core role; set it under [roles]`);
       const known = lookup(base!.tree, path);
       if (!known) fail(`[platform.${name}.roles] ${path} is not a role base ${name} has`);
+      const core = aliasedRole(base!.tree, path);
+      if (core) fail(`[platform.${name}.roles] ${path} is base ${name}'s name for the core role ${core}; set ${core} under [roles]`);
       set(`platform.${name}.roles`, path, value, known!.type);
     }
   }

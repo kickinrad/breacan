@@ -6,12 +6,12 @@
 // commands. Every project has it, first, and its options block in the config is `breacan`.
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
 import { cssValue, cssVar } from "./css.ts";
-import { neutral } from "./neutral.ts";
+import { mapping, neutral } from "./neutral.ts";
 
 export const builtins = defineAddon({
   name: "breacan",
   parts: [
-    defineBase({ name: "neutral", tokens: () => ({ tokens: neutral }) }),
+    defineBase({ name: "neutral", tokens: () => ({ tokens: neutral, mapping }) }),
     defineOutput({
       name: "css",
       options: { path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" } },
