@@ -21,7 +21,7 @@ const file = (tokens: Token[], description: string) => {
       node = node[segment] ??= {};
       if ("$value" in node) throw new Error(`dtcg: ${token.path} sits inside the token ${segment}`);
     }
-    node[token.segments.at(-1)!] = { $type: token.type, $value: token.value, ...(token.description && { $description: token.description }) };
+    node[token.segments.at(-1)!] = { $type: token.type, $value: token.value, ...(token.description && { $description: token.description }), ...(token.extensions && { $extensions: token.extensions }) };
   }
   return `${JSON.stringify(root, null, 2)}\n`;
 };
