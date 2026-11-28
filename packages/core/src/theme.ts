@@ -181,7 +181,7 @@ export const apply = (document: ResolverDocument): Permutation[] => {
     if (!set) throw new Error(`resolver: ${$ref} is not one of this document's sets`);
     return set.sources.map((tree) => ({ tree, file: `set ${name}` }));
   });
-  const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description }) =>
-    ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }) }) as Token);
+  const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions }) =>
+    ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }) }) as Token);
   return [{ input: {}, tokens }];
 };

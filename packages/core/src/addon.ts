@@ -54,6 +54,8 @@ interface TokenShape {
   /** The path this token aliases, when it is an alias. */
   alias?: string;
   description?: string;
+  /** The token's `$extensions`, as the theme or an input gave them. */
+  extensions?: Record<string, unknown>;
 }
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
