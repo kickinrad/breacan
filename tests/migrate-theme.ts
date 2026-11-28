@@ -36,7 +36,9 @@ export const migrateTheme = (kitDir: string): string => {
   const toml = read(file);
   const parent = typeof toml.extends === "string" ? read(join(kitDir, "design", toml.extends)) : {};
   const media = { ...(isTable(parent.media) ? parent.media : {}), ...(isTable(toml.media) ? toml.media : {}) } as Record<string, string>;
-  const first = String(toml.default ?? parent.default ?? "night");
+  const named = toml.default ?? parent.default;
+  if (Object.keys(media).length && typeof named !== "string") throw new Error(`${file}: a kit with [media] must name its default mode`);
+  const first = String(named ?? "night");
   const modes = Object.keys(media).length ? [first, ...Object.keys(media)] : undefined;
   const palettes = Object.fromEntries((modes ?? ["night"]).map((mode) => [mode, { ...paletteOf(parent, mode), ...paletteOf(toml, mode) }]));
   const roles = { ...(isTable(parent.roles) ? parent.roles : {}), ...(isTable(toml.roles) ? toml.roles : {}) };

@@ -313,9 +313,12 @@ export const permutationsOf = async (
   inputs: { name: string; result: InputResult }[],
 ): Promise<Permutation[]> => {
   if (!theme.modes) return apply(compile(theme, await loadBases(theme, bases, (base) => tokensOf(base, "default")), inputs));
-  return (await Promise.all(Object.keys(theme.modes).map(async (mode) => {
+  // One at a time, so what a base logs or warns prints in mode order.
+  const permutations: Permutation[] = [];
+  for (const mode of Object.keys(theme.modes)) {
     const here = inMode(theme, mode);
     const [permutation] = apply(compile(here, await loadBases(here, bases, (base) => tokensOf(base, mode)), inputs));
-    return { ...permutation, input: { mode } };
-  })));
+    permutations.push({ ...permutation, input: { mode } });
+  }
+  return permutations;
 };
