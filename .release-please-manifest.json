@@ -1,4 +1,7 @@
 {
   ".": "0.34.0",
-  "packages/core": "0.0.0"
+  "packages/core": "0.0.0",
+  "packages/template": "0.0.0",
+  "packages/obsidian": "0.0.0",
+  "packages/mealie": "0.0.0"
 }

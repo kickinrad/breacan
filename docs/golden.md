@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 
 `tests/kits/golden/<addon>.json` maps kit → output path → sha256, as the old CLI builds them. The Tokyo goldens are frozen at d0d1c10. Boombox's moved once, when 09d8393 renamed the generated header from "kumiko" to "Breacán"; only that line of each file differs.
 
-`tests/kits/golden/new/<addon>.json` holds a kit's files where the new core's bytes differ from the old golden, and the PR that adds one says why. A kit with no entry there must match the old golden byte for byte. That is how tokyo-mono's `ports/` files are held: the `template`, `obsidian` and `mealie` goldens have no new entry, so each must stay identical when the new core builds them.
+`tests/kits/golden/new/<addon>.json` holds a kit's files where the new core's bytes differ from the old golden, and the PR that adds one says why. A kit with no entry there must match the old golden byte for byte. That is how tokyo-mono's `ports/` files are held to the old bytes. The one difference is a generated header's version (`from tokyo-mono 0.7.0` in the old bytes, `from tokyo-mono` in the new): the core's theme has none, so the `template`, `obsidian` and `mealie` goldens in `new/` hold the `.css` and `.md` files that carry a header, and each differs from the old golden in that line only. The other files match the old golden.
 
 An addon's name is the name of its output part. `tests/golden.ts` (`owner`) says which addon owns a path, and a path no addon owns fails the old CLI's build. The old modules `beer` and `playground` have goldens until task 19 deletes them, and the old `plugin` module is the addon `agent-plugin`.
 
