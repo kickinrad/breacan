@@ -5,7 +5,9 @@
 // The core's own addon, the same shape as any other: the neutral base, the css output, and the build and check
 // commands. Every project has it, first, and its options block in the config is `breacan`.
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
+import { add, ADD_HELP } from "./add.ts";
 import { cssValue, cssVar } from "./css.ts";
+import { init, INIT_HELP } from "./init.ts";
 import { lint } from "./lint.ts";
 import { mapping, neutral } from "./neutral.ts";
 
@@ -21,6 +23,18 @@ export const builtins = defineAddon({
         path: options.path,
         content: `:root {\n${tokens.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}\n`,
       }],
+    }),
+    defineCommand({
+      name: "init",
+      summary: "Set up this folder: install the default addons, write theme.toml and build.",
+      help: INIT_HELP,
+      run: ({ root, args }) => init(root, args),
+    }),
+    defineCommand({
+      name: "add",
+      summary: "Install an addon, wire it into breacan.config.ts and build.",
+      help: ADD_HELP,
+      run: ({ root, args }) => add(root, args),
     }),
     defineCommand({
       name: "build",

@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// `breacan add <addon>`: installs the addon's package, wires it into breacan.config.ts and builds. A config the build
+// refuses is put back as it was.
+import { existsSync } from "node:fs";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Addon, OptionSpec } from "./addon.ts";
+import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { CONFIG, STARTER, wire } from "./wire.ts";
+
+export const ADD_FLAGS = {
+  option: { type: "string", multiple: true, value: "name=value", description: "Set an option of the addon in breacan.config.ts. Repeat it for each option." },
+} satisfies Record<string, FlagSpec>;
+export const ADD_HELP = `usage: breacan add <addon> [options]
+
+<addon> is an official addon's short name, such as tailwind (the package @breacan/tailwind), a community addon's
+package name, such as breacan-foo or @author/breacan-foo, or scheme or dtcg, which the core ships.
+
+${describeFlags(ADD_FLAGS)}`;
+
+// The addons the core ships; no install needed.
+const CORE = ["scheme", "dtcg"];
+
+/** The module an addon is imported from: the core's own, a community package as named, or `@breacan/<name>`. */
+export const addonModule = (name: string) =>
+  CORE.includes(name) ? `breacan/${name}` : /^(@[^/]+\/|breacan[-/])/.test(name) ? name : `@breacan/${name}`;
+export const installable = (from: string) => !from.startsWith("breacan/");
+
+/** Installs packages as dev dependencies through bun, the project's package manager. */
+export const install = (root: string, packages: string[]) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", "add", "-d", ...packages], { cwd: root });
+  if (exitCode !== 0) throw new Error(`bun add ${packages.join(" ")} failed:\n${stdout}${stderr}`.trimEnd());
+};
+
+/**
+ * Builds the project in a new process and returns its output, a line for each file written. A new process reads
+ * breacan.config.ts as it now is, which this one cannot, since it has imported the config once already.
+ */
+export const buildFresh = (root: string) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync([process.execPath, process.argv[1], "build"], { cwd: root });
+  if (exitCode !== 0) throw new Error(stderr.toString().replace(/^breacan: /, "").trim());
+  return stdout.toString();
+};
+
+// The options the addon's parts take, by name.
+const schemaOf = (addon: Addon) => Object.assign({}, ...addon.parts.map((part) => part.options ?? {})) as Record<string, OptionSpec>;
+
+export const add = async (root: string, args: string[]) => {
+  const { flags, positionals } = readFlags("add", args, ADD_FLAGS);
+  if (positionals.length !== 1) throw new Error("add: name one addon, such as `breacan add tailwind`");
+  const from = addonModule(positionals[0]);
+  if (installable(from)) install(root, [from]);
+
+  let addon: Addon;
+  try { addon = (await import(Bun.resolveSync(from, root))).default; }
+  catch (error) { throw new Error(`add: ${from} did not load (${(error as Error).message})`, { cause: error }); }
+  if (typeof addon?.name !== "string" || !Array.isArray(addon.parts)) throw new Error(`add: ${from} has no default export that is a breacan addon`);
+
+  const schema = schemaOf(addon);
+  const options: Record<string, unknown> = {};
+  for (const given of flags.option ?? []) {
+    const [key, ...rest] = given.split("=");
+    if (!rest.length) throw new Error(`add: --option takes name=value, not "${given}"`);
+    const value = rest.join("=");
+    options[key] = schema[key]?.type === "number" ? Number(value) : schema[key]?.type === "boolean" ? value === "true" : value;
+  }
+  for (const [key, spec] of Object.entries(schema)) {
+    if (!spec.required || options[key] !== undefined) continue;
+    const answer = ask(`${addon.name}: ${spec.description} (${key})`, "", false);
+    if (!answer) throw new Error(`add: ${addon.name} needs the option "${key}" (${spec.description}); pass --option ${key}=<value>`);
+    options[key] = spec.type === "number" ? Number(answer) : spec.type === "boolean" ? answer === "true" : answer;
+  }
+
+  const file = join(root, CONFIG);
+  const before = existsSync(file) ? await readFile(file, "utf8") : undefined;
+  await writeFile(file, wire(before ?? STARTER, { from, name: addon.name, options }));
+  let built: string;
+  try { built = buildFresh(root); }
+  catch (error) {
+    if (before === undefined) await rm(file);
+    else await writeFile(file, before);
+    throw error;
+  }
+  console.log(`added ${from} to ${CONFIG}`);
+  process.stdout.write(built);
+};

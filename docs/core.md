@@ -32,6 +32,22 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 - `paths.theme` moves `theme.toml`.
 - `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`.
 
+## Commands
+
+`breacan` with no command, or with `--help`, lists the commands of the project's addons, and `breacan <command> --help` lists a command's options. Outside a project both list the core's. A command takes its options as flags, and every prompt has a flag, so a script never waits for an answer. An unknown flag fails and lists the known ones.
+
+| Command | Does |
+| --- | --- |
+| `init` | Sets up the current folder, which has no project yet. |
+| `add <addon>` | Installs an addon and wires it into `breacan.config.ts`. |
+| `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes. |
+| `check` | Fails when a file differs from the receipt. |
+| `lint` | Flags hand-typed values (see Lint). |
+
+`breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`), `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). It refuses a folder that already holds `theme.toml` or `breacan.config.ts`. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg` and the addons, then builds in a new process, so it needs no more than `breacan check` does.
+
+`breacan add <addon>` takes the short name of an official addon, such as `tailwind` for `@breacan/tailwind`, a community package (`breacan-foo` or `@author/breacan-foo`), or `scheme` or `dtcg`, which the core ships and need no install. It installs the package with `bun add -d`, imports the addon in `breacan.config.ts` (made if there is none) and lists it in `addons`, as magicast edits it, so the rest of the file stays as written. It builds in a new process. When the build refuses, such as for a misspelled option, the config goes back as it was, or is removed if `add` made it. `--option name=value` sets an option of the addon, repeated for each. An option the addon requires and the flags leave out is asked for, and without a terminal it fails naming the flag.
+
 ## Roles
 
 The core defines neutral roles, named `<property>.<role>.<emphasis>`, in `packages/core/src/roles.ts`. The public API exports them as `ROLES` and `roleAt(path)` finds one. Each role is `{ path, type, job, contrast?, optional? }`: `job` says what the role is for, and `contrast` is `{ ratio, on }`, the roles it must read on.
@@ -181,6 +197,12 @@ Before it writes anything, the build checks every output path. It fails, naming 
 
 ## Limits
 
+- `add` and `init` call `bun add`, so they need Bun on the PATH, and the registry bun is set to. A failed `add` leaves the package installed and in `package.json`, since only the config is put back.
+- `add` takes one addon at a time. A bare `breacan add` fails naming one; task 16 lists the index there.
+- `add` and `init` read the addon's default export. An addon that exports its parts another way is wired by hand.
+- magicast edits `export default defineConfig({ ... })` or a plain object. Another shape fails with the import line to add by hand, and its answer to `some` on an array is wrong, so `add` spreads the array first.
+- A bare `bunx breacan` runs a `breacan` on the PATH first, such as the 0.x binary. `bunx breacan@latest` always asks the registry.
+- `scripts/local-registry.mjs` is the way to try the packages before they are on npm: it runs Verdaccio, publishes every workspace package to it from its packed tarball, and proxies the rest to npm. Until a package has an entry point it is published as an addon with no parts, so `init` and `add` wire it and it builds nothing. Now that is `@breacan/studio` (no `studio` command or page), `@breacan/design-md` (no `DESIGN.md`) and `@breacan/tailwind` (no Tailwind stylesheet).
 - An input cannot make roles by itself: it gives palette names and primitives, and a theme (or a later seed-reading base) points roles at them. The 0.x sources grew every role from their seeds through a colour engine.
 - An input reads text through `read`. A binary file such as an image goes through `read` only to record it as a build input, then through `Bun.file`.
 - `@breacan/website` reads the page with `breacan site`, not on build, so a build never touches the network. It needs Chrome, from `$CHROME`, the PATH or Playwright's download, and it keeps `design/site.json`, which the receipt holds. Its `site.brand` and `site.plain` fonts are primitives, since `[roles]` takes no font value yet.
