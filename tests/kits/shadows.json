@@ -1,0 +1,26 @@
+{
+  "css": {
+    "boombox-design": {
+      "docs/playground/boombox-design.css": "The new core's stylesheet is the neutral roles in the default mode; the old one is Material's --md-sys-* variables in both modes. The Material output (task 14) brings them back."
+    },
+    "tokyo-material": {
+      "docs/playground/tokyo-material.css": "The new core's stylesheet is the neutral roles in one :root block; the old one is Material's --md-sys-* variables and a light-dark() for each colour. The Material output (task 14) brings them back."
+    }
+  },
+  "dtcg": {
+    "tokyo-material": {
+      "ports/tokens/tokyo-material.tokens.json": "The new core writes the neutral roles; the old file holds Material's md.sys.* tokens and a file per mode. The Material output (task 14) brings them back.",
+      "ports/tokens/tokyo-material.resolver.json": "The resolver names the tokens file, which differs, and holds no mode file yet."
+    }
+  },
+  "react-native": {
+    "boombox-design": {
+      "ports/react-native/tokens.ts": "The new core's file holds the neutral roles for night and day. The old one holds Material's md.sys.* tokens, the kit's own tokens, Material's type scale, and ios and android themes. Material (task 14), apple (task 13) and the dial bring those back."
+    }
+  },
+  "tailwind": {
+    "tokyo-material": {
+      "ports/tailwind/tokyo-material.css": "The new file names the neutral roles (--color-surface-default, --radius-control) in a plain @theme block. The old one is an @theme inline block over Material's --md-sys-* variables, so it needs the Material output (task 14) before its bytes can come back."
+    }
+  }
+}

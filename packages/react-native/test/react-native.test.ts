@@ -16,13 +16,14 @@ const core = join(here, "../../core");
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-const project = (options = "{}") => {
+const project = (options = "{}", theme?: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-react-native-"));
   dirs.push(dir);
   cpSync(join(core, "test/fixtures/tracer"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/react-native"));
+  if (theme !== undefined) writeFileSync(join(dir, "theme.toml"), theme);
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport reactNative from "@breacan/react-native";\nexport default defineConfig({ addons: [reactNative], options: { breacan: { path: "styles/tokens.css" }, "@breacan/react-native": ${options} } });\n`);
   return dir;
 };
@@ -50,6 +51,39 @@ test("a build writes typed tokens and native text styles, converted to points an
   expect(module.tokens.default.type).toBeUndefined();
   // A unitless line height is a multiple of the size, as points.
   expect(module.textStyles.default.body).toEqual({ fontFamily: "system-ui", fontSize: 16, fontWeight: "400", lineHeight: 24, letterSpacing: 0 });
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+// Boombox's shape: a night and a day palette, one set of roles naming them.
+const TWO_MODES = `name = "two"
+
+[modes]
+default = "night"
+day = "(prefers-color-scheme: light)"
+
+[palette.night]
+ground = "#0b0b0b"
+ink = "#ede7dc"
+
+[palette.day]
+ground = "#f5f2ed"
+ink = "#0b0b0b"
+
+[roles]
+color.surface.default = "ground"
+color.text.default = "ink"
+`;
+
+test("a theme with modes builds a tokens and textStyles entry for each, from the core's own resolutions", async () => {
+  const dir = project("{}", TWO_MODES);
+  expect(breacan(dir, "build").stderr).toBe("");
+  const module = await import(join(dir, "ports/react-native/tokens.ts"));
+  expect(Object.keys(module.tokens)).toEqual(["night", "day"]);
+  expect(module.tokens.night.color.surface.default).toBe("#0b0b0b");
+  expect(module.tokens.day.color.surface.default).toBe("#f5f2ed");
+  expect(module.tokens.day.color.text.default).toBe("#0b0b0b");
+  expect(Object.keys(module.textStyles)).toEqual(["night", "day"]);
+  expect(module.themes).toBeUndefined();
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 

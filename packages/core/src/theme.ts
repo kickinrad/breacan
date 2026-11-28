@@ -16,7 +16,7 @@ import { ROLES, roleAt } from "./roles.ts";
 
 export const THEME = "theme.toml";
 export const DEFAULT_BASE = "neutral";
-const KEYS = ["name", "base", "palette", "roles", "platform"];
+const KEYS = ["name", "base", "modes", "palette", "roles", "platform"];
 const PLATFORM_KEYS = ["roles"];
 const SOURCES = ["published", "derived", "judged", "kept"];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -36,6 +36,8 @@ export interface Theme {
   roles: Record<string, string | number>;
   /** Each [platform.<name>.roles]: a base's own role paths to their values, by base name. */
   platform: Record<string, Record<string, string | number>>;
+  /** The theme's modes, the default first; unset for a theme with one. Each holds the palette and roles it adds to the theme's own. */
+  modes?: Record<string, { media?: string; palette: Record<string, string>; roles: Record<string, string | number> }>;
 }
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -58,12 +60,30 @@ export const readTheme = async (root: string, file: string): Promise<Theme> => {
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const base = toml.base ?? DEFAULT_BASE;
   if (typeof base !== "string" || !base) fail("base must name a base, such as \"neutral\"");
+  const modes = readModes(toml.modes);
   const palette: Record<string, string> = {};
+  const readPalette = (table: string, value: unknown) => {
+    const colours: Record<string, string> = {};
+    for (const [key, hex] of Object.entries(value as Record<string, unknown>)) {
+      if (!NAME.test(key)) fail(`[${table}] "${key}" is not a valid name`);
+      if (typeof hex !== "string" || !HEX.test(hex)) fail(`[${table}] ${key} must be a hex like #rrggbb, not ${JSON.stringify(hex)}`);
+      colours[key] = hex as string;
+    }
+    return colours;
+  };
   if (toml.palette !== undefined && !isTable(toml.palette)) fail("[palette] must be a table");
-  for (const [key, hex] of Object.entries((toml.palette ?? {}) as Record<string, unknown>)) {
-    if (!NAME.test(key)) fail(`[palette] "${key}" is not a valid name`);
-    if (typeof hex !== "string" || !HEX.test(hex)) fail(`[palette] ${key} must be a hex like #rrggbb, not ${JSON.stringify(hex)}`);
-    palette[key] = hex as string;
+  // A table inside [palette] is a mode's own colours, named for the mode; the rest are the theme's.
+  for (const [key, each] of Object.entries((toml.palette ?? {}) as Record<string, unknown>)) {
+    if (!isTable(each)) { Object.assign(palette, readPalette("palette", { [key]: each })); continue; }
+    if (!modes?.[key]) fail(`[palette.${key}] names a mode [modes] does not have (modes: ${Object.keys(modes ?? {}).join(", ") || "none"})`);
+    Object.assign(modes![key].palette, readPalette(`palette.${key}`, each));
+  }
+  // A table inside [roles] named for a mode holds that mode's roles; a role group is never named for one.
+  const rolesOf = (toml.roles !== undefined && !isTable(toml.roles) ? fail("[roles] must be a table") : { ...(toml.roles ?? {}) }) as Record<string, unknown>;
+  for (const mode of Object.keys(modes ?? {})) {
+    if (ROLES.some((role) => role.path.split(".")[0] === mode)) fail(`[modes] ${mode} is the name of a role group; name the mode otherwise`);
+    if (rolesOf[mode] !== undefined) modes![mode].roles = readRoles(`roles.${mode}`, rolesOf[mode]);
+    delete rolesOf[mode];
   }
   const platform: Theme["platform"] = {};
   if (toml.platform !== undefined && !isTable(toml.platform)) fail("[platform] must be a table of platforms, such as [platform.material.roles]");
@@ -72,7 +92,22 @@ export const readTheme = async (root: string, file: string): Promise<Theme> => {
     for (const key of Object.keys(table as object)) if (!PLATFORM_KEYS.includes(key)) fail(`[platform.${each}] has an unknown key "${key}" (expected ${PLATFORM_KEYS.join(", ")})`);
     platform[each] = readRoles(`platform.${each}.roles`, (table as Record<string, unknown>).roles);
   }
-  return { file, name: name as string, base: base as string, palette, roles: readRoles("roles", toml.roles), platform };
+  return { file, name: name as string, base: base as string, palette, roles: readRoles("roles", rolesOf), platform, ...(modes && { modes }) };
+};
+
+// [modes]: `default` names the default mode, and each other key is a mode with the media query that selects it.
+const readModes = (value: unknown): NonNullable<Theme["modes"]> | undefined => {
+  if (value === undefined) return undefined;
+  if (!isTable(value)) return fail('[modes] must be a table, such as default = "night" and day = "(prefers-color-scheme: light)"');
+  const { default: first, ...others } = value;
+  if (typeof first !== "string" || !NAME.test(first)) return fail('[modes] needs default = "<mode name>", the mode the theme is written in');
+  const modes: NonNullable<Theme["modes"]> = { [first]: { palette: {}, roles: {} } };
+  for (const [mode, media] of Object.entries(others)) {
+    if (!NAME.test(mode)) fail(`[modes] "${mode}" is not a valid name`);
+    if (typeof media !== "string" || !media) fail(`[modes] ${mode} must be the media query that selects it, such as "(prefers-color-scheme: light)"`);
+    modes[mode] = { media: media as string, palette: {}, roles: {} };
+  }
+  return modes;
 };
 
 // A roles table's values by role path: each a palette name, a hex, a length or a number.
@@ -259,4 +294,28 @@ export const apply = (document: ResolverDocument): Permutation[] => {
   const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions }) =>
     ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }) }) as Token);
   return [{ input: {}, tokens }];
+};
+
+/** The theme in one mode: the theme's palette and roles under that mode's own. */
+export const inMode = (theme: Theme, mode: string): Theme =>
+  ({ ...theme, palette: { ...theme.palette, ...theme.modes![mode].palette }, roles: { ...theme.roles, ...theme.modes![mode].roles } });
+
+/**
+ * Every resolution of the theme: one for a theme with no [modes], else one per mode, the default first, with the mode
+ * as its `input`. A base is asked for each mode by name.
+ * shortcut: a mode name is all a base sees, so Material builds its dark scheme for a mode named `dark` only;
+ * give a mode a scheme variant when theme.toml needs one.
+ */
+export const permutationsOf = async (
+  theme: Theme,
+  tokensOf: (base: BasePart, mode: string) => ReturnType<BasePart["tokens"]>,
+  bases: BasePart[],
+  inputs: { name: string; result: InputResult }[],
+): Promise<Permutation[]> => {
+  if (!theme.modes) return apply(compile(theme, await loadBases(theme, bases, (base) => tokensOf(base, "default")), inputs));
+  return (await Promise.all(Object.keys(theme.modes).map(async (mode) => {
+    const here = inMode(theme, mode);
+    const [permutation] = apply(compile(here, await loadBases(here, bases, (base) => tokensOf(base, mode)), inputs));
+    return { ...permutation, input: { mode } };
+  })));
 };

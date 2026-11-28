@@ -22,24 +22,33 @@ export const NEUTRAL_ROLES: [string, string][] = [
   ["color.on-accent.default", "md.sys.color.on-primary"],
 ];
 
-// The night palette: `[palette.night]`, or a flat `[palette]` of colours. A kit that `extends` another file adds to it.
-const night = (toml: Table): Record<string, string> => {
+// A mode's palette: `[palette.<mode>]`, or for the night mode a flat `[palette]` of colours. A kit that `extends` another file adds to it.
+const paletteOf = (toml: Table, mode: string): Record<string, string> => {
   const palette = isTable(toml.palette) ? toml.palette : {};
-  const own = isTable(palette.night) ? palette.night : palette;
-  return Object.fromEntries(Object.entries(own).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  const own = isTable(palette[mode]) ? palette[mode] : mode === "night" ? palette : {};
+  return Object.fromEntries(Object.entries(own as Table).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 };
 
-/** theme.toml's text for the kit at `kitDir`, which holds design/theme.toml. */
+/** theme.toml's text for the kit at `kitDir`, which holds design/theme.toml. A kit with a `[media]` table keeps its
+ * modes: `[modes]` names the default and each other mode's query, and each mode has its own palette. */
 export const migrateTheme = (kitDir: string): string => {
   const file = join(kitDir, "design/theme.toml");
   const toml = read(file);
   const parent = typeof toml.extends === "string" ? read(join(kitDir, "design", toml.extends)) : {};
-  const palette = { ...night(parent), ...night(toml) };
+  const media = { ...(isTable(parent.media) ? parent.media : {}), ...(isTable(toml.media) ? toml.media : {}) } as Record<string, string>;
+  const first = String(toml.default ?? parent.default ?? "night");
+  const modes = Object.keys(media).length ? [first, ...Object.keys(media)] : undefined;
+  const palettes = Object.fromEntries((modes ?? ["night"]).map((mode) => [mode, { ...paletteOf(parent, mode), ...paletteOf(toml, mode) }]));
   const roles = { ...(isTable(parent.roles) ? parent.roles : {}), ...(isTable(toml.roles) ? toml.roles : {}) };
-  const lines = [`name = ${JSON.stringify(toml.name)}`, "", "[palette]", ...Object.entries(palette).map(([key, hex]) => `${key} = ${JSON.stringify(hex)}`)];
+  const table = (name: string, colours: Record<string, string>) => [`[${name}]`, ...Object.entries(colours).map(([key, hex]) => `${key} = ${JSON.stringify(hex)}`)];
+  const lines = [
+    `name = ${JSON.stringify(toml.name)}`, "",
+    ...(modes ? ["[modes]", `default = ${JSON.stringify(first)}`, ...Object.entries(media).map(([mode, query]) => `${mode} = ${JSON.stringify(query)}`), ""] : []),
+    ...(modes ? modes.flatMap((mode) => [...table(`palette.${mode}`, palettes[mode]), ""]) : table("palette", palettes.night)),
+  ];
   const picked = NEUTRAL_ROLES.flatMap(([role, from]) => {
     const value = typeof roles[from] === "string" ? (roles[from] as string).replace(/^night\./, "") : undefined;
-    return value !== undefined && value in palette ? [`${role} = ${JSON.stringify(value)}`] : [];
+    return value !== undefined && value in palettes[first] ? [`${role} = ${JSON.stringify(value)}`] : [];
   });
   return `${[...lines, ...(picked.length ? ["", "[roles]", ...picked] : [])].join("\n")}\n`;
 };

@@ -21,6 +21,8 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
 | `[platform.<name>.roles]` | Role paths that base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. |
+| `[modes]` | `default = "<mode>"`, the mode the theme is written in, and a media query for each other mode, such as `day = "(prefers-color-scheme: light)"`. |
+| `[palette.<mode>]`, `[roles.<mode>]` | A mode's own colours and roles, added to the theme's `[palette]` and `[roles]`. A role group is never named for a mode. |
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
@@ -111,7 +113,7 @@ An input reads a starting point from outside the theme, such as an image or a li
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see Lint). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
+`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. A theme with no `[modes]` has one, with an empty `input`. A theme with modes has one per mode, the default first, with `input: { mode }`, and each base is asked for the mode by name. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
 
 ### Helpers
 
@@ -189,16 +191,16 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - An input cannot make roles by itself: it gives palette names and primitives, and a theme (or a later seed-reading base) points roles at them. The 0.x sources grew every role from their seeds through a colour engine.
 - An input reads text through `read`. A binary file such as an image goes through `read` only to record it as a build input, then through `Bun.file`.
 - `@breacan/website` reads the page with `breacan site`, not on build, so a build never touches the network. It needs Chrome, from `$CHROME`, the PATH or Playwright's download, and it keeps `design/site.json`, which the receipt holds. Its `site.brand` and `site.plain` fonts are primitives, since `[roles]` takes no font value yet.
-- A base that returns `modes` fails, and the build passes every base the mode `default`. A build on `material` is light until theme.toml has `[modes]`.
+- A base that returns `modes` fails: the build asks the base for each mode of the theme by name instead. A theme with no `[modes]` passes every base the mode `default`, and a build on `material` is light.
 - `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. The `type.*`, `font.*`, `icon.set`, `motion.*` and `elevation.*` roles come from bases until theme.toml has `[fonts]` and `[tokens]`.
 - A `[platform.<name>]` table names a base in the theme's chain. A platform output that layers its base in through the dial needs this to widen.
 - The mapping check does not hold a row's `cite`, `token` or `value` to the base's tokens. The material coverage test holds the cites and tokens, for that base alone.
-- `permutations` holds one entry with an empty `input`, and the `css` output writes only that one, in one `:root` block. Modes and the dial add more.
+- A theme with `[modes]` has a resolution per mode, but the `css` and `dtcg` outputs write only the first, in one `:root` block, and no resolution has a `platform` input: no base or theme declares platforms yet, so `@breacan/react-native`'s `themes` waits for the dial. A base sees only the mode's name, so Material builds its dark scheme for a mode named `dark` only.
 - The core reads only the resolver documents it writes: references to its own sets with inline sources. Modifiers and file references come with the dial.
 - The receipt holds `theme.toml`, `breacan.config.ts` and each file a base reads. It does not hold an addon's own files, so an addon upgrade that changes no output passes `check`.
 - `scheme` makes one variant, since bases return no modes yet: a file gives its own, and a seed gives the one `dark` picks. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
-- `dtcg` writes the one permutation, so it has no mode or platform files yet. Those come with modes and the dial.
-- `@breacan/tailwind` and `@breacan/react-native` build the roles the core has, one resolution each until modes and the dial land. The 0.x outputs read Material's `md.sys.*` names, two modes and the ios and android themes; their goldens in `tests/kits/golden/new/` are the neutral roles. React Native reads the `mode` and `platform` inputs by those names, which the dial must use. A mode's colours reach Tailwind through the stylesheet's variables, not through the Tailwind file.
+- `dtcg` writes the default mode, so it has no mode or platform files yet. Those come with the dial.
+- `@breacan/tailwind` and `@breacan/react-native` build the roles the core has. The 0.x outputs read Material's `md.sys.*` names and the ios and android themes; their goldens in `tests/kits/golden/new/` are the neutral roles, each with its reason in `tests/kits/shadows.json`. React Native writes every mode the theme has, and reads a `platform` input by that name, which the dial must use. A mode's colours reach Tailwind through the stylesheet's variables, which the `css` output writes for the default mode only.
 - `@terrazzo/plugin-tailwind` (2.11) was tried first and not used. It needs `@terrazzo/cli`, the parser and the css plugin beside it, a template file with an `@tz` rule, and a Tailwind-shaped theme map that we would generate anyway. It writes the css plugin's values (`rgb(30.98% 35.69% 57.25%)`, not `#fbf8ff`) and its own header, so no byte of it matches the golden. Its query matched none of the seed fixture's tokens with the file or the resolver as input, and the cause was not found. Revisit it when the studio needs Terrazzo anyway.
 - `ctx.log` and `ctx.warn` print straight to the console, so `breacan check` prints them too. An output that logs is noisy on every check.
 - `ctx.output` returns another output's files before their path check, so it can hand back a path the build then refuses for the other output. The path check runs after every output has run, so a file any output read is an input.
