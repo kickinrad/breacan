@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The material base against the core's roles: every role gets a value and a mapping row, the rows hold up against
+// the vendored tokens, the fill order runs published, then derived, then kept, and a theme sets Material's own
+// roles under [platform.material.roles].
+import { afterAll, expect, test } from "bun:test";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ROLES, type BasePart, type Token } from "breacan";
+import { cssValue } from "breacan/css";
+import { builtins } from "../../core/src/builtins.ts";
+import { neutral } from "../../core/src/neutral.ts";
+import { apply, compile, loadBases, type Theme } from "../../core/src/theme.ts";
+import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
+import material, { derivations, materialTokens, rows } from "../src/index.ts";
+import { vendored } from "../src/colors.ts";
+
+const core = join(import.meta.dir, "../../core");
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+
+const bases = [...builtins.parts, ...material.parts].filter((part): part is BasePart => part.kind === "base");
+const theme = (extra: Partial<Theme> = {}): Theme => ({ file: "theme.toml", name: "m3", base: "material", palette: {}, roles: {}, platform: {}, ...extra });
+const list = async (mode: string, extra?: Partial<Theme>) => {
+  const each = theme(extra);
+  const loaded = await loadBases(each, bases, (base) => base.tokens({ options: {}, mode, read: async () => "", log() {}, warn() {} }));
+  return apply(compile(each, loaded))[0].tokens;
+};
+const resolved = async (mode: string, extra?: Partial<Theme>) => new Map((await list(mode, extra)).map((token) => [token.path, token]));
+const hex = (tokens: Map<string, Token>, path: string) => cssValue(tokens.get(path)!);
+const colourRoles = ROLES.filter((role) => role.type === "color" && !role.optional);
+
+test("every core role gets a value, a mapping row and its contrast, and material publishes at least half the colour roles", async () => {
+  for (const mode of ["light", "dark"]) {
+    const tokens = await list(mode);
+    const byPath = new Map(tokens.map((token) => [token.path, token]));
+    for (const role of ROLES) expect(byPath.get(role.path)?.type, `${role.path} in ${mode}`).toBe(role.type);
+    expect(contrastFailures(tokens), mode).toEqual([]);
+    expect(mappingGaps(materialTokens(mode === "dark").mapping), mode).toEqual([]);
+  }
+  const count = (source: string) => colourRoles.filter((role) => rows[role.path].source === source).length;
+  console.log(`material: of ${colourRoles.length} colour roles, ${count("published")} published (${Math.round(count("published") / colourRoles.length * 100)}%), ${count("derived")} derived, ${count("judged")} judged`);
+  expect(count("published") / colourRoles.length).toBeGreaterThanOrEqual(0.5);
+});
+
+test("each row's Material token and cited token exist, and a cited alias names the row's token", () => {
+  const at = (path: string) => path.split(".").reduce<any>((node, part) => node?.[part], vendored);
+  for (const [role, row] of Object.entries(rows)) {
+    if (row.token && !row.token.startsWith("md.sys.typescale.")) expect(at(row.token)?.$value, `${role}'s token ${row.token}`).toBeDefined();
+    const cited = row.cite?.match(/^md\.[\w.-]+$/)?.[0];
+    if (!cited || row.source !== "published") continue;
+    const { $value } = at(cited) ?? {};
+    expect($value, `${role} cites ${cited}`).toBeDefined();
+    if (typeof $value === "string" && $value.startsWith("{md.sys.")) expect($value, `${role} cites ${cited}`).toBe(`{${row.token}}`);
+  }
+  expect(Object.keys(derivations).sort()).toEqual(Object.keys(rows).filter((role) => rows[role].source === "derived" && rows[role].value === undefined).sort());
+});
+
+test("a published role takes Material's token, in the light and the dark scheme", async () => {
+  const [light, dark] = [await resolved("light"), await resolved("dark")];
+  expect(hex(light, "color.surface.default")).toBe(vendored.md.ref.palette.neutral98.$value);
+  expect(hex(dark, "color.surface.default")).toBe(vendored.md.ref.palette.neutral6.$value);
+  expect(hex(light, "color.scrim")).toBe("rgba(0, 0, 0, 0.32)");
+  expect(hex(light, "md.sys.color.surface")).toBe(hex(light, "color.surface.default"));
+  expect(hex(light, "corner.control")).toBe("8px");
+  expect(hex(light, "type.body")).toBe("400 16px/1.5 Roboto, sans-serif");
+});
+
+test("a derived role is computed from Material's values or aliases another role", async () => {
+  const { mapping } = materialTokens(false);
+  expect(mapping["color.text.subtle"]).toMatchObject({ source: "derived", cite: "md.sys.color.outline" });
+  const tokens = await resolved("light", { palette: { rust: "#b4441c" }, roles: { "color.accent.default": "rust" } });
+  expect(hex(tokens, "color.text.accent")).toBe("#b4441c");
+  expect(hex(tokens, "color.focus")).toBe(hex(tokens, "color.accent-2.default"));
+});
+
+test("a judged role grows Material's custom colour from our seed", async () => {
+  const tokens = await resolved("light");
+  expect(hex(tokens, "color.status.success.default")).not.toBe(cssValue({ type: "color", value: (neutral as any).color.status.success.default.$value }));
+  expect(materialTokens(false).mapping["color.status.success.default"]).toMatchObject({ source: "judged", note: expect.stringContaining("#1a7f37") });
+});
+
+test("a kept role is left to neutral, and the mapping says so", async () => {
+  const { tokens, mapping } = materialTokens(false);
+  expect((tokens as any).font?.mono).toBeUndefined();
+  expect(mapping["font.mono"].source).toBe("kept");
+  expect(hex(await resolved("light"), "font.mono")).toBe(cssValue({ type: "fontFamily", value: (neutral as any).font.mono.$value }));
+});
+
+test("[platform.material.roles] sets a role only Material has, and each table refuses the other's roles", async () => {
+  const palette = { paper: "#fbf7f0" };
+  const tokens = await resolved("light", { palette, platform: { material: { "md.sys.color.surface-container-lowest": "paper" } } });
+  expect(hex(tokens, "md.sys.color.surface-container-lowest")).toBe("#fbf7f0");
+  expect(hex(await resolved("light"), "md.sys.color.surface-container-lowest")).toBe(vendored.md.ref.palette.neutral100.$value);
+  await expect(resolved("light", { palette, roles: { "md.sys.color.surface-container-lowest": "paper" } }))
+    .rejects.toThrow("it is base material's own, so set it under [platform.material.roles]");
+  await expect(resolved("light", { palette, platform: { material: { "color.surface.default": "paper" } } }))
+    .rejects.toThrow("color.surface.default is a core role; set it under [roles]");
+  await expect(resolved("light", { palette, platform: { material: { "md.sys.color.surface": "paper" } } }))
+    .rejects.toThrow("md.sys.color.surface is base material's name for the core role color.surface.default; set color.surface.default under [roles]");
+  await expect(resolved("light", { platform: { apple: { "x.y": 1 } } })).rejects.toThrow("[platform.apple] names a base this theme does not start from");
+});
+
+test("a project builds on the material base with breacan build, and check passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-material-"));
+  dirs.push(dir);
+  cpSync(join(import.meta.dir, "fixtures/material"), dir, { recursive: true });
+  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(core, join(dir, "node_modules/breacan"));
+  symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));
+  const run = (verb: string) => Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), verb], { cwd: dir });
+  const built = run("build");
+  expect(built.stderr.toString()).toBe("");
+  const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
+  expect(css).toContain("--color-accent-default: #b4441c;");
+  expect(css).toContain("--md-sys-color-surface-container-lowest: #fbf7f0;");
+  expect(css).toContain(`--color-surface-raised: ${vendored.md.ref.palette.neutral96.$value};`);
+  expect(run("check").exitCode).toBe(0);
+});

@@ -137,3 +137,20 @@ export const goldenAddons = (): string[] => [...new Set(["tests/kits/golden", "t
 /** The files an addon's kit must build to under `cli`: the new core's own golden where it has one, else the old. */
 export const expected = (cli: Cli, addon: string, kit: string): Record<string, string> | undefined =>
   (cli === "new" ? readGolden("new", addon)[kit] : undefined) ?? readGolden("old", addon)[kit];
+
+/** The new goldens allowed to differ from an old one, by `addon/kit/path`, each with its reason. A path in
+ * tests/kits/golden/new/ that is also in the old golden and is not here fails tests/kits.test.ts. */
+export const MOVES: Record<string, string> = {
+  "css/tokyo-material/docs/playground/tokyo-material.css": "the new core's css is the neutral base's stylesheet until the Material addon ports the md.sys variables",
+  "css/boombox-design/docs/playground/boombox-design.css": "the new core's css is the neutral base's stylesheet until the Material addon ports the md.sys variables",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json": "the tokens are the neutral base's, not Material's, and there are no modes yet",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.resolver.json": "the resolver covers the one resolution, without the mode file",
+};
+
+/** The `addon/kit/path` of every new golden digest that differs from an old one and is not in MOVES. */
+export const unexplained = (): string[] => goldenAddons().flatMap((addon) => {
+  const [old, now] = [readGolden("old", addon), readGolden("new", addon)];
+  return Object.entries(now).flatMap(([kit, files]) => Object.entries(files)
+    .filter(([path, digest]) => old[kit]?.[path] !== undefined && old[kit][path] !== digest)
+    .map(([path]) => `${addon}/${kit}/${path}`).filter((key) => !(key in MOVES)));
+});

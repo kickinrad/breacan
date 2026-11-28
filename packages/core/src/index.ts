@@ -2,9 +2,12 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The core's public API: the addon contract's types, and the helpers that type a config, an addon and its parts.
-export { CONTRACT, defineAddon, defineBase, defineCommand, defineConfig, defineOutput } from "./addon.ts";
+// The core's public API: the addon contract's types, the helpers that type a config, an addon and its parts, and the
+// core roles.
+export { CONTRACT, defineAddon, defineBase, defineCommand, defineConfig, defineInput, defineOutput } from "./addon.ts";
+export { ROLES, roleAt, type Role } from "./roles.ts";
 export type {
-  Addon, BaseContext, BasePart, BaseResult, CommandContext, CommandPart, Config, Mapping, OptionSpec, OptionsOf,
+  Addon, BaseContext, BasePart, BaseResult, CommandContext, CommandPart, Config, InputContext, InputPart, InputResult, LintFinding, LintRule,
+  Mapping, MappingRow, OptionSpec, OptionsOf,
   OptionsSchema, OutputContext, OutputFile, OutputPart, Part, Permutation, Talk, Token, TokenTree, TokenValues,
 } from "./addon.ts";

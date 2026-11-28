@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 
 `tests/kits/golden/<addon>.json` maps kit → output path → sha256, as the old CLI builds them. The Tokyo goldens are frozen at d0d1c10. Boombox's moved once, when 09d8393 renamed the generated header from "kumiko" to "Breacán"; only that line of each file differs.
 
-`tests/kits/golden/new/<addon>.json` holds a kit's files where the new core's bytes differ from the old golden, and the PR that adds one says why. A kit with no entry there must match the old golden byte for byte. That is how tokyo-mono's `ports/` files are held to the old bytes. The one difference is a generated header's version (`from tokyo-mono 0.7.0` in the old bytes, `from tokyo-mono` in the new): the core's theme has none, so the `template`, `obsidian` and `mealie` goldens in `new/` hold the `.css` and `.md` files that carry a header, and each differs from the old golden in that line only. The other files match the old golden.
+`tests/kits/golden/new/<addon>.json` holds a kit's files where the new core's bytes differ from the old golden, and the PR that adds one says why. A kit with no entry there must match the old golden byte for byte, and so must any path with no reason: `MOVES` in `tests/golden.ts` lists each new digest that differs from an old one, with its reason, and a test fails for any other. The `template`, `obsidian` and `mealie` goldens have no new entry, so tokyo-mono's `ports/` files are held to the old bytes, header version included (the core reads the version from `VERSION`).
 
 An addon's name is the name of its output part. `tests/golden.ts` (`owner`) says which addon owns a path, and a path no addon owns fails the old CLI's build. The old modules `beer` and `playground` have goldens until task 19 deletes them, and the old `plugin` module is the addon `agent-plugin`.
 
@@ -30,7 +30,7 @@ Each Tokyo kit holds its old inputs (`breacan.config.mjs`, `design/`) beside the
 ## Limits
 
 - The new-shape `theme.toml` holds the night palette and three of the four neutral roles. The new core has no modes, faces, tokens, derived roles or contrast settings, and `color.on-accent.default` comes from a derived Material role. Each task that adds a section extends `tests/migrate-theme.ts` and the Tokyo fixtures.
-- The new core's `css` golden is the five-role neutral stylesheet, so Tokyo Material's and Boombox's differ from the old ones until the Material addon ports them.
+- The new core's `css` golden is the neutral stylesheet: every core role, with the kit's palette and three roles over it. Tokyo Material's and Boombox's differ from the old ones until the Material addon ports them.
 - The new core builds `src/styles/tokens.css` for a kit whose config sets no css path, since `css` is a built-in. Tokyo Mono's is in `golden/new/css.json`, its only entry, because it has no old golden.
 - A test per kit and CLI fails when a build writes a path no addon owns, or an addon with no golden for the kit. Each addon's test compares the whole built map, not only the golden's paths.
 - The new core's `dtcg` output writes no mode file yet, so Tokyo Material's `golden/new/dtcg.json` lacks `tokyo-material.day.tokens.json`. Modes bring it back, and the new entry is then removed if the bytes match.

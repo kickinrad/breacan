@@ -12,8 +12,11 @@ import type { CommandContext, OutputFile, OutputPart, Part, Talk } from "./addon
 import { stamp, wantsHeader } from "./header.mjs";
 import { partsOf, type Project } from "./project.ts";
 import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
-import { apply, compile, loadBases, readTheme, THEME } from "./theme.ts";
+import { apply, compile, loadBases, loadInputs, readTheme, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
+
+const VERSION = "VERSION";
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 // What a part gets besides its result: reading a project file, and telling the person running the build.
 const talk = (part: Part, read: Talk["read"]): Talk => ({
@@ -26,9 +29,15 @@ const talk = (part: Part, read: Talk["read"]): Talk => ({
 const resolveTheme = async (project: Project) => {
   const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME);
   const inputs = [theme.file, project.configFile].filter((path): path is string => path !== undefined);
+  // The kit's version, as the 0.x CLI found it: the VERSION file at the root, when there is one. It goes in each header.
+  let version: string | undefined;
+  try { version = (await readFile(resolve(project.root, VERSION), "utf8")).trim(); inputs.push(VERSION); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  if (version !== undefined && !SEMVER.test(version)) throw new Error(`${VERSION} must hold a semantic version, not ${JSON.stringify(version)}`);
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
+  const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read) }));
   const bases = await loadBases(theme, partsOf(project, "base"), (base) => base.tokens({ options: project.optionsFor(base), mode: "default", ...talk(base, read) }));
-  return { theme, inputs, read, permutations: apply(compile(theme, bases)) };
+  return { theme: { ...theme, version }, inputs, read, permutations: apply(compile(theme, bases, inputsLoaded)) };
 };
 
 const run = async (project: Project) => {
@@ -54,7 +63,7 @@ const run = async (project: Project) => {
     let result = written.get(output);
     if (!result) {
       result = Promise.resolve(output.write({
-        theme: { name: theme.name },
+        theme: { name: theme.name, version: theme.version },
         permutations,
         options: project.optionsFor(output),
         ...talk(output, read),
@@ -84,7 +93,7 @@ const run = async (project: Project) => {
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
       writers.set(at, { name: output.name, path });
     }
-    outputs.push(...stamp(own, { name: theme.name }, output.name));
+    outputs.push(...stamp(own, { name: theme.name, version: theme.version }, output.name));
   }
   const reserved = new Set([...inputs, RECEIPT].map((path) => relative(project.root, resolve(project.root, path))));
   for (const [at, { name, path }] of writers) {

@@ -21,15 +21,15 @@ const file = (tokens: Token[], description: string) => {
       node = node[segment] ??= {};
       if ("$value" in node) throw new Error(`dtcg: ${token.path} sits inside the token ${segment}`);
     }
-    node[token.segments.at(-1)!] = { $type: token.type, $value: token.value, ...(token.description && { $description: token.description }) };
+    node[token.segments.at(-1)!] = { $type: token.type, $value: token.value, ...(token.description && { $description: token.description }), ...(token.extensions && { $extensions: token.extensions }) };
   }
   return `${JSON.stringify(root, null, 2)}\n`;
 };
 
-const write = ({ theme: { name }, permutations: [{ tokens }], options }: OutputContext<{ path: string }>): OutputFile[] => {
+const write = ({ theme: { name, version }, permutations: [{ tokens }], options }: OutputContext<{ path: string }>): OutputFile[] => {
   const dir = options.path;
   if (resolve(dir) === resolve("tokens")) throw new Error("dtcg: tokens/ is the project's own token source; write the output elsewhere");
-  const header = text({ name }, "dtcg");
+  const header = text({ name, version }, "dtcg");
   const resolver = {
     name, version: "2025.10", description: header,
     sets: { base: { sources: [{ $ref: `${name}.tokens.json` }] } },

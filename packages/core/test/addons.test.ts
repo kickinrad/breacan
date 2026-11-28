@@ -12,10 +12,11 @@ import { contrast } from "../src/color.mjs";
 import { text } from "../src/header.mjs";
 import oldDtcg from "../../../src/outputs/dtcg.mjs";
 import dtcg from "../src/dtcg.ts";
-import { apply, compile, loadBases, readTheme } from "../src/theme.ts";
+import { apply, compile, loadBases, loadInputs, readTheme } from "../src/theme.ts";
 import { builtins } from "../src/builtins.ts";
+import { neutral } from "../src/neutral.ts";
 import scheme from "../src/scheme.ts";
-import type { BasePart, OutputPart } from "../src/addon.ts";
+import type { BasePart, InputPart, OutputPart } from "../src/addon.ts";
 
 const core = join(import.meta.dir, "..");
 const fixture = join(import.meta.dir, "fixtures/seed");
@@ -66,7 +67,7 @@ test("a seed makes Material's tonal-spot roles, light or dark, and they read at 
     const dir = project(withScheme(`{ seed: "#3b5bdb", dark: ${dark} }`));
     expect(breacan(dir, "build").stderr).toBe("");
     const { color } = json(dir, "tokens-out/seed.tokens.json");
-    return Object.fromEntries(Object.entries<any>(color).filter(([key]) => key !== "$type").map(([key, role]) => [key, role.default.$value.hex]));
+    return Object.fromEntries(["surface", "text", "accent", "on-accent"].map((key) => [key, color[key].default.$value.hex]));
   };
   const [light, dark] = [roles(false), roles(true)];
   expect(light.surface).not.toBe(dark.surface);
@@ -234,10 +235,27 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
   const [{ tokens }] = apply(compile(theme, await loadBases(theme, bases, (base) => base.tokens({ options: base.name === "scheme" ? options : {}, mode: "default", read: async () => "", log() {}, warn() {} }))));
   const [write] = dtcg.parts as OutputPart[];
   const files = await write.write({ theme: { name: "seed" }, permutations: [{ input: {}, tokens }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
-  // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex.
+  // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex, with its alpha as #rrggbbaa.
+  const hex = ({ hex, alpha }: { hex?: string; alpha?: number }) => hex + (alpha === undefined ? "" : Math.round(alpha * 255).toString(16).padStart(2, "0"));
   const old = (oldDtcg as any).run({
-    tokens: tokens.map((token) => ({ ...token, raw: token.type === "color" ? token.value.hex : token.value })),
+    tokens: tokens.map((token) => ({ ...token, raw: token.type === "color" ? hex(token.value) : token.value })),
     media: {}, options: { path: "tokens-out" }, name: "seed", version: undefined,
   });
   expect(files).toEqual(await old);
+});
+
+test("an input runs before the bases: its palette sits under the theme's own, and its tokens are a set of its own", async () => {
+  const order: string[] = [];
+  const input: InputPart = { kind: "input", name: "source", load: () => { order.push("input"); return { palette: { found: "#112233", mine: "#000000" }, tokens: { extra: { $type: "number", one: { $value: 1 } } } }; } };
+  const base: BasePart = { kind: "base", name: "neutral", tokens: () => { order.push("base"); return { tokens: neutral }; } };
+  const loaded = await loadInputs([input], (each) => each.load({} as never));
+  const bases = await loadBases({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, [base], (each) => each.tokens({} as never));
+  expect(order).toEqual(["input", "base"]);
+  const document = compile({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, bases, loaded);
+  const tokens = Object.fromEntries(apply(document)[0].tokens.map((token) => [token.path, token]));
+  expect(tokens["color.accent.default"]).toMatchObject({ alias: "palette.found", value: { hex: "#112233" } });
+  expect(tokens["palette.mine"].value).toMatchObject({ hex: "#445566" });
+  expect(tokens["extra.one"].value).toBe(1);
+  await expect(loadInputs([{ ...input, name: "theme" }], (each) => each.load({} as never))).rejects.toThrow('an input cannot be named "theme"');
+  expect(() => compile({ file: "theme.toml", name: "t", base: "neutral", palette: {}, roles: {}, platform: {} }, bases, [{ name: "neutral", result: { tokens: {} } }])).toThrow('input "neutral" has the name of a base');
 });

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The addon contract: one shape for every addon, the core's built-ins included. An addon is a name and a list of
-// parts, and each part is a base (role values a theme starts from), an output (files) or a command (a CLI verb).
+// parts, and each part is an input (a starting point read from outside), a base (role values a theme starts from), an output (files) or a command (a CLI verb).
 // An addon's parts share one options block, keyed by the addon's name in the config and checked against the
 // union of the parts' schemas. Write a part with defineBase, defineOutput or defineCommand to get its options typed.
 
@@ -54,6 +54,8 @@ interface TokenShape {
   /** The path this token aliases, when it is an alias. */
   alias?: string;
   description?: string;
+  /** The token's `$extensions`, as the theme or an input gave them. */
+  extensions?: Record<string, unknown>;
 }
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
@@ -70,17 +72,37 @@ export interface OutputFile {
   content: string;
 }
 
-/** Where a base's value comes from: the platform's own, derived from others, or kept from the base below. */
-export type Mapping = Record<string, { source: "published" | "derived" | "kept"; from?: string }>;
+/**
+ * A base's mapping table: a row per core role, by role path, saying where the base's value comes from, and rows for
+ * the base's own platform roles if it lists them. In the fill order a role takes the platform's own value
+ * (`published`), else one computed from published values (`derived`), else one we chose (`judged`), else it keeps
+ * the value of the base below (`kept`).
+ */
+export type Mapping = Record<string, MappingRow>;
+export interface MappingRow {
+  source: "published" | "derived" | "judged" | "kept";
+  /** The platform's own token for the role, such as `md.sys.color.surface`. Two rows never share one. */
+  token?: string;
+  /** The value the base gives the role, as DTCG writes it, when the table holds it. */
+  value?: unknown;
+  /** The value by mode name, when it differs between modes. */
+  modes?: Record<string, unknown>;
+  /** Where the value comes from: a token path or a URL. */
+  cite?: string;
+  /** Why: the derivation, the judgment, or why the platform has no value. */
+  note?: string;
+  /** The platform API's symbol for the role, by API, such as `{ swiftui: "Color(.systemBackground)" }`. */
+  symbols?: Record<string, string>;
+}
 
-/** What every part may do besides return its result: read a project file, and tell the person running the build. */
-export interface Talk {
-  /** Reads a file from the project root and records it as a build input, so `breacan check` holds it. */
-  read(path: string): Promise<string>;
-  /** Prints a line to stdout, prefixed with the part's name. */
-  log(message: string): void;
-  /** Prints a line to stderr, prefixed with `warning:` and the part's name. The build goes on. */
-  warn(message: string): void;
+export interface InputContext<O> extends Talk {
+  options: O;
+}
+export interface InputResult {
+  /** Named raw colours, as #rrggbb. They join the theme's `[palette]` beneath its own, so a role can name them. */
+  palette?: Record<string, string>;
+  /** Primitives of the input's own, a token tree. They join the resolution as a set named after the part. */
+  tokens?: TokenTree;
 }
 
 export interface BaseContext<O> extends Talk {
@@ -99,7 +121,8 @@ export interface BaseResult {
 }
 
 export interface OutputContext<O> extends Talk {
-  theme: { name: string };
+  /** The theme's name, and the kit's version when the project has a VERSION file. */
+  theme: { name: string; version?: string };
   /** Every resolution of the theme; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
@@ -122,10 +145,32 @@ export interface CommandContext<O> {
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
 }
 
+/** One value a lint rule flags: where it starts in the file's text, and the text to show. */
+export interface LintFinding {
+  index: number;
+  value: string;
+}
+/** One `breacan lint` rule. It sees a whole file, so it can read a declaration that spans lines. */
+export interface LintRule {
+  /** Names the rule in each finding: `path:line: <name>: <value>`. */
+  name: string;
+  /** File extensions it reads, with the dot. It reads every linted file when unset. */
+  extensions?: string[];
+  /** The values in `text` this rule flags; empty when the file is fine. */
+  check(text: string, file: string): LintFinding[];
+}
+
 interface PartShape<S extends OptionsSchema> {
   /** Unique across the project's addons. */
   name: string;
   options?: S;
+  /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
+  rules?: LintRule[];
+}
+/** Reads a starting point from outside the theme, such as an image. Every input runs before the bases. */
+export interface InputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
+  kind: "input";
+  load(context: InputContext<OptionsOf<S>>): InputResult | Promise<InputResult>;
 }
 /** Supplies role values a theme starts from. `base` names the base it starts from in turn. */
 export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
@@ -146,7 +191,7 @@ export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends Pa
   run(context: CommandContext<OptionsOf<S>>): void | Promise<void>;
 }
 
-export type Part = BasePart<any> | OutputPart<any> | CommandPart<any>;
+export type Part = InputPart<any> | BasePart<any> | OutputPart<any> | CommandPart<any>;
 
 export interface Addon {
   /** The npm package name, such as `@breacan/tailwind`; the config keys the addon's options by it. */
@@ -168,6 +213,7 @@ export interface Config {
 
 /** Stamps the contract version on an addon. */
 export const defineAddon = (addon: Omit<Addon, "contract">): Addon => ({ ...addon, contract: CONTRACT });
+export const defineInput = <const S extends OptionsSchema = {}>(part: Omit<InputPart<S>, "kind">): InputPart<S> => ({ ...part, kind: "input" });
 export const defineBase = <const S extends OptionsSchema = {}>(part: Omit<BasePart<S>, "kind">): BasePart<S> => ({ ...part, kind: "base" });
 export const defineOutput = <const S extends OptionsSchema = {}>(part: Omit<OutputPart<S>, "kind">): OutputPart<S> => ({ ...part, kind: "output" });
 export const defineCommand = <const S extends OptionsSchema = {}>(part: Omit<CommandPart<S>, "kind">): CommandPart<S> => ({ ...part, kind: "command" });
