@@ -144,10 +144,27 @@ export interface CommandContext<O> {
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
 }
 
+/** One value a lint rule flags: where it starts in the file's text, and the text to show. */
+export interface LintFinding {
+  index: number;
+  value: string;
+}
+/** One `breacan lint` rule. It sees a whole file, so it can read a declaration that spans lines. */
+export interface LintRule {
+  /** Names the rule in each finding: `path:line: <name>: <value>`. */
+  name: string;
+  /** File extensions it reads, with the dot. It reads every linted file when unset. */
+  extensions?: string[];
+  /** The values in `text` this rule flags; empty when the file is fine. */
+  check(text: string, file: string): LintFinding[];
+}
+
 interface PartShape<S extends OptionsSchema> {
   /** Unique across the project's addons. */
   name: string;
   options?: S;
+  /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
+  rules?: LintRule[];
 }
 /** Reads a starting point from outside the theme, such as an image. Every input runs before the bases. */
 export interface InputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {

@@ -6,6 +6,7 @@
 // commands. Every project has it, first, and its options block in the config is `breacan`.
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
 import { cssValue, cssVar } from "./css.ts";
+import { lint } from "./lint.ts";
 import { mapping, neutral } from "./neutral.ts";
 
 export const builtins = defineAddon({
@@ -32,6 +33,18 @@ export const builtins = defineAddon({
       name: "check",
       summary: "Fail when an output or input differs from breacan.receipt.json.",
       run: ({ check }) => check(),
+    }),
+    defineCommand({
+      name: "lint",
+      summary: "Flag a hand-typed value the theme defines in the files or folders given (default: here).",
+      run: ({ args, parts }) => {
+        const rules = (["base", "output", "command"] as const).flatMap((kind) => parts(kind).flatMap((part) => part.rules ?? []));
+        const found = lint(args.length ? args : ["."], rules);
+        if (found.length) {
+          console.log(found.join("\n"));
+          throw new Error(`lint found ${found.length} hand-typed value${found.length === 1 ? "" : "s"}`);
+        }
+      },
     }),
   ],
 });
