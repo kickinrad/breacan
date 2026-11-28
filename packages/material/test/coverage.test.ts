@@ -32,8 +32,11 @@ const list = async (mode: string, extra?: Partial<Theme>) => {
 const resolved = async (mode: string, extra?: Partial<Theme>) => new Map((await list(mode, extra)).map((token) => [token.path, token]));
 const hex = (tokens: Map<string, Token>, path: string) => cssValue(tokens.get(path)!);
 const colourRoles = ROLES.filter((role) => role.type === "color" && !role.optional);
+// Material 3 has no success, warning or info colours, so those families are always judged; the bar counts the rest.
+const absentFromMaterial = /^color\.(on-)?status\.(success|warning|info)\./;
+const sharedRoles = colourRoles.filter((role) => !absentFromMaterial.test(role.path));
 
-test("every core role gets a value, a mapping row and its contrast, and material publishes at least half the colour roles", async () => {
+test("every core role gets a value, a mapping row and its contrast, and material publishes at least 70% of the colour roles it has a counterpart for", async () => {
   for (const mode of ["light", "dark"]) {
     const tokens = await list(mode);
     const byPath = new Map(tokens.map((token) => [token.path, token]));
@@ -43,7 +46,10 @@ test("every core role gets a value, a mapping row and its contrast, and material
   }
   const count = (source: string) => colourRoles.filter((role) => rows[role.path].source === source).length;
   console.log(`material: of ${colourRoles.length} colour roles, ${count("published")} published (${Math.round(count("published") / colourRoles.length * 100)}%), ${count("derived")} derived, ${count("judged")} judged`);
-  expect(count("published") / colourRoles.length).toBeGreaterThanOrEqual(0.5);
+  const shared = sharedRoles.filter((role) => rows[role.path].source === "published").length;
+  console.log(`material: of ${sharedRoles.length} shared colour roles, ${shared} published (${Math.round(shared / sharedRoles.length * 100)}%)`);
+  expect(colourRoles.filter((role) => absentFromMaterial.test(role.path)).every((role) => rows[role.path].source === "judged")).toBe(true);
+  expect(shared / sharedRoles.length).toBeGreaterThanOrEqual(0.7);
 });
 
 test("each row's Material token and cited token exist, and a cited alias names the row's token", () => {
