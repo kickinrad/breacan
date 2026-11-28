@@ -95,7 +95,7 @@ Each check fails at dc20337 and runs from outside the repo:
 - [ ] `breacan add tailwind` installs `@breacan/tailwind`, adds it to `breacan.config.ts` and builds its file. A misspelled option fails with a message that lists the known options.
 - [ ] A Playwright test opens `breacan studio` in `tokyo-mono/material`. It finds web, material and apple frames, each with every shared component and no unresolved role. A palette edit in studio writes `theme.toml`, rebuilds, and `breacan check` passes.
 - [ ] The same studio test passes in `boombox-design`, on a branch that waits for the owner's approval.
-- [ ] A coverage test gives every core role a value for the `material` and `apple` bases, and records published, derived or kept for each. Material publishes at least 70% of the colour roles, and Apple publishes at least half.
+- [ ] A coverage test gives every core role a value for the `material` and `apple` bases, and records published, derived or kept for each. Material publishes at least 70% of the colour roles it has a counterpart for (all but success, warning and info, which are judged), and Apple publishes at least half.
 - [ ] Built by the npm package, tokyo-mono's `ports/` files stay byte-identical to dc20337's. The PR lists every other moved digest with its reason.
 - [ ] `bun add breacan` in an empty folder installs under 15 MB. `bunx breacan --help` exits 0 on Linux and macOS in CI.
 - [ ] In a folder with no package.json, `mise use npm:breacan bun` installs a `breacan` that runs `breacan lint`.
