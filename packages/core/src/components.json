@@ -1,0 +1,824 @@
+{
+  "components": {
+    "button": {
+      "job": "Starts an action. The default is the main action; the variants step down in emphasis.",
+      "interactive": "root",
+      "parts": {
+        "root": {
+          "background": "color.accent.default",
+          "color": "color.on-accent.default",
+          "corner": "corner.control",
+          "padding-inline": "space.md",
+          "gap": "space.xs",
+          "min-height": "size.touch",
+          "type": "type.label"
+        }
+      },
+      "variants": {
+        "tonal": {
+          "root": {
+            "background": "color.accent.muted",
+            "color": "color.on-accent.muted"
+          }
+        },
+        "outlined": {
+          "root": {
+            "background": "transparent",
+            "color": "color.text.accent",
+            "border-color": "color.border.strong"
+          }
+        },
+        "text": {
+          "root": {
+            "background": "transparent",
+            "color": "color.text.accent",
+            "padding-inline": "space.xs"
+          }
+        },
+        "danger": {
+          "root": {
+            "background": "color.status.danger.default",
+            "color": "color.on-status.danger.default"
+          }
+        }
+      },
+      "example": {
+        "label": "Save"
+      }
+    },
+    "icon-button": {
+      "job": "Starts an action shown by an icon alone, named for screen readers.",
+      "interactive": "root",
+      "parts": {
+        "root": {
+          "background": "transparent",
+          "color": "color.text.muted",
+          "corner": "corner.full",
+          "size": "size.touch"
+        },
+        "icon": {
+          "size": "space.lg"
+        }
+      },
+      "variants": {
+        "filled": {
+          "root": {
+            "background": "color.accent.default",
+            "color": "color.on-accent.default"
+          }
+        }
+      },
+      "example": {
+        "label": "Search",
+        "icon": "search"
+      }
+    },
+    "text-field": {
+      "job": "Takes a line of text, with its label, a description and an error.",
+      "interactive": "input",
+      "parts": {
+        "root": {
+          "gap": "space.2xs"
+        },
+        "label": {
+          "color": "color.text.default",
+          "type": "type.label"
+        },
+        "input": {
+          "background": "color.fill.default",
+          "color": "color.text.default",
+          "border-color": "color.border.strong",
+          "corner": "corner.control",
+          "padding-inline": "space.sm",
+          "min-height": "size.touch",
+          "type": "type.body"
+        },
+        "placeholder": {
+          "color": "color.text.subtle"
+        },
+        "description": {
+          "color": "color.text.muted",
+          "type": "type.caption"
+        },
+        "error": {
+          "color": "color.text.danger",
+          "type": "type.caption"
+        }
+      },
+      "when": {
+        "invalid": {
+          "input": {
+            "border-color": "color.status.danger.default"
+          }
+        }
+      },
+      "example": {
+        "label": "Email",
+        "placeholder": "ada@example.com",
+        "description": "We never share it."
+      }
+    },
+    "select": {
+      "job": "Picks one option from a list.",
+      "openui": "https://open-ui.org/components/customizable-select.explainer/",
+      "interactive": "button",
+      "parts": {
+        "root": {
+          "gap": "space.2xs"
+        },
+        "label": {
+          "color": "color.text.default",
+          "type": "type.label"
+        },
+        "button": {
+          "background": "color.fill.default",
+          "color": "color.text.default",
+          "border-color": "color.border.strong",
+          "corner": "corner.control",
+          "padding-inline": "space.sm",
+          "min-height": "size.touch",
+          "type": "type.body"
+        },
+        "picker-icon": {
+          "color": "color.text.muted"
+        },
+        "picker": {
+          "background": "color.surface.overlay",
+          "color": "color.text.default",
+          "corner": "corner.overlay",
+          "elevation": "elevation.overlay"
+        },
+        "option": {
+          "padding-inline": "space.sm",
+          "min-height": "size.touch",
+          "type": "type.body"
+        }
+      },
+      "example": {
+        "label": "Size",
+        "options": [
+          "Small",
+          "Medium",
+          "Large"
+        ]
+      }
+    },
+    "checkbox": {
+      "job": "Turns one option on or off, alone or in a group.",
+      "interactive": "indicator",
+      "parts": {
+        "root": {
+          "color": "color.text.default",
+          "gap": "space.xs",
+          "min-height": "size.touch",
+          "type": "type.body"
+        },
+        "indicator": {
+          "background": "transparent",
+          "border-color": "color.border.strong",
+          "corner": "corner.control",
+          "size": "space.md"
+        }
+      },
+      "when": {
+        "checked": {
+          "indicator": {
+            "background": "color.accent.default",
+            "border-color": "color.accent.default",
+            "color": "color.on-accent.default"
+          }
+        }
+      },
+      "example": {
+        "label": "Email me updates"
+      }
+    },
+    "radio": {
+      "job": "Picks one option of a small set that shows them all.",
+      "openui": "https://open-ui.org/components/radio-button.research/",
+      "interactive": "indicator",
+      "parts": {
+        "root": {
+          "color": "color.text.default",
+          "gap": "space.xs",
+          "min-height": "size.touch",
+          "type": "type.body"
+        },
+        "indicator": {
+          "background": "transparent",
+          "border-color": "color.border.strong",
+          "corner": "corner.full",
+          "size": "space.md"
+        },
+        "checked-indicator": {
+          "background": "color.accent.default",
+          "corner": "corner.full"
+        }
+      },
+      "when": {
+        "checked": {
+          "indicator": {
+            "border-color": "color.accent.default"
+          }
+        }
+      },
+      "example": {
+        "label": "Standard delivery"
+      }
+    },
+    "switch": {
+      "job": "Turns a setting on or off at once, with no save step.",
+      "openui": "https://open-ui.org/components/switch.explainer/",
+      "interactive": "track",
+      "parts": {
+        "root": {
+          "color": "color.text.default",
+          "gap": "space.sm",
+          "min-height": "size.touch",
+          "type": "type.body"
+        },
+        "track": {
+          "background": "color.fill.default",
+          "border-color": "color.border.strong",
+          "corner": "corner.full"
+        },
+        "thumb": {
+          "background": "color.border.strong",
+          "corner": "corner.full"
+        }
+      },
+      "when": {
+        "checked": {
+          "track": {
+            "background": "color.accent.default",
+            "border-color": "color.accent.default"
+          },
+          "thumb": {
+            "background": "color.on-accent.default"
+          }
+        }
+      },
+      "example": {
+        "label": "Notifications"
+      }
+    },
+    "slider": {
+      "job": "Picks a value in a range by dragging a handle.",
+      "openui": "https://open-ui.org/components/slider.research/",
+      "interactive": "handle",
+      "parts": {
+        "root": {
+          "gap": "space.2xs"
+        },
+        "label": {
+          "color": "color.text.default",
+          "type": "type.label"
+        },
+        "value": {
+          "color": "color.text.muted",
+          "type": "type.label"
+        },
+        "track": {
+          "background": "color.fill.muted",
+          "corner": "corner.full"
+        },
+        "fill": {
+          "background": "color.accent.default"
+        },
+        "handle": {
+          "background": "color.accent.default",
+          "corner": "corner.full",
+          "size": "space.md"
+        }
+      },
+      "example": {
+        "label": "Volume",
+        "value": 40
+      }
+    },
+    "chip": {
+      "job": "A compact choice or filter that toggles.",
+      "interactive": "root",
+      "parts": {
+        "root": {
+          "background": "transparent",
+          "color": "color.text.default",
+          "border-color": "color.border.strong",
+          "corner": "corner.control",
+          "padding-inline": "space.sm",
+          "gap": "space.2xs",
+          "min-height": "space.xl",
+          "type": "type.label"
+        }
+      },
+      "when": {
+        "selected": {
+          "root": {
+            "background": "color.accent.muted",
+            "color": "color.on-accent.muted",
+            "border-color": "color.accent.muted"
+          }
+        }
+      },
+      "example": {
+        "label": "Open now"
+      }
+    },
+    "tabs": {
+      "job": "Switches between views of one context.",
+      "interactive": "tab",
+      "parts": {
+        "tablist": {
+          "border-color": "color.border.default",
+          "gap": "space.2xs"
+        },
+        "tab": {
+          "background": "transparent",
+          "color": "color.text.muted",
+          "padding-inline": "space.md",
+          "min-height": "size.touch",
+          "type": "type.label"
+        },
+        "indicator": {
+          "background": "color.accent.default"
+        },
+        "tabpanel": {
+          "color": "color.text.default",
+          "padding-block": "space.md",
+          "type": "type.body"
+        }
+      },
+      "when": {
+        "selected": {
+          "tab": {
+            "color": "color.text.accent"
+          }
+        }
+      },
+      "example": {
+        "tabs": [
+          "Overview",
+          "Activity",
+          "Settings"
+        ],
+        "panel": "The overview of this project."
+      }
+    },
+    "card": {
+      "job": "Groups content and actions about one subject.",
+      "parts": {
+        "root": {
+          "background": "color.surface.raised",
+          "color": "color.text.default",
+          "border-color": "color.border.default",
+          "corner": "corner.container",
+          "padding-block": "space.md",
+          "padding-inline": "space.md",
+          "gap": "space.sm",
+          "elevation": "elevation.raised"
+        },
+        "title": {
+          "color": "color.text.default",
+          "type": "type.heading"
+        },
+        "body": {
+          "color": "color.text.muted",
+          "type": "type.body"
+        }
+      },
+      "example": {
+        "title": "Weekly report",
+        "body": "Sales rose 12% on last week."
+      }
+    },
+    "list-item": {
+      "job": "One row of a list: what it is, a line about it, and a value or action.",
+      "interactive": "root",
+      "parts": {
+        "root": {
+          "background": "transparent",
+          "color": "color.text.default",
+          "padding-inline": "space.md",
+          "padding-block": "space.xs",
+          "gap": "space.md",
+          "min-height": "size.touch"
+        },
+        "leading": {
+          "background": "color.accent.muted",
+          "color": "color.on-accent.muted",
+          "corner": "corner.full",
+          "size": "space.xl",
+          "type": "type.label"
+        },
+        "headline": {
+          "color": "color.text.default",
+          "type": "type.body"
+        },
+        "supporting": {
+          "color": "color.text.muted",
+          "type": "type.caption"
+        },
+        "trailing": {
+          "color": "color.text.muted",
+          "type": "type.label"
+        }
+      },
+      "example": {
+        "leading": "A",
+        "headline": "Ada Lovelace",
+        "supporting": "Analytical engine notes",
+        "trailing": "9:41"
+      }
+    },
+    "dialog": {
+      "job": "Asks for a decision over the page, which waits behind a scrim.",
+      "parts": {
+        "root": {
+          "background": "color.surface.overlay",
+          "color": "color.text.default",
+          "corner": "corner.overlay",
+          "padding-block": "space.lg",
+          "padding-inline": "space.lg",
+          "gap": "space.md",
+          "elevation": "elevation.overlay"
+        },
+        "backdrop": {
+          "background": "color.scrim"
+        },
+        "title": {
+          "color": "color.text.default",
+          "type": "type.title"
+        },
+        "body": {
+          "color": "color.text.muted",
+          "type": "type.body"
+        },
+        "actions": {
+          "gap": "space.xs"
+        }
+      },
+      "example": {
+        "title": "Discard draft?",
+        "body": "Your changes will be lost.",
+        "actions": [
+          "Cancel",
+          "Discard"
+        ]
+      }
+    },
+    "alert": {
+      "job": "Tells the reader about a status in the page's flow: information, success, a warning or an error.",
+      "parts": {
+        "root": {
+          "background": "color.status.info.muted",
+          "color": "color.on-status.info.muted",
+          "corner": "corner.container",
+          "padding-block": "space.sm",
+          "padding-inline": "space.md",
+          "gap": "space.2xs",
+          "type": "type.body"
+        },
+        "title": {
+          "type": "type.label"
+        }
+      },
+      "variants": {
+        "success": {
+          "root": {
+            "background": "color.status.success.muted",
+            "color": "color.on-status.success.muted"
+          }
+        },
+        "warning": {
+          "root": {
+            "background": "color.status.warning.muted",
+            "color": "color.on-status.warning.muted"
+          }
+        },
+        "danger": {
+          "root": {
+            "background": "color.status.danger.muted",
+            "color": "color.on-status.danger.muted"
+          }
+        }
+      },
+      "example": {
+        "title": "Heads up",
+        "body": "Maintenance runs tonight at 10 pm."
+      }
+    },
+    "progress": {
+      "job": "Shows how far a task has got.",
+      "parts": {
+        "root": {
+          "gap": "space.2xs"
+        },
+        "label": {
+          "color": "color.text.default",
+          "type": "type.label"
+        },
+        "track": {
+          "background": "color.fill.muted",
+          "corner": "corner.full",
+          "min-height": "space.2xs"
+        },
+        "indicator": {
+          "background": "color.accent.default",
+          "corner": "corner.full"
+        }
+      },
+      "example": {
+        "label": "Uploading",
+        "value": 60
+      }
+    }
+  },
+  "screens": {
+    "sign-in": {
+      "job": "Sign in with an email and a password.",
+      "layout": {
+        "center": [
+          {
+            "component": "card",
+            "title": "Sign in",
+            "body": "Welcome back.",
+            "children": [
+              {
+                "component": "alert",
+                "variant": "danger",
+                "title": "That password is wrong",
+                "body": "Try again or reset it."
+              },
+              {
+                "component": "text-field",
+                "label": "Email",
+                "type": "email",
+                "value": "ada@example.com"
+              },
+              {
+                "component": "text-field",
+                "label": "Password",
+                "type": "password",
+                "value": "secret",
+                "invalid": true,
+                "error": "That password is wrong."
+              },
+              {
+                "component": "checkbox",
+                "label": "Keep me signed in",
+                "checked": true
+              },
+              {
+                "row": [
+                  {
+                    "component": "button",
+                    "label": "Sign in"
+                  },
+                  {
+                    "component": "button",
+                    "variant": "text",
+                    "label": "Forgot password?"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "settings": {
+      "job": "A settings form: switches, a choice, a range and a save step.",
+      "layout": {
+        "stack": [
+          {
+            "component": "tabs",
+            "tabs": [
+              "General",
+              "Privacy",
+              "Billing"
+            ],
+            "panel": "Changes save when you press Save."
+          },
+          {
+            "component": "switch",
+            "label": "Notifications",
+            "checked": true
+          },
+          {
+            "component": "switch",
+            "label": "Wi-Fi only downloads"
+          },
+          {
+            "component": "select",
+            "label": "Language",
+            "options": [
+              "English",
+              "Gaeilge",
+              "Español"
+            ]
+          },
+          {
+            "component": "slider",
+            "label": "Text size",
+            "value": 60
+          },
+          {
+            "group": "Delivery",
+            "children": [
+              {
+                "component": "radio",
+                "name": "delivery",
+                "label": "Standard",
+                "checked": true
+              },
+              {
+                "component": "radio",
+                "name": "delivery",
+                "label": "Express"
+              }
+            ]
+          },
+          {
+            "row": [
+              {
+                "component": "button",
+                "label": "Save"
+              },
+              {
+                "component": "button",
+                "variant": "outlined",
+                "label": "Cancel"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "list-detail": {
+      "job": "A list of items beside the detail of the chosen one.",
+      "layout": {
+        "split": [
+          {
+            "stack": [
+              {
+                "row": [
+                  {
+                    "component": "chip",
+                    "label": "All",
+                    "selected": true
+                  },
+                  {
+                    "component": "chip",
+                    "label": "Unread"
+                  },
+                  {
+                    "component": "chip",
+                    "label": "Starred"
+                  }
+                ]
+              },
+              {
+                "list": [
+                  {
+                    "component": "list-item",
+                    "leading": "A",
+                    "headline": "Ada Lovelace",
+                    "supporting": "Notes on the engine",
+                    "trailing": "9:41",
+                    "current": true
+                  },
+                  {
+                    "component": "list-item",
+                    "leading": "G",
+                    "headline": "Grace Hopper",
+                    "supporting": "Compiler draft",
+                    "trailing": "Mon"
+                  },
+                  {
+                    "component": "list-item",
+                    "leading": "K",
+                    "headline": "Katherine Johnson",
+                    "supporting": "Orbit figures",
+                    "trailing": "Sun"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "component": "card",
+            "title": "Notes on the engine",
+            "body": "The engine weaves algebraic patterns, as the loom weaves flowers and leaves.",
+            "children": [
+              {
+                "row": [
+                  {
+                    "component": "button",
+                    "variant": "tonal",
+                    "label": "Reply"
+                  },
+                  {
+                    "component": "icon-button",
+                    "label": "Archive",
+                    "icon": "archive"
+                  },
+                  {
+                    "component": "icon-button",
+                    "label": "Delete",
+                    "icon": "delete"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "dashboard": {
+      "job": "A grid of cards that sum up a project.",
+      "layout": {
+        "stack": [
+          {
+            "component": "alert",
+            "variant": "success",
+            "title": "Deploy finished",
+            "body": "Version 2.4 is live."
+          },
+          {
+            "grid": [
+              {
+                "component": "card",
+                "title": "Storage",
+                "body": "38 of 50 GB used.",
+                "children": [
+                  {
+                    "component": "progress",
+                    "label": "Storage used",
+                    "value": 76
+                  }
+                ]
+              },
+              {
+                "component": "card",
+                "title": "Build",
+                "body": "Running the test suite.",
+                "children": [
+                  {
+                    "component": "progress",
+                    "label": "Tests run",
+                    "value": 40
+                  }
+                ]
+              },
+              {
+                "component": "card",
+                "title": "Team",
+                "body": "Three people are online.",
+                "children": [
+                  {
+                    "row": [
+                      {
+                        "component": "chip",
+                        "label": "Design",
+                        "selected": true
+                      },
+                      {
+                        "component": "chip",
+                        "label": "Code"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "component": "card",
+                "title": "Billing",
+                "body": "The next invoice is due on the 1st.",
+                "children": [
+                  {
+                    "row": [
+                      {
+                        "component": "button",
+                        "variant": "tonal",
+                        "label": "View invoice"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "component": "dialog",
+            "title": "Archive this project?",
+            "body": "You can restore it from Settings for 30 days.",
+            "actions": [
+              "Cancel",
+              "Archive"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -141,10 +141,11 @@ The built-ins are the `neutral` base, which gives every core role a value, the `
 
 ### Addons the core ships
 
-Two addons live in the core and a project lists them, as it lists any addon: `import scheme from "breacan/scheme"` and `import dtcg from "breacan/dtcg"`.
+Three addons live in the core and a project lists them, as it lists any addon: `import scheme from "breacan/scheme"`, `import dtcg from "breacan/dtcg"` and `import web from "breacan/web"`.
 
 - `scheme` is a base that starts from `neutral`. Its options are `seed` (a hex that Material's tonal-spot scheme grows the four colour roles from), `file` (a Base16, Base24 or iTerm2 scheme file; give it or a seed) and `dark` (with a seed, make the dark scheme). A file also writes `scheme.palette.base00` to `base17` and `scheme.ansi.0` to `15`.
 - `dtcg` is an output with the option `path`, default `ports/tokens`. It writes `<name>.tokens.json`, the resolved tokens as DTCG 2025.10, and `<name>.resolver.json`, a resolver over it. The bytes match the 0.x dtcg output's for the same tokens.
+- `web` is the web renderer, an output with the option `path`, default `ports/web` (see Components).
 
 Two inputs ship as separate packages. `@breacan/image` takes `file` and gives the palette names `image-1` to `image-3`. `@breacan/website` takes `url` and `snapshot` (default `design/site.json`), gives `site-1` to `site-3` and the `site.*` primitives, and adds the command `breacan site`. An addon's options are keyed by its package name, such as `options: { "@breacan/image": { file: "logo.png" } }`.
 
@@ -164,6 +165,39 @@ The base also sets every `md.sys.color.*` role under its own name. One that a co
 Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged.
 
 `color.text.subtle` is Material's outline, mixed toward on-surface-variant until it reads at 3:1 on each role its contrast lists. `color.text.accent`, `color.text.danger` and `color.focus` alias `color.accent.default`, `color.status.danger.default` and `color.accent-2.default`, since Material colours them primary, error and secondary. `color.scrim` is Material's scrim at its 32% opacity. `font.mono`, the `space.*` scale and `density` are kept.
+
+## Components
+
+`packages/core/src/components.json` is the component spec: the one description of each component and screen that every platform's renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()` (the tokens as a DTCG tree of role aliases) and `problems(spec)`, which the core runs on load.
+
+A component has a `job`, its `parts`, and an `example` for the gallery. Each part sets a few properties, each naming the core role it uses:
+
+| Property | Role family |
+| --- | --- |
+| `background`, `color`, `border-color` | `color.*`, or `transparent` |
+| `corner` | `corner.*` |
+| `padding-block`, `padding-inline`, `gap` | `space.*` |
+| `min-height`, `size` | `size.*` or `space.*` |
+| `type` | `type.*` |
+| `elevation` | `elevation.*` |
+
+Its tokens are `comp.<component>.<part>.<property>`, such as `comp.button.root.background`. A component's `variants` step its emphasis down, and each is the component `<component>-<variant>`: `comp.button-outlined.root.border-color`. Its `when` holds its own states, such as `checked`, `selected` and `invalid`, and a state prefixes the property: `comp.checkbox.indicator.checked-background`. `interactive` names the part the interaction states act on. Those states are the same for every component: hover and pressed lay the content colour over the fill at `state.hover` and `state.pressed`, focus draws a ring in `color.focus`, and disabled fades to `state.disabled`.
+
+Part names follow Open UI where it names them: the customizable select's `button`, `picker`, `picker-icon` and `option`; the slider's `track`, `fill` and `handle`; the switch's `track` and `thumb`; and the radio's `indicator` and `checked-indicator`. The tabs take ARIA's `tablist`, `tab` and `tabpanel`. Every other part name is ours.
+
+The 15 components are button, icon button, text field, select, checkbox, radio, switch, slider, chip, tabs, card, list item, dialog, alert and progress. They cover a form's controls (text, choice, toggle and range), the containers (card, list item and dialog), navigation (tabs) and feedback (alert and progress), and Material and Apple each have a native control for every one. Menu and tooltip wait for anchored popovers, avatar is a list item's `leading` part, and a navigation bar is tabs at a screen's edge.
+
+The 4 screens are `sign-in`, `settings`, `list-detail` and `dashboard`. A screen's `layout` is a tree of nodes: a component with its content, or a `stack`, `row`, `grid`, `split`, `center`, `list` or `group` of more nodes. A card holds its `children`.
+
+A text colour in the spec must be a role with a contrast pair, and on a part's own background it must be a pair the role data lists: `color.on-accent.default` on `color.accent.default`, never `color.text.default` on it.
+
+### The web renderer
+
+`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet, and shows every component in its default, each variant, each of its own states and each interaction state, then the 4 screens. It opens from disk.
+
+The stylesheet has three layers. The first sets each component token as a custom property aliasing its role's: `--comp-button-root-background: var(--color-accent-default)`. The second applies each token to its part by the property table, one class deep, so `.bc-button` for a root and `.bc-select__button` for a part. The third is each component's structure, the geometry no role names, and the interaction states. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, and `role="switch"` and `role="tab"` where HTML has no element.
+
+`renderComponent(name, content, show?)`, `renderScreen(layout)`, `componentCss(spec)` and `page({ name, variables })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.
 
 ## Lint
 
@@ -206,4 +240,12 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - Lint reads each file whole, so it flags a value split across lines, but not one built from parts in a template literal. A `#abc` is a reference, not a colour, after `href=` or in `url(`, and an unquoted one before a `{` is a selector; a quoted selector such as `querySelector("#abc")` is flagged. It checks no theme values: it flags the shape of a hand-typed value, not whether the theme defines that exact value.
 - The rules file (`breacan.rules.json`) checks of 0.x lint, such as unknown kit variables and emoji icons, are not ported; the `agent-plugin` addon brings them as rules.
 - `breacan lint` runs from the project root, so a path is relative to the root, not the folder it was typed in.
+- Component tokens do not join the theme's resolution, so `dtcg` does not write them and `theme.toml` cannot set one. A platform output that needs a different role for a part waits for them to join, with `[components]` or `[platform.<name>.components]`.
+- A variant and a state do not combine: there is no `comp.button-outlined.root.pressed-background`. The interaction states need none, since they lay a state layer over whatever fill the part has.
+- shortcut: the property table has no border width, track height or icon size: the web renderer's structure keeps them as `px` literals (the switch's 52 by 32, a 1px border, a 6px slider track). Add a property when a platform base needs another value.
+- The select's `picker` and `option` parts draw only where `appearance: base-select` works (Chromium 135 and later); elsewhere the browser's own picker shows. The page cannot show an open picker.
+- The slider's `fill` reads `--value`, which the markup sets inline; a page that moves the slider by script sets it too. Firefox draws the fill natively.
+- The page shows hover, pressed and focus through `.is-hover`, `.is-pressed` and `.is-focus` classes beside the real pseudo-classes, so a static page can show them. The slider's handle shows no hover or pressed layer.
+- The contrast test holds the spec to the role data's pairs and the fixture theme's colours to their ratios. It does not check a colour on a `transparent` part against the surface it lands on; the role's own pairs cover the surfaces.
+- The web page has one scheme, since the css output writes one `:root` block until `[modes]`.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.
