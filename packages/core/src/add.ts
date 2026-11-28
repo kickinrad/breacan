@@ -26,7 +26,7 @@ const CORE = ["scheme", "dtcg"];
 
 /** The module an addon is imported from: the core's own, a community package as named, or `@breacan/<name>`. */
 export const addonModule = (name: string) =>
-  CORE.includes(name) ? `breacan/${name}` : /^(@[^/]+\/|breacan[-/])/.test(name) ? name : `@breacan/${name}`;
+  CORE.includes(name) ? `breacan/${name}` : CORE.map((each) => `breacan/${each}`).includes(name) || /^(@[^/]+\/|breacan-)/.test(name) ? name : `@breacan/${name}`;
 export const installable = (from: string) => !from.startsWith("breacan/");
 
 /** Installs packages as dev dependencies through bun, the project's package manager, and prints the files it wrote. */

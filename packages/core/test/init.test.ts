@@ -106,8 +106,8 @@ test("add puts the config back when the build refuses it, and lists the known op
 });
 
 test("an addon names its module by its short name, its package or the core", () => {
-  expect(["tailwind", "@breacan/tailwind", "breacan-foo", "@author/breacan-foo", "scheme", "breacan/dtcg"].map(addonModule)).toEqual([
-    "@breacan/tailwind", "@breacan/tailwind", "breacan-foo", "@author/breacan-foo", "breacan/scheme", "breacan/dtcg",
+  expect(["tailwind", "@breacan/tailwind", "breacan-foo", "@author/breacan-foo", "scheme", "breacan/dtcg", "breacan/../../evil"].map(addonModule)).toEqual([
+    "@breacan/tailwind", "@breacan/tailwind", "breacan-foo", "@author/breacan-foo", "breacan/scheme", "breacan/dtcg", "@breacan/breacan/../../evil",
   ]);
   expect(["@breacan/design-md", "breacan/dtcg", "breacan-foo", "@author/breacan-foo-bar"].map(identOf)).toEqual(["designMd", "dtcg", "foo", "breacanFooBar".replace("breacanF", "f")]);
 });
