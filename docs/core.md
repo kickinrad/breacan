@@ -44,7 +44,7 @@ Each part has a `kind` and a `name`. A part's name is unique across all the proj
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
-A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
+Any part may also carry `rules`, which `breacan lint` adds to its own (see Lint). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
 `permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`.
 
@@ -83,6 +83,12 @@ Two addons live in the core and a project lists them, as it lists any addon: `im
 
 Two inputs ship as separate packages. `@breacan/image` takes `file` and gives the palette names `image-1` to `image-3`. `@breacan/website` takes `url` and `snapshot` (default `design/site.json`), gives `site-1` to `site-3` and the `site.*` primitives, and adds the command `breacan site`. An addon's options are keyed by its package name, such as `options: { "@breacan/image": { file: "logo.png" } }`.
 
+## Lint
+
+`breacan lint [<path>…]` flags a value hand-typed in source that the theme defines, one `path:line: rule: value` line per finding, and exits 1 when it finds any. With no path it reads the project root. It reads a file with one of the extensions `.css`, `.scss`, `.yaml`, `.yml`, `.py`, `.js`, `.mjs`, `.ts`, `.jinja`, `.html`, `.kt`, `.kts`, `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and skips hidden folders, `node_modules` and generated files. The built-in rules are colour, motion, type size, radius, spacing and z-index. A line with `lint: own <why>` and a reason is a deliberate local value and passes.
+
+An addon adds rules with a `rules` list on any of its parts: `{ name, extensions?, check(text, file) }`. `check` reads the whole file and returns each value to flag as `{ index, value }`, where `index` is its offset in the text. Without `extensions` a rule reads every linted file. The rules field is the smaller hook: a new part kind would touch kind validation, `parts()` and the help listing, and a rule needs no options of its own.
+
 ## Build and check
 
 `breacan build` compiles the theme over its base chain into a [DTCG 2025.10 resolver document](https://www.designtokens.org/tr/2025.10/resolver/). Each base is one set, root first, then each input's tokens, and the theme's palette and roles are the last set, named `theme`. The core resolves that document and runs every output part.
@@ -107,4 +113,7 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The neutral base holds five roles: `color.surface.default`, `color.text.default`, `color.accent.default`, `color.on-accent.default` and `corner.control`.
 - The `css` output writes every resolved token, the palette included.
 - An output's file content is text. Binary files arrive with the Material addon.
+- Lint reads each file whole, so it flags a value split across lines, but not one built from parts in a template literal. A `#abc` is a reference, not a colour, after `href=` or in `url(`, and an unquoted one before a `{` is a selector; a quoted selector such as `querySelector("#abc")` is flagged. It checks no theme values: it flags the shape of a hand-typed value, not whether the theme defines that exact value.
+- The rules file (`breacan.rules.json`) checks of 0.x lint, such as unknown kit variables and emoji icons, are not ported; the `agent-plugin` addon brings them as rules.
+- `breacan lint` runs from the project root, so a path is relative to the root, not the folder it was typed in.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.
