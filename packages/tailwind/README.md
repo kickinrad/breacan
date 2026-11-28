@@ -6,4 +6,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/tailwind
 
-The Breacán tailwind addon. A stub until its task in [the Plan](../../plans/breacan-addons.md) fills it.
+Writes a Tailwind v4 theme over the project's CSS variables. A utility reads a variable, so it follows whatever the stylesheet (the `css` output) sets that variable to.
+
+```ts
+import { defineConfig } from "breacan";
+import tailwind from "@breacan/tailwind";
+
+export default defineConfig({ addons: [tailwind], options: { "@breacan/tailwind": { path: "src/styles/tailwind.css" } } });
+```
+
+Then load the file after `@import "tailwindcss"` and the `css` output's stylesheet. `path` defaults to `src/styles/tailwind.css`. See [the core page](../../docs/core.md).

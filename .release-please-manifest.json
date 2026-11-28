@@ -2,5 +2,7 @@
   ".": "0.34.0",
   "packages/core": "0.0.0",
   "packages/image": "0.0.0",
-  "packages/website": "0.0.0"
+  "packages/website": "0.0.0",
+  "packages/tailwind": "0.0.0",
+  "packages/react-native": "0.0.0"
 }

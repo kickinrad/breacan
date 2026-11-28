@@ -2,7 +2,7 @@
 // check with `breacan check` and `breacan audit`. This file says where each output goes; the values are theme.toml's.
 // An app builds its own platform's files from the dtcg output, so the kit makes only these.
 export default {
-  modules: ['css', 'beer', 'dtcg', 'playground', 'claude-design', 'plugin'],
+  modules: ['css', 'beer', 'dtcg', 'tailwind', 'playground', 'claude-design', 'plugin'],
   include: ['builtin:material'],
   kit: { name: 'tokyo-material' },
   // The web stylesheets sit beside the playground, which shows them, and go out with each release.
@@ -19,6 +19,8 @@ export default {
   beer: { path: 'docs/playground/tokyo-material-beer.css' },
   // The universal tokens: any tool reads them, and an app's breacan includes them after builtin:material.
   dtcg: { path: 'ports/tokens' },
+  // Tailwind's theme over the stylesheet above.
+  tailwind: { path: 'ports/tailwind/tokyo-material.css', css: 'docs/playground/tokyo-material.css' },
   playground: { path: 'docs/playground' },
   // The kit's Claude Design System: publish ports/claude-design/project/ to the artifact each release (CONTRIBUTING).
   'claude-design': { path: 'ports/claude-design' },

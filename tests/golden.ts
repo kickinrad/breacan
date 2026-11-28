@@ -25,13 +25,15 @@ export interface Kit {
   inputs?: string[];
   /** Where the new core's css output goes, when the checkout has no breacan.config.ts of its own. */
   css?: string;
+  /** The addon packages (`@breacan/react-native`) the new core's config lists, when the checkout has no breacan.config.ts of its own. */
+  addons?: string[];
 }
 
 // Boombox's inputs stay in its private repo: BOOMBOX_DESIGN names a checkout of its `pre-breacan` tag.
 export const kits: Kit[] = [
   { name: "tokyo-mono", source: join(root, "tests/kits/tokyo-mono") },
   { name: "tokyo-material", source: join(root, "tests/kits/tokyo-material") },
-  { name: "boombox-design", source: process.env.BOOMBOX_DESIGN, inputs: ["design", "preview", "VERSION", "kumiko.config.mjs"], css: "docs/playground/boombox-design.css" },
+  { name: "boombox-design", source: process.env.BOOMBOX_DESIGN, inputs: ["design", "preview", "VERSION", "kumiko.config.mjs"], css: "docs/playground/boombox-design.css", addons: ["@breacan/react-native"] },
 ];
 
 /** The CLIs to run: GOLDEN_CLI=old or new picks one, and the default is both. */
@@ -51,10 +53,11 @@ export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/obsidian/")) return "obsidian";
   if (path.startsWith("ports/mealie/")) return "mealie";
   if (/-beer\.css$/.test(path)) return "beer";
-  if (path === "docs/playground/index.html") return "playground";
+  if (path === "docs/playground/index.html" || path === "docs/playground/tailwind.html") return "playground";
   if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css") return "css";
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
+  if (path.startsWith("ports/tailwind/")) return "tailwind";
   if (path.startsWith("ports/claude-design/")) return "claude-design";
   if (kit === "tokyo-material" && path.startsWith("plugins/")) return "agent-plugin";
   if (kit === "tokyo-mono" && /^(base16|ports|plugins)\//.test(path)) return "template";
@@ -84,10 +87,16 @@ export const prepare = (cli: Cli, kit: Kit, dir: string) => {
   if (cli === "new") {
     if (!existsSync(join(dir, "theme.toml"))) writeFileSync(join(dir, "theme.toml"), migrateTheme(source));
     if (!existsSync(join(dir, "breacan.config.ts")) && kit.css) {
-      writeFileSync(join(dir, "breacan.config.ts"),
-        `import { defineConfig } from "breacan";\nexport default defineConfig({ options: { breacan: { path: ${JSON.stringify(kit.css)} } } });\n`);
+      const names = (kit.addons ?? []).map((addon) => addon.split("/").at(-1)!.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()));
+      writeFileSync(join(dir, "breacan.config.ts"), [
+        `import { defineConfig } from "breacan";`,
+        ...(kit.addons ?? []).map((addon, index) => `import ${names[index]} from ${JSON.stringify(addon)};`),
+        `export default defineConfig({ addons: [${names.join(", ")}], options: { breacan: { path: ${JSON.stringify(kit.css)} } } });`,
+        "",
+      ].join("\n"));
     }
-    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+    for (const addon of readdirSync(join(root, "packages")).filter((each) => each !== "core")) symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
     symlinkSync(join(root, "packages/core"), join(dir, "node_modules/breacan"));
   }
 };

@@ -111,7 +111,7 @@ An input reads a starting point from outside the theme, such as an image or a li
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see Lint). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`.
+`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
 
 ### Helpers
 
@@ -147,6 +147,11 @@ Two addons live in the core and a project lists them, as it lists any addon: `im
 - `dtcg` is an output with the option `path`, default `ports/tokens`. It writes `<name>.tokens.json`, the resolved tokens as DTCG 2025.10, and `<name>.resolver.json`, a resolver over it. The bytes match the 0.x dtcg output's for the same tokens.
 
 Two inputs ship as separate packages. `@breacan/image` takes `file` and gives the palette names `image-1` to `image-3`. `@breacan/website` takes `url` and `snapshot` (default `design/site.json`), gives `site-1` to `site-3` and the `site.*` primitives, and adds the command `breacan site`. An addon's options are keyed by its package name, such as `options: { "@breacan/image": { file: "logo.png" } }`.
+
+Two outputs ship as separate packages, each with the option `path`:
+
+- `@breacan/tailwind` writes one Tailwind v4 `@theme` block (default `src/styles/tailwind.css`) and names the `css` output's stylesheet in its header. A colour keeps its runtime name, `--color-surface-default`, which is already Tailwind's, and holds the value, because a variable that named itself would loop. Every other role points at the runtime variable: `--radius-control: var(--corner-control)`, `--spacing-sm`, `--font-sans` (the body face), `--font-display`, `--font-mono`, `--ease-*`, and the default transition's duration and timing. A text style is written out as `--text-<role>` with its `--line-height`, `--letter-spacing` and `--font-weight`, since the runtime variable is one shorthand. Breakpoints and shadows stay Tailwind's. It is not `@theme inline`: Tailwind writes an inline variable into `:root` as well, so a colour that pointed at itself would shadow the stylesheet's.
+- `@breacan/react-native` writes one typed TypeScript file (default `ports/react-native/tokens.ts`; it must end in `.ts`). A resolution with no `platform` input is a mode of the base theme and goes under `tokens` and `textStyles`, by its `mode` input (`default` when it has none). One with a `platform` goes under `themes[platform][mode]`, which holds both. Dimensions become points (a rem is 16), durations milliseconds, families their first face, and a unitless line height a number of points. Shadows, typography and `md.comp.*` tokens stay out of `tokens`; the `type.*` roles become `textStyles`.
 
 ## The material base
 
@@ -193,6 +198,8 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The receipt holds `theme.toml`, `breacan.config.ts` and each file a base reads. It does not hold an addon's own files, so an addon upgrade that changes no output passes `check`.
 - `scheme` makes one variant, since bases return no modes yet: a file gives its own, and a seed gives the one `dark` picks. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
 - `dtcg` writes the one permutation, so it has no mode or platform files yet. Those come with modes and the dial.
+- `@breacan/tailwind` and `@breacan/react-native` build the roles the core has, one resolution each until modes and the dial land. The 0.x outputs read Material's `md.sys.*` names, two modes and the ios and android themes; their goldens in `tests/kits/golden/new/` are the neutral roles. React Native reads the `mode` and `platform` inputs by those names, which the dial must use. A mode's colours reach Tailwind through the stylesheet's variables, not through the Tailwind file.
+- `@terrazzo/plugin-tailwind` (2.11) was tried first and not used. It needs `@terrazzo/cli`, the parser and the css plugin beside it, a template file with an `@tz` rule, and a Tailwind-shaped theme map that we would generate anyway. It writes the css plugin's values (`rgb(30.98% 35.69% 57.25%)`, not `#fbf8ff`) and its own header, so no byte of it matches the golden. Its query matched none of the seed fixture's tokens with the file or the resolver as input, and the cause was not found. Revisit it when the studio needs Terrazzo anyway.
 - `ctx.log` and `ctx.warn` print straight to the console, so `breacan check` prints them too. An output that logs is noisy on every check.
 - `ctx.output` returns another output's files before their path check, so it can hand back a path the build then refuses for the other output. The path check runs after every output has run, so a file any output read is an input.
 - `@breacan/material` reads the vendored tokens from the repo's `material/` folder, outside its package, so it cannot publish until it carries them. It sets Material's platform roles for colour only; `md.sys.*` names for type, shape and motion come with the Material output.

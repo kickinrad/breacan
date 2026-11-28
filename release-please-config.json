@@ -24,6 +24,18 @@
       "component": "website",
       "package-name": "@breacan/website",
       "initial-version": "0.1.0"
+    },
+    "packages/tailwind": {
+      "release-type": "node",
+      "component": "tailwind",
+      "package-name": "@breacan/tailwind",
+      "initial-version": "0.1.0"
+    },
+    "packages/react-native": {
+      "release-type": "node",
+      "component": "react-native",
+      "package-name": "@breacan/react-native",
+      "initial-version": "0.1.0"
     }
   }
 }
