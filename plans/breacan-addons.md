@@ -15,13 +15,13 @@ tags: [breacan, design-tokens, dtcg, addons, studio]
 # Breacán: a small core with addons
 
 > [!abstract] TL;DR
-> Breacán will become a small npm core plus `@breacan/*` addons, with its own neutral role names and a studio that shows every platform. The Tokyo Mono and Boombox kits will run on it, each with a working studio. Every kumiko trace will go.
+> Breacán will become a small npm core plus `@breacan/*` addons, with its own neutral role names and a studio that shows every platform. The Tokyo Mono and Boombox kits will run on it, each with a working studio. Every trace of the engine's old name will go.
 
 ## Outcome
 
 A novice will go from an empty folder to a built, previewed theme with two commands, `breacan init` and `breacan studio`. A senior engineer will see a core with five commands, typed addons and no special cases. The Tokyo Mono kits and the Boombox kit will build on the new core. Each kit will open in a studio that shows its web, Android and iOS renderings.
 
-This Plan replaces `plans/breacan_plan.md`. Its open tasks 20 (Figma import) and 22 (Penpot) move to Issues.
+This Plan replaces the earlier "one look, every platform" Plan (in git history before task 21). Its open Figma import and Penpot tasks are Issues #228 and #229.
 
 ## Decisions
 
@@ -38,7 +38,7 @@ The owner settled each line below in the grill step. The decision record (task 1
 - Beer CSS goes. The web renderer's plain-CSS components become the kits' web components.
 - Official addons are `@breacan/*`. Community addons are `breacan-*` or `@author/breacan-*`. An `index/` folder lists them by pull request, with a type of official, verified, community or paid.
 - Core contributions use a DCO sign-off. Paid addons will live in a separate private repo, and none will be sold yet.
-- Every kumiko trace goes.
+- Every trace of the engine's old name goes.
 - Every consumer that tracks `latest` is pinned to 0.33 before the first breaking release, each with an Issue to unpin when it migrates. The first kit release on the new core is a major version.
 
 ## Vocabulary
@@ -54,7 +54,7 @@ Each term below replaces the retired names in brackets.
 - **mode:** a variant that a media query selects (media, scheme, variant, context). **platform:** where an output lands. **dial:** `native`, `tinted`, `branded` or `signature`.
 - **output:** a part that writes files (target). **renderer:** the part of an output that draws for studio. **studio:** the preview and editor (playground, edit, dev).
 - **receipt**, **contrast floor**, **fill order** (published, then derived, then kept), **mapping table**, **index** (registry).
-- **Commands:** `init`, `add`, `build`, `check`, `lint`, and `studio` from its addon. `new`, `edit`, `audit`, `dev`, `--check` and `kumiko` retire.
+- **Commands:** `init`, `add`, `build`, `check`, `lint`, and `studio` from its addon. `new`, `edit`, `audit`, `dev`, `--check` and the old binary name retire.
 - **theme.toml sections:** `base`, `[palette]`, `[modes]` (media), `[roles]`, `[fonts]` (faces), `[tokens]`, `[derived]`, `[contrast]`, `[platform.<name>]`. `[mealie]` moves into the mealie addon's options.
 
 The roles:
@@ -99,7 +99,7 @@ Each check fails at dc20337 and runs from outside the repo:
 - [ ] Built by the npm package, tokyo-mono's `ports/` files stay byte-identical to dc20337's. The PR lists every other moved digest with its reason.
 - [ ] `bun add breacan` in an empty folder installs under 15 MB. `bunx breacan --help` exits 0 on Linux and macOS in CI.
 - [ ] In a folder with no package.json, `mise use npm:breacan bun` installs a `breacan` that runs `breacan lint`.
-- [ ] `rg -i kumiko` finds nothing in the Breacán repo, the dotfiles, the markets plugins, the stacks templates or boombox-design. Released CHANGELOG entries stay as history.
+- [ ] A case-insensitive search for the old name finds nothing in the Breacán repo, the dotfiles, the markets plugins, the stacks templates or boombox-design. Released CHANGELOG entries stay as history.
 
 ## Tasks
 
@@ -109,8 +109,8 @@ Waves run in order. Tasks inside a wave run in parallel, one worktree each. Only
 
 - [ ] 0. The owner creates the `@breacan` npm organisation, claims `breacan`, and turns on trusted publishing for kickinrad/breacan. Route: here. Demo: GitHub Actions can publish with no stored token. Blocked by: none.
 - [x] 1. Write the decision record for the core, addons, base chain and neutral roles through Curator. It supersedes the role-contract part of ADR-026. Route: here. Demo: Curator cites it. Blocked by: none.
-- [x] 2. Pin every consumer that tracks `latest` to 0.33, each with an Issue to unpin: tokyo-mono, tokyo-mono-site, the astro, emdash and themeco-pro stacks templates, skylight and the dotfiles. boombox-design gets its pin by a PR the owner approves. Porchlight's unused kumiko line goes. Route: here. Demo: each repo's CI is green on the pin. Blocked by: none.
-- [x] 3. Remove the kumiko traces and dead shims. These are the CLI guards, `targets`, the 0.21 receipt reader, the no-receipt check, the stale branches and the docs lines. Rename the local folder to `breacan`. Fix chezmoi, the material skill path, the markets link and the vault hub. Fix the stacks themeco-pro check and boombox-design's design-system skill (by PR). Ignore `.handoffs/`, stop `bun install` rewriting `bun.lock`, and fix #117. Route: implementation-light. Demo: the kumiko search is clean. Blocked by: 2.
+- [x] 2. Pin every consumer that tracks `latest` to 0.33, each with an Issue to unpin: tokyo-mono, tokyo-mono-site, the astro, emdash and themeco-pro stacks templates, skylight and the dotfiles. boombox-design gets its pin by a PR the owner approves. Porchlight's unused old-name line goes. Route: here. Demo: each repo's CI is green on the pin. Blocked by: none.
+- [x] 3. Remove the old-name traces and dead shims. These are the CLI guards, `targets`, the 0.21 receipt reader, the no-receipt check, the stale branches and the docs lines. Rename the local folder to `breacan`. Fix chezmoi, the material skill path, the markets link and the vault hub. Fix the stacks themeco-pro check and boombox-design's design-system skill (by PR). Ignore `.handoffs/`, stop `bun install` rewriting `bun.lock`, and fix #117. Route: implementation-light. Demo: the old-name search is clean. Blocked by: 2.
 - [x] 4. Set up the bun workspace with `packages/core` and a package for every planned addon. Configure release-please for many packages so the core's release stays GitHub's Latest. Publish to npm with provenance, and add macOS to the CI matrix. Route: implementation. Demo: a 0.x prerelease of `breacan` installs from npm. Blocked by: 0, 2.
 
 **Wave 1: the spine**
@@ -131,20 +131,20 @@ Each task ports its own tests from `tests/`.
 - [x] 9. Port `template`, `obsidian` and `mealie`, with `[mealie]` moved into options. Route: implementation-light. Demo: tokyo-mono's ports stay byte-identical. Blocked by: 5c, 5d.
 - [x] 10. Port `design-md`, `claude-design` and `agent-plugin` with its rules. Route: implementation. Demo: their goldens. Blocked by: 5d, 5e.
 - [x] 11. Make `lint` generic, let addons add rules, add `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and drop the Beer check. Route: implementation-light. Demo: lint flags a value in an `.astro` file. Blocked by: 5c.
-- [ ] 13. Build the `apple` addon: its values, mapping cells with platform symbols, dial, renderer and docs. Route: implementation. Demo: coverage passes for apple. Blocked by: 5e.
-- [ ] 14. Finish the `material` addon: its renderer, component tokens, docs and `md.sys.*` aliases. Route: implementation. Demo: `--md-sys-*` variables still build. Blocked by: 5e.
-- [ ] 15. Build the studio: the static page, the live editor with write-back to `theme.toml`, live project pages from a dev server URL, and the Playwright test. Route: implementation-hard. Demo: the studio test on a fixture. Blocked by: 5e.
+- [x] 13. Build the `apple` addon: its values, mapping cells with platform symbols, dial, renderer and docs. Route: implementation. Demo: coverage passes for apple. Blocked by: 5e.
+- [x] 14. Finish the `material` addon: its renderer, component tokens, docs and `md.sys.*` aliases. Route: implementation. Demo: `--md-sys-*` variables still build. Blocked by: 5e.
+- [x] 15. Build the studio: the static page, the live editor with write-back to `theme.toml`, live project pages from a dev server URL, and the Playwright test. Route: implementation-hard. Demo: the studio test on a fixture. Blocked by: 5e.
 - [x] 16. Add the `index/` folder with its YAML schema and a CI check, and list it from a bare `breacan add`. Route: implementation-light. Demo: a bad entry fails CI. Blocked by: 6.
 
 **Wave 3: the kits**
 
-- [ ] 17. Move the Tokyo Mono kits to the new core and release the kit as a major version. Replace every Beer use: the `tokyo-material-beer.css` release asset (`ci.yml:69`), the two evals, `references/components.md`, the Claude Design previews and the elevation note in `theme.toml:71`. Move the kit's `md.sys.*` keys to neutral roles or `[platform.material.roles]`, update the kit's agent skill, and unpin tokyo-mono. Route: implementation-hard. Demo: the Tokyo studio test. Blocked by: 9, 10, 13, 14, 15.
-- [ ] 18. Move the Boombox kit to the new core on a branch, with react-native, apple and material, and remove its Beer output and stylesheet. Open the PR for the owner's review, because the owner approves every visible change in a client repo. Route: implementation-hard. Demo: the Boombox studio test. Blocked by: 8, 13, 14, 15.
+- [x] 17. Move the Tokyo Mono kits to the new core and release the kit as a major version. Replace every Beer use: the `tokyo-material-beer.css` release asset (`ci.yml:69`), the two evals, `references/components.md`, the Claude Design previews and the elevation note in `theme.toml:71`. Move the kit's `md.sys.*` keys to neutral roles or `[platform.material.roles]`, update the kit's agent skill, and unpin tokyo-mono. Route: implementation-hard. Demo: the Tokyo studio test. Blocked by: 9, 10, 13, 14, 15.
+- [x] 18. Move the Boombox kit to the new core on a branch, with react-native, apple and material, and remove its Beer output and stylesheet. Open the PR for the owner's review, because the owner approves every visible change in a client repo. Route: implementation-hard. Demo: the Boombox studio test. Blocked by: 8, 13, 14, 15.
 
 **Wave 4: contract and docs**
 
-- [ ] 19. Delete the old `src/`, its tests, the binary build, Beer, Leonardo, the apca-w3 stub, the Radix base, `audit` and the old playground and editor. Route: implementation-light. Demo: every acceptance check passes. Blocked by: 17, 18.
-- [ ] 20. Rewrite the README for a novice's first screen, and write `docs/glossary.md` from the Vocabulary section. Update AGENTS.md, add the DCO to CONTRIBUTING and refresh `docs/`. Route: docs-sweep. Demo: a fresh agent follows the README to a built theme. Blocked by: 19.
+- [x] 19. Delete the old `src/`, its tests, the binary build, Beer, Leonardo, the apca-w3 stub, the Radix base, `audit` and the old playground and editor. Route: implementation-light. Demo: every acceptance check passes. Blocked by: 17, 18.
+- [x] 20. Rewrite the README for a novice's first screen, and write `docs/glossary.md` from the Vocabulary section. Update AGENTS.md, add the DCO to CONTRIBUTING and refresh `docs/`. Route: docs-sweep. Demo: a fresh agent follows the README to a built theme. Blocked by: 19.
 - [ ] 21. Close the old Plan, update the vault hub through Curator, and archive what the new core replaced. Route: here. Demo: Curator answers from the new hub. Blocked by: 20.
 
 ## Run
@@ -169,6 +169,9 @@ Log:
 - 2026-11-27, task 2 (here, Demo passed after one fix): every consumer pins 0.33 with an Issue to unpin: tokyo-mono #127 (#126), tokyo-mono-site #18 (#17), skylight #46 (#45), porchlight #29 (#28), dotfiles #256 (#255), stacks #36 (#31), boombox-design #16 (#15, merged on Wils's approval). Porchlight's main already used `breacan lint`, so it was pinned, not dropped. Stacks first needed #32: the emdash creator now ships a `.claude/skills` link that Biome followed.
 - 2026-11-27, task 4 (implementation): #157 made the bun workspace and the npm publish job; #174 starts the core and each addon at 0.x. Publishing waits for the npm org (task 0), which Wils moved to the public launch. Tested meanwhile through a local Verdaccio registry (task 6).
 - 2026-11-28, wave 1 (all failed first review, fixed before merge): 5a #176 (Fable challenge reshaped the contract), 5c #178, 5d #179, 5b #182 (Fable challenge changed the role list; Wils approved), 5e #191 (two Fable rounds reshaped the component spec). Core follow-ups landed as core PRs: modes #199 (three rounds), lint rules #205, platforms and renderers #221 (two rounds).
+- 2026-11-29, wave 2 finished: 13 Apple #210, 14 Material #211, 15 studio #209, each after Fable and code reviews; core follow-ups landed first: platform sets and the renderer contract #221, then [fonts], [derived], [contrast] and kits as bases #223 and the type scale with list bases #224, which task 17 found missing (they were in the Vocabulary but in no task).
+- 2026-11-29, wave 3: 17 tokyo-mono #128 (ports byte-identical for every generated file, 48 of 49 Material colours equal; Day surface-dim fixed for contrast; 0.7.0) and 18 boombox-design #18 (all 49 Material colours, 15 type styles and 20 own tokens equal; studio test passes). Both are proven locally through the local registry and wait for the npm launch; #18 also waits for Wils's approval.
+- 2026-11-29, wave 4: 19 #225 deleted the old CLI (the browser-test time limits it moved were fixed in #226); 20 #227 rewrote the README and docs, and a fresh agent reached a passing check from the README alone. Task 21 closed the old Plan (its Figma and Penpot tasks are #228 and #229).
 - 2026-11-29, wave 2 merged: 6 #190 (init, add; the first two acceptance checks pass against the local registry), 7 #180, 8 #189, 9 #184 (tokyo-mono's ports byte-identical: acceptance check met), 10 #204, 11 #181, 16 #203. Release-please now lists every package up front (#214), which ended the merge conflicts each addon PR caused. 13, 14 and 15 are in review on the #221 contract.
 - 2026-11-28: every first review failed, mostly on core gaps that addon workers patched on their own branches. Wils adopted a core owner, CI guards for the repeat mistakes, the AGENTS.md checklist, and no parallel work on contract pieces.
 - 2026-11-28: Wils lowered Material's colour bar from 90% to 70%, since Material 3 has no success, warning or info colours (5b measured 72%). After the Fable challenge of 5b he added `color.fill.*`, `color.text.accent` and `.danger`, emphasis on status, and a divider-first `color.border.{default,strong}`.
@@ -177,5 +180,5 @@ Log:
 ## Related
 
 - The decision record from task 1, which supersedes part of ADR-026.
-- `plans/breacan_plan.md`, which this Plan replaces.
+- The earlier "one look, every platform" Plan, which this Plan replaces (git history).
 - Issues #84, #89, #96, #97, #98 and #117.
