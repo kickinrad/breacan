@@ -20,9 +20,11 @@ if (verb === undefined || verb === "--help" || verb === "-h") {
   try { console.log(usage(partsOf(await orEmpty(process.cwd()), "command"))); } catch (error) { fail(error.message); }
 } else {
   try {
-    // `init` makes the project, so it runs where none exists. Help needs none either, nor does a bare `add`, which lists the index.
+    // `init` makes the project, so it runs where none exists. Help needs none either, nor does a bare `add`, which lists
+    // the index. Lint reads a data rules file in a folder that only holds source, so it takes a project's addons when
+    // there is one and the core's alone when not.
     const cwd = process.cwd();
-    const project = verb === "init" || (verb === "add" && !args.length) ? emptyProject(cwd) : helpFlag(args) ? await orEmpty(cwd) : await loadProject(cwd);
+    const project = verb === "init" || (verb === "add" && !args.length) ? emptyProject(cwd) : helpFlag(args) || verb === "lint" ? await orEmpty(cwd) : await loadProject(cwd);
     const command = partsOf(project, "command").find((each) => each.name === verb);
     if (!command) fail(`unknown command "${verb}"\n${usage(partsOf(project, "command"))}`);
     if (helpFlag(args)) console.log(command.help ?? `usage: breacan ${command.name}\n\n${command.summary}`);

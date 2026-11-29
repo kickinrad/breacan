@@ -7,10 +7,34 @@
       "package-name": "breacan",
       "include-component-in-tag": false
     },
+    "packages/agent-plugin": {
+      "release-type": "node",
+      "component": "agent-plugin",
+      "package-name": "@breacan/agent-plugin",
+      "initial-version": "0.1.0"
+    },
+    "packages/apple": {
+      "release-type": "node",
+      "component": "apple",
+      "package-name": "@breacan/apple",
+      "initial-version": "0.1.0"
+    },
+    "packages/claude-design": {
+      "release-type": "node",
+      "component": "claude-design",
+      "package-name": "@breacan/claude-design",
+      "initial-version": "0.1.0"
+    },
     "packages/core": {
       "release-type": "node",
       "component": "core",
       "package-name": "breacan",
+      "initial-version": "0.1.0"
+    },
+    "packages/design-md": {
+      "release-type": "node",
+      "component": "design-md",
+      "package-name": "@breacan/design-md",
       "initial-version": "0.1.0"
     },
     "packages/image": {
@@ -19,22 +43,10 @@
       "package-name": "@breacan/image",
       "initial-version": "0.1.0"
     },
-    "packages/website": {
+    "packages/material": {
       "release-type": "node",
-      "component": "website",
-      "package-name": "@breacan/website",
-      "initial-version": "0.1.0"
-    },
-    "packages/template": {
-      "release-type": "node",
-      "component": "template",
-      "package-name": "@breacan/template",
-      "initial-version": "0.1.0"
-    },
-    "packages/obsidian": {
-      "release-type": "node",
-      "component": "obsidian",
-      "package-name": "@breacan/obsidian",
+      "component": "material",
+      "package-name": "@breacan/material",
       "initial-version": "0.1.0"
     },
     "packages/mealie": {
@@ -43,10 +55,40 @@
       "package-name": "@breacan/mealie",
       "initial-version": "0.1.0"
     },
-    "packages/apple": {
+    "packages/obsidian": {
       "release-type": "node",
-      "component": "apple",
-      "package-name": "@breacan/apple",
+      "component": "obsidian",
+      "package-name": "@breacan/obsidian",
+      "initial-version": "0.1.0"
+    },
+    "packages/react-native": {
+      "release-type": "node",
+      "component": "react-native",
+      "package-name": "@breacan/react-native",
+      "initial-version": "0.1.0"
+    },
+    "packages/studio": {
+      "release-type": "node",
+      "component": "studio",
+      "package-name": "@breacan/studio",
+      "initial-version": "0.1.0"
+    },
+    "packages/tailwind": {
+      "release-type": "node",
+      "component": "tailwind",
+      "package-name": "@breacan/tailwind",
+      "initial-version": "0.1.0"
+    },
+    "packages/template": {
+      "release-type": "node",
+      "component": "template",
+      "package-name": "@breacan/template",
+      "initial-version": "0.1.0"
+    },
+    "packages/website": {
+      "release-type": "node",
+      "component": "website",
+      "package-name": "@breacan/website",
       "initial-version": "0.1.0"
     }
   }
