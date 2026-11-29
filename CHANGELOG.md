@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.35.0](https://github.com/kickinrad/breacan/compare/v0.34.0...v0.35.0) (2026-11-29)
+
+
+### Features
+
+* ✨ add the addon index and list it from a bare breacan add ([#203](https://github.com/kickinrad/breacan/issues/203)) ([725fb81](https://github.com/kickinrad/breacan/commit/725fb81824c7c8098f12ba01b0a2466b5ec6bb30))
+* ✨ add the input part, @breacan/image and @breacan/website ([#180](https://github.com/kickinrad/breacan/issues/180)) ([079eff6](https://github.com/kickinrad/breacan/commit/079eff61377c1239a8ab8fbb8b793d0848cd2fae))
+* ✨ port design-md, claude-design and agent-plugin addons ([#204](https://github.com/kickinrad/breacan/issues/204)) ([ec44dbd](https://github.com/kickinrad/breacan/commit/ec44dbded4f9d39e2e216de9a8dab103fcc42715))
+* ✨ port tailwind and react-native to the addon contract ([#189](https://github.com/kickinrad/breacan/issues/189)) ([1263296](https://github.com/kickinrad/breacan/commit/1263296734462611375b4bcd35c7704fd26528cb))
+* ✨ port template, obsidian and mealie to the addon contract ([#184](https://github.com/kickinrad/breacan/issues/184)) ([bb758b2](https://github.com/kickinrad/breacan/commit/bb758b22d2deebd69a3916a6bb335d408ad82613))
+* **apple:** ✨ add the apple base, iOS renderer and dial ([#210](https://github.com/kickinrad/breacan/issues/210)) ([7ff8363](https://github.com/kickinrad/breacan/commit/7ff8363d0e739520ab17499f7eeba84f526949c8))
+* **core:** ✨ add [fonts], [derived], [contrast] and kits as bases ([#223](https://github.com/kickinrad/breacan/issues/223)) ([3b3f775](https://github.com/kickinrad/breacan/commit/3b3f775e38c4229dc22261596898130c09109d45))
+* **core:** ✨ add a generic lint that addons can extend ([#181](https://github.com/kickinrad/breacan/issues/181)) ([0584e21](https://github.com/kickinrad/breacan/commit/0584e2195398cb1e62a228513e32b21e2bb1d90b))
+* **core:** ✨ add init, add and per-command help ([#190](https://github.com/kickinrad/breacan/issues/190)) ([c9ca981](https://github.com/kickinrad/breacan/commit/c9ca9818ec16c82828940e7258a8bf3fef1f3a16))
+* **core:** ✨ add lint --rules for data rules files ([#205](https://github.com/kickinrad/breacan/issues/205)) ([16a6bcd](https://github.com/kickinrad/breacan/commit/16a6bcdc0d9e3935180a6f5fbefbfe3a3d3d5a36))
+* **core:** ✨ add platform sets, [tokens], provenance and renderers ([#221](https://github.com/kickinrad/breacan/issues/221)) ([45c82fc](https://github.com/kickinrad/breacan/commit/45c82fcf62d0aea8cba0facfc09015e2e6e1b5bf))
+* **core:** ✨ add the component spec and the web renderer ([#191](https://github.com/kickinrad/breacan/issues/191)) ([c870191](https://github.com/kickinrad/breacan/commit/c870191cf928df9e98c6e1a9cac0089cd753ab79))
+* **core:** ✨ add the core roles, platform roles and the material base ([#182](https://github.com/kickinrad/breacan/issues/182)) ([a414fb0](https://github.com/kickinrad/breacan/commit/a414fb0395b1ecf0ae36e59eaeb7ea235fb9fcc0))
+* **core:** ✨ build a theme's modes as one modifier, add paths.version ([#199](https://github.com/kickinrad/breacan/issues/199)) ([bda188e](https://github.com/kickinrad/breacan/commit/bda188ea37cf3dca3e970a696e58e4696bf64706))
+* **core:** ✨ build theme.toml to CSS and a receipt through addons ([#176](https://github.com/kickinrad/breacan/issues/176)) ([4b7586c](https://github.com/kickinrad/breacan/commit/4b7586c8d64a0b9e569a55fee4d3e2a2300f90c2))
+* **core:** ✨ reject unknown options, add ctx.output, scheme and dtcg ([#178](https://github.com/kickinrad/breacan/issues/178)) ([bf56988](https://github.com/kickinrad/breacan/commit/bf5698842dbce25e469976f3cbf1d1b5e50147f4))
+* **core:** ✨ set a kit's type scale, and let base list several ([#224](https://github.com/kickinrad/breacan/issues/224)) ([88a127e](https://github.com/kickinrad/breacan/commit/88a127e0de1b22997d192cc7b44faf85ad2cb063))
+* **material:** ✨ add md.sys output, renderer and component tokens ([#211](https://github.com/kickinrad/breacan/issues/211)) ([80e5dca](https://github.com/kickinrad/breacan/commit/80e5dca821cb6587b04c897b9f177375d0a7f5d0))
+* **studio:** ✨ add breacan studio, the preview and editor ([#209](https://github.com/kickinrad/breacan/issues/209)) ([308282e](https://github.com/kickinrad/breacan/commit/308282e6925459b3b58c35f3678c47e7ae3dfe71))
+
 ## [0.34.0](https://github.com/kickinrad/breacan/compare/v0.33.0...v0.34.0) (2026-11-28)
 
 
