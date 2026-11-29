@@ -33,6 +33,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const LENGTH = /^(-?\d*\.?\d+)(px|rem)$/;
 const DURATION = /^(-?\d*\.?\d+)(ms|s)$/;
 const ALIAS_VALUE = /^\{[^{}]+\}$/;
+// Token types whose value is a plain string a theme may write as it is, with the type stated.
+const LITERAL_TYPES = ["fontFamily", "string", "fontWeight"];
 
 /** A project's theme.toml, read and checked. Internal: outputs get only its name. */
 export interface Theme {
@@ -366,8 +368,9 @@ const aliasedRole = (tree: TokenTree, path: string) => {
 };
 
 /** The theme's modes, the default first: its own, each with the scheme it states or the chain's declaration gives, else the chain's. */
-export const modesOf = (theme: Theme, chained: BasePart[], optionsOf: (base: BasePart) => Record<string, unknown> = () => ({})): ThemeMode[] => {
-  const declaring = chained.findLast((base) => base.modes);
+export const modesOf = (theme: Theme, chained: BasePart[], optionsOf: (base: BasePart) => Record<string, unknown> = () => ({}), source: BasePart[] = chained): ThemeMode[] => {
+  // `source` is the chain whose declaration counts: a platform's own, not the theme's base laid over it.
+  const declaring = source.findLast((base) => base.modes);
   const declared = typeof declaring?.modes === "function" ? declaring.modes(optionsOf(declaring)) : declaring?.modes;
   const known = Object.keys(declared ?? {});
   for (const name of known) {
@@ -403,7 +406,7 @@ export const loadBases = async (
   platform?: string,
 ): Promise<LoadedBases> => {
   const chained = chainFor(theme.base, bases, platform);
-  const modes = modesOf(theme, chained, optionsOf);
+  const modes = modesOf(theme, chained, optionsOf, platform === undefined ? chained : chain(platform, bases));
   const byMode: LoadedBases["byMode"] = {};
   for (const mode of modes) {
     const loaded: { name: string; tree: TokenTree }[] = [];
@@ -497,6 +500,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       const { value, type, description } = typeof spec === "object" ? spec : { value: spec, type: undefined, description: undefined };
       let made: Record<string, unknown>;
       if (typeof value === "string" && ALIAS_VALUE.test(value)) made = { ...(type && { $type: type }), $value: value };
+      else if (typeof value === "string" && type !== undefined && LITERAL_TYPES.includes(type)) made = { $type: type, $value: value };
       else if (typeof value === "string" && DURATION.test(value)) {
         const [, amount, unit] = value.match(DURATION)!;
         made = { $type: "duration", $value: { value: Number(amount), unit } };
@@ -504,6 +508,9 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       else if (type === undefined) return fail(`[${table}] ${path} needs a type, since its value is not a string or a number`);
       else made = { $type: type, $value: value };
       if (type !== undefined && made.$type !== undefined && made.$type !== type) fail(`[${table}] ${path} is a ${type}, but its value reads as a ${made.$type}`);
+      // A token a base already sets keeps its type: the theme changes the value, not what the value means.
+      const held = bases.map(({ name, tree }) => ({ name, found: lookup(tree, path) })).findLast(({ found }) => found?.type !== undefined);
+      if (made.$type !== undefined && held && held.found!.type !== made.$type) fail(`[${table}] ${path} is a ${made.$type}, but the base ${held.name} sets it as a ${held.found!.type}`);
       put(roles, path, description ? { ...made, $description: description } : made);
     }
     for (const [name, platformRoles] of Object.entries(own.platform)) {

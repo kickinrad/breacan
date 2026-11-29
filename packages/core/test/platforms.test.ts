@@ -23,6 +23,8 @@ const platform = (name, light, dark) => defineBase({
 });
 export default defineAddon({ name: "stand-ins", parts: [
   platform("fruit", "#aa0000", "#ff5555"), platform("mint", "#00aa00", "#55ff55"),
+  defineBase({ name: "plain", base: "neutral", modes: { default: "light" }, tokens: () => ({ tokens: {} }) }),
+  defineBase({ name: "kitbase", base: "neutral", tokens: () => ({ tokens: { kit: { $type: "dimension", gap: { $value: { value: 4, unit: "px" } } } } }) }),
   defineInput({ name: "from-input", load: () => ({ tokens: { input: { $type: "number", answer: { $value: 42 } } } }) }),
   defineOutput({ name: "dump", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
@@ -115,7 +117,7 @@ test("a platform's base is under the theme's chain, so what the theme or a kit b
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint)");
+  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
   expect(Object.keys(dump(project('name = "bare"\n\n[platform.mint]\n')).platforms)).toEqual(["mint"]);
@@ -206,4 +208,22 @@ test("a bad [tokens] entry fails, naming the table and the path", () => {
   expect(says('[tokens]\n"kit.x" = { value = "4px", type = "color" }\n')).toContain("[tokens] kit.x is a color, but its value reads as a dimension");
   expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "red" }\n')).toContain('[tokens] kit.x has an unknown key "colour"');
   expect(says('[tokens]\n"kit.x" = true\n')).toContain("[tokens] kit.x must be a value, or a table with a value");
+});
+
+test("a platform keeps its own modes when the theme's base declares others", () => {
+  // The theme starts from a base that declares one mode; the platform's resolution is its base's, with the two modes it declares.
+  const out = dump(project('name = "over"\nbase = "plain"\n\n[platform.fruit]\n'));
+  expect(out.own.map((each: any) => each.mode)).toEqual(["default"]);
+  expect(out.platforms.fruit.modes).toEqual(["light", "dark"]);
+  expect(out.platforms.fruit.permutations.map((each: any) => each.mode)).toEqual(["light", "dark"]);
+});
+
+test("a theme token keeps the type of a token a base sets, and a typed table may carry a literal string", () => {
+  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = 5\n')).toContain("[tokens] kit.gap is a number, but the base kitbase sets it as a dimension");
+  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n')).toBe("");
+  const dir = project('name = "t"\n\n[tokens]\n"kit.face" = { value = "Acme Sans", type = "fontFamily" }\n"kit.label" = { value = "Station", type = "string" }\n');
+  expect(breacan(dir, "build").stderr).toBe("");
+  const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
+  expect(css).toContain("--kit-face: 'Acme Sans';");
+  expect(css).toContain("--kit-label: Station;");
 });
