@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// @breacan/studio: `breacan studio`, the preview and editor. It shows the theme's web, Material and Apple frames side
-// by side, every shared component and screen in every mode, and edits palette colours and roles back into theme.toml.
+// @breacan/studio: `breacan studio`, the preview and editor. It shows a frame for each output with a renderer side
+// by side, every shared component in every mode, and edits palette colours and roles back into theme.toml.
 import { parseArgs } from "node:util";
 import { defineAddon, defineCommand } from "breacan";
 import { serve } from "./server.ts";
@@ -12,8 +12,8 @@ const FLAGS = { port: { type: "string" }, dev: { type: "string" } } as const;
 
 export const STUDIO_HELP = `usage: breacan studio [--port <n>] [--dev <url>]
 
-Serve the studio on 127.0.0.1: the theme's web, Material and Apple frames side by side, each with every shared
-component and screen, in each mode, and an editor that writes palette colours and roles back into theme.toml.
+Serve the studio on 127.0.0.1: a frame for each output with a renderer (web, Material, Apple), each with every shared
+component, in each mode, and an editor that writes palette colours and roles back into theme.toml.
 Each edit rebuilds; an edit whose build fails leaves theme.toml as it was.
 
   --port <n>    The port to listen on (default 4400; 0 picks a free one).

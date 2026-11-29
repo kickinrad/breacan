@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The studio page's client. It draws the mode switch, a frame per platform and the editor from /api/state, pins each
+// The studio page's client. It draws the mode switch, a frame per renderer and the editor from /api/state, pins each
 // frame to the chosen mode, sends each edit to /api/edit, and reloads the frames when the server says the theme
 // changed. It builds the DOM with createElement and textContent, so no theme value is read as markup.
 const $ = (id) => document.getElementById(id);
@@ -32,10 +32,10 @@ const status = (message, problem = false) => {
 
 // A frame of ours shows the chosen mode: its root's data-theme pins it. The dev frame is another origin, so it is left be.
 const pin = (iframe) => {
-  if (!iframe.dataset.platform || state.modes.length < 2) return;
+  if (!iframe.dataset.renderer || state.modes.length < 2) return;
   try { iframe.contentDocument.documentElement.dataset.theme = mode; } catch {}
 };
-const pinAll = () => { for (const iframe of document.querySelectorAll("iframe[data-platform]")) pin(iframe); };
+const pinAll = () => { for (const iframe of document.querySelectorAll("iframe[data-renderer]")) pin(iframe); };
 
 // A redraw replaces the editor's controls, so it keeps what the person was doing: the focused control (by id, with
 // its caret) and which role groups are open.
@@ -57,17 +57,19 @@ const drawModes = () => {
     make("span", { text: `${each.name} (${each.scheme})` }))));
 };
 
+// One frame per renderer the project has, named by its output.
 const drawFrames = () => {
-  const frames = state.platforms.map((platform) => make("figure", { class: "frame", "data-frame": platform.id, "data-empty": platform.empty ? "" : undefined },
-    make("figcaption", {}, make("strong", { text: platform.label }), make("span", { text: platform.addon })),
-    make("iframe", { src: `/frame/${platform.id}`, title: `${platform.label} rendering`, "data-platform": platform.id, onload: (event) => pin(event.target) })));
+  const frames = state.renderers.map((name) => make("figure", { class: "frame", "data-frame": name },
+    make("figcaption", {}, make("strong", { text: name })),
+    make("iframe", { src: `/frame/${encodeURIComponent(name)}/`, title: `The ${name} rendering`, "data-renderer": name, onload: (event) => pin(event.target) })));
+  if (!frames.length) frames.push(make("p", { class: "none", text: "This project has no output with a renderer. Add one, such as breacan/web, to see the theme here." }));
   if (state.dev) frames.push(make("figure", { class: "frame frame--dev", "data-frame": "dev" },
     make("figcaption", {}, make("strong", { text: "Project" }), make("span", { text: state.dev })),
     make("iframe", { src: state.dev, title: "The project's own pages" })));
   $("frames").replaceChildren(...frames);
 };
 const reloadFrames = () => {
-  for (const iframe of document.querySelectorAll("iframe[data-platform]")) iframe.contentWindow.location.reload();
+  for (const iframe of document.querySelectorAll("iframe[data-renderer]")) iframe.contentWindow.location.reload();
 };
 
 // Every edit ends in a status: saved, refused with the server's reason, or not sent, so "Saving" never stays.

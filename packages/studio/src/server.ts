@@ -2,17 +2,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page, a frame per platform drawn from the theme
-// as theme.toml holds it now, the theme's state for the editor, and an event stream. An edit from the page writes one
+// `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page, a frame per renderer (each output part
+// that has `render`, drawn by the core from theme.toml as it holds it now), the theme's state for the editor, and an event stream. An edit from the page writes one
 // value into theme.toml, keeping every other line, and rebuilds; a build that fails puts theme.toml back as it was and
 // reports why. A change to theme.toml on disk rebuilds too. After each, every open page reloads its frames.
 import { existsSync, watch } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, extname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROLES, type CommandContext, type OutputPart, type Permutation } from "breacan";
+import { ROLES, type CommandContext, type Permutation } from "breacan";
 import { cssValue } from "breacan/css";
-import { esc, frame, loadPlatforms, type RendererInput } from "./renderers.ts";
 import { removeValue, setValue } from "./toml-edit.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -21,6 +20,10 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const LENGTH = /^-?\d*\.?\d+(px|rem)$/;
 /** The roles studio edits: the ones theme.toml's [roles] takes, colours, lengths and numbers. */
 const EDITABLE = ROLES.filter((role) => ["color", "dimension", "number"].includes(role.type));
+
+const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".json": "application/json" };
+/** Text made safe inside HTML. */
+const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 // TOML nests a dotted key into tables; a role is the path down to a value, as theme.ts reads it.
@@ -43,27 +46,15 @@ const themeFileOf = async (root: string) => {
 export const serve = async (context: CommandContext<Record<string, never>>, { port, dev }: StudioOptions) => {
   const { root } = context;
   const themeFile = await themeFileOf(root);
-  const platforms = await loadPlatforms(root);
-  const css = context.parts("output").find((part) => part.name === "css") as OutputPart | undefined;
-  if (!css) throw new Error("studio: the project has no css output, which every frame reads its variables from");
+  // The frames: every output of the project with a renderer, in the config's order. A project without one gets none.
+  const renderers = context.renderers();
 
-  // The theme as theme.toml holds it now: its tables, each mode's resolution, and what each frame draws from.
+  // The theme as theme.toml holds it now: its tables and each mode's resolution, for the editor.
   const snapshot = async () => {
     const text = await readFile(themeFile, "utf8");
     const toml = Bun.TOML.parse(text) as Record<string, unknown>;
     const permutations: Permutation[] = await context.tokens();
-    const name = typeof toml.name === "string" ? toml.name : "theme";
-    const modes = permutations.map((each) => each.mode);
-    const files = await css.write({
-      theme: { name, modes }, permutations, options: { path: "studio.css" },
-      read: (path) => readFile(join(root, path), "utf8"), log: () => {}, warn: (message) => console.warn(`warning: css: ${message}`),
-      output: async (other) => { throw new Error(`studio: the css output asked for ${other}, which studio does not run`); },
-    });
-    const input: RendererInput = {
-      name, variables: files.map((file) => file.content).join("\n"), components: permutations[0]!.components,
-      modes: permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components })),
-    };
-    return { text, toml, permutations, input };
+    return { text, toml, permutations, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot();
   const file = relative(root, themeFile);
@@ -80,11 +71,11 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   const state = () => {
     const tables = (path: string) => path.split(".").reduce<unknown>((node, key) => (isTable(node) ? node[key] : undefined), current.toml);
     return {
-      name: current.input.name,
+      name: current.name,
       ownModes: ownModes(),
       dev,
       ...(problem !== undefined && { problem }),
-      platforms: platforms.map(({ id, label, addon, ...rest }) => ({ id, label, addon, ...("empty" in rest && { empty: rest.empty }) })),
+      renderers,
       roles: EDITABLE.map(({ path, type, job }) => ({ path, type, job })),
       modes: current.permutations.map(({ mode, tokens }) => {
         const value = new Map(tokens.map((token) => [token.path, cssValue(token)]));
@@ -189,12 +180,21 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       const host = request.headers.get("host");
       if (!["127.0.0.1", "localhost"].some((name) => host === `${name}:${server.port}`)) return new Response("Unknown host", { status: 403 });
       const url = new URL(request.url);
-      if (url.pathname === "/") return html(shell(current.input.name, await asset("./studio.css"), await asset("./client.js")));
+      if (url.pathname === "/") return html(shell(current.name, await asset("./studio.css"), await asset("./client.js")));
       if (url.pathname === "/api/state") return json(state());
-      const framed = url.pathname.match(/^\/frame\/([a-z]+)$/);
+      // A renderer's page is /frame/<output>/, and the files it names beside it sit under that folder.
+      const framed = url.pathname.match(/^\/frame\/([^/]+)\/(.*)$/);
       if (framed) {
-        const platform = platforms.find((each) => each.id === framed[1]);
-        return platform ? html(frame(platform, current.input)) : new Response("Not found", { status: 404 });
+        const name = decodeURIComponent(framed[1]!);
+        if (!renderers.includes(name)) return new Response("Not found", { status: 404 });
+        let page;
+        try { page = await context.render(name); }
+        catch (error) { return framed[2] ? new Response("Not found", { status: 404 }) : html(failed(name, (error as Error).message)); }
+        if (!framed[2]) return html(page.html);
+        const wanted = decodeURIComponent(framed[2]);
+        const found = page.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);
+        if (!found) return new Response("Not found", { status: 404 });
+        return new Response(found.content, { headers: { ...NO_STORE, "Content-Type": TYPES[extname(wanted)] ?? "application/octet-stream" } });
       }
       if (url.pathname === "/api/events") {
         // An event stream stays open while idle; Bun closes idle requests after 10s otherwise.
@@ -215,6 +215,18 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   });
   return server;
 };
+
+// A frame whose renderer failed: the reason, where the page would be, so the other frames still show.
+const failed = (name: string, message: string) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${esc(name)}: not drawn</title>
+<style>:root { color-scheme: light dark; } body { margin: 0; padding: 1rem; font: 0.875rem/1.5 system-ui, sans-serif; color: CanvasText; background: Canvas; } pre { white-space: pre-wrap; }</style>
+</head>
+<body data-error="${esc(name)}"><p>The ${esc(name)} renderer could not draw the theme:</p><pre>${esc(message)}</pre></body>
+</html>
+`;
 
 // The studio page: its stylesheet and client inline, the rest drawn by the client from /api/state.
 const shell = (name: string, style: string, client: string) => `<!doctype html>

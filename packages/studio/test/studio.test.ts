@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `breacan studio` on a fixture project, run by the real CLI and driven in Chrome through playwright-core. The fixture
-// installs test/stand-in as @breacan/material and @breacan/apple: a renderer with the web renderer's interface, until
-// the platform addons' own renderers land (tasks 13 and 14).
+// lists the core's web renderer and test/stand-in, whose outputs `material` and `apple` draw with the web renderer
+// through the core's renderer contract, until the platform addons' own renderers land (tasks 13 and 14).
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -37,15 +37,17 @@ const chrome = () => {
 };
 beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); });
 
-// A copy of the fixture as a project that ran `bun add` for breacan and studio, and for the stand-in under each name in `platforms`.
-const project = (platforms = ["material", "apple"]) => {
+// A copy of the fixture as a project that ran `bun add` for breacan, studio and the stand-in; `config` replaces its
+// breacan.config.ts.
+const project = (config?: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-studio-"));
   dirs.push(dir);
   cpSync(join(here, "fixture"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
-  for (const platform of platforms) symlinkSync(join(here, "stand-in"), join(dir, `node_modules/@breacan/${platform}`));
+  symlinkSync(join(here, "stand-in"), join(dir, "node_modules/@breacan/stand-in"));
+  if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -85,24 +87,26 @@ const open = async (url: string) => {
   await page.waitForSelector("body[data-ready]");
   return page;
 };
-const frameOf = async (page: Page, platform: string) => {
-  const frame = (await page.$(`iframe[data-platform="${platform}"]`))!.contentFrame();
+const frameOf = async (page: Page, renderer: string) => {
+  const frame = (await page.$(`iframe[data-renderer="${renderer}"]`))!.contentFrame();
   await (await frame)!.waitForLoadState("load");
   return (await frame)!;
 };
 
-test("studio shows web, material and apple frames, each with every component and screen and no unresolved role, in every mode", async () => {
+test("studio shows web, material and apple frames, each with every component and no unresolved role, in every mode", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(url);
+  // A frame per output with a renderer, in the config's order, and none for the outputs without one (css).
+  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "material", "apple"]);
   for (const mode of ["day", "night"]) {
     await page.check(`input[name="mode"][value="${mode}"]`);
     for (const platform of ["web", "material", "apple"]) {
       const frame = await frameOf(page, platform);
       expect(await frame.evaluate(() => document.documentElement.dataset.theme)).toBe(mode);
       for (const component of Object.keys(SPEC.components)) expect(await frame.$(`[data-component="${component}"]`), `${platform} ${component}`).not.toBeNull();
-      for (const screen of Object.keys(SPEC.screens)) expect(await frame.$(`[data-screen="${screen}"]`), `${platform} ${screen}`).not.toBeNull();
+      if (platform === "web") for (const screen of Object.keys(SPEC.screens)) expect(await frame.$(`[data-screen="${screen}"]`), screen).not.toBeNull();
       expect(await unresolved(frame), `${platform} in ${mode}`).toEqual([]);
     }
   }
@@ -218,16 +222,45 @@ test("a bad edit fails naming what is wrong, and writes nothing", async () => {
   expect(read(dir, "theme.toml")).toBe(before);
 });
 
-test("a platform whose addon is missing gets an empty frame that says how to add it", async () => {
-  const dir = project([]);
+// A config with the web renderer and an addon of its own, whose output `own` renders as `render` says.
+const own = (render: string) => `import { defineAddon, defineConfig, defineOutput } from "breacan";
+import web from "breacan/web";
+import studio from "@breacan/studio";
+
+const own = defineAddon({ name: "own", parts: [defineOutput({ name: "own", write: () => [], render: ${render} })] });
+export default defineConfig({ addons: [web, own, studio], options: { breacan: { path: "styles/tokens.css" } } });
+`;
+
+test("only outputs with a renderer get a frame, any output's name works, and a page's own files are served beside it", async () => {
+  const dir = project(own(`() => ({ html: '<!doctype html><link rel="stylesheet" href="look.css"><p data-component="button">own</p>', files: [{ path: "look.css", content: "p { color: CanvasText; }" }] })`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(url);
-  for (const platform of ["material", "apple"]) {
-    const frame = await frameOf(page, platform);
-    expect(await frame.textContent("body[data-empty] p")).toBe(`@breacan/${platform} is not installed. Run breacan add ${platform} to draw this frame.`);
-  }
+  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "own"]);
+  const frame = await frameOf(page, "own");
+  expect(await frame.evaluate(() => document.styleSheets.length)).toBe(1);
+  const file = await fetch(`${url}frame/own/look.css`);
+  expect([file.status, file.headers.get("content-type"), await file.text()]).toEqual([200, "text/css", "p { color: CanvasText; }"]);
+  for (const path of ["frame/own/nope.css", "frame/css/", "frame/nowhere/"]) expect((await fetch(`${url}${path}`)).status, path).toBe(404);
+  await page.close();
+});
+
+test("a renderer that fails gets a frame that says why, and the other frames still draw", async () => {
+  const dir = project(own(`() => { throw new Error("own cannot draw this"); }`));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  expect(await (await frameOf(page, "own")).textContent("body[data-error] pre")).toContain("own cannot draw this");
   expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
+  await page.close();
+});
+
+test("a project with no renderer says how to get one", async () => {
+  const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  expect(await page.textContent("#frames .none")).toBe("This project has no output with a renderer. Add one, such as breacan/web, to see the theme here.");
   await page.close();
 });
 
@@ -301,14 +334,14 @@ test("only studio's own page can edit, and only on its loopback names; a rebound
   expect((await post(url, edit, "https://example.com")).status).toBe(403);
   expect((await fetch(`${url}api/edit`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "text/plain" }, body: JSON.stringify(edit) })).status).toBe(403);
   expect(await raw(port, "/api/edit", `rebind.example:${port}`, JSON.stringify(edit))).toBe(403);
-  for (const path of ["/", "/api/state", "/frame/web"]) {
+  for (const path of ["/", "/api/state", "/frame/web/"]) {
     expect(await raw(port, path, `rebind.example:${port}`)).toBe(403);
     expect(await raw(port, path, `[::1]:${port}`)).toBe(403);
     expect(await raw(port, path, `localhost:${port}`)).toBe(200);
   }
   expect(read(dir, "theme.toml")).toBe(before);
   // No other site may frame the editor.
-  for (const path of ["", "frame/web"]) expect((await fetch(`${url}${path}`)).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+  for (const path of ["", "frame/web/"]) expect((await fetch(`${url}${path}`)).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
 });
 
 test("the event stream stays open past Bun's idle timeout", async () => {

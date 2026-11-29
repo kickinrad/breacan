@@ -1,9 +1,9 @@
 {
   "boombox-design": {
-    "docs/playground/boombox-design.css": "80bb931d739f527874345b72f5357929a38f6ab45478d46dd58aafe93f0bdc35"
+    "docs/playground/boombox-design.css": "cc6d52c355c0f7342e12cb6acdd4ed2acf943bfca5ea1bc798079bc37e272334"
   },
   "tokyo-material": {
-    "docs/playground/tokyo-material.css": "6aad0d76af31f0d4e95d641d3a210d95b299149c2970e7381625a83984cba575"
+    "docs/playground/tokyo-material.css": "1ac0ba581ddb760b48a5dbaf8fd57dbb14d98ecbf061442b7effdf1a645ecc64"
   },
   "tokyo-mono": {
     "src/styles/tokens.css": "08ef14a667c00782e2bf21f43d0897d4f790de3d2c28fc96d3561d314a32a7c8"
