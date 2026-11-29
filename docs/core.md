@@ -40,7 +40,7 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 | Command | Does |
 | --- | --- |
 | `init` | Sets up the current folder, which has no project yet. |
-| `add <addon>` | Installs an addon and wires it into `breacan.config.ts`. |
+| `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
 | `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
 | `check` | Fails when a file differs from the receipt. |
 | `lint` | Flags hand-typed values (see Lint). |
@@ -48,6 +48,8 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 `breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`), `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default; with no terminal to ask on, a prompt takes its default as `--yes` does). It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write (the receipt, the css file and the two DTCG files), naming each, before it installs anything. It prints a line for each file it writes, `package.json` and the lockfile included. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg` and the addons, then builds in a new process, so it needs no more than `breacan check` does.
 
 `breacan add <addon>` takes the short name of an official addon, such as `tailwind` for `@breacan/tailwind`, a community package (`breacan-foo` or `@author/breacan-foo`), or `scheme` or `dtcg`, which the core ships and need no install. It installs the package with `bun add -d`, imports the addon in `breacan.config.ts` (made if there is none) and lists it in `addons`, as magicast edits it, so the rest of the file stays as written. It builds in a new process. When the build refuses, such as for a misspelled option, the config goes back as it was, or is removed if `add` made it. `--option name=value` sets an option of the addon, repeated for each; a boolean takes `true` or `false` and a number a number. An option the addon requires and the flags leave out is asked for, and without a terminal it fails naming the flag.
+
+A bare `breacan add` lists the addon index, a line each of name, type and description, with no network call and in or out of a project, without loading its breacan.config.ts. It reads `src/addon-index.json`, a copy of the repo's `index/` folder (one YAML file per addon, added by pull request; see `index/README.md`). `bun scripts/addon-index.mjs` fails CI on a bad entry (an unknown type, a name that breaks the naming rule, a missing field or a duplicate) and on a stale copy; `--write` refreshes it.
 
 ## Roles
 
@@ -287,7 +289,7 @@ Before it writes anything, the build checks every output path. It fails, naming 
 
 - `init` cannot know the files a default addon writes until it is installed, so it checks only the core's own outputs for a collision. The build refuses a path an input holds, but it replaces an existing file that is neither.
 - `add` and `init` call `bun add`, so they need Bun on the PATH, and the registry bun is set to. A failed `add` leaves the package installed and in `package.json`, since only the config is put back.
-- `add` takes one addon at a time. A bare `breacan add` fails naming one; task 16 lists the index there.
+- `add` takes one addon at a time. `breacan add --option x=y` with no addon fails naming one; only a bare `add` lists the index. The index holds an entry for each `@breacan/*` package, so a stub with no parts yet (`parts: []`) is listed although it is private and cannot be installed; the entry is the plan's record of it until its task publishes it, and a listed name is not proof it is on npm.
 - `add` and `init` read the addon's default export. An addon that exports its parts another way is wired by hand.
 - magicast edits `export default defineConfig({ ... })` or a plain object. Another shape fails with the import line to add by hand, and its answer to `some` on an array is wrong, so `add` spreads the array first.
 - A bare `bunx breacan` runs a `breacan` on the PATH first, such as the 0.x binary. `bunx breacan@latest` always asks the registry.

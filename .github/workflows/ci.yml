@@ -21,6 +21,7 @@ jobs:
       - run: mise run check
       - run: mise run reuse
       - run: mise run license
+      - run: mise run index
       # The playground's client is linted as a consumer would be.
       - run: bun bin/breacan.mjs lint src/web/playground.js src/web/foundations.js src/web/components.js src/web/cards.js src/web/pages.js src/web/examples.js src/web/tailwind.html
       - name: Material baseline matches androidx

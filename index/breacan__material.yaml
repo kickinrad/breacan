@@ -1,0 +1,5 @@
+name: "@breacan/material"
+type: official
+description: "Material platform output and base."
+repository: https://github.com/kickinrad/breacan
+parts: []
