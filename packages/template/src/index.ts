@@ -1,0 +1,47 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The template output: a kit's own files for apps with no output of their own (terminal and editor themes, say).
+// Every file under `from` is written to the same path under `to`, each {{<mode>.<colour>}} slot the palette's colour
+// in that mode (#rrggbb, so an alpha can follow it) and {{name}} the theme's name; every other byte stays as the
+// template has it. The core has no modes yet, so a slot's colour is the palette entry named `<mode>-<colour>`.
+import { readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { defineAddon, defineOutput } from "breacan";
+
+const SLOT = /\{\{\s*([\w.-]+)\s*\}\}/g;
+
+const options = {
+  from: { type: "string", description: "The folder of templates, from the project root.", required: true },
+  to: { type: "string", description: "The folder the filled files go in, from the project root.", required: true },
+} as const;
+
+const files = (dir: string): string[] => {
+  try { return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)).sort(); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
+};
+
+/** The template addon: `addons: [template]` in breacan.config.ts. */
+export default defineAddon({
+  name: "@breacan/template",
+  parts: [defineOutput({
+    name: "template",
+    options,
+    async write({ theme: { name }, permutations: [{ tokens }], options: { from, to }, read }) {
+      const values = new Map([["name", name]]);
+      for (const token of tokens) {
+        if (token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2) values.set(token.segments[1].replace("-", "."), token.value.hex!);
+      }
+      const paths = files(from);
+      if (!paths.length) throw new Error(`template: no files under ${from}`);
+      return Promise.all(paths.map(async (path) => ({
+        path: join(to, relative(from, path)),
+        content: (await read(path)).replace(SLOT, (slot, key) => {
+          if (!values.has(key)) throw new Error(`template: ${path} has ${slot.replace(/\s+/g, "")}, which the theme lacks (slots: <mode>.<palette colour>, name)`);
+          return values.get(key)!;
+        }),
+      })));
+    },
+  })],
+});

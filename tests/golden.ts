@@ -95,9 +95,13 @@ export const prepare = (cli: Cli, kit: Kit, dir: string) => {
         "",
       ].join("\n"));
     }
-    mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
-    for (const addon of readdirSync(join(root, "packages")).filter((each) => each !== "core")) symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(join(root, "packages/core"), join(dir, "node_modules/breacan"));
+    // Every addon package, linked as npm would install it.
+    mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+    for (const addon of readdirSync(join(root, "packages")).filter((name) => name !== "core" && existsSync(join(root, "packages", name, "src/index.ts")))) {
+      symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
+    }
   }
 };
 
@@ -143,3 +147,22 @@ export const goldenAddons = (): string[] => [...new Set(["tests/kits/golden", "t
 /** The files an addon's kit must build to under `cli`: the new core's own golden where it has one, else the old. */
 export const expected = (cli: Cli, addon: string, kit: string): Record<string, string> | undefined =>
   (cli === "new" ? readGolden("new", addon)[kit] : undefined) ?? readGolden("old", addon)[kit];
+
+/** The new goldens allowed to differ from an old one, by `addon/kit/path`, each with its reason. A path in
+ * tests/kits/golden/new/ that is also in the old golden and is not here fails tests/kits.test.ts. */
+export const MOVES: Record<string, string> = {
+  "css/boombox-design/docs/playground/boombox-design.css": "The new core's stylesheet is the neutral roles, night and day; the old one is Material's --md-sys-* variables in both modes. The Material output (task 14) brings them back.",
+  "css/tokyo-material/docs/playground/tokyo-material.css": "The new core's stylesheet is the neutral roles in one :root block; the old one is Material's --md-sys-* variables and a light-dark() for each colour. The Material output (task 14) brings them back.",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json": "The new core writes the neutral roles; the old file holds Material's md.sys.* tokens and a file per mode. The Material output (task 14) brings them back.",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.resolver.json": "The resolver names the tokens file, which differs, and holds no mode file yet.",
+  "react-native/boombox-design/ports/react-native/tokens.ts": "The new core's file holds the neutral roles for night and day. The old one holds Material's md.sys.* tokens, the kit's own tokens, Material's type scale, and ios and android themes. Material (task 14), apple (task 13) and the dial bring those back.",
+  "tailwind/tokyo-material/ports/tailwind/tokyo-material.css": "The new file names the neutral roles (--color-surface-default, --radius-control) in a plain @theme block, with the pointers in an @theme inline block. The old one is one @theme inline block over Material's --md-sys-* variables, so it needs the Material output (task 14) before its bytes can come back.",
+};
+
+/** The `addon/kit/path` of every new golden digest that differs from an old one and is not in MOVES. */
+export const unexplained = (): string[] => goldenAddons().flatMap((addon) => {
+  const [old, now] = [readGolden("old", addon), readGolden("new", addon)];
+  return Object.entries(now).flatMap(([kit, files]) => Object.entries(files)
+    .filter(([path, digest]) => old[kit]?.[path] !== undefined && old[kit][path] !== digest)
+    .map(([path]) => `${addon}/${kit}/${path}`).filter((key) => !(key in MOVES)));
+});
