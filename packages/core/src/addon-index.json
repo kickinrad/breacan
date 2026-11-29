@@ -13,7 +13,7 @@
     "repository": "https://github.com/kickinrad/breacan",
     "parts": [
       "base:apple",
-      "output:ios"
+      "output:apple"
     ]
   },
   {

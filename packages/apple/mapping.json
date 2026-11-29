@@ -5,17 +5,18 @@
       "source": "published",
       "token": "systemBackground",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/systembackground",
-      "note": "The base background, white in light and black in dark.",
+      "note": "The base background, white in light and black in dark. Apple names systemBackground and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, white in light and black in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.systemBackground",
         "swiftui": "Color(.systemBackground)"
-      }
+      },
+      "resolved": true
     },
     "color.surface.raised": {
-      "source": "published",
+      "source": "derived",
       "token": "secondarySystemBackground",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/secondarysystembackground",
-      "note": "Equals systemGray6, whose swatches the HIG Color page lists: #f2f2f7 light, #1c1c1e dark.",
+      "note": "Apple names secondarySystemBackground and lists no value for it. The value is systemGray6's, which the HIG Color page lists: #f2f2f7 light, #1c1c1e dark.",
       "symbols": {
         "uikit": "UIColor.secondarySystemBackground",
         "swiftui": "Color(.secondarySystemBackground)"
@@ -25,21 +26,23 @@
       "source": "published",
       "token": "tertiarySystemBackground",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/tertiarysystembackground",
-      "note": "A surface that floats over the base: white in light, #2c2c2e (systemGray5, dark) in dark.",
+      "note": "A surface that floats over the base: white in light, #2c2c2e (systemGray5, dark) in dark. Apple names tertiarySystemBackground and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, white in light and #2c2c2e in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.tertiarySystemBackground",
         "swiftui": "Color(.tertiarySystemBackground)"
-      }
+      },
+      "resolved": true
     },
     "color.surface.sunken": {
       "source": "published",
       "token": "systemGroupedBackground",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/systemgroupedbackground",
-      "note": "The grouped background under inset sections; in the dark scheme it equals the base, so a dark well has no step of its own.",
+      "note": "The grouped background under inset sections; in the dark scheme it equals the base, so a dark well has no step of its own. Apple names systemGroupedBackground and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, #f2f2f7 in light and black in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.systemGroupedBackground",
         "swiftui": "Color(.systemGroupedBackground)"
-      }
+      },
+      "resolved": true
     },
     "color.surface.inverse": {
       "source": "derived",
@@ -63,11 +66,12 @@
       "source": "published",
       "token": "label",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/label",
-      "note": "The primary label colour.",
+      "note": "The primary label colour. Apple names label and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, black in light and white in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.label",
         "swiftui": "Color.primary"
-      }
+      },
+      "resolved": true
     },
     "color.text.muted": {
       "source": "derived",
@@ -137,34 +141,37 @@
       "note": "The tint mixed toward label until it meets 4.5:1 on the muted tint."
     },
     "color.fill.default": {
-      "source": "derived",
+      "source": "published",
       "token": "systemFill",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/systemfill",
-      "note": "systemFill is translucent, and a translucent fill cannot be held to a text ratio. It is composited over the base surface into an opaque colour.",
+      "note": "systemFill is translucent, and a translucent fill cannot be held to a text ratio, so the value here is that fill composited over the base surface into an opaque colour. Apple names systemFill and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, the translucent gray the control fills use, composited over the base surface, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.systemFill",
         "swiftui": "Color(.systemFill)"
-      }
+      },
+      "resolved": true
     },
     "color.fill.muted": {
-      "source": "derived",
+      "source": "published",
       "token": "tertiarySystemFill",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/tertiarysystemfill",
-      "note": "tertiarySystemFill, the quietest control fill, composited over the base surface.",
+      "note": "tertiarySystemFill, the quieter control fill, composited over the base surface into an opaque colour. Apple names tertiarySystemFill and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, the quieter translucent gray, composited over the base surface, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.tertiarySystemFill",
         "swiftui": "Color(.tertiarySystemFill)"
-      }
+      },
+      "resolved": true
     },
     "color.border.default": {
       "source": "published",
       "token": "separator",
       "cite": "https://developer.apple.com/documentation/uikit/uicolor/separator",
-      "note": "The separator colour, which is translucent so content shows through. It keeps its alpha.",
+      "note": "The separator colour, which is translucent so content shows through. It keeps its alpha. Apple names separator and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, a translucent gray that lets the content beneath show through, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
       "symbols": {
         "uikit": "UIColor.separator",
         "swiftui": "Color(.separator)"
-      }
+      },
+      "resolved": true
     },
     "color.border.strong": {
       "source": "published",

@@ -14,7 +14,7 @@ import { contrast } from "breacan/color";
 import { cssValue } from "breacan/css";
 import { builtins } from "../../core/src/builtins.ts";
 import { loadBases, permutationsOf, type Theme } from "../../core/src/theme.ts";
-import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
+import { contrastFailures, countRows, mappingGaps } from "../../core/test/coverage.ts";
 import apple, { appleTokens, rows } from "../src/index.ts";
 
 const core = join(import.meta.dir, "../../core");
@@ -50,9 +50,28 @@ test("every core role gets a value, a mapping row and its contrast, and Apple pu
   const published = counterpart.filter((role) => rows[role.path]!.source === "published").length;
   console.log(`apple: of ${colourRoles.length} colour roles, ${count("published")} published, ${count("derived")} derived, ${count("judged")} judged, ${count("kept")} kept`);
   console.log(`apple: of ${counterpart.length} colour roles with an Apple counterpart, ${published} published (${Math.round(published / counterpart.length * 100)}%)`);
+  // The bar counts a role Apple names as published, resolved or not: a native output emits Apple's symbol and the system supplies the value.
+  const resolved = counterpart.filter((role) => rows[role.path]!.resolved).length;
+  console.log(`apple: of those ${published} published by name, ${resolved} are resolved (Apple lists no numeric value) and ${published - resolved} are numeric`);
   expect(published / counterpart.length).toBeGreaterThanOrEqual(0.5);
   for (const role of colourRoles.filter((each) => ABSENT.test(each.path))) expect(rows[role.path]!.source, role.path).not.toBe("published");
   expect(colourRoles.filter((role) => /^color\.(on-)?status\.(success|warning|info)\./.test(role.path)).every((role) => rows[role.path]!.source === "judged")).toBe(true);
+});
+
+test("a resolved row is a published one with a note and a symbol, and no numeric swatch is marked resolved", () => {
+  const resolved = Object.entries(rows).filter(([, row]) => row.resolved).map(([role]) => role).sort();
+  expect(resolved).toEqual(["color.border.default", "color.fill.default", "color.fill.muted", "color.surface.default", "color.surface.overlay", "color.surface.sunken", "color.text.default"]);
+  for (const role of resolved) {
+    expect(rows[role]!.source, role).toBe("published");
+    expect(rows[role]!.note, role).toContain("not published numerically");
+    expect(rows[role]!.symbols?.swiftui, role).toBeTruthy();
+  }
+  // The numeric swatches HIG Color lists are published, not resolved; a semantic background with no listed value is derived.
+  for (const role of ["color.accent.default", "color.border.strong", "color.status.danger.default"]) expect(rows[role]!.resolved, role).toBeUndefined();
+  expect(rows["color.surface.raised"]!.source).toBe("derived");
+  const counts = countRows(appleTokens(false).mapping);
+  expect(counts.resolved).toBe(7);
+  expect(counts.published).toBe(Object.values(rows).filter((row) => row.source === "published" && !row.resolved).length);
 });
 
 test("each row cites Apple, names its symbol, and no two rows share a token", () => {
@@ -115,7 +134,8 @@ test("a derived role follows its source: the fills composite the translucent sys
   expect(fill).toMatch(/^#[0-9a-f]{6}$/);
   expect(contrast(fill, "#ffffff")).toBeLessThan(1.3);
   expect(hex(await resolved("dark"), "color.fill.default")).toMatch(/^#[0-9a-f]{6}$/);
-  expect(rows["color.fill.default"]!.source).toBe("derived");
+  expect(rows["color.fill.default"]!.source).toBe("published");
+  expect(rows["color.fill.default"]!.resolved).toBe(true);
   expect(rows["color.fill.default"]!.symbols!.swiftui).toBe("Color(.systemFill)");
 });
 

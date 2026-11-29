@@ -24,11 +24,12 @@ type Pair = [light: string, dark: string];
 // The swatches Apple lists, light then dark, by the UIKit name. An eight-digit hex carries its alpha. The system gray is
 // the increased-contrast swatch, which the mapping row says why.
 const SWATCHES: Record<string, Pair> = {
-  // The base, grouped and elevated backgrounds. systemGray6 and systemGray5 (dark) in the HIG are #f2f2f7, #1c1c1e and #2c2c2e.
+  // The base, grouped and elevated backgrounds. systemGray6 and systemGray5 (dark) in the HIG are #f2f2f7, #1c1c1e and #2c2c2e; Apple lists no value for the semantic names below.
   systemBackground: ["#ffffff", "#000000"],
-  secondarySystemBackground: ["#f2f2f7", "#1c1c1e"],
   tertiarySystemBackground: ["#ffffff", "#2c2c2e"],
   systemGroupedBackground: ["#f2f2f7", "#000000"],
+  // HIG Color, "iOS, iPadOS system gray colors": the one swatch Apple lists that a background equals.
+  systemGray6: ["#f2f2f7", "#1c1c1e"],
   label: ["#000000", "#ffffff"],
   separator: ["#3c3c434a", "#54545899"],
   // HIG Color, default swatches.
@@ -106,7 +107,7 @@ export const appleValues = (dark: boolean): Map<string, Value> => {
 
   // Published: the row's token, or its own value; a judged row gives its own value too.
   for (const [role, row] of Object.entries(rows)) {
-    if (row.source === "published" && row.value === undefined && roleAt(role)!.type === "color") set(role, colour(swatch(row.token!)));
+    if (row.source === "published" && row.value === undefined && roleAt(role)!.type === "color" && row.token! in SWATCHES) set(role, colour(swatch(row.token!)));
     else if (row.source !== "kept" && row.value !== undefined && !ALIASES[role]) set(role, row.value);
   }
   // Type: Large Dynamic Type styles. The face aliases the font role, so a theme's font moves every style.
@@ -118,7 +119,8 @@ export const appleValues = (dark: boolean): Map<string, Value> => {
   set("font.body", FACE);
   set("font.mono", MONO);
 
-  // Derived and judged colours, from the published ones.
+  // Derived and judged colours, from the published ones. secondarySystemBackground has no listed value, so it takes systemGray6's.
+  set("color.surface.raised", colour(swatch("systemGray6")));
   const surfaces = ["color.surface.default", "color.surface.raised", "color.surface.overlay", "color.surface.sunken"].map(hex);
   const label = hex("color.text.default");
   set("color.fill.default", colour(over("systemFill")));

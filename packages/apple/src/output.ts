@@ -2,17 +2,17 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The apple output: it writes a page that draws the component spec as iOS controls (render.ts), on the theme's roles
-// as the dial adapts them. The dial says, foundation by foundation, whether Apple keeps the theme's values or takes
-// its own (docs/platforms.md has the 0.x dial). The core's resolver document has one modifier, the mode, and the
-// resolver spec bars a modifier from reading another's values, so the dial is applied here instead: over each mode's
-// resolved tokens, as an alias-only layer that replaces a token with Apple's value for the same role and adds none.
+// The apple output: it draws the component spec as iOS controls (render.ts) on the theme's roles as the dial adapts
+// them, and writes the page and returns it to studio (`render`). The dial says, foundation by foundation, whether Apple
+// keeps the theme's values or takes its own (docs/platforms.md has the 0.x dial). The core's resolver document has one
+// modifier, the mode, and the resolver spec bars a modifier from reading another's, so the dial is applied here instead:
+// over each mode's resolved tokens, as an alias-only layer that replaces a value the base chain gave with Apple's value
+// for the same role (read from the output's `platform: "apple"` family) and never a value the theme set.
 import { join } from "node:path";
-import { ROLES, type OutputContext, type OutputFile, type Permutation, type Token } from "breacan";
+import { ROLES, type Mapping, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
 import { contrast } from "breacan/color";
 import { cssValue, cssVar } from "breacan/css";
-import { page } from "./render.ts";
-import { appleValues } from "./values.ts";
+import { page, type Change } from "./render.ts";
 
 export const LEVELS = ["native", "tinted", "branded", "signature"] as const;
 type Level = (typeof LEVELS)[number];
@@ -60,16 +60,26 @@ export const readDial = (dial: string, keep = "", take = ""): { level: Level; ta
   return { level: dial as Level, takes };
 };
 
-/** One mode's tokens with Apple's values in the foundations the dial takes, and the theme's elsewhere. */
-export const dialled = (tokens: Token[], dark: boolean, level: Level, takes: Record<string, boolean>): Token[] => {
-  const native = appleValues(dark);
-  return tokens.map((token) => {
+
+/**
+ * One mode's tokens with Apple's values in the foundations the dial takes. It replaces only a value that came from the
+ * base chain (`setBy: "base"`), never one the theme or an input set, and only with a value Apple's own base gives the role
+ * (a token of Apple's family whose set is `apple`). Each replacement is listed in `changes`.
+ */
+export const dialled = (tokens: Token[], apple: Token[], mode: string, level: Level, takes: Record<string, boolean>, symbols: Mapping = {}): { tokens: Token[]; changes: Change[] } => {
+  const native = new Map(apple.filter((token) => token.set === "apple").map((token) => [token.path, token]));
+  const changes: Change[] = [];
+  const out = tokens.map((token) => {
     const foundation = foundationOf(token.path);
-    const apple = native.get(token.path);
-    if (!foundation || !apple || !takes[foundation] || (level !== "signature" && TINT.test(token.path))) return token;
+    const own = native.get(token.path);
+    if (!foundation || !own || !takes[foundation] || token.setBy !== "base" || (level !== "signature" && TINT.test(token.path))) return token;
+    const [from, to] = [cssValue(token), cssValue(own)];
+    if (from === to) return token;
+    changes.push({ mode, path: token.path, from, to, symbol: symbols[token.path]?.symbols?.swiftui });
     const { alias: _alias, ...rest } = token;
-    return { ...rest, type: apple.type, value: apple.value } as Token;
+    return { ...rest, type: own.type, value: own.value, set: own.set } as Token;
   });
+  return { tokens: out, changes };
 };
 
 const solid = (token: Token | undefined, role: string, mode: string) => {
@@ -103,13 +113,24 @@ const variables = (modes: { permutation: Permutation; tokens: Token[] }[]) => {
   ].join("\n");
 };
 
-/** The apple output's files: `index.html`, the iOS rendering of every component and screen at the dial. */
-export const write = ({ theme, permutations, options }: OutputContext<{ path: string; dial: string; keep: string; take: string }>): OutputFile[] => {
+type Context = OutputContext<{ path: string; dial: string; keep: string; take: string }>;
+
+/** The page: the gallery and the screens at the dial, with the list of what the dial changed. */
+const html = ({ theme, permutations, platforms, options }: Context): RenderedPage => {
   const { level, takes } = readDial(options.dial, options.keep, options.take);
-  const modes = permutations.map((permutation) => ({ permutation, tokens: dialled(permutation.tokens, permutation.mode.scheme === "dark", level, takes) }));
+  const family = platforms.apple ?? fail("the apple platform's resolution is missing from the output's context");
+  const modes = permutations.map((permutation) => {
+    const apple = family.permutations.find((each) => each.mode.name === permutation.mode.name) ?? fail(`the platform apple has no mode ${permutation.mode.name}`);
+    return { permutation, ...dialled(permutation.tokens, apple.tokens, permutation.mode.name, level, takes, family.mapping) };
+  });
   const problems = modes.flatMap(({ permutation, tokens }) => readsProblems(tokens, permutation.mode.name, `dial ${options.dial}`));
   if (problems.length) throw new Error(`apple: ${problems.join("; ")}. Keep colour from the theme with dial tinted, or set the theme's roles to read on Apple's.`);
   const taking = Object.entries(takes).filter(([, takes]) => takes).map(([name]) => name);
-  const note = `Dial ${level}: Apple's ${taking.length ? taking.join(", ") : "nothing"}, the theme's ${Object.keys(FOUNDATIONS).filter((name) => !takes[name]).join(", ") || "nothing"}.`;
-  return [{ path: join(options.path, "index.html"), content: page({ name: theme.name, variables: variables(modes), note }) }];
+  const note = `Dial ${level}: Apple's ${taking.length ? taking.join(", ") : "nothing"}, the theme's ${Object.keys(FOUNDATIONS).filter((name) => !takes[name]).join(", ") || "nothing"}. It changes only values the base chain gave, never one the theme set.`;
+  return { html: page({ name: theme.name, variables: variables(modes), note, changes: modes.flatMap(({ changes }) => changes) }) };
 };
+const fail = (message: string): never => { throw new Error(`apple: ${message}`); };
+
+/** The apple output's files: `index.html`, the iOS rendering of every component and screen at the dial. */
+export const write = (context: Context): OutputFile[] => [{ path: join(context.options.path, "index.html"), content: html(context).html }];
+export const render = html;

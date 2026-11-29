@@ -69,7 +69,7 @@ const RENDER: Record<string, (content: Content) => string> = {
     return `<div ${root("slider")} class="${classes("slider", content)}"><label for="${at}">${esc(content.label)}</label><output for="${at}">${esc(content.value)}</output>`
       + `<input type="range" class="ios-slider__input${showing(content)}" id="${at}" min="0" max="100" value="${esc(content.value)}" style="--value: ${Number(content.value)}%"${disabled(content)}></div>`;
   },
-  chip: (content) => `<button type="button" ${root("chip")} class="${classes("chip", content, showing(content))}" aria-pressed="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
+  chip: (content) => `<button type="button" ${root("chip")} class="${classes("chip", content, showing(content))}" ${content.selected ? "data-selected " : ""}${disabled(content).trim()}>${esc(content.label)}</button>`,
   tabs: (content) => {
     const tabs = content.tabs as string[];
     // The gallery shows a state on the second tab, and `selected` moves the selection to it.
@@ -81,9 +81,9 @@ const RENDER: Record<string, (content: Content) => string> = {
       + `<div class="ios-tabs__panel">${esc(content.panel)}</div></div>`;
   },
   card: (content) => `<article ${root("card")} class="${classes("card", content)}"><h3>${esc(content.headline)}</h3>${content.supporting ? `<p>${esc(content.supporting)}</p>` : ""}${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
-  "list-item": (content) => `<a ${root("list-item")}${content.disabled ? ' aria-disabled="true"' : ' href="#"'} class="${classes("list-item", content, showing(content))}"${content.selected ? ' aria-current="true"' : ""}>`
+  "list-item": (content) => `<div ${root("list-item")}${content.disabled ? ' aria-disabled="true"' : ""} class="${classes("list-item", content, showing(content))}"${content.selected ? " data-selected" : ""}>`
     + `${content.leading ? `<span class="ios-list-item__leading" aria-hidden="true">${esc(content.leading)}</span>` : ""}<span class="ios-list-item__text"><span class="ios-list-item__headline">${esc(content.headline)}</span>`
-    + `${content.supporting ? `<span class="ios-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="ios-list-item__trailing">${esc(content.trailing)}</span>` : ""}</a>`,
+    + `${content.supporting ? `<span class="ios-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="ios-list-item__trailing">${esc(content.trailing)}</span>` : ""}</div>`,
   dialog: (content) => {
     const at = id("dialog");
     const actions = (content.actions as { label: string; role: string }[]).map(({ label, role }) => `<button type="button" class="ios-dialog__action ios-dialog__action--${role}">${esc(label)}</button>`).join("");
@@ -217,7 +217,7 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 
 /* Chip: Apple has none, so this is a capsule button. */
 .ios-chip { display: inline-flex; align-items: center; justify-content: center; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: var(--corner-full); background-color: var(--color-fill-default); color: var(--color-text-default); font: var(--type-label); }
-.ios-chip[aria-pressed="true"] { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
+.ios-chip[data-selected] { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
 
 /* Tabs: a segmented control. */
 .ios-tabs { display: grid; gap: var(--space-sm); }
@@ -234,9 +234,9 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 /* List row: 56 pt, the headline over its supporting line, the trailing text in the secondary label colour. */
 .ios-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border-radius: var(--corner-container); background: var(--color-surface-raised); }
 .ios-list li + li { border-block-start: 1px solid var(--color-border-default); }
-.ios-list-item { display: flex; align-items: center; gap: var(--space-md); box-sizing: border-box; min-block-size: 56px; padding: var(--space-xs) var(--space-md); border-radius: var(--corner-container); background-color: var(--color-surface-raised); color: var(--color-text-default); text-decoration: none; }
+.ios-list-item { display: flex; align-items: center; gap: var(--space-md); box-sizing: border-box; min-block-size: 56px; padding: var(--space-xs) var(--space-md); border-radius: var(--corner-container); background-color: var(--color-surface-raised); color: var(--color-text-default); }
 .ios-list .ios-list-item { border-radius: 0; }
-.ios-list-item[aria-current="true"] { background-color: var(--color-fill-default); }
+.ios-list-item[data-selected] { background-color: var(--color-fill-default); }
 .ios-list-item__leading { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--corner-full); background: var(--color-accent-muted); color: var(--color-on-accent-muted); font: var(--type-label); }
 .ios-list-item__text { display: grid; flex: 1; }
 .ios-list-item__headline { font: var(--type-body); }
@@ -282,6 +282,7 @@ const FRAME = `body { margin: 0; background: var(--color-surface-default); color
 main { display: grid; gap: var(--space-2xl); max-inline-size: 72rem; margin: 0 auto; padding: var(--space-xl) var(--space-md); }
 h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margin: 0; }
 .ios-dial { margin: 0; color: var(--color-text-muted); }
+.ios-changes { color: var(--color-text-muted); font: var(--type-caption); } .ios-changes code { color: var(--color-text-default); }
 .ios-specimen, .ios-screen { display: grid; gap: var(--space-md); }
 .ios-specimen > p, .ios-screen > p { margin: 0; color: var(--color-text-muted); }
 .ios-native { margin: 0; font: var(--type-caption); color: var(--color-text-muted); }
@@ -295,7 +296,11 @@ h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margi
 .ios-overlay { position: absolute; inset: 0; display: grid; } .ios-overlay > .ios-scrim { align-content: center; }`;
 
 /** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
-export const page = ({ name, variables, note }: { name: string; variables: string; note?: string }): string => {
+export interface Change { mode: string; path: string; from: string; to: string; symbol?: string }
+const changed = (changes: Change[]) => `<details class="ios-changes" data-dial-changes="${changes.length}"><summary>Dial changed ${changes.length} value${changes.length === 1 ? "" : "s"}</summary><ul>${changes.map((each) =>
+  `<li data-changed="${esc(each.path)}" data-mode="${esc(each.mode)}"><code>${esc(each.path)}</code> (${esc(each.mode)}): ${esc(each.from)} to ${esc(each.to)}${each.symbol ? ` <code>${esc(each.symbol)}</code>` : ""}</li>`).join("")}</ul></details>`;
+
+export const page = ({ name, variables, note, changes = [] }: { name: string; variables: string; note?: string; changes?: Change[] }): string => {
   serial = 0;
   const screens = Object.entries(SPEC.screens).map(([screen, each]) =>
     `<section class="ios-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2><p>${esc(each.job)}</p>${renderScreen(each)}</section>`).join("\n");
@@ -315,6 +320,7 @@ ${FRAME}
 <main>
 <h1>${esc(name)}</h1>
 ${note ? `<p class="ios-dial">${esc(note)}</p>` : ""}
+${changed(changes)}
 ${gallery()}
 ${screens}
 </main>

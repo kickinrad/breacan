@@ -4,4 +4,4 @@ description: "Apple base and iOS output: Apple's values as the core roles, the d
 repository: https://github.com/kickinrad/breacan
 parts:
   - base:apple
-  - output:ios
+  - output:apple
