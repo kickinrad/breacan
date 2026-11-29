@@ -1,0 +1,114 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The md.sys.* names Material consumers read: `--md-sys-*` CSS variables and `md.sys.*` DTCG tokens, as the 0.x CLI wrote
+// them, aliased to the core's roles. The colours come with the base, which sets every md.sys.color.* role and writes
+// it through the css and dtcg outputs. This file holds the rest of md.sys (type scale, shape, motion, state and
+// elevation), which no base sets: each name takes the value of the core role mapping.json says carries it
+// (type.body is md.sys.typescale.body-large), so a theme's role moves it, and Material's own vendored value
+// where no role carries it.
+import type { Permutation, Token } from "breacan";
+import { cssValue, cssVar } from "breacan/css";
+import mapping from "../mapping.json" with { type: "json" };
+import { follow, tokenAt, vendored } from "./colors.ts";
+import { settle, springEasing } from "./motion.ts";
+
+/** One md.sys name: its dotted path, its DTCG type and value, and the CSS that writes it. */
+export interface SysEntry {
+  path: string;
+  type: string;
+  value: unknown;
+  /** The declaration's value: `var(--corner-control)` for a role's alias, else the value itself. */
+  css: string;
+  /** A name only the stylesheet carries, because DTCG has no type for it: a spring's easing and settle time. */
+  cssOnly?: boolean;
+}
+
+const GROUPS = ["typescale", "shape", "motion", "state", "elevation"];
+// The core role that carries a system token or a whole type style, by the token's path.
+const roleOf = new Map(Object.entries(mapping.roles).flatMap(([role, row]) => ("token" in row && row.token ? [[row.token, role] as const] : [])));
+
+const leaves = (node: Record<string, any>, path: string[]): string[][] =>
+  "$value" in node ? [path] : Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => leaves(child, [...path, key]));
+
+const px = (value: number, unit: string) => ({ value: Math.round(value * 100) / 100, unit });
+
+// The focus ring's width and its gap from the control: Material's md.sys.state.focus-indicator.*, which the vendored
+// androidx files lack (material-web's tokens, Apache-2.0; https://m3.material.io/foundations/interaction/states).
+const FOCUS_INDICATOR = { thickness: 3, "outer-offset": 2 };
+
+// A spring's easing and settle time, for each vendored damping and stiffness pair; CSS has no spring.
+const springs = (): SysEntry[] => leaves((vendored.md.sys as Record<string, any>).motion.spring, ["md", "sys", "motion", "spring"])
+  .filter((segments) => segments.at(-1) === "damping").flatMap((segments) => {
+    const base = segments.slice(0, -1).join(".");
+    const [ratio, stiffness] = [Number(tokenAt(`${base}.damping`).$value), Number(tokenAt(`${base}.stiffness`).$value)];
+    return [
+      { path: `${base}.easing`, type: "string", value: springEasing(ratio, stiffness), css: springEasing(ratio, stiffness), cssOnly: true },
+      { path: `${base}.settle`, type: "string", value: `${settle(ratio, stiffness)}ms`, css: `${settle(ratio, stiffness)}ms`, cssOnly: true },
+    ];
+  });
+
+/** Every md.sys name outside the colours, from the first permutation's tokens. */
+export const sysEntries = (tokens: Token[]): SysEntry[] => {
+  const byPath = new Map(tokens.map((token) => [token.path, token]));
+  const role = (path: string) => {
+    const token = byPath.get(path);
+    if (!token) throw new Error(`material: the role ${path} has no value, so the md.sys names it carries cannot follow it`);
+    return token;
+  };
+  const focus = Object.entries(FOCUS_INDICATOR).map(([name, value]) => ({ path: `md.sys.state.focus-indicator.${name}`, type: "dimension", value: { value, unit: "px" }, css: `${value}px` }));
+  return [...GROUPS.flatMap((group) => leaves((vendored.md.sys as Record<string, any>)[group], ["md", "sys", group]).map((segments) => {
+    const path = segments.join(".");
+    const own = tokenAt(path);
+    // A font and a weight in the vendored type scale are aliases of a typeface token, so they carry no type of their own.
+    const type = own.$type ?? (segments.at(-1) === "weight" ? "fontWeight" : "string");
+    // A name a role carries: the role's value, by the CSS variable the css output writes it under.
+    const carried = roleOf.get(path);
+    if (carried) {
+      const token = role(carried);
+      return { path, type: token.type, value: token.value, css: `var(${cssVar(token)})` };
+    }
+    // A part of a type style a role carries: the font is the font role's, the rest come from the style's typography.
+    const [, , , style, part] = segments;
+    if (group === "typescale" && part === "font") {
+      const token = role(own.$value === "{md.ref.typeface.brand}" ? "font.display" : "font.body");
+      return { path, type: token.type, value: token.value, css: `var(${cssVar(token)})` };
+    }
+    const styleRole = group === "typescale" ? roleOf.get(`md.sys.typescale.${style}`) : undefined;
+    if (styleRole) {
+      const typography = role(styleRole).value as Record<string, any>;
+      const size = typography.fontSize as { value: number; unit: string };
+      const value = { size, tracking: typography.letterSpacing, weight: typography.fontWeight, "line-height": px(size.value * Number(typography.lineHeight), size.unit) }[part!];
+      if (value === undefined) throw new Error(`material: ${path} is not a part of a type style`);
+      const kind = part === "weight" ? "fontWeight" : "dimension";
+      return { path, type: kind, value, css: cssValue({ type: kind, value } as Token) };
+    }
+    const value = follow(own.$value);
+    return { path, type, value, css: cssValue({ type, value } as Token) };
+  })), ...focus, ...springs()];
+};
+
+/** The same names in every mode, or the build fails: the file holds one set of values. */
+export const sysEntriesOf = (permutations: Permutation[]): SysEntry[] => {
+  const [first, ...rest] = permutations.map((each) => sysEntries(each.tokens));
+  for (const [index, other] of rest.entries()) {
+    const differ = first!.find((entry, at) => JSON.stringify(entry.value) !== JSON.stringify(other[at]!.value));
+    if (differ) throw new Error(`material: ${differ.path} differs in the mode ${permutations[index + 1]!.mode.name}; the md.sys files hold one value per name`);
+  }
+  return first!;
+};
+
+export const sysCss = (entries: SysEntry[]): string =>
+  `:root {\n${entries.map(({ path, css }) => `  --${path.replaceAll(".", "-")}: ${css};`).join("\n")}\n}\n`;
+
+export const sysTokens = (entries: SysEntry[], description: string): string => {
+  const root: Record<string, any> = { $description: description };
+  for (const { path, type, value } of entries.filter((entry) => !entry.cssOnly)) {
+    let node = root;
+    const segments = path.split(".");
+    for (const segment of segments.slice(0, -1)) node = node[segment] ??= {};
+    node[segments.at(-1)!] = { $type: type, $value: value };
+  }
+  return `${JSON.stringify(root, null, 2)}\n`;
+};

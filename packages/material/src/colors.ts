@@ -5,9 +5,18 @@
 // Material 3's baseline colour roles, light and dark, from the vendored androidx tokens (material/, Apache-2.0).
 // The vendored roles are ColorDarkTokens.kt's; ColorLightTokens.kt names each light role's tone in the same palettes.
 // https://m3.material.io/styles/color/roles
-import vendored from "../../../material/material.tokens.json" with { type: "json" };
+import vendored from "../material.tokens.json" with { type: "json" };
 
 export { vendored };
+
+/** A vendored token by path, such as md.sys.shape.corner.small. */
+export const tokenAt = (path: string): { $type?: string; $value: any } => {
+  const node = path.split(".").reduce<any>((at, part) => at?.[part], vendored);
+  if (node?.$value === undefined) throw new Error(`material: ${path} is not a Material token`);
+  return node;
+};
+/** A value that is an alias (`{md.ref.typeface.plain}`), followed to its value; any other value as it is. */
+export const follow = (value: unknown): any => typeof value === "string" && /^\{.+\}$/.test(value) ? follow(tokenAt(value.slice(1, -1)).$value) : value;
 
 const DARK: Record<string, { $value: string }> = vendored.md.sys.color;
 const PALETTE: Record<string, { $value: string }> = vendored.md.ref.palette;
@@ -37,5 +46,8 @@ const dark = (role: string): string => {
 };
 
 /** Every Material colour role's hex in the baseline scheme, by role name, such as `surface-container-low`. */
-export const colors = (scheme: "light" | "dark"): Record<string, string> =>
-  Object.fromEntries(Object.keys(DARK).map((role) => [role, scheme === "dark" ? dark(role) : PALETTE[LIGHT[role]].$value]));
+export const colors = (scheme: "light" | "dark"): Record<string, string> => ({
+  ...Object.fromEntries(Object.keys(DARK).map((role) => [role, scheme === "dark" ? dark(role) : PALETTE[LIGHT[role]].$value])),
+  // The vendored scheme has no shadow: androidx's ColorDarkTokens.kt and ColorLightTokens.kt set Shadow to PaletteTokens.Neutral0 in both.
+  shadow: PALETTE.neutral0.$value,
+});

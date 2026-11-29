@@ -24,6 +24,12 @@
       "component": "website",
       "package-name": "@breacan/website",
       "initial-version": "0.1.0"
+    },
+    "packages/material": {
+      "release-type": "node",
+      "component": "material",
+      "package-name": "@breacan/material",
+      "initial-version": "0.1.0"
     }
   }
 }
