@@ -30,6 +30,24 @@
       "component": "studio",
       "package-name": "@breacan/studio",
       "initial-version": "0.1.0"
+    },
+    "packages/template": {
+      "release-type": "node",
+      "component": "template",
+      "package-name": "@breacan/template",
+      "initial-version": "0.1.0"
+    },
+    "packages/obsidian": {
+      "release-type": "node",
+      "component": "obsidian",
+      "package-name": "@breacan/obsidian",
+      "initial-version": "0.1.0"
+    },
+    "packages/mealie": {
+      "release-type": "node",
+      "component": "mealie",
+      "package-name": "@breacan/mealie",
+      "initial-version": "0.1.0"
     }
   }
 }

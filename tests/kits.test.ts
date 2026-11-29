@@ -7,7 +7,7 @@
 // skips the rest by name; its goldens are the old ones unless tests/kits/golden/new/ holds a kit's moved bytes.
 // Boombox's inputs stay in its private repo, so it runs only when BOOMBOX_DESIGN names a checkout of its pre-breacan tag.
 import { expect, test } from "bun:test";
-import { build, clis, expected, goldenAddons, kits, outputNames, prepare, type Golden } from "./golden";
+import { build, clis, expected, goldenAddons, kits, MOVES, outputNames, prepare, unexplained, type Golden } from "./golden";
 import { scratch } from "./helpers";
 
 for (const cli of clis()) {
@@ -35,3 +35,8 @@ for (const cli of clis()) {
     else test.skip(`${cli} CLI: ${kit.name} writes no output without a golden (set BOOMBOX_DESIGN to run it)`, () => {});
   }
 }
+
+test("a new golden differs from an old one only where MOVES says why", () => {
+  expect(unexplained()).toEqual([]);
+  expect(Object.keys(MOVES).every((key) => key.split("/").length > 2)).toBe(true);
+});
