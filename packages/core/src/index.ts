@@ -9,5 +9,5 @@ export { ROLES, roleAt, type Role } from "./roles.ts";
 export type {
   Addon, BaseContext, BasePart, BaseResult, CommandContext, CommandPart, Config, InputContext, InputPart, InputResult, LintFinding, LintRule,
   Mapping, MappingRow, OptionSpec, OptionsOf,
-  OptionsSchema, OutputContext, OutputFile, OutputPart, Part, Permutation, Scheme, Talk, ThemeMode, Token, TokenTree, TokenValues,
+  OptionsSchema, OutputContext, OutputFile, OutputPart, Part, Permutation, PlatformResolution, RenderedPage, Scheme, Talk, ThemeMode, Token, TokenTree, TokenValues,
 } from "./addon.ts";

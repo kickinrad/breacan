@@ -43,6 +43,7 @@ const resolveTheme = async (project: Project) => {
   const resolved = await resolveAll(
     theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read) }),
     (base) => project.optionsFor(base), inputsLoaded,
+    partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : [])),
   );
   return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms };
 };

@@ -43,18 +43,18 @@ const merge = (target, source, clash, priors, path = [], mark = undefined) => {
   return target;
 };
 
-// layers: [{ tree, file?, strict?, kind? }], lowest first; a token reports the `kind` of the layer whose value won, as `setBy`. `lenient` leaves out a token that fails to resolve, for a
+// layers: [{ tree, file?, strict?, kind?, set? }], lowest first; a token reports `kind` and `set` of the layer whose value won, as `setBy` and `set`. An alias reports its final target's. `lenient` leaves out a token that fails to resolve, for a
 // first pass made before every token it may alias exists.
 export const resolve = (layers, { lenient = false } = {}) => {
   const tree = {};
   const owners = new Map();
   const priors = new WeakMap();
   const setBy = new WeakMap();
-  for (const { tree: source, file, strict, kind } of layers) {
+  for (const { tree: source, file, strict, kind, set } of layers) {
     merge(tree, source, strict && ((path) => {
       if (owners.has(path)) throw new Error(`Token collision: ${path} is set in both ${owners.get(path)} and ${file}`);
       owners.set(path, file);
-    }), priors, [], kind === undefined ? undefined : (node) => setBy.set(node, kind));
+    }), priors, [], kind === undefined ? undefined : (node) => setBy.set(node, { kind, set }));
   }
 
   const tokens = [];
@@ -130,7 +130,7 @@ export const resolve = (layers, { lenient = false } = {}) => {
     catch (error) { if (lenient) return []; throw error; }
     return [{
       segments: token.segments, path: token.segments.join("."), name: kebab(token.segments), ...value,
-      description: token.node.$description, extensions: token.node.$extensions, alias: aliasOf(token)?.segments.join("."), setBy: setBy.get(token.node),
+      description: token.node.$description, extensions: token.node.$extensions, alias: aliasOf(token)?.segments.join("."), setBy: setBy.get(final(token).node)?.kind, set: setBy.get(final(token).node)?.set,
     }];
   });
 };

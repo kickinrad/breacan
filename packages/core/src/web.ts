@@ -11,7 +11,7 @@
 // spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
-import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
+import { defineAddon, defineOutput, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
 import { axes, children, combos, componentTokens, INTERACTION, marks, propProblems, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { cssValue, cssVar } from "./css.ts";
 
@@ -420,11 +420,11 @@ const options = {
 
 // The page inlines the css output's stylesheet, so it opens from disk with nothing beside it. `render` is the same page
 // studio frames, from the same context as `write`.
-const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>): Promise<string> => {
+const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>): Promise<RenderedPage> => {
   const variables = (await output("css")).map((file) => file.content).join("\n");
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return page({ name, variables, components, modes });
+  return { html: page({ name, variables, components, modes }) };
 };
 
 const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
@@ -433,7 +433,7 @@ const write = async (context: OutputContext<{ path: string }>): Promise<OutputFi
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return [
     { path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) },
-    { path: join(options.path, "index.html"), content: await html(context) },
+    { path: join(options.path, "index.html"), content: (await html(context)).html },
   ];
 };
 

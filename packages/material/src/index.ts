@@ -131,5 +131,5 @@ export const materialTokens = (dark: boolean) => {
 /** The material addon: `addons: [material]` in breacan.config.ts, then `base = "material"` in theme.toml. */
 export default defineAddon({
   name: "@breacan/material",
-  parts: [defineBase({ name: "material", base: "neutral", modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") })],
+  parts: [defineBase({ name: "material", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") })],
 });

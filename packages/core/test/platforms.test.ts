@@ -18,19 +18,21 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 const ADDON = `import { defineAddon, defineBase, defineInput, defineOutput } from "breacan";
 const colour = (hex) => ({ colorSpace: "srgb", components: [1, 2, 3].map((at) => parseInt(hex.slice(at * 2 - 1, at * 2 + 1), 16) / 255), hex });
 const platform = (name, light, dark) => defineBase({
-  name, base: "neutral", modes: { light: "light", dark: "dark" },
+  name, base: "neutral", platform: true, modes: { light: "light", dark: "dark" },
   tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: colour(scheme === "dark" ? dark : light) } }, color: { surface: { raised: { $type: "color", $value: colour(scheme === "dark" ? "#202020" : "#f5f5f5") } } } } }),
 });
 export default defineAddon({ name: "stand-ins", parts: [
   platform("fruit", "#aa0000", "#ff5555"), platform("mint", "#00aa00", "#55ff55"),
+  defineBase({ name: "kitmodes", base: "neutral", modes: { night: "dark", day: "light" }, tokens: () => ({ tokens: {} }) }),
+  defineBase({ name: "badplat", base: "neutral", platform: true, tokens: () => ({ tokens: { color: { surface: { raised: { $type: "color", $value: colour("#303030") } } } } }) }),
   defineBase({ name: "plain", base: "neutral", modes: { default: "light" }, tokens: () => ({ tokens: {} }) }),
   defineBase({ name: "kitbase", base: "neutral", tokens: () => ({ tokens: { kit: { $type: "dimension", gap: { $value: { value: 4, unit: "px" } } } } }) }),
   defineInput({ name: "from-input", load: () => ({ tokens: { input: { $type: "number", answer: { $value: 42 } } } }) }),
   defineOutput({ name: "dump", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
       modes: theme.modes,
-      own: permutations.map((each) => ({ mode: each.mode.name, platform: each.platform ?? null, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])), components: Object.fromEntries(each.components.map((token) => [token.path, token.setBy])) })),
-      platforms: Object.fromEntries(Object.entries(platforms).map(([name, family]) => [name, { modes: family.modes.map((mode) => mode.name), permutations: family.permutations.map((each) => ({ mode: each.mode.name, platform: each.platform, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])) })) }])),
+      own: permutations.map((each) => ({ mode: each.mode.name, platform: each.platform ?? null, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])), sets: Object.fromEntries([...each.tokens, ...each.components].map((token) => [token.path, token.set])), components: Object.fromEntries(each.components.map((token) => [token.path, token.setBy])) })),
+      platforms: Object.fromEntries(Object.entries(platforms).map(([name, family]) => [name, { modes: family.permutations.map((each) => each.mode.name), permutations: family.permutations.map((each) => ({ mode: each.mode.name, platform: each.platform, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])) })) }])),
     }),
   }] }),
 ] });
@@ -117,7 +119,7 @@ test("a platform's base is under the theme's chain, so what the theme or a kit b
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint, plain, kitbase)");
+  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
   expect(Object.keys(dump(project('name = "bare"\n\n[platform.mint]\n')).platforms)).toEqual(["mint"]);
@@ -206,16 +208,86 @@ test("a bad [tokens] entry fails, naming the table and the path", () => {
   expect(says('[tokens]\n"kit.x" = "wide"\n')).toContain('[tokens] kit.x = "wide" is not a palette colour');
   expect(says('[tokens]\n"kit.x" = { value = [1, 2] }\n')).toContain("[tokens] kit.x needs a type, since its value is not a string or a number");
   expect(says('[tokens]\n"kit.x" = { value = "4px", type = "color" }\n')).toContain("[tokens] kit.x is a color, but its value reads as a dimension");
-  expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "red" }\n')).toContain('[tokens] kit.x has an unknown key "colour"');
+  expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "red" }\n')).toContain('[tokens] kit.x.colour = "red" is not a palette colour');
   expect(says('[tokens]\n"kit.x" = true\n')).toContain("[tokens] kit.x must be a value, or a table with a value");
 });
 
-test("a platform keeps its own modes when the theme's base declares others", () => {
-  // The theme starts from a base that declares one mode; the platform's resolution is its base's, with the two modes it declares.
-  const out = dump(project('name = "over"\nbase = "plain"\n\n[platform.fruit]\n'));
-  expect(out.own.map((each: any) => each.mode)).toEqual(["default"]);
-  expect(out.platforms.fruit.modes).toEqual(["light", "dark"]);
-  expect(out.platforms.fruit.permutations.map((each: any) => each.mode)).toEqual(["light", "dark"]);
+test("every family has the theme's own modes, the platform base asked by scheme only", () => {
+  // A one-mode light theme with a platform: the platform base declares light and dark, and the family has the one mode.
+  const one = dump(project('name = "one"\n\n[platform.fruit]\n'));
+  expect(one.own.map((each: any) => each.mode)).toEqual(["default"]);
+  expect(one.platforms.fruit.modes).toEqual(["default"]);
+  expect(one.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#aa0000");
+  // A kit base that declares night and day, and a platform: both families have night and day, dark for night.
+  const kit = dump(project('name = "kit"\nbase = "kitmodes"\n\n[platform.fruit]\n'));
+  expect(kit.own.map((each: any) => each.mode)).toEqual(["night", "day"]);
+  expect(kit.platforms.fruit.modes).toEqual(["night", "day"]);
+  expect(kit.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#ff5555");
+  expect(kit.platforms.fruit.permutations[1].tokens["fruit.tint"][1]).toBe("#aa0000");
+  // A theme that states its own modes: the same in the family.
+  const stated = dump(project(BOTH));
+  expect(stated.platforms.mint.modes).toEqual(stated.own.map((each: any) => each.mode));
+});
+
+test("a theme that starts from one platform base gets none of its values in another platform's family", () => {
+  const out = dump(project('name = "m"\nbase = "fruit"\n\n[platform.mint]\n'));
+  // The theme's own resolutions are fruit's, since the theme starts from it.
+  expect(out.own[0].tokens["fruit.tint"][1]).toBe("#aa0000");
+  // Mint's family has mint's and leaves fruit's out; the mode follows the theme's.
+  expect(out.platforms.mint.permutations[0].tokens["mint.tint"][1]).toBe("#00aa00");
+  expect(out.platforms.mint.permutations[0].tokens["fruit.tint"]).toBeUndefined();
+});
+
+test("each token's setBy names where its value came from, an alias's included, and `set` the set that holds it", () => {
+  const theme = `${BOTH}\n[components]\n"comp.card.root.background" = "color.surface.raised"\n\n[modes.dark.roles]\ncolor.accent.default = "#ff9a62"\n`
+    .replace('[roles]\ncolor.surface.default = "ground"', '[roles]\ncolor.surface.default = "ground"\ncolor.accent.default = "#0a58ca"');
+  const [light, dark] = dump(project(theme)).own;
+  // neutral's color.text.accent, color.focus and comp.button.root.background follow the accent, which the theme set.
+  for (const path of ["color.accent.default", "color.text.accent", "color.focus"]) expect(light.tokens[path][0], path).toBe("theme");
+  expect(light.components["comp.button.root.background"]).toBe("theme");
+  expect(light.sets["color.text.accent"]).toBe("theme");
+  expect(dark.sets["color.text.accent"]).toBe("theme.dark");
+  // A theme's alias to a value a base set is the base's.
+  expect(light.components["comp.card.root.background"]).toBe("base");
+  expect(light.sets["comp.card.root.background"]).toBe("neutral.light");
+  expect(light.sets["color.surface.raised"]).toBe("neutral.light");
+  // A spec default that is its own value, not an alias, is the spec's set.
+  expect(Object.entries(light.sets).some(([path, set]) => path.startsWith("comp.") && set === "comp")).toBe(true);
+});
+
+test("a [tokens] path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
+  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('[tokens] fruit.tint is a token of the platform base fruit; set it under [platform.fruit.roles]');
+  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('[modes.dark.tokens] mint.tint is a token of the platform base mint; set it under [modes.dark.platform.mint.roles]');
+  // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
+  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
+});
+
+test("a group with a child named value is a group of tokens, not a token spec", () => {
+  const dir = project('name = "g"\n\n[tokens.kit]\nvalue = "4px"\nother = "8px"\n');
+  expect(breacan(dir, "build").stderr).toBe("");
+  const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
+  expect(css).toContain("--kit-value: 4px;");
+  expect(css).toContain("--kit-other: 8px;");
+});
+
+test("an output that needs a platform gets its family with no table, and one that needs a non-platform base fails", () => {
+  const dir = project('name = "n"\n');
+  const needy = (platform: string) => `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 1, parts: [{ kind: "output", name: "needy", platform: ${JSON.stringify(platform)}, write: ({ platforms }) => [{ path: "needy.json", content: JSON.stringify({ platforms: Object.keys(platforms), tint: platforms.mint?.permutations[0].tokens.find((token) => token.path === "mint.tint")?.value.hex }) }] }] }] });\n`;
+  writeFileSync(join(dir, "breacan.config.ts"), needy("mint"));
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(JSON.parse(readFileSync(join(dir, "needy.json"), "utf8"))).toEqual({ platforms: ["mint"], tint: "#00aa00" });
+  writeFileSync(join(dir, "breacan.config.ts"), needy("plain"));
+  expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform plain, which names a base that is not a platform base (platform bases: fruit, mint, badplat)");
+  writeFileSync(join(dir, "breacan.config.ts"), needy("pear"));
+  expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform pear, which names no base this project has");
+});
+
+test("a contrast failure in a platform's family names the platform and keeps the cause", () => {
+  const said = says('name = "p"\n\n[platform.badplat]\n');
+  expect(said).toContain('the mode "default" of the platform badplat does not hold:');
+  expect(said).toMatch(/color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.raised \(#303030\), below the 4\.5:1 it needs/);
+  // The theme's own resolutions, which do not have that base, are fine.
+  expect(says('name = "p"\n')).toBe("");
 });
 
 test("a theme token keeps the type of a token a base sets, and a typed table may carry a literal string", () => {

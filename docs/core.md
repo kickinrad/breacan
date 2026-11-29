@@ -21,7 +21,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
-| `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`) or in the `palette` group. |
+| `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared platform's base sets (`[platform.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
 | `[platform.<name>.roles]` | Role paths that platform base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[platform.<name>]` table, even an empty one, declares the platform: see Platforms. |
 | `[components]` and `[platform.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see Components). |
 
@@ -31,7 +31,7 @@ Every mode has a scheme: the one it states, else the one the base chain declares
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
-A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a base the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
+A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a platform base the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
 
 `breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options })`:
 
@@ -115,7 +115,7 @@ A base returns its mapping table as `mapping`, keyed by path: one row per core r
 - `cite` is where the value comes from: a token path or a URL.
 - `note` says why: the derivation, the judgment, or why the platform has no value.
 - `symbols` maps a platform API to its symbol for the role, such as `{ swiftui: "Color(.systemBackground)" }`.
-- `resolved: true` marks a `published` row whose value the platform names but does not publish numerically, such as Apple's semantic colours, which the OS resolves at runtime. It needs a `note` saying what the platform resolves it to, and the row's `value` is our reading of it. A coverage count keeps these apart from the numeric published rows.
+- `resolved: true` marks a `published` row whose value the platform names but does not publish numerically, such as Apple's semantic colours, which the OS resolves at runtime. It needs a `note` saying what the platform resolves it to, and the row's `value` is our reading of it. Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/color) name its semantic colours and say the system adapts them to appearance and accessibility settings. A coverage count keeps these apart from the numeric published rows.
 
 The core checks the table against the tokens. A row must name a core role or one of the base's own tokens, with one of the four sources. A kept core role must be absent from the base's tokens, and every other row's path must be present. Two rows with the same `token` fail. A base that returns no table passes, and each role it leaves unset is kept.
 
@@ -140,7 +140,7 @@ Any part may also carry `rules`, which `breacan lint` adds to its own (see Lint)
 
 A base declares the modes it builds, each with its scheme, as `modes` on the part (`{ light: "light", dark: "dark" }`, or a function of the base's options), and is asked for each mode of the theme by `scheme`. A base reads the scheme, never the mode's name: Material builds its dark values for any mode whose scheme is dark.
 
-`platforms` holds the resolutions of each platform the theme declares (see Platforms), by the platform base's name, each as `{ modes, permutations }` and each resolution marked with its `platform`. `permutations` is always the theme's own, without a platform. Each token also says what set its value, as `setBy`: `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`, so an output that adapts values, as the dial will, never replaces one the theme set.
+`platforms` holds the resolutions of each platform the theme declares or an output needs (see Platforms), by the platform base's name, each as `{ permutations }` and each resolution marked with its `platform`. `permutations` is always the theme's own, without a platform. Each token also says where its value came from, as `setBy`: `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`, and `set`, the name of the set that holds it (`theme`, `theme.<mode>`, a base's, an input's, `comp`). An alias reports the token it resolves to, not its own set: a base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So an output that adapts values, as the dial will, never replaces one the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
 `theme.modes` lists each mode as `{ name, scheme, media? }`, the default first.
 
@@ -148,7 +148,11 @@ A base declares the modes it builds, each with its scheme, as `modes` on the par
 
 ### Renderers
 
-An output may also carry `render(context)`, which returns the HTML page studio frames for it: one whole page that opens by itself, with its styles inline. The context is the one `write` gets, built from the project as `build` builds it, so the page shows what the output would write: it gets the output's real `options` and `output(name)`, and a platform output's dial applies in the page as it does in its files. The page draws static specimens: no script, no `tablist`, `tab`, `tabpanel`, `aria-pressed` or dead `href="#"`, since a specimen that looks interactive but ignores the keyboard is worse than a picture.
+An output may also carry `render(context)`, which returns `{ html, files? }`: the HTML page studio frames for it, and any files it needs beside it (an icon font, images), by path from its own folder. The context is the one `write` gets, built from the project as `build` builds it, so the page shows what the output would write: it gets the output's real `options` and `output(name)`, and a platform output's dial applies in the page as it does in its files. The contract a page keeps:
+
+- It opens by itself, with its styles inline, and draws static specimens: no script, no `tablist`, `tab`, `tabpanel`, `aria-pressed` or dead `href="#"`, since a specimen that looks interactive but ignores the keyboard is worse than a picture.
+- It honours `data-theme="<mode>"` on its root element for every mode of the theme (`ctx.theme.modes`), so studio shows a mode by setting the attribute. A one-mode theme needs no pin.
+- It marks each component's section with `data-component="<name>"`, so studio can find one.
 
 A command reaches renderers through its context: `renderers()` lists the names of the outputs that have one (`parts("output")` carries each part's `render`, so a part's own check is `typeof part.render === "function"`), and `render(name)` returns that output's page. It fails for an unknown output, and for one with no renderer, naming the ones that have. `web` is the core's own renderer (see Components); the platform addons add theirs.
 
@@ -262,49 +266,15 @@ A part that draws text or an icon (it sets `color`, `type` or `icon-size`) takes
 
 ### Platforms
 
-Each component has a row for `material` and for `apple`: `published` when the platform has the component, `derived` when the renderer builds it from the platform's pieces, `kept` when the platform has none and its renderer draws the spec's own design in its toolkit, and `none` when it leaves the component out. Every row cites the platform's page: the component's, or the component list for one the platform lacks. A row other than `published` has a note that says why.
+A theme.toml with `[platform.<name>.roles]` or `[platform.<name>.components]` (in a mode's tables too) declares the platform `<name>`, which must be a platform base the project has: a base marked `platform: true`, such as `material` and `apple`. An output part may also name the platform it needs (`platform: "apple"` on the part), and the core resolves that family even when theme.toml has no table for it, so a project that adds the output gets the platform's own values with no setup of its own. The theme can declare several at once, since they are not links of one chain.
 
-| Component | Material | Apple |
-| --- | --- | --- |
-| button | published (Buttons) | published (Button) |
-| icon-button | published (Icon buttons) | derived (a Button with a symbol) |
-| text-field | published (Text fields) | published (TextField) |
-| select | derived (an exposed dropdown menu) | published (Picker, menu style) |
-| checkbox | published (Checkbox) | derived (Toggle, checkbox style, macOS) |
-| radio | published (Radio button) | derived (Picker, radio group style, macOS) |
-| switch | published (Switch) | published (Toggle) |
-| slider | published (Sliders) | published (Slider) |
-| chip | published (Chips) | kept |
-| tabs | published (Tabs) | derived (Segmented control) |
-| card | published (Cards) | derived (GroupBox) |
-| list-item | published (Lists) | published (List row) |
-| dialog | published (Dialogs) | published (Alert) |
-| banner | kept | kept |
-| progress | published (Progress indicators) | published (ProgressView) |
+The build resolves the theme once for itself and once for each platform. The theme's own resolution starts from the base chain it names, as before, and is what `permutations` holds. A platform's resolution is its own document: the platform base's chain, then the theme's chain over it (leaving out every other platform base in it, so a theme that starts from `material` gets none of Material's values in Apple's family), then the theme's tables, with that platform's own tables applied to it alone. So a platform keeps the tokens only it has (`md.sys.*`, Apple's), the theme's and a kit base's values win over what the platform fills in for a core role, and a table for `apple` never reaches `material`. A theme that starts from `material` and declares it gets a platform resolution identical to its own.
 
-Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one platform has, such as Material's floating action button or iOS's large title, is a component token its platform base sets under its own `comp.*` path, and a theme sets it under `[platform.<name>.components]`.
+Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A platform base is asked for each by its scheme and nothing else, so a one-mode light theme has one mode in every platform's family, whatever modes the platform base could build. A contrast or scheme failure in a family names the platform (`the mode "light" of the platform apple does not hold:`).
 
-### Theme overrides
+The resolutions reach an output as `ctx.platforms`, by platform name, each `{ permutations }` with every resolution marked `platform`. The platforms are separate documents, not a second modifier: a modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme. The dial and a platform's layer stay alias-only over what the mode contexts carry (see Limits). `@breacan/react-native` writes them as `themes`: `apple` is `ios` and `material` is `android`, and a declared platform it has no name for is left out with a warning.
 
-The component tokens join the theme's resolution as the set `comp`, first, so a base, an input and the theme each override them in turn. `theme.toml`'s `[components]` sets one by its path, to a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number), and the value must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`. `[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.platform.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
-
-### The web renderer
-
-`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet, and shows every component in its default, each other combination of its axes, each of its own states and each interaction state, then the 4 screens. It opens from disk.
-
-The stylesheet has four layers. The first sets each component token as a variable, such as `--comp-button-root-background`. A token that aliases another reads that token's variable (`var(--color-accent-default)`), so it follows each mode the css output writes and each edit to the token it names; any other token holds its value, and each other mode gets a `@media` block and every mode a `[data-theme]` pin, each holding every token whose value differs between modes (so overlapping queries leave the later mode whole). The second applies each token to its part, under the classes of its combination: `.bc-button` for the default and `.bc-button.bc-button--outlined.bc-button--danger` for a variant, one class per axis value that is not the default. The third is each component's structure, the layout no token names, and the fourth the interaction states. `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
-
-The web output is a renderer: its `render` is the page it writes as `index.html`. Its controls are static specimens. The tabs have no `tablist`, `tab` or `tabpanel` roles, no tab stops and no buttons, and the chips and list items mark a selection with `data-selected` instead of `aria-pressed` and `aria-current`, a list item being a `div` and not a link to `#`, since the page has no script to give them the WAI-ARIA tabs keyboard pattern (arrow keys between tabs, one tab stop). Native controls (`button`, `input`, `select`) stay, as the browser makes them work. A project that makes real tabs from the tokens adds the pattern.
-
-`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens, spec?, modes?)` and `page({ name, variables, components, modes? })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.
-
-## Platforms
-
-A theme.toml with `[platform.<name>.roles]` or `[platform.<name>.components]` (in a mode's tables too) declares the platform `<name>`, which must be a base the project has: `material`, `apple`. The theme can declare several at once, since they are not links of one chain.
-
-The build resolves the theme once for itself and once for each declared platform. The theme's own resolution starts from the base chain it names, as before, and is what `permutations` holds. A platform's resolution is its own document: the platform base's chain, then the theme's chain over it, then the theme's tables, with that platform's own tables applied to it alone. So a platform keeps the tokens only it has (`md.sys.*`, Apple's), the theme's and a kit base's values win over what the platform fills in for a core role, and a table for `apple` never reaches `material`. A theme that starts from `material` and declares it gets a platform resolution identical to its own. Each family has its own modes, the platform base's when the theme states none.
-
-The resolutions reach an output as `ctx.platforms`, by platform name, with `modes` and `permutations` each, and a resolution's `platform` names it. The platforms are separate documents, not a second modifier: a modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme. The dial and a platform's layer stay alias-only over what the mode contexts carry (see Limits). `@breacan/react-native` writes them as `themes`: `apple` is `ios` and `material` is `android`.
+A `[tokens]` path that a declared platform's base sets is the platform's to set, and fails pointing to `[platform.<name>.roles]`; a kit base's own tokens stay the theme's to set.
 
 ## Lint
 
@@ -349,6 +319,8 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The mapping check does not hold a row's `cite`, `token` or `value` to the base's tokens. The material coverage test holds the cites and tokens, for that base alone.
 - Modes are the document's one modifier, `mode` (§4.1.5). The dial and a platform's layer are alias-only over values the mode contexts carry, since the [resolver spec](https://www.designtokens.org/tr/2025.10/resolver/) bars a modifier from referencing another modifier, even one of its own contexts (§4.1.5.1). Task 13 builds them as sets whose tokens alias the mode's, and adds no second modifier that reads a mode's values. A platform is a document of its own (see Platforms), so a platform layer never references the mode modifier.
 - `src/toml-edit.mjs` has no delete, and studio's write-back (task 15) will need one to remove a role or a mode's table; build it there, not before.
+- `render(name)` resolves the project again on every call, and throws on any contrast failure, so studio cannot frame a theme while it is being fixed. Later: an optional theme-text argument for a draft, and the problems returned beside the page.
+- A platform family is keyed by the theme's mode names, which are one modifier's contexts. When contrast becomes a second orthogonal modifier (Apple's increased contrast, Material's medium and high), the families will have a resolution per pair, and an output reading `permutations[i].mode` will need to read the contrast too.
 - Contrast, as a second orthogonal modifier (Apple's increased contrast, Material's medium and high), is not built. It would be a modifier of its own whose contexts layer values over each mode, and a document with two modifiers has one resolution per pair (§4.1.5.4).
 - The core reads only the resolver documents it writes: references to its own sets with inline sources. Modifiers and file references come with the dial.
 - The receipt holds `theme.toml`, `breacan.config.ts` and each file a base reads. It does not hold an addon's own files, so an addon upgrade that changes no output passes `check`.

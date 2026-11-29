@@ -5,7 +5,8 @@
 // React Native / Expo output: the theme's values as one typed TypeScript file, for every mode: `tokens` and `textStyles`
 // by mode, from the theme's own resolutions. A theme that declares the platform bases `apple` or `material` (a
 // `[platform.apple]` table) also gets `themes`, by native platform (`ios`, `android`) and mode, each from that platform's
-// own resolutions: its base's values under the theme's, so it holds the platform's own tokens.
+// own resolutions: its base's values under the theme's, so it holds the platform's own tokens. A platform it has no
+// native name for is skipped with a warning.
 // CSS-only shadows and Material's component defaults stay out; the rest keep their DTCG path as a nested object.
 import { defineAddon, defineOutput, type OutputContext, type Permutation, type Token } from "breacan";
 import { cssTypography, cssValue } from "breacan/css";
@@ -66,7 +67,7 @@ const textStyles = (tokens: Token[]): Tree => Object.fromEntries(tokens.flatMap(
 // The native platform each platform base is: Apple's is iOS, Material's Android.
 const NATIVE: Record<string, string> = { apple: "ios", material: "android" };
 
-const write = ({ permutations, platforms, options: { path } }: OutputContext<{ path: string }>) => {
+const write = ({ permutations, platforms, options: { path }, warn }: OutputContext<{ path: string }>) => {
   if (!path.endsWith(".ts")) throw new Error("react-native: path must end in .ts");
   const tokens: Record<string, Tree> = {};
   const styles: Record<string, Tree> = {};
@@ -76,7 +77,8 @@ const write = ({ permutations, platforms, options: { path } }: OutputContext<{ p
   }
   const themes: Record<string, Record<string, { tokens: Tree; textStyles: Tree }>> = {};
   for (const [name, { permutations: own }] of Object.entries(platforms)) {
-    if (!Object.hasOwn(NATIVE, name)) throw new Error(`react-native: the platform ${JSON.stringify(name)} has no React Native name; apple is ios and material is android`);
+    // A platform React Native has no name for is left out, with a warning: the theme declares it for another output.
+    if (!Object.hasOwn(NATIVE, name)) { warn(`the platform ${JSON.stringify(name)} has no React Native name (apple is ios, material is android), so it is left out of themes`); continue; }
     for (const { mode, tokens: resolved } of own) (themes[NATIVE[name]] ??= {})[mode.name] = { tokens: tokenTree(resolved), textStyles: textStyles(resolved) };
   }
   const content = [

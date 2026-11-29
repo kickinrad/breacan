@@ -146,10 +146,11 @@ test("a value with no native form fails, naming the token", () => {
 // A theme that declares the platforms apple and material. Material is the real addon; `apple` is a stand-in base, since
 // the apple addon is not built yet, with a token of its own for the theme to set.
 const APPLE = `import { defineAddon, defineBase } from "breacan";
-export default defineAddon({ name: "apple-stand-in", parts: [defineBase({
-  name: "apple", base: "neutral", modes: { light: "light", dark: "dark" },
-  tokens: ({ scheme }) => ({ tokens: { apple: { $type: "color", tint: { $value: scheme === "dark" ? "#0a84ff" : "#007aff" } } } }),
-})] });
+const platform = (name) => defineBase({
+  name, base: "neutral", platform: true,
+  tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: scheme === "dark" ? "#0a84ff" : "#007aff" } } } }),
+});
+export default defineAddon({ name: "apple-stand-in", parts: [platform("apple"), platform("fluent")] });
 `;
 const platformProject = (theme: string) => {
   const dir = project("{}", theme);
@@ -159,16 +160,16 @@ const platformProject = (theme: string) => {
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport material from "@breacan/material";\nimport reactNative from "@breacan/react-native";\nimport apple from "./apple.ts";\nexport default defineConfig({ addons: [material, apple, reactNative], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   return dir;
 };
-const TWO_PLATFORMS = 'name = "multi"\n\n[platform.apple.roles]\n"apple.tint" = "#112233"\n\n[platform.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
+const TWO_PLATFORMS = 'name = "multi"\n\n[modes]\ndefault = "light"\nscheme = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[platform.apple.roles]\n"apple.tint" = "#112233"\n\n[platform.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
 
 test("a theme that declares apple and material gets ios and android themes, each from its own platform's resolutions", async () => {
   const dir = platformProject(TWO_PLATFORMS);
   expect(breacan(dir, "build").stderr).toBe("");
   const module = await import(join(dir, "ports/react-native/tokens.ts"));
   // The theme's own resolutions carry neither platform's tokens.
-  expect(Object.keys(module.tokens)).toEqual(["default"]);
-  expect(module.tokens.default.apple).toBeUndefined();
-  expect(module.tokens.default.md).toBeUndefined();
+  expect(Object.keys(module.tokens)).toEqual(["light", "dark"]);
+  expect(module.tokens.light.apple).toBeUndefined();
+  expect(module.tokens.light.md).toBeUndefined();
   expect(Object.keys(module.themes)).toEqual(["ios", "android"]);
   // Apple's own tokens, the theme's value over its base's, and the platform's modes.
   expect(Object.keys(module.themes.ios)).toEqual(["light", "dark"]);
@@ -183,10 +184,15 @@ test("a theme that declares apple and material gets ios and android themes, each
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 
-test("a declared platform with no React Native name fails, naming it", () => {
-  const dir = platformProject('name = "multi"\n\n[platform.neutral]\n');
-  expect(breacan(dir, "build").stderr).toContain('react-native: the platform "neutral" has no React Native name; apple is ios and material is android');
+test("a declared platform with no React Native name is skipped with a warning, not a failure", async () => {
+  const dir = platformProject(`${TWO_PLATFORMS}\n[platform.fluent]\n`);
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(0);
+  expect(built.stderr).toContain('warning: react-native: the platform "fluent" has no React Native name (apple is ios, material is android), so it is left out of themes');
+  const module = await import(join(dir, "ports/react-native/tokens.ts"));
+  expect(Object.keys(module.themes)).toEqual(["ios", "android"]);
 });
+
 
 test("a theme's [tokens] reach the file: the kit's own spacing, durations and easing under their paths", async () => {
   const dir = project("{}", 'name = "kit"\n\n[tokens]\n"kit.spacing.1" = "0.25rem"\n"kit.duration.fast" = "150ms"\n"kit.easing.land" = { value = [0.25, 1, 0.5, 1], type = "cubicBezier" }\n');

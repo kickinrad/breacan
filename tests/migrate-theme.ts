@@ -4,7 +4,7 @@
 
 // Old kit inputs to the new core's project shape. A kit's design/theme.toml (palettes per mode, Material roles) becomes
 // a theme.toml the new core reads: the palettes and the four neutral roles, each taken from the Material role it
-// stands for, and its modes. Roles the new core does not have yet (faces, tokens, derived, contrast) are dropped; each task
+// stands for, its modes and its own tokens. Roles the new core does not have yet (faces, derived, contrast) are dropped; each task
 // that adds one extends this map, so the fixtures grow with the core. The two Tokyo fixtures were seeded from it and
 // are edited by hand since; Boombox's inputs stay in its private repo, so its theme.toml is made from this each run.
 import { readFileSync } from "node:fs";
@@ -60,11 +60,19 @@ export const migrateTheme = (kitDir: string): string => {
     ...table("palette", palettes[first]),
     ...others.flatMap((mode) => table(`modes.${mode}.palette`, palettes[mode])),
   ];
+  // The kit's own tokens (its spacing, radii, measures, durations and easing); Material's `md.*` overrides are Material's to port.
+  const kitTokens = Object.entries({ ...(isTable(parent.tokens) ? parent.tokens : {}), ...(isTable(toml.tokens) ? toml.tokens : {}) })
+    .filter(([path]) => !path.startsWith("md."))
+    .map(([path, value]) => {
+      if (typeof value === "string" || typeof value === "number") return `${JSON.stringify(path)} = ${JSON.stringify(value)}`;
+      if (isTable(value) && "value" in value) return `${JSON.stringify(path)} = { value = ${JSON.stringify(value.value)}${typeof value.type === "string" ? `, type = ${JSON.stringify(value.type)}` : ""} }`;
+      throw new Error(`migrate-theme: the token ${path} is in no shape this reads`);
+    });
   const picked = NEUTRAL_ROLES.flatMap(([role, from, fallback]) => {
     const value = typeof roles[from] === "string" ? (roles[from] as string) : fallback;
     const [mode, name] = value?.split(".") ?? [];
     const known = value !== undefined && (value in palettes[first] || (name !== undefined && name in (palettes[mode] ?? {})));
     return known ? [`${role} = ${JSON.stringify(value)}`] : [];
   });
-  return `${[...lines, ...(picked.length ? ["[roles]", ...picked] : [])].join("\n")}\n`;
+  return `${[...lines, ...(picked.length ? ["[roles]", ...picked, ""] : []), ...(kitTokens.length ? ["[tokens]", ...kitTokens] : [])].join("\n").trimEnd()}\n`;
 };
