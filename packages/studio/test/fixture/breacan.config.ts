@@ -4,10 +4,11 @@
 
 import { defineConfig } from "breacan";
 import web from "breacan/web";
-import standIn from "@breacan/stand-in";
+import material from "@breacan/material";
+import apple from "@breacan/apple";
 import studio from "@breacan/studio";
 
 export default defineConfig({
-  addons: [web, standIn, studio],
+  addons: [web, material, apple, studio],
   options: { breacan: { path: "styles/tokens.css" } },
 });

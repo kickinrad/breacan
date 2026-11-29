@@ -3,8 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `breacan studio` on a fixture project, run by the real CLI and driven in Chrome through playwright-core. The fixture
-// lists the core's web renderer and test/stand-in, whose outputs `material` and `apple` draw with the web renderer
-// through the core's renderer contract, until the platform addons' own renderers land (tasks 13 and 14).
+// lists the real renderers: the core's web, and the workspace's @breacan/material and @breacan/apple.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -37,8 +36,8 @@ const chrome = () => {
 };
 beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); });
 
-// A copy of the fixture as a project that ran `bun add` for breacan, studio and the stand-in; `config` replaces its
-// breacan.config.ts.
+// A copy of the fixture as a project that ran `bun add` for breacan, studio, material and apple; `config` replaces
+// its breacan.config.ts.
 const project = (config?: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-studio-"));
   dirs.push(dir);
@@ -46,7 +45,7 @@ const project = (config?: string) => {
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
-  symlinkSync(join(here, "stand-in"), join(dir, "node_modules/@breacan/stand-in"));
+  for (const addon of ["material", "apple"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
   if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
   return dir;
 };
@@ -99,10 +98,10 @@ test("studio shows web, material and apple frames, each with every component and
   const { url } = await studio(dir);
   const page = await open(url);
   // A frame per output with a renderer, in the config's order, and none for the outputs without one (css).
-  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "material", "apple"]);
+  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "material-web", "apple"]);
   for (const mode of ["day", "night"]) {
     await page.check(`input[name="mode"][value="${mode}"]`);
-    for (const platform of ["web", "material", "apple"]) {
+    for (const platform of ["web", "material-web", "apple"]) {
       const frame = await frameOf(page, platform);
       expect(await frame.evaluate(() => document.documentElement.dataset.theme)).toBe(mode);
       for (const component of Object.keys(SPEC.components)) expect(await frame.$(`[data-component="${component}"]`), `${platform} ${component}`).not.toBeNull();
@@ -132,7 +131,7 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   await page.waitForSelector("#status:text('Saved palette.sea and rebuilt')");
   expect(changed(before, read(dir, "theme.toml"))).toEqual(['sea = "#0a4f96" # the accent']);
   expect(read(dir, "styles/tokens.css")).toContain("--palette-sea: #0a4f96;");
-  for (const platform of ["web", "material", "apple"]) {
+  for (const platform of ["web", "material-web", "apple"]) {
     const frame = await frameOf(page, platform);
     await frame.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent-default").trim() === "#0a4f96");
   }
@@ -173,7 +172,7 @@ test("an edit studio cannot send says so, and the page says when it lost studio"
   await page.close();
 });
 
-test("a role edit in another mode goes to that mode's table, after the mode's other tables; back to the base removes it", async () => {
+test("a role edit in another mode goes to that mode's table after its last key; back to the base removes just that line", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
@@ -181,11 +180,11 @@ test("a role edit in another mode goes to that mode's table, after the mode's ot
   const response = await post(url, { mode: "night", table: "roles", key: "color.border.strong", value: "sea" });
   expect(await response.json()).toEqual({ saved: "modes.night.roles.color.border.strong" });
   const after = read(dir, "theme.toml");
-  expect(after).toContain('[modes.night.palette]\nsea = "#6cb6ff"\n\n[modes.night.roles]\ncolor.border.strong = "sea"\n\n[palette]');
+  expect(after).toContain('[modes.night.roles]\ncolor.on-accent.default = "ink"\ncolor.border.strong = "sea"\n\n[palette]');
   expect(breacan(dir, "check").exitCode).toBe(0);
   expect((await post(url, { mode: "night", table: "roles", key: "color.border.strong", value: null })).status).toBe(200);
-  // The key's line goes; its table stays, empty.
-  expect(read(dir, "theme.toml")).toBe(before.replace('sea = "#6cb6ff"\n', 'sea = "#6cb6ff"\n\n[modes.night.roles]\n'));
+  // The key's line goes, and nothing else.
+  expect(read(dir, "theme.toml")).toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 

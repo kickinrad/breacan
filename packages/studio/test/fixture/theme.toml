@@ -16,6 +16,9 @@ scheme = "dark"
 [modes.night.palette]
 sea = "#6cb6ff"
 
+[modes.night.roles]
+color.on-accent.default = "ink"
+
 [palette]
 paper = "#f7f9fb"
 ink = "#1b2430" # body text
@@ -24,4 +27,5 @@ sea = "#0b5cad" # the accent
 [roles]
 color.accent.default = "sea"
 color.text.accent = "sea"
+color.on-accent.default = "paper"
 corner.control = "6px"
