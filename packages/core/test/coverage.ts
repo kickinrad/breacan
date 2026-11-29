@@ -25,3 +25,14 @@ export const contrastFailures = (tokens: Token[]): string[] => {
     return ratio >= pairs!.ratio ? [] : [`${path} (${fg}) on ${on} (${bg}) is ${ratio.toFixed(2)}:1, under ${pairs!.ratio}:1`];
   }));
 };
+
+/** A mapping's rows by source, over the core roles only. A published row the platform only names (`resolved: true`, such
+ * as Apple's semantic colours) counts under `resolved`, not under `published`, which holds the numeric ones. */
+export const countRows = (mapping: Mapping | undefined): Record<"published" | "resolved" | "derived" | "judged" | "kept", number> => {
+  const counts = { published: 0, resolved: 0, derived: 0, judged: 0, kept: 0 };
+  for (const { path } of ROLES) {
+    const row = mapping?.[path];
+    if (row) counts[row.resolved ? "resolved" : row.source]++;
+  }
+  return counts;
+};

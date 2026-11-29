@@ -25,7 +25,7 @@ export const kebab = (segments) => segments.join(" ")
   .split(/[^\p{L}\d]+/u).filter(Boolean).map((part) => part.toLowerCase()).join("-");
 
 // `priors` keeps, for an untyped token that replaces another, the one it replaced: it takes that one's type.
-const merge = (target, source, clash, priors, path = []) => {
+const merge = (target, source, clash, priors, path = [], mark = undefined) => {
   for (const [key, value] of Object.entries(source)) {
     if (key.startsWith("$")) { if (path.length) target[key] = value; continue; }
     const here = [...path, key];
@@ -34,25 +34,27 @@ const merge = (target, source, clash, priors, path = []) => {
       clash?.(here.join("."));
       if (value.$type === undefined && isToken(target[key])) priors.set(value, target[key]);
       target[key] = value;
+      mark?.(value);
     } else if (isObject(value)) {
       if (isToken(target[key])) throw new Error(`${here.join(".")} is a group here and a token elsewhere`);
-      merge(target[key] ??= {}, value, clash, priors, here);
+      merge(target[key] ??= {}, value, clash, priors, here, mark);
     }
   }
   return target;
 };
 
-// layers: [{ tree, file?, strict? }], lowest first. `lenient` leaves out a token that fails to resolve, for a
+// layers: [{ tree, file?, strict?, kind? }], lowest first; a token reports the `kind` of the layer whose value won, as `setBy`. `lenient` leaves out a token that fails to resolve, for a
 // first pass made before every token it may alias exists.
 export const resolve = (layers, { lenient = false } = {}) => {
   const tree = {};
   const owners = new Map();
   const priors = new WeakMap();
-  for (const { tree: source, file, strict } of layers) {
+  const setBy = new WeakMap();
+  for (const { tree: source, file, strict, kind } of layers) {
     merge(tree, source, strict && ((path) => {
       if (owners.has(path)) throw new Error(`Token collision: ${path} is set in both ${owners.get(path)} and ${file}`);
       owners.set(path, file);
-    }), priors);
+    }), priors, [], kind === undefined ? undefined : (node) => setBy.set(node, kind));
   }
 
   const tokens = [];
@@ -128,7 +130,7 @@ export const resolve = (layers, { lenient = false } = {}) => {
     catch (error) { if (lenient) return []; throw error; }
     return [{
       segments: token.segments, path: token.segments.join("."), name: kebab(token.segments), ...value,
-      description: token.node.$description, extensions: token.node.$extensions, alias: aliasOf(token)?.segments.join("."),
+      description: token.node.$description, extensions: token.node.$extensions, alias: aliasOf(token)?.segments.join("."), setBy: setBy.get(token.node),
     }];
   });
 };

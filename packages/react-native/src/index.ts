@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// React Native / Expo output: the theme's values as one typed TypeScript file, for every mode. A resolution with
-// no `platform` input is a mode of the base theme (`tokens` and `textStyles`, by its mode); one with a `platform`
-// (ios, android) is that platform's own (`themes`, by platform, then mode). shortcut: the `platform` input is provisional, since no base or theme declares platforms yet; rename it
-// with the dial (task 13).
+// React Native / Expo output: the theme's values as one typed TypeScript file, for every mode: `tokens` and `textStyles`
+// by mode, from the theme's own resolutions. A theme that declares the platform bases `apple` or `material` (a
+// `[platform.apple]` table) also gets `themes`, by native platform (`ios`, `android`) and mode, each from that platform's
+// own resolutions: its base's values under the theme's, so it holds the platform's own tokens.
 // CSS-only shadows and Material's component defaults stay out; the rest keep their DTCG path as a nested object.
 import { defineAddon, defineOutput, type OutputContext, type Permutation, type Token } from "breacan";
 import { cssTypography, cssValue } from "breacan/css";
@@ -63,25 +63,22 @@ const textStyles = (tokens: Token[]): Tree => Object.fromEntries(tokens.flatMap(
   }]];
 }));
 
-const write = ({ permutations, options: { path } }: OutputContext<{ path: string }>) => {
+// The native platform each platform base is: Apple's is iOS, Material's Android.
+const NATIVE: Record<string, string> = { apple: "ios", material: "android" };
+
+const write = ({ permutations, platforms, options: { path } }: OutputContext<{ path: string }>) => {
   if (!path.endsWith(".ts")) throw new Error("react-native: path must end in .ts");
   const tokens: Record<string, Tree> = {};
   const styles: Record<string, Tree> = {};
-  const themes: Record<string, Record<string, { tokens: Tree; textStyles: Tree }>> = {};
-  const seen = new Set<string>();
-  for (const { input, mode: found, tokens: resolved } of permutations as Permutation[]) {
-    const mode = found.name;
-    const key = `${input.platform ?? ""}/${mode}`;
-    if (seen.has(key)) throw new Error(`react-native: two resolutions are both ${input.platform ? `platform ${input.platform}, ` : ""}mode ${mode}; each needs a mode and platform of its own`);
-    seen.add(key);
-    if (input.platform === undefined) {
-      tokens[mode] = tokenTree(resolved);
-      styles[mode] = textStyles(resolved);
-    } else {
-      (themes[input.platform] ??= {})[mode] = { tokens: tokenTree(resolved), textStyles: textStyles(resolved) };
-    }
+  for (const { mode, tokens: resolved } of permutations as Permutation[]) {
+    tokens[mode.name] = tokenTree(resolved);
+    styles[mode.name] = textStyles(resolved);
   }
-  if (Object.keys(tokens).length === 0) throw new Error("react-native: the theme resolves only for platforms; it needs a resolution with no platform");
+  const themes: Record<string, Record<string, { tokens: Tree; textStyles: Tree }>> = {};
+  for (const [name, { permutations: own }] of Object.entries(platforms)) {
+    if (!Object.hasOwn(NATIVE, name)) throw new Error(`react-native: the platform ${JSON.stringify(name)} has no React Native name; apple is ios and material is android`);
+    for (const { mode, tokens: resolved } of own) (themes[NATIVE[name]] ??= {})[mode.name] = { tokens: tokenTree(resolved), textStyles: textStyles(resolved) };
+  }
   const content = [
     "// Dimensions are React Native points (a rem is 16), durations are milliseconds, and font families name the first installed face.",
     `export const tokens = ${JSON.stringify(tokens, null, 2)} as const;`,

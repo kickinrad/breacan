@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The react-native output: built from the tracer fixture's theme, and fed hand-made resolutions for the modes and
-// platforms the core cannot build yet: the platform grouping is proved over hand-made resolutions only, as a unit test
-// of the grouping, until the core builds platform resolutions.
+// The react-native output: built through the CLI from the tracer fixture's theme, from a theme with modes, and from a
+// theme that declares the platforms apple and material; the write function alone, over hand-made resolutions, for the
+// type conversions.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -103,6 +103,7 @@ const part = reactNative.parts[0] as OutputPart<{ path: string }>;
 // A hand-made resolution has the mode its input names, `night` when it names none.
 const write = (permutations: Partial<Permutation>[]) => part.write({
   theme: { name: "acme", modes: [] },
+  platforms: {},
   permutations: permutations.map((each) => ({ components: [], mode: { name: each.input?.mode ?? "night", scheme: "dark" }, ...each })),
   options: { path: "tokens.ts" },
 } as never) as { path: string; content: string }[];
@@ -120,25 +121,6 @@ const load = async (content: string) => {
   writeFileSync(file, content);
   return import(file);
 };
-
-test("unit, over hand-made resolutions: every mode and platform is its own entry, modes under tokens and platforms under themes", async () => {
-  const [{ content }] = write([
-    { input: { mode: "night" }, tokens: modes([1, 0, 0]) },
-    { input: { mode: "day" }, tokens: modes([0, 1, 0]) },
-    { input: { mode: "night", platform: "ios" }, tokens: modes([2 / 3, 0, 0]) },
-    { input: { mode: "day", platform: "android" }, tokens: modes([0, 2 / 3, 0]) },
-  ]);
-  const module = await load(content);
-  expect(Object.keys(module.tokens)).toEqual(["night", "day"]);
-  expect(module.tokens.night.color.accent.default).toBe("#ff0000");
-  expect(module.tokens.day.color.accent.default).toBe("#00ff00");
-  expect(module.tokens.day.space.gap).toBe(40);
-  expect(module.textStyles.night.label).toEqual({ fontFamily: "Some Mono", fontSize: 14, fontWeight: "500", lineHeight: 20, letterSpacing: 0.5 });
-  expect(Object.keys(module.themes)).toEqual(["ios", "android"]);
-  expect(module.themes.ios.night.tokens.color.accent.default).toBe("#aa0000");
-  expect(module.themes.android.day.textStyles.label.fontSize).toBe(14);
-  expect(content).toContain("export type Theme = (typeof themes)[ThemePlatform][ThemeMode];");
-});
 
 test("a rem is 16 points, a duration is milliseconds, and a family names its first face", async () => {
   const [{ content }] = write([{ input: {}, tokens: [
@@ -161,8 +143,56 @@ test("a value with no native form fails, naming the token", () => {
   expect(em(style({ value: 1.5, unit: "em" }, 1.4))).toThrow("Invalid typography fontSize dimension");
 });
 
-test("two resolutions with one mode and platform fail; a theme with no platform-free resolution fails", () => {
-  const same = [{ input: { mode: "night" }, tokens: modes([1, 0, 0]) }, { input: { mode: "night", dial: "tinted" }, tokens: modes([0, 1, 0]) }];
-  expect(() => write(same)).toThrow("react-native: two resolutions are both mode night");
-  expect(() => write([{ input: { platform: "ios" }, tokens: modes([1, 0, 0]) }])).toThrow("it needs a resolution with no platform");
+// A theme that declares the platforms apple and material. Material is the real addon; `apple` is a stand-in base, since
+// the apple addon is not built yet, with a token of its own for the theme to set.
+const APPLE = `import { defineAddon, defineBase } from "breacan";
+export default defineAddon({ name: "apple-stand-in", parts: [defineBase({
+  name: "apple", base: "neutral", modes: { light: "light", dark: "dark" },
+  tokens: ({ scheme }) => ({ tokens: { apple: { $type: "color", tint: { $value: scheme === "dark" ? "#0a84ff" : "#007aff" } } } }),
+})] });
+`;
+const platformProject = (theme: string) => {
+  const dir = project("{}", theme);
+  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(join(here, "../../material"), join(dir, "node_modules/@breacan/material"));
+  writeFileSync(join(dir, "apple.ts"), APPLE);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport material from "@breacan/material";\nimport reactNative from "@breacan/react-native";\nimport apple from "./apple.ts";\nexport default defineConfig({ addons: [material, apple, reactNative], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  return dir;
+};
+const TWO_PLATFORMS = 'name = "multi"\n\n[platform.apple.roles]\n"apple.tint" = "#112233"\n\n[platform.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
+
+test("a theme that declares apple and material gets ios and android themes, each from its own platform's resolutions", async () => {
+  const dir = platformProject(TWO_PLATFORMS);
+  expect(breacan(dir, "build").stderr).toBe("");
+  const module = await import(join(dir, "ports/react-native/tokens.ts"));
+  // The theme's own resolutions carry neither platform's tokens.
+  expect(Object.keys(module.tokens)).toEqual(["default"]);
+  expect(module.tokens.default.apple).toBeUndefined();
+  expect(module.tokens.default.md).toBeUndefined();
+  expect(Object.keys(module.themes)).toEqual(["ios", "android"]);
+  // Apple's own tokens, the theme's value over its base's, and the platform's modes.
+  expect(Object.keys(module.themes.ios)).toEqual(["light", "dark"]);
+  expect(module.themes.ios.light.tokens.apple.tint).toBe("#112233");
+  expect(module.themes.ios.light.tokens.md).toBeUndefined();
+  // Material's: its own md.sys tokens in light and dark, the theme's value on the one it set.
+  expect(Object.keys(module.themes.android)).toEqual(["light", "dark"]);
+  expect(module.themes.android.light.tokens.md.sys.color["surface-bright"]).toBe("#f1f1f1");
+  expect(module.themes.android.dark.tokens.md.sys.color.primary).not.toBe(module.themes.android.light.tokens.md.sys.color.primary);
+  expect(module.themes.android.light.tokens.apple).toBeUndefined();
+  expect(module.themes.android.dark.textStyles.body.fontSize).toBe(16);
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("a declared platform with no React Native name fails, naming it", () => {
+  const dir = platformProject('name = "multi"\n\n[platform.neutral]\n');
+  expect(breacan(dir, "build").stderr).toContain('react-native: the platform "neutral" has no React Native name; apple is ios and material is android');
+});
+
+test("a theme's [tokens] reach the file: the kit's own spacing, durations and easing under their paths", async () => {
+  const dir = project("{}", 'name = "kit"\n\n[tokens]\n"kit.spacing.1" = "0.25rem"\n"kit.duration.fast" = "150ms"\n"kit.easing.land" = { value = [0.25, 1, 0.5, 1], type = "cubicBezier" }\n');
+  expect(breacan(dir, "build").stderr).toBe("");
+  const module = await import(join(dir, "ports/react-native/tokens.ts"));
+  expect(module.tokens.default.kit.spacing["1"]).toBe(4);
+  expect(module.tokens.default.kit.duration.fast).toBe(150);
+  expect(module.tokens.default.kit.easing.land).toEqual([0.25, 1, 0.5, 1]);
 });

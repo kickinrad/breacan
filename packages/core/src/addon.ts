@@ -56,6 +56,11 @@ interface TokenShape {
   description?: string;
   /** The token's `$extensions`, as the theme or an input gave them. */
   extensions?: Record<string, unknown>;
+  /**
+   * What set the value that won: the theme (its tables, a mode's included), the base chain (the component spec's
+   * defaults too), or an input. An output that adapts values, such as a dial, never replaces one the theme set.
+   */
+  setBy?: "theme" | "base" | "input";
 }
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
@@ -66,8 +71,16 @@ export interface Permutation {
   input: Record<string, string>;
   /** The mode this resolution is. A theme with one mode has one resolution, with an empty `input` and that mode. */
   mode: ThemeMode;
+  /** The platform this resolution is for, when it is one of a declared platform's (`OutputContext.platforms`). */
+  platform?: string;
   tokens: Token[];
   components: Token[];
+}
+
+/** The resolutions of one platform a theme declares: its own modes, and one resolution of the theme in each. */
+export interface PlatformResolution {
+  modes: ThemeMode[];
+  permutations: Permutation[];
 }
 
 /** A file an output writes, its path from the project root. */
@@ -97,6 +110,12 @@ export interface MappingRow {
   note?: string;
   /** The platform API's symbol for the role, by API, such as `{ swiftui: "Color(.systemBackground)" }`. */
   symbols?: Record<string, string>;
+  /**
+   * The platform names the value but does not publish it numerically: Apple's semantic colours (`systemBackground`)
+   * are resolved by the OS at runtime. A `published` row only, with its `note` saying what the value stands for. The
+   * row's `value` is then our reading of the colour, which a renderer may use and an output should not freeze.
+   */
+  resolved?: true;
 }
 
 export interface InputContext<O> extends Talk {
@@ -134,6 +153,12 @@ export interface BaseResult {
 export interface OutputContext<O> extends Talk {
   /** The theme's name, the version `paths.version` names (when set), and its modes, the default first. */
   theme: { name: string; version?: string; modes: ThemeMode[] };
+  /**
+   * The resolutions of each platform the theme declares with a `[platform.<base>]` table, by the platform base's name
+   * (`apple`, `material`): that platform's base under the theme's chain, so it holds the platform's own tokens and its own
+   * tables' values. Empty for a theme that declares none. `permutations` is the theme's own, without a platform.
+   */
+  platforms: Record<string, PlatformResolution>;
   /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
@@ -154,6 +179,10 @@ export interface CommandContext<O> {
   check(): Promise<void>;
   tokens(): Promise<Permutation[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
+  /** The names of the output parts that have a renderer. */
+  renderers(): string[];
+  /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
+  render(name: string): Promise<string>;
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */
@@ -198,6 +227,12 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
 export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
   kind: "output";
   write(context: OutputContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
+  /**
+   * The output's renderer: the HTML page studio frames, drawn from the same context `write` gets, so the page shows
+   * what the output would write (an Apple output's dial applies in the page as it does in its files). It returns a
+   * whole page that opens by itself, with its styles inline, and draws static specimens, never script-driven widgets.
+   */
+  render?(context: OutputContext<OptionsOf<S>>): string | Promise<string>;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {

@@ -12,7 +12,7 @@ import type { CommandContext, OutputFile, OutputPart, Part, Talk, ThemeMode } fr
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, partsOf, type Project } from "./project.ts";
 import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
-import { loadBases, loadInputs, permutationsOf, readTheme, THEME } from "./theme.ts";
+import { loadInputs, readTheme, resolveAll, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -40,13 +40,18 @@ const resolveTheme = async (project: Project) => {
   }
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read) }));
-  const loaded = await loadBases(theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read) }), (base) => project.optionsFor(base));
-  return { theme: { ...theme, version, modes: loaded.modes as ThemeMode[] }, inputs, read, permutations: permutationsOf(theme, loaded, inputsLoaded) };
+  const resolved = await resolveAll(
+    theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read) }),
+    (base) => project.optionsFor(base), inputsLoaded,
+  );
+  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms };
 };
 
-const run = async (project: Project) => {
-  const { theme, inputs, read, permutations } = await resolveTheme(project);
-  const outputs: OutputFile[] = [];
+// The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
+// the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
+// same context as the output's `write`, so what it draws is what the output would write.
+const machine = async (project: Project) => {
+  const { theme, inputs, read, permutations, platforms } = await resolveTheme(project);
   const parts = partsOf(project, "output");
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
@@ -63,29 +68,37 @@ const run = async (project: Project) => {
     }
     return undefined;
   };
+  const contextFor = (output: OutputPart) => ({
+    theme: { name: theme.name, version: theme.version, modes: theme.modes },
+    permutations,
+    platforms,
+    options: project.optionsFor(output),
+    ...talk(output, read),
+    output: async (name: string) => {
+      const found = parts.find((each) => each.name === name);
+      if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
+      const back = reach(name, output.name);
+      if (back) throw new Error(`outputs ask for each other: ${[output.name, ...back].join(" → ")}`);
+      const edges = waiting.get(output.name) ?? new Set<string>();
+      waiting.set(output.name, edges);
+      edges.add(name);
+      try { return await files(found); } finally { edges.delete(name); }
+    },
+  });
   const files = (output: OutputPart): Promise<OutputFile[]> => {
     let result = written.get(output);
     if (!result) {
-      result = Promise.resolve(output.write({
-        theme: { name: theme.name, version: theme.version, modes: theme.modes },
-        permutations,
-        options: project.optionsFor(output),
-        ...talk(output, read),
-        output: async (name) => {
-          const found = parts.find((each) => each.name === name);
-          if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
-          const back = reach(name, output.name);
-          if (back) throw new Error(`outputs ask for each other: ${[output.name, ...back].join(" → ")}`);
-          const edges = waiting.get(output.name) ?? new Set<string>();
-          waiting.set(output.name, edges);
-          edges.add(name);
-          try { return await files(found); } finally { edges.delete(name); }
-        },
-      }));
+      result = Promise.resolve(output.write(contextFor(output)));
       written.set(output, result);
     }
     return result;
   };
+  return { theme, inputs, permutations, parts, files, contextFor };
+};
+
+const run = async (project: Project) => {
+  const { theme, inputs, permutations, parts, files } = await machine(project);
+  const outputs: OutputFile[] = [];
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
   const writers = new Map<string, { name: string; path: string }>();
@@ -132,4 +145,12 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
   check: () => check(project),
   tokens: async () => (await resolveTheme(project)).permutations,
   parts: (kind) => partsOf(project, kind),
+  renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
+  render: async (name) => {
+    const { parts, contextFor } = await machine(project);
+    const found = parts.find((each) => each.name === name);
+    if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
+    if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
+    return found.render(contextFor(found));
+  },
 });

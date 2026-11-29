@@ -14,7 +14,7 @@ import { cssValue } from "../src/css.ts";
 import { ROLES } from "../src/roles.ts";
 import scheme from "../src/scheme.ts";
 import { apply, compile, loadBases, readTheme, type Theme, permutationsOf } from "../src/theme.ts";
-import { contrastFailures, mappingGaps } from "./coverage.ts";
+import { contrastFailures, countRows, mappingGaps } from "./coverage.ts";
 
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
@@ -81,6 +81,18 @@ test("a base's mapping must name core roles, with a source that matches what the
   await expect(load(theme("mapped"), mapped({ "color.focus": { source: "own" } }))).rejects.toThrow('gives color.focus the source "own"');
   await expect(load(theme("mapped"), mapped({ "color.focus": { source: "judged", token: "x.y" }, "font.mono": { source: "kept", token: "x.y" } })))
     .rejects.toThrow("gives color.focus and font.mono the same token x.y; alias one role to the other instead");
+});
+
+test("a mapping row may be resolved: published, named by the platform, with a note; coverage counts it apart", async () => {
+  const row = (extra: object) => ({ "color.focus": { source: "published", ...extra } });
+  const base = (mapping: object) => [defineBase({ name: "named", base: "neutral", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }) })];
+  await expect(load(theme("named"), base(row({ resolved: true, note: "the system colour, resolved by the OS", symbols: { swiftui: "Color.accentColor" } })))).resolves.toHaveProperty("modes");
+  const said = "its mapping gives color.focus resolved, which is `resolved: true` on a published row with a note saying what the platform resolves it to";
+  await expect(load(theme("named"), base(row({ resolved: true })))).rejects.toThrow(said);
+  await expect(load(theme("named"), base({ "color.focus": { source: "judged", resolved: true, note: "x" } }))).rejects.toThrow(said);
+  await expect(load(theme("named"), base(row({ resolved: "yes", note: "x" })))).rejects.toThrow(said);
+  const counts = countRows({ "color.focus": { source: "published", resolved: true, note: "n" }, "color.scrim": { source: "published", cite: "c" }, "color.surface.default": { source: "derived", note: "n" } });
+  expect(counts).toEqual({ published: 1, resolved: 1, derived: 1, judged: 0, kept: 0 });
 });
 
 test("theme.toml reads [platform.<name>.roles] and refuses any other key there", async () => {

@@ -13,7 +13,7 @@ import { defineConfig as terrazzoConfig, parse } from "@terrazzo/parser";
 import { defineAddon, defineBase, type BasePart } from "../src/addon.ts";
 import { builtins } from "../src/builtins.ts";
 import { cssValue } from "../src/css.ts";
-import { findRoot, loadProject } from "../src/project.ts";
+import { findRoot, loadProject, partsOf } from "../src/project.ts";
 import { apply, compile, loadBases, readTheme, type Theme, permutationsOf } from "../src/theme.ts";
 
 const core = join(import.meta.dir, "..");
@@ -78,6 +78,20 @@ test("options are keyed by addon name, checked by type, and a part name belongs 
   await expect(loadProject(project(withAddon('{ kind: "output", name: "x", options: { dir: { type: "string", description: "d", required: true } }, write: () => [] }')))).rejects.toThrow('extra: option "dir" is required');
   // The same name in another kind still clashes: one name is one help line and one place in an error.
   await expect(loadProject(project(withAddon('{ kind: "base", name: "css", tokens: () => ({ tokens: {} }) }')))).rejects.toThrow('extra and breacan both provide a part named "css"');
+});
+
+test("one addon may give a base and an output one name; the same name across addons, or twice in one kind, is refused", async () => {
+  const addon = (...parts: string[]) => `export default { addons: [{ name: "pair", contract: 1, parts: [${parts.join(", ")}] }] };\n`;
+  const base = '{ kind: "base", name: "apple", base: "neutral", tokens: () => ({ tokens: {} }) }';
+  const output = '{ kind: "output", name: "apple", write: () => [] }';
+  const project_ = await loadProject(project(addon(base, output)));
+  expect(partsOf(project_, "base").map((part) => part.name)).toContain("apple");
+  expect(partsOf(project_, "output").map((part) => part.name)).toContain("apple");
+  await expect(loadProject(project(addon(base, base)))).rejects.toThrow('pair has two base parts named "apple"');
+  await expect(loadProject(project(addon(output, output)))).rejects.toThrow('pair has two output parts named "apple"');
+  // Another addon's part of the same name is refused whatever its kind.
+  const other = `export default { addons: [{ name: "pair", contract: 1, parts: [${base}] }, { name: "second", contract: 1, parts: [${output}] }] };\n`;
+  await expect(loadProject(project(other))).rejects.toThrow('second and pair both provide a part named "apple"');
 });
 
 test("an addon for another contract fails by name, and only the owning addon provides a core verb", async () => {

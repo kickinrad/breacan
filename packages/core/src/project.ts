@@ -61,7 +61,8 @@ const checkConfig = (config: unknown): Config => {
 // Each addon reads this contract, each part is of a known kind with a name no other part has, and only the
 // addon that owns a core verb provides it.
 const checkAddons = (addons: Addon[]) => {
-  const owners = new Map<string, string>();
+  // Each part name, the addon that has it, and the kinds it has there: one addon may give a base and an output one name.
+  const owners = new Map<string, { addon: string; kinds: Set<string> }>();
   const names = new Set<string>();
   for (const addon of addons) {
     if (names.has(addon.name)) throw new Error(`the addon ${addon.name} is listed twice`);
@@ -71,8 +72,10 @@ const checkAddons = (addons: Addon[]) => {
     for (const part of addon.parts) {
       if (!KINDS.includes(part?.kind)) throw new Error(`${addon.name}: a part has kind "${part?.kind}"; the kinds are ${KINDS.join(", ")}`);
       if (typeof part.name !== "string" || part.name.includes(".")) throw new Error(`${addon.name}: a part's name cannot hold a "." (${JSON.stringify(part.name)}), since a set made for it is named \`<part>.<mode>\``);
-      if (owners.has(part.name)) throw new Error(`${addon.name} and ${owners.get(part.name)} both provide a part named "${part.name}"`);
-      owners.set(part.name, addon.name);
+      const held = owners.get(part.name);
+      if (held && held.addon !== addon.name) throw new Error(`${addon.name} and ${held.addon} both provide a part named "${part.name}"`);
+      if (held?.kinds.has(part.kind)) throw new Error(`${addon.name} has two ${part.kind} parts named "${part.name}"`);
+      if (held) held.kinds.add(part.kind); else owners.set(part.name, { addon: addon.name, kinds: new Set([part.kind]) });
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
     }
   }
