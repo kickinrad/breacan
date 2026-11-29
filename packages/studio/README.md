@@ -17,4 +17,4 @@ import studio from "@breacan/studio";
 export default defineConfig({ addons: [studio] });
 ```
 
-See [the core page](../../docs/core.md#studio).
+See [the core page](../../docs/studio.md).

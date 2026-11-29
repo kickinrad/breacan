@@ -15,4 +15,4 @@ import tailwind from "@breacan/tailwind";
 export default defineConfig({ addons: [tailwind], options: { "@breacan/tailwind": { path: "src/styles/tailwind.css" } } });
 ```
 
-Then load the file after `@import "tailwindcss"` and the `css` output's stylesheet. `path` defaults to `src/styles/tailwind.css`. See [the core page](../../docs/core.md).
+Then load the file after `@import "tailwindcss"` and the `css` output's stylesheet. `path` defaults to `src/styles/tailwind.css`. See [the reference](../../docs/core.md).

@@ -15,4 +15,4 @@ import reactNative from "@breacan/react-native";
 export default defineConfig({ addons: [reactNative], options: { "@breacan/react-native": { path: "ports/react-native/tokens.ts" } } });
 ```
 
-`path` defaults to `ports/react-native/tokens.ts` and must end in `.ts`. See [the core page](../../docs/core.md).
+`path` defaults to `ports/react-native/tokens.ts` and must end in `.ts`. See [the reference](../../docs/core.md).

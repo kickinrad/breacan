@@ -1,0 +1,44 @@
+<!--
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
+# Commands and lint
+
+The core's command line and its lint rules.
+
+## Commands
+
+`breacan` with no command, or with `--help`, lists the commands of the project's addons, and `breacan <command> --help` lists a command's options. Outside a project both list the core's. A command takes its options as flags, and every prompt has a flag, so a script never waits for an answer. An unknown flag fails and lists the known ones.
+
+| Command | Does |
+| --- | --- |
+| `init` | Sets up the current folder, which has no project yet. |
+| `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
+| `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
+| `check` | Fails when a file differs from the receipt. |
+| `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
+
+`breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`), `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default; with no terminal to ask on, a prompt takes its default as `--yes` does). It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write (the receipt, the css file and the two DTCG files), naming each, before it installs anything. It prints a line for each file it writes, `package.json` and the lockfile included. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg` and the addons, then builds in a new process, so it needs no more than `breacan check` does.
+
+`breacan add <addon>` takes the short name of an official addon, such as `tailwind` for `@breacan/tailwind`, a community package (`breacan-foo` or `@author/breacan-foo`), or `scheme` or `dtcg`, which the core ships and need no install. It installs the package with `bun add -d`, imports the addon in `breacan.config.ts` (made if there is none) and lists it in `addons`, as magicast edits it, so the rest of the file stays as written. It builds in a new process. When the build refuses, such as for a misspelled option, the config goes back as it was, or is removed if `add` made it. `--option name=value` sets an option of the addon, repeated for each; a boolean takes `true` or `false` and a number a number. An option the addon requires and the flags leave out is asked for, and without a terminal it fails naming the flag.
+
+A bare `breacan add` lists the addon index, a line each of name, type and description, with no network call and in or out of a project, without loading its breacan.config.ts. It reads `src/addon-index.json`, a copy of the repo's `index/` folder (one YAML file per addon, added by pull request; see `index/README.md`). `bun scripts/addon-index.mjs` fails CI on a bad entry (an unknown type, a name that breaks the naming rule, a missing field or a duplicate) and on a stale copy; `--write` refreshes it.
+
+
+## Lint
+
+`breacan lint [<path>…]` flags a value hand-typed in source that the theme defines, one `path:line: rule: value` line per finding, and exits 1 when it finds any. With no path it reads the project root. It reads a file with one of the extensions `.css`, `.scss`, `.yaml`, `.yml`, `.py`, `.js`, `.mjs`, `.ts`, `.jinja`, `.html`, `.kt`, `.kts`, `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and skips hidden folders, `node_modules` and generated files. The built-in rules are colour, motion, type size, radius, spacing and z-index. A line with `lint: own <why>` and a reason is a deliberate local value and passes.
+
+`breacan lint --rules <file>` adds the rules of a data rules file, and `--rules` repeats. An addon writes such a file so that a project holding only the file, not the theme, lints against the theme's rules; the agent-plugin's `breacan.rules.json` is one. Lint runs in a folder with no `theme.toml` or `breacan.config.ts` too, with the built-in rules and the files given. The file is `{ "rules": [ … ] }`, each record one of three kinds, and a record of any other kind fails the load, naming the file and the known kinds, so a file from a newer Breacán is never half read:
+
+| Kind | Fields | Flags |
+| --- | --- | --- |
+| `usage` | `variable`, `on` (variables) | A `color`, `fill`, `stroke` or `caret-color` declaration of `variable` in a CSS block whose last `background` variable is not in `on`. |
+| `variables` | `names` (variables, each starting `--`) | A `var(--x)` whose first segment is one the `names` use, when `--x` is not in `names`. |
+| `emoji-icon` | none | An emoji in `.html` or `.jinja` as a stand-in for an icon: one drawn as an emoji by default, or a symbol followed by the emoji selector. Text symbols such as ©, ® and ™ pass. |
+
+`usage` and `variables` read `.css`, `.scss`, `.html` and `.jinja` files, and the findings print as `path:line: usage:`, `theme ref:` and `icon:`. Each rule reads the file with its comments blanked, so a `var()` or an emoji inside one is not flagged: `/* */` in `.css` and `.scss`, plus `<!-- -->` in `.html`, and `{# #}` in `.jinja`. A malformed record fails, naming the file and the record's number.
+
+An addon adds rules with a `rules` list on any of its parts: `{ name, extensions?, check(text, file) }`. `check` reads the whole file and returns each value to flag as `{ index, value }`, where `index` is its offset in the text. Without `extensions` a rule reads every linted file. The rules field is the smaller hook: a new part kind would touch kind validation, `parts()` and the help listing, and a rule needs no options of its own.

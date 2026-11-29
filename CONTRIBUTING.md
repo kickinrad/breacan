@@ -1,12 +1,16 @@
 # Contributing to Breacán
 
-Breacán is Apache-2.0. A contribution you intentionally submit is under the same license, as [section 5 of the license](https://www.apache.org/licenses/LICENSE-2.0#contributions) says. There is nothing to sign.
+Breacán is Apache-2.0. A contribution you intentionally submit is under the same license, as [section 5 of the license](https://www.apache.org/licenses/LICENSE-2.0#contributions) says. You also certify the [Developer Certificate of Origin 1.1](https://developercertificate.org) with a sign-off on each commit.
 
 You keep the copyright in what you write, and the git history records who wrote what. The project itself is William Tierney's.
 
+## Sign off your commits
+
+Add `Signed-off-by: Your Name <you@example.com>` to every commit with `git commit -s`. It says you wrote the change or have the right to submit it under Apache-2.0, as the [Developer Certificate of Origin 1.1](https://developercertificate.org) states. Use your real name and an address you own. To sign off commits already made on your branch, run `git rebase --signoff origin/main`.
+
 ## Make a change
 
-- `mise run setup`, then `mise run test`.
+- `mise run setup`, then `mise run test`. `mise run links` checks the Markdown links.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/); release-please builds the changelog
   and version from them.
 - Source files start with the SPDX header below. `mise run reuse` checks it, and CI runs it.
@@ -19,7 +23,7 @@ You keep the copyright in what you write, and the git history records who wrote 
 // SPDX-License-Identifier: Apache-2.0
 ```
 
-A new file carries its author's name, and an edited file keeps its existing line.
+A new file names its author, and an edited file keeps its existing line.
 
 A file that cannot carry a header (JSON, generated output, a golden) is covered in `REUSE.toml`. Third-party code
 needs its own license and an entry in `NOTICE`.

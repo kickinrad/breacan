@@ -1004,7 +1004,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
           ? `[${at}roles] ${path} is base ${owner!.name}'s name for the core role ${core}; set ${core} instead`
           : owner
             ? `[${at}roles] ${path} is not a core role; it is base ${owner.name}'s own, so set it under [${at}platform.${owner.name}.roles]`
-            : `[${at}roles] ${path} is not a role (docs/core.md lists the core roles)`);
+            : `[${at}roles] ${path} is not a role (docs/theme.md lists the core roles)`);
       }
       set(`${at}roles`, path, value, role!.type);
     }
@@ -1072,7 +1072,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     };
     const spec = new Map(componentTokens().map((token) => [token.path, PROPERTIES[token.property]!.type]));
     for (const [path, value] of Object.entries(own.components ?? {})) {
-      if (!spec.has(path)) fail(`[${at}components] ${path} is not a component token (docs/core.md, Components, gives the paths)`);
+      if (!spec.has(path)) fail(`[${at}components] ${path} is not a component token (docs/components.md gives the paths)`);
       component(`${at}components`, path, value, spec.get(path));
     }
     for (const [name, table] of Object.entries(own.platformComponents ?? {})) {
@@ -1141,7 +1141,7 @@ const checkExceptions = (theme: Theme) => {
   for (const { name, fg, bg, min } of exceptions) {
     const where = `[contrast.exceptions.${name}]`;
     const role = roleAt(fg);
-    if (!role?.contrast) fail(`${where} fg ${fg} is not a role the build holds to a ratio (those are the roles docs/core.md's contrast table lists); a pair of other tokens is a [[contrast.pairs]] entry`);
+    if (!role?.contrast) fail(`${where} fg ${fg} is not a role the build holds to a ratio (those are the roles docs/theme.md's contrast table lists); a pair of other tokens is a [[contrast.pairs]] entry`);
     if (!role!.contrast!.on.includes(bg)) fail(`${where} ${fg} on ${bg} is not a pair the build checks; ${fg} reads on ${role!.contrast!.on.join(", ")}`);
     if (min >= role!.contrast!.ratio) fail(`${where} min ${min} is not below the ${role!.contrast!.ratio}:1 floor of ${fg}, so it excepts nothing; ${removeHint(theme, name)}`);
     const twin = exceptions.find((each) => each.name !== name && each.fg === fg && each.bg === bg);

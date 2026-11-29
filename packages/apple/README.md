@@ -53,4 +53,4 @@ The `dial` option says how much of the theme's look the iOS rendering keeps, fou
 
 `keep` and `take` take comma-separated foundations and move them against the level: `keep: "shape"` keeps the base chain's corners at `native`, and `take: "type"` takes Apple's type at `signature`. The dial replaces only a value the base chain gave and never one the theme or an input set, and the page lists each replacement with Apple's symbol. Below `signature` the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) is left as the theme has it. A bad level, a misspelled foundation or one in both lists fails the build and names its option. So does a tint that cannot read on the Apple surfaces the dial brings in: the build names the role pair, the mode and the dial. A theme that sets `color.accent.default` should set `color.on-accent.default` too, since Apple's on-accent is the black that reads on its own blue.
 
-[The core's reference](../../docs/core.md#the-apple-base-and-output) describes both parts and their limits.
+[The core's reference](../../docs/platforms.md#the-apple-base-and-output) describes both parts and their limits.

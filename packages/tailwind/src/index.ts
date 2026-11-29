@@ -12,7 +12,7 @@
 // style is written out, since the runtime variable is one shorthand, so it does not change with a mode. Breakpoints
 // and shadows stay Tailwind's.
 // Tried first: @terrazzo/plugin-tailwind. It needs a template file, three more Terrazzo packages and a resolver
-// input, and it writes the css plugin's values (rgb(30.98% 35.69% 57.25%)), not ours; see docs/core.md.
+// input, and it writes the css plugin's values (rgb(30.98% 35.69% 57.25%)), not ours; see docs/build.md.
 import { defineAddon, defineOutput, type OutputContext, type Token } from "breacan";
 import { cssTypography, cssValue, cssVar } from "breacan/css";
 

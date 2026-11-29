@@ -15,4 +15,4 @@ import image from "@breacan/image";
 export default defineConfig({ addons: [image], options: { "@breacan/image": { file: "logo.png" } } });
 ```
 
-Then `"color.accent.default" = "image-1"` under `[roles]` in `theme.toml`. See [the core page](../../docs/core.md).
+Then `"color.accent.default" = "image-1"` under `[roles]` in `theme.toml`. See [the reference](../../docs/core.md).

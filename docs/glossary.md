@@ -1,0 +1,62 @@
+<!--
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
+# Glossary
+
+Each term has one meaning in Breacán's docs and code. A name in brackets is an old name that the term replaces. If you meet one in an old issue or a kit, read it as the term.
+
+## The pieces
+
+| Term | Meaning | Old names |
+| --- | --- | --- |
+| core | The `breacan` package: the engine and the command line. | engine, binary |
+| addon | An npm package that adds parts to the core. | module, target |
+| built-in | A part inside the core. | |
+| default addon | An addon `breacan init` installs: `studio` and `design-md`. | preset |
+| optional addon | Any other addon, installed with `breacan add`. | |
+| index | The list of addons that `breacan add` prints. | registry |
+
+## What a theme is made of
+
+| Term | Meaning | Old names |
+| --- | --- | --- |
+| theme | A project's decisions, written in `theme.toml`. | look |
+| palette | A theme's named raw colours. | |
+| role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
+| base | What a theme starts from. Bases chain. | extends, include, builtin, foundation |
+| platform base | A base that a platform addon supplies, such as Material's or Apple's. | language |
+| kit | A theme published for other projects to use as a base. | |
+| input | A part that reads a starting point, such as a seed colour or a website. | source |
+| mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
+| platform | Where an output lands, such as the web, Android or iOS. | |
+| dial | How much of the theme's look a platform keeps: `native`, `tinted`, `branded` or `signature`. See [Bases and platforms](platforms.md). | |
+
+## Components and screens
+
+| Term | Meaning | Old names |
+| --- | --- | --- |
+| component token | A part of a component and the role it uses, such as `comp.button.root.corner`. See [Components](components.md). | specimen |
+| screen | Components composed into a view. | page, example |
+
+## Outputs and checks
+
+| Term | Meaning | Old names |
+| --- | --- | --- |
+| output | A part that writes files. | target |
+| renderer | The part of an output that draws a page for studio. | |
+| studio | The preview and editor, from the `studio` addon. See [Studio](studio.md). | playground, edit, dev |
+| receipt | `breacan.receipt.json`, the digest of every file a build wrote. `breacan check` holds the tree to it. See [The build](build.md). | |
+| contrast floor | The least contrast ratio a pair of roles must keep. See [theme.toml](theme.md#contrast). | |
+| fill order | How a role gets its value: published first, then derived, then kept from the base. See [theme.toml](theme.md#fill-order-and-mapping-tables). | |
+| mapping table | A table that says which role fills which platform name, with the page that backs it. | |
+
+## Commands
+
+`init`, `add`, `build`, `check` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the `kumiko` name.
+
+## theme.toml sections
+
+`base`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[platform.<name>]`. The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.
