@@ -6,4 +6,6 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/mealie
 
-The Breacán mealie addon. A stub until its task in [the Plan](../../plans/breacan-addons.md) fills it.
+Writes the theme files for [Mealie](https://mealie.io) v3.x: `<path>.env` with its seven colour slots, and `<path>.css`, a full-look overlay for a reverse proxy to inject.
+
+The options name the palette colours: the seven slots, the overlay's own `overlay-<slot>` where it differs, the `stars`, and the five surface layers with the two text colours. A mode's colour is the palette entry named `<mode>-<colour>`, and the modes are `night` (Mealie's dark theme) and `day` (its light one) unless the `dark` and `light` options say otherwise.
