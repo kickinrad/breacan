@@ -5,7 +5,7 @@
 // The agent-plugin output through a real build: the manifest, the skill and its references, the DESIGN.md copy that
 // passes design.md lint, and the usage rules `breacan lint` enforces.
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HEADER_LINE } from "../../core/src/header.mjs";
@@ -44,9 +44,9 @@ test("builds the manifest, a starter skill and the references, each listed in th
     name: "ember", description: "Build UI on the ember theme: its rules, components and token names.",
     author: { name: "Wils", email: "w@example.com" }, repository: "https://example.com/ember", keywords: ["ember", "design-system", "ui"],
   });
-  expect(at(dir, "skills/ember/SKILL.md")).toContain("run `breacan lint` on the files you changed");
+  expect(at(dir, "skills/ember/SKILL.md")).toContain("run `breacan lint --rules <this skill's folder>/references/breacan.rules.json <the files you changed>`");
   const index = at(dir, `${references}/index.md`);
-  for (const file of ["components.md", "DESIGN.md", "theme.toml"]) expect(index).toContain(`[${file}](${file})`);
+  for (const file of ["components.md", "DESIGN.md", "breacan.rules.json", "theme.toml"]) expect(index).toContain(`[${file}](${file})`);
   expect(at(dir, `${references}/components.md`)).toContain("| button | Starts an action.");
   expect(at(dir, `${references}/components.md`)).toContain("https://m3.material.io/components/buttons/overview");
   expect(at(dir, `${references}/theme.toml`).split("\n")[0]).toMatch(HEADER_LINE);
@@ -85,15 +85,44 @@ test("notes are copied into the references, and a changed notes file fails the c
   expect(stale.stderr).toContain("notes.md");
 });
 
-test("the usage rules flag a colour put on a background its contrast data does not allow, and pass the rest", () => {
-  const dir = built();
-  mkdirSync(join(dir, "src"), { recursive: true });
-  writeFileSync(join(dir, "src/clean.css"), ".a { background: var(--color-accent-default); color: var(--color-on-accent-default); }\n.b { background: var(--color-surface-raised); color: var(--color-text-muted); }\n");
-  expect(breacan(dir, "lint", "src")).toMatchObject({ exitCode: 0, stdout: "" });
-  writeFileSync(join(dir, "src/breach.css"), ".c {\n  background: var(--color-surface-default);\n  color: var(--color-on-accent-default);\n}\n");
-  const result = breacan(dir, "lint", "src");
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toContain("src/breach.css:3: usage: --color-on-accent-default sits on --color-surface-default; its rule allows --color-accent-default");
+test("the rules file holds the usage, variables and emoji-icon records, in the kinds the core reads", () => {
+  const { rules } = JSON.parse(at(built(), `${references}/breacan.rules.json`));
+  expect(rules.find((rule: any) => rule.variable === "--color-on-accent-default")).toEqual({ kind: "usage", variable: "--color-on-accent-default", on: ["--color-accent-default"] });
+  expect(rules.find((rule: any) => rule.variable === "--color-text-subtle").on).toContain("--color-fill-default");
+  const names = rules.find((rule: any) => rule.kind === "variables").names as string[];
+  expect(names).toContain("--color-accent-default");
+  expect(names).toContain("--comp-button-root-corner");
+  expect(names).toEqual([...names].sort());
+  expect(rules.at(-1)).toEqual({ kind: "emoji-icon" });
+  expect(new Set(rules.map((rule: any) => rule.kind))).toEqual(new Set(["usage", "variables", "emoji-icon"]));
+});
+
+// The consumer holds only the plugin: no theme.toml, no config, no addon.
+const consumerOf = (dir: string, files: Record<string, string>) => {
+  const consumer = mkdtempSync(join(tmpdir(), "breacan-consumer-"));
+  dirs.push(consumer);
+  cpSync(join(dir, "plugins/ember"), join(consumer, ".claude/plugins/ember"), { recursive: true });
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(consumer, path, ".."), { recursive: true });
+    writeFileSync(join(consumer, path), content);
+  }
+  return consumer;
+};
+const RULES = ".claude/plugins/ember/skills/ember/references/breacan.rules.json";
+const consumerLint = (consumer: string, path: string) => breacan(consumer, "lint", "--rules", RULES, path);
+
+test("a consumer that holds only the plugin lints against it: a colour on a background its rule does not allow, a variable the theme lacks and an emoji icon are flagged, and clean code passes", () => {
+  const consumer = consumerOf(built(), {
+    "src/clean.css": ".a { background: var(--color-accent-default); color: var(--color-on-accent-default); }\n.b { background: var(--color-surface-raised); color: var(--color-text-muted); }\n",
+    "src/breach.css": ".c {\n  background: var(--color-surface-default);\n  color: var(--color-on-accent-default);\n}\n.d { color: var(--color-accent-primary); }\n",
+    "src/page.html": "<button>🔍 Search</button>\n",
+  });
+  expect(consumerLint(consumer, "src/clean.css")).toMatchObject({ exitCode: 0, stdout: "", stderr: "" });
+  const breach = consumerLint(consumer, "src/breach.css");
+  expect(breach.exitCode).toBe(1);
+  expect(breach.stdout).toContain("src/breach.css:3: usage: --color-on-accent-default sits on --color-surface-default; its rule allows --color-accent-default");
+  expect(breach.stdout).toContain("src/breach.css:5: theme ref: --color-accent-primary is not one of the theme's variables");
+  expect(consumerLint(consumer, "src/page.html").stdout).toContain("src/page.html:1: icon: 🔍 stands in for an icon; use the theme's icon set");
 });
 
 test("the build fails, naming the problem, for a bad description, an author field without author, or a theme name that is not kebab-case", () => {

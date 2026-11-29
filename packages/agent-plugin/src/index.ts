@@ -6,11 +6,12 @@
 // .claude-plugin/plugin.json and, beside the skill skills/<name>/SKILL.md, its references: components.md (each
 // component of the spec with its Material 3 and Apple guidance), DESIGN.md (the roles and their rules, from the
 // design-md output), the theme's notes and theme.toml when it has them, and index.md, which lists them. The theme's
-// own skill is hand-written (option `ownSkill`); with none, the plugin writes a starter. The plugin also carries the
-// usage rules as lint rules, so `breacan lint` flags a role's colour put on a background its contrast data does not
-// allow. Needs the design-md output.
+// own skill is hand-written (option `ownSkill`); with none, the plugin writes a starter. The references also hold
+// breacan.rules.json, the usage rules as data: each role's allowed backgrounds from its contrast data, the theme's
+// variables, and the emoji-as-icon check. A consumer that holds only the plugin runs
+// `breacan lint --rules <plugin>/skills/<name>/references/breacan.rules.json <paths>`. Needs the design-md output.
 import { existsSync } from "node:fs";
-import { defineAddon, defineOutput, ROLES, type LintFinding, type LintRule, type OptionsOf, type OutputContext, type OutputFile } from "breacan";
+import { defineAddon, defineOutput, ROLES, type OptionsOf, type OutputContext, type OutputFile, type Token } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssVar } from "breacan/css";
 
@@ -28,38 +29,17 @@ const schema = {
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-// The usage rules: a role's text colour on a background its contrast data does not list. Each `{ … }` block is read on
-// its own; its last background variable is what the text sits on.
 const variable = (path: string) => cssVar({ segments: path.split(".") });
-const ON = new Map(ROLES.filter((role) => role.contrast).map((role) => [variable(role.path), role.contrast!.on.map(variable)]));
-const TEXT = new Set(["color", "fill", "stroke", "caret-color", "-webkit-text-fill-color"]);
-const vars = (value: string) => [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map(([, found]) => found!);
-const usage: LintRule = {
-  name: "usage",
-  extensions: [".css", ".scss", ".html", ".jinja"],
-  check: (text) => {
-    const found: LintFinding[] = [];
-    for (const block of text.matchAll(/\{([^{}]*)\}/g)) {
-      const declarations: { property: string; value: string; at: number }[] = [];
-      let at = block.index + 1;
-      for (const part of block[1]!.split(";")) {
-        const match = part.match(/^\s*([\w-]+)\s*:\s*([\s\S]*?)\s*$/);
-        if (match) declarations.push({ property: match[1]!.toLowerCase(), value: match[2]!, at: at + part.search(/\S|$/) });
-        at += part.length + 1;
-      }
-      const background = declarations.filter(({ property }) => property === "background" || property === "background-color").flatMap(({ value }) => vars(value)).at(-1);
-      if (!background) continue;
-      for (const { property, value, at: index } of declarations) {
-        if (!TEXT.has(property)) continue;
-        for (const name of vars(value)) {
-          const allowed = ON.get(name);
-          if (allowed && !allowed.includes(background)) found.push({ index, value: `${name} sits on ${background}; its rule allows ${allowed.join(", ")}` });
-        }
-      }
-    }
-    return found;
-  },
-};
+
+// The rules file `breacan lint --rules` reads (docs/core.md, Lint): a usage record for each role with contrast data,
+// the variables the theme and the component renderer define, and the emoji-icon check.
+const rules = (tokens: Token[]) => ({
+  rules: [
+    ...ROLES.filter((role) => role.contrast).map((role) => ({ kind: "usage", variable: variable(role.path), on: role.contrast!.on.map(variable) })),
+    { kind: "variables", names: tokens.map((token) => cssVar(token)).sort() },
+    { kind: "emoji-icon" },
+  ],
+});
 
 const row = (cell: { name?: string; cite?: string; status: string }) => `[${cell.name ?? "component list"}](${cell.cite}) (${cell.status})`;
 const components = (title: string) => `# ${title}'s components
@@ -71,8 +51,7 @@ The components the theme describes, each as component tokens on the theme's role
 ${Object.entries(SPEC.components).map(([name, each]) => `| ${name} | ${each.job} | ${row(each.platforms.material)} | ${row(each.platforms.apple)} |`).join("\n")}
 `;
 
-// shortcut: none of the three optional inputs is required, so a theme without notes builds without that reference.
-const write = async ({ theme, options, read, output }: OutputContext<OptionsOf<typeof schema>>): Promise<OutputFile[]> => {
+const write = async ({ theme, permutations: [{ tokens, components: defined }], options, read, output }: OutputContext<OptionsOf<typeof schema>>): Promise<OutputFile[]> => {
   const { name } = theme;
   if (!NAME.test(name) || name.length > 64) throw new Error(`agent-plugin needs a theme name in kebab-case of at most 64 characters, not "${name}"`);
   for (const key of ["description", "repository", "author"] as const) {
@@ -95,11 +74,12 @@ const write = async ({ theme, options, read, output }: OutputContext<OptionsOf<t
   const references: [string, string, string][] = [
     ["components.md", "each component the theme describes, with its guidance", components(name)],
     ["DESIGN.md", "the theme's roles and values, and the rules for using them", design.content],
+    ["breacan.rules.json", "the lint config: run `breacan lint --rules <this file> <paths>` on the code you change", `${JSON.stringify(rules([...tokens, ...defined]), null, 2)}\n`],
     ...(options.notes === undefined ? [] : [["notes.md", "the theme's own rules", await read(options.notes)] as [string, string, string]]),
     ["theme.toml", "the theme's values as it writes them", `# Generated by Breacán from ${name}: do not edit; this is a copy of ${options.theme}.\n${await read(options.theme)}`],
   ];
   const index = `# ${name}'s references\n\n${references.map(([file, purpose]) => `- [${file}](${file}): ${purpose}.`).join("\n")}\n`;
-  const starter = `---\nname: ${name}\ndescription: Build UI on the ${name} theme. Use when building or changing any UI in a project that uses ${name}.\n---\n\n# ${name}\n\nBuild with the theme's tokens, never a value of your own. Read [references/index.md](references/index.md) first, then the reference the work needs. Before you finish, run \`breacan lint\` on the files you changed, and fix every finding.\n`;
+  const starter = `---\nname: ${name}\ndescription: Build UI on the ${name} theme. Use when building or changing any UI in a project that uses ${name}.\n---\n\n# ${name}\n\nBuild with the theme's tokens, never a value of your own. Read [references/index.md](references/index.md) first, then the reference the work needs. Before you finish, run \`breacan lint --rules <this skill's folder>/references/breacan.rules.json <the files you changed>\`, and fix every finding.\n`;
   return [
     { path: `${dir}/.claude-plugin/plugin.json`, content: `${JSON.stringify(manifest, null, 2)}\n` },
     { path: `${skillDir}/references/index.md`, content: index },
@@ -109,4 +89,4 @@ const write = async ({ theme, options, read, output }: OutputContext<OptionsOf<t
 };
 
 /** The agent-plugin addon: `addons: [agentPlugin]` in breacan.config.ts, beside design-md. */
-export default defineAddon({ name: "@breacan/agent-plugin", parts: [defineOutput({ name: "agent-plugin", options: schema, write, rules: [usage] })] });
+export default defineAddon({ name: "@breacan/agent-plugin", parts: [defineOutput({ name: "agent-plugin", options: schema, write })] });

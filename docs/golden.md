@@ -36,9 +36,9 @@ Each Tokyo kit holds its old inputs (`breacan.config.mjs`, `design/`) beside the
 | design-md | `DESIGN.md` | New: the old CLI wrote none for this kit. |
 | agent-plugin | `references/DESIGN.md` | New: the plugin always carries the design-md output now; the old plugin did so only for a kit on the Material role contract. |
 | agent-plugin | `.claude-plugin/plugin.json` | The `material-3` keyword is gone, since the kit's theme starts from the neutral base until the Material addon ports. |
-| agent-plugin | `references/index.md`, `references/components.md` | Written from the component spec and its Material and Apple rows, naming the theme `tokyo-material` (the new theme has a name and no title), and listing DESIGN.md where the old index listed the rules file. The old table was Beer CSS's specimens. |
+| agent-plugin | `references/index.md`, `references/components.md` | Written from the component spec and its Material and Apple rows, naming the theme `tokyo-material` (the new theme has a name and no title), and listing DESIGN.md beside the rules file. The old table was Beer CSS's specimens. |
 | agent-plugin | `references/notes.md`, `references/theme.toml` | The generated header names output `agent-plugin` and has no version, since the new theme has none. The theme.toml copy's header says it is a copy. The bodies are unchanged. |
-| agent-plugin | `references/breacan.rules.json` (removed) | The usage rules are a lint rule on the addon (`breacan lint` reads addons' rules), not a file for `breacan lint --rules`. |
+| agent-plugin | `references/breacan.rules.json` | The rules file is the core's data rules format (`usage`, `variables`, `emoji-icon` records) over the neutral role variables, where the old one named the `--md-sys-*` variables and the kit's own usage. |
 | claude-design | `README.md` | The header differs as above, the notes' wording is the same, and the "Exceptions to Material 3" section is gone, since it lists Material tokens the new core's base does not set. |
 | claude-design | `components/bundle.js` | The header only: output name and no version. |
 | claude-design | `tokens.json`, `tokens.css`, `components/bundle.css` | Neutral role names and values: the colour roles, the type, corner, space and state roles, and one theme. `bundle.css` holds the web renderer's component CSS where the old one held Beer CSS. |
@@ -56,7 +56,7 @@ Each Tokyo kit holds its old inputs (`breacan.config.mjs`, `design/`) beside the
 - The new core's `dtcg` output writes no mode file yet, so Tokyo Material's `golden/new/dtcg.json` lacks `tokyo-material.day.tokens.json`. Modes bring it back, and the new entry is then removed if the bytes match.
 - A fixture's new-shape files are a copy: the new core's studio and addons read them, but nothing checks they stay equal to the old inputs.
 - `design-md`, `claude-design` and `agent-plugin` read the first permutation only, until the theme has modes. `claude-design` then shows one theme, `default`.
-- The agent-plugin usage rule reads CSS blocks one at a time, so it misses a background set in another rule or by a class, and CSS-in-JS. It does not flag a variable the theme lacks, as the old rules file did, and has no emoji-icon rule.
+- The rules file's `usage` records read CSS blocks one at a time, so they miss a background set in another rule or by a class, and CSS-in-JS. A `variables` record flags a name in a namespace the theme owns, such as `--space-gutter`, that the consumer meant as its own, unless the line says `lint: own <why>`.
 - `design-md` writes a component for each colour pair the spec draws in a resting state, 92 for the neutral roles, so every colour is referenced and the lint has no orphan warning.
 - `claude-design` groups the spec's components under card names from a table in the addon; a component the spec adds fails the build until the table names its group.
 - The three addons write their own generated-header line where the core's `stamp` cannot place it (inside DESIGN.md's front matter, after the first line of a `tokens.css` or preview): they match the core's wording by hand, because the core exports no header helper.
