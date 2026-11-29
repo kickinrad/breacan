@@ -98,10 +98,12 @@ test("a component Apple lacks carries the no-native-control marker, and one it h
   expect([...doc.querySelectorAll(".ios-native strong")].filter((each) => each.textContent!.includes("No native control")).length).toBe(lacking.length);
 });
 
-test("the real controls are real elements: a switch, a segmented control, an alert, a range and a progress", () => {
+test("the real controls are real elements: a switch, a static segmented control, an alert, a range and a progress", () => {
   const doc = document(base.html);
   expect(doc.querySelectorAll('input[role="switch"]').length).toBeGreaterThan(0);
-  expect(doc.querySelectorAll('[role="tablist"] [role="tab"]').length).toBeGreaterThan(0);
+  // Tabs are a static specimen of a segmented control: no tab roles and no tabindex, since the keyboard pattern is not built.
+  expect(doc.querySelectorAll(".ios-tabs__tab").length).toBeGreaterThan(0);
+  expect(doc.querySelectorAll('[role="tablist"], [role="tab"], [role="tabpanel"], [tabindex]').length).toBe(0);
   expect(doc.querySelectorAll("dialog[open] .ios-dialog__action").length).toBeGreaterThan(0);
   expect(doc.querySelectorAll('input[type="range"]').length).toBeGreaterThan(0);
   expect(doc.querySelectorAll("progress").length).toBeGreaterThan(0);

@@ -71,14 +71,14 @@ const RENDER: Record<string, (content: Content) => string> = {
   },
   chip: (content) => `<button type="button" ${root("chip")} class="${classes("chip", content, showing(content))}" aria-pressed="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
   tabs: (content) => {
-    const at = id("tabs");
     const tabs = content.tabs as string[];
     // The gallery shows a state on the second tab, and `selected` moves the selection to it.
     const current = content.show === "selected" ? 1 : Math.max(0, tabs.indexOf(content.value));
     const marked = (index: number) => index === 1 && current !== 1;
-    return `<div ${root("tabs")} class="${classes("tabs", content)}"><div class="ios-tabs__list" role="tablist">${tabs.map((tab, index) =>
-      `<button type="button" role="tab" class="ios-tabs__tab${marked(index) ? showing(content) : ""}" id="${at}-${index}" aria-controls="${at}-panel" aria-selected="${index === current}" tabindex="${index === current ? 0 : -1}"${marked(index) ? disabled(content) : ""}>${esc(tab)}</button>`).join("")}</div>`
-      + `<div class="ios-tabs__panel" role="tabpanel" id="${at}-panel" aria-labelledby="${at}-${current}" tabindex="0">${esc(content.panel)}</div></div>`;
+    // A static specimen of a segmented control: no tab roles and no tabindex, since the full WAI-ARIA tabs keyboard pattern is not built.
+    return `<div ${root("tabs")} class="${classes("tabs", content)}"><div class="ios-tabs__list">${tabs.map((tab, index) =>
+      `<span class="ios-tabs__tab${marked(index) ? showing(content) : ""}"${index === current ? " data-selected" : ""}${marked(index) && content.disabled ? " data-disabled" : ""}>${esc(tab)}</span>`).join("")}</div>`
+      + `<div class="ios-tabs__panel">${esc(content.panel)}</div></div>`;
   },
   card: (content) => `<article ${root("card")} class="${classes("card", content)}"><h3>${esc(content.headline)}</h3>${content.supporting ? `<p>${esc(content.supporting)}</p>` : ""}${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
   "list-item": (content) => `<a ${root("list-item")}${content.disabled ? ' aria-disabled="true"' : ' href="#"'} class="${classes("list-item", content, showing(content))}"${content.selected ? ' aria-current="true"' : ""}>`
@@ -159,7 +159,7 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-glyph { inline-size: 22px; block-size: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Buttons: a bordered or plain SwiftUI Button. */
-.ios-button, .ios-icon-button, .ios-chip, .ios-tabs__tab, .ios-dialog__action { font: inherit; cursor: pointer; border: 0; }
+.ios-button, .ios-icon-button, .ios-chip, .ios-dialog__action { font: inherit; cursor: pointer; border: 0; }
 .ios-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-block-size: var(--size-touch); padding-inline: var(--space-md); border-radius: var(--corner-control); font: var(--type-label); background-color: var(--color-accent-default); color: var(--color-on-accent-default); }
 .ios-button--tonal { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
 .ios-button--outlined { background-color: transparent; color: var(--color-text-accent); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
@@ -222,8 +222,8 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 /* Tabs: a segmented control. */
 .ios-tabs { display: grid; gap: var(--space-sm); }
 .ios-tabs__list { display: flex; gap: 2px; padding: 2px; border-radius: var(--corner-control); background: var(--color-fill-default); }
-.ios-tabs__tab { flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); font: var(--type-caption); }
-.ios-tabs__tab[aria-selected="true"] { background-color: var(--color-surface-default); font: var(--type-label); box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 2) color-mix(in srgb, var(--color-text-default) 25%, transparent); }
+.ios-tabs__tab { display: grid; place-items: center; flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); font: var(--type-caption); }
+.ios-tabs__tab[data-selected] { background-color: var(--color-surface-default); font: var(--type-label); box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 2) color-mix(in srgb, var(--color-text-default) 25%, transparent); }
 .ios-tabs__panel { color: var(--color-text-default); font: var(--type-body); }
 
 /* Card: a GroupBox, a grouped surface with no border. */
@@ -275,7 +275,7 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-button:focus-visible, .ios-button.is-focus, .ios-icon-button:focus-visible, .ios-icon-button.is-focus, .ios-chip:focus-visible, .ios-chip.is-focus, .ios-list-item:focus-visible, .ios-list-item.is-focus, .ios-tabs__tab:focus-visible, .ios-tabs__tab.is-focus,
 .ios-text-field__input:focus-visible, .ios-text-field__input.is-focus, .ios-select__field:focus-visible, .ios-select__field.is-focus, .ios-checkbox input:focus-visible, .ios-checkbox input.is-focus, .ios-switch input:focus-visible, .ios-switch input.is-focus, .ios-slider__input:focus-visible, .ios-slider__input.is-focus, .ios-dialog__action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .ios-radio:has(input:focus-visible), .ios-radio:has(input.is-focus) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.ios-button:disabled, .ios-icon-button:disabled, .ios-chip:disabled, .ios-tabs__tab:disabled, .ios-list-item[aria-disabled="true"], .ios-text-field:has(:disabled), .ios-select:has(:disabled), .ios-checkbox:has(:disabled), .ios-radio:has(:disabled), .ios-switch:has(:disabled), .ios-slider:has(:disabled) { opacity: var(--state-disabled); cursor: not-allowed; }`;
+.ios-button:disabled, .ios-icon-button:disabled, .ios-chip:disabled, .ios-tabs__tab[data-disabled], .ios-list-item[aria-disabled="true"], .ios-text-field:has(:disabled), .ios-select:has(:disabled), .ios-checkbox:has(:disabled), .ios-radio:has(:disabled), .ios-switch:has(:disabled), .ios-slider:has(:disabled) { opacity: var(--state-disabled); cursor: not-allowed; }`;
 
 // The page's own frame, outside the spec: a column, the gallery's cases and the screens' layouts.
 const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); font: var(--type-body); }
