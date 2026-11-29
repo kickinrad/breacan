@@ -6,4 +6,15 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/studio
 
-The Breacán studio addon. A stub until its task in [the Plan](../../plans/breacan-addons.md) fills it.
+The preview and editor. `breacan studio` serves a page on 127.0.0.1 that shows the theme's web, Material and Apple renderings side by side, each with every shared component and screen, in each mode. Its editor sets palette colours and roles back into `theme.toml`, one line each, then rebuilds and reloads. `--dev <url>` adds a frame of the project's own pages from its dev server.
+
+`breacan init` installs it. In a project made before, add it with `breacan add studio`:
+
+```ts
+import { defineConfig } from "breacan";
+import studio from "@breacan/studio";
+
+export default defineConfig({ addons: [studio] });
+```
+
+See [the core page](../../docs/core.md#studio).

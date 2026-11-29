@@ -108,6 +108,9 @@
     "packages/studio": {
       "name": "@breacan/studio",
       "version": "0.0.0",
+      "devDependencies": {
+        "playwright-core": "latest",
+      },
       "peerDependencies": {
         "breacan": "*",
       },

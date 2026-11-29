@@ -69,7 +69,9 @@
     "type": "official",
     "description": "The studio: preview every platform and edit the theme.",
     "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "parts": [
+      "command:studio"
+    ]
   },
   {
     "name": "@breacan/tailwind",

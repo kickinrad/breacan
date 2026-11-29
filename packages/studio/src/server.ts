@@ -1,0 +1,230 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page, a frame per platform drawn from the theme
+// as theme.toml holds it now, the theme's state for the editor, and an event stream. An edit from the page writes one
+// value into theme.toml, keeping every other line, and rebuilds; a build that fails puts theme.toml back as it was and
+// reports why. A change to theme.toml on disk rebuilds too. After each, every open page reloads its frames.
+import { existsSync, watch } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { ROLES, type CommandContext, type OutputPart, type Permutation } from "breacan";
+import { cssValue } from "breacan/css";
+import { frame, loadPlatforms, type RendererInput } from "./renderers.ts";
+import { removeValue, setValue } from "./toml-edit.ts";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const LENGTH = /^-?\d*\.?\d+(px|rem)$/;
+/** The roles studio edits: the ones theme.toml's [roles] takes, colours, lengths and numbers. */
+const EDITABLE = ROLES.filter((role) => ["color", "dimension", "number"].includes(role.type));
+
+const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+// TOML nests a dotted key into tables; a role is the path down to a value, as theme.ts reads it.
+const flatten = (table: unknown, at: string[] = []): Record<string, unknown> => Object.fromEntries(Object.entries(isTable(table) ? table : {}).flatMap(([key, value]) =>
+  isTable(value) ? Object.entries(flatten(value, [...at, key])) : [[[...at, key].join("."), value]]));
+
+/** One edit from the page: a palette colour or a role, in a mode, set to a value or (null) removed. */
+export interface Edit { mode: string; table: "palette" | "roles"; key: string; value: string | number | null }
+
+export interface StudioOptions { port: number; dev?: string }
+
+// theme.toml's path: the config's paths.theme, else theme.toml at the root, as the core reads it.
+const themeFileOf = async (root: string) => {
+  const config = join(root, "breacan.config.ts");
+  if (!existsSync(config)) return join(root, "theme.toml");
+  const { default: loaded } = await import(pathToFileURL(config).href);
+  return join(root, loaded?.paths?.theme ?? "theme.toml");
+};
+
+export const serve = async (context: CommandContext<Record<string, never>>, { port, dev }: StudioOptions) => {
+  const { root } = context;
+  const themeFile = await themeFileOf(root);
+  const platforms = await loadPlatforms(root);
+  const css = context.parts("output").find((part) => part.name === "css") as OutputPart | undefined;
+  if (!css) throw new Error("studio: the project has no css output, which every frame reads its variables from");
+
+  // The theme as theme.toml holds it now: its tables, each mode's resolution, and what each frame draws from.
+  const snapshot = async () => {
+    const text = await readFile(themeFile, "utf8");
+    const toml = Bun.TOML.parse(text) as Record<string, unknown>;
+    const permutations: Permutation[] = await context.tokens();
+    const name = typeof toml.name === "string" ? toml.name : "theme";
+    const modes = permutations.map((each) => each.mode);
+    const files = await css.write({
+      theme: { name, modes }, permutations, options: { path: "studio.css" },
+      read: (path) => readFile(join(root, path), "utf8"), log: () => {}, warn: (message) => console.warn(`warning: css: ${message}`),
+      output: async (other) => { throw new Error(`studio: the css output asked for ${other}, which studio does not run`); },
+    });
+    const input: RendererInput = {
+      name, variables: files.map((file) => file.content).join("\n"), components: permutations[0]!.components,
+      modes: permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components })),
+    };
+    return { text, toml, permutations, input };
+  };
+  let current = await snapshot();
+  // The theme states its own modes when theme.toml has [modes]; otherwise its tables hold for every mode of the chain.
+  const ownModes = () => isTable(current.toml.modes);
+  const tablePath = (edit: Edit) => {
+    const first = current.permutations[0]!.mode.name;
+    return edit.mode === first || !ownModes() ? edit.table : `modes.${edit.mode}.${edit.table}`;
+  };
+
+  // What the editor shows for each mode: the palette and each editable role as it resolves, and what theme.toml sets.
+  const state = () => {
+    const tables = (path: string) => path.split(".").reduce<unknown>((node, key) => (isTable(node) ? node[key] : undefined), current.toml);
+    return {
+      name: current.input.name,
+      ownModes: ownModes(),
+      dev,
+      platforms: platforms.map(({ id, label, addon, ...rest }) => ({ id, label, addon, ...("empty" in rest && { empty: rest.empty }) })),
+      roles: EDITABLE.map(({ path, type, job }) => ({ path, type, job })),
+      modes: current.permutations.map(({ mode, tokens }) => {
+        const value = new Map(tokens.map((token) => [token.path, cssValue(token)]));
+        const own = (table: "palette" | "roles") => flatten(tables(tablePath({ mode: mode.name, table, key: "", value: null })));
+        return {
+          ...mode,
+          palette: Object.fromEntries(tokens.filter((token) => token.segments[0] === "palette" && token.type === "color").map((token) => [token.segments.slice(1).join("."), value.get(token.path)])),
+          roles: Object.fromEntries(EDITABLE.map((role) => [role.path, value.get(role.path)])),
+          set: { palette: own("palette"), roles: own("roles") },
+        };
+      }),
+    };
+  };
+
+  const clients = new Set<ReadableStreamDefaultController>();
+  const send = (event: string, data: unknown) => { for (const client of clients) client.enqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+  // One change at a time: an edit and a change on disk never build over each other.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(job: () => Promise<T>): Promise<T> => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; };
+
+  const check = (edit: unknown): Edit => {
+    if (!isTable(edit)) throw new Error("an edit is { mode, table, key, value }");
+    const { mode, table, key, value } = edit as Record<string, unknown>;
+    if (!current.permutations.some((each) => each.mode.name === mode)) throw new Error(`mode ${JSON.stringify(mode)} is not one of this theme's (${current.permutations.map((each) => each.mode.name).join(", ")})`);
+    if (table === "palette") {
+      if (typeof key !== "string" || !NAME.test(key)) throw new Error(`a palette colour's name is letters, digits, "-" or "_", not ${JSON.stringify(key)}`);
+      if (value !== null && (typeof value !== "string" || !HEX.test(value))) throw new Error(`palette.${key} must be a hex like #rrggbb, not ${JSON.stringify(value)}`);
+    } else if (table === "roles") {
+      const role = EDITABLE.find((each) => each.path === key);
+      if (!role) throw new Error(`${JSON.stringify(key)} is not a role studio edits (a colour, length or number role)`);
+      const fits = value === null
+        || (role.type === "color" && typeof value === "string" && (HEX.test(value) || NAME.test(value)))
+        || (role.type === "dimension" && typeof value === "string" && LENGTH.test(value))
+        || (role.type === "number" && typeof value === "number" && Number.isFinite(value));
+      if (!fits) throw new Error(`${key} takes ${role.type === "color" ? "a palette name or a hex" : role.type === "dimension" ? "a px or rem length" : "a number"}, not ${JSON.stringify(value)}`);
+    } else throw new Error(`an edit's table is "palette" or "roles", not ${JSON.stringify(table)}`);
+    return edit as unknown as Edit;
+  };
+
+  // The text studio last wrote or built from: a change on disk to anything else rebuilds.
+  let known = current.text;
+  const apply = (edit: Edit) => serial(async () => {
+    const before = await readFile(themeFile, "utf8");
+    const path = `${tablePath(edit)}.${edit.key}`;
+    const after = edit.value === null ? removeValue(before, path) : setValue(before, path, edit.value);
+    known = after;
+    await writeFile(themeFile, after);
+    try {
+      await context.build();
+      current = await snapshot();
+    } catch (error) {
+      known = before;
+      await writeFile(themeFile, before);
+      throw new Error(`not saved, theme.toml is as it was: ${(error as Error).message}`, { cause: error });
+    }
+    send("reload", {});
+    return path;
+  });
+
+  // theme.toml changed by hand: rebuild and reload, or say why it does not build.
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const onDisk = () => serial(async () => {
+    const text = await readFile(themeFile, "utf8").catch(() => undefined);
+    if (text === undefined || text === known) return;
+    known = text;
+    try {
+      await context.build();
+      current = await snapshot();
+      send("reload", {});
+    } catch (error) { send("problem", { message: (error as Error).message }); }
+  });
+  // The folder, not the file: an editor that saves by replacing the file would end a watch on the file.
+  watch(dirname(themeFile), (_, file) => {
+    if (file !== basename(themeFile)) return;
+    clearTimeout(pending);
+    pending = setTimeout(onDisk, 100);
+  }).on("error", (error) => console.error(`studio: not watching ${themeFile}: ${error.message}`));
+
+  const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
+  const html = (body: string) => new Response(body, { headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8" } });
+  const asset = (file: string) => readFile(new URL(file, import.meta.url), "utf8");
+  // A write from this page only: the browser sends Origin on a cross-site POST, and a JSON body needs a preflight this
+  // server never grants, so no other site can edit.
+  const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
+
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port,
+    async fetch(request, server) {
+      // Every route answers only to this server's loopback names. A DNS-rebinding page (its own name pointed at
+      // 127.0.0.1) sends its own name as Host, so it can neither read the theme nor write it.
+      const host = request.headers.get("host");
+      if (!["127.0.0.1", "localhost"].some((name) => host === `${name}:${server.port}`)) return new Response("Unknown host", { status: 403 });
+      const url = new URL(request.url);
+      if (url.pathname === "/") return html(shell(current.input.name, await asset("./studio.css"), await asset("./client.js")));
+      if (url.pathname === "/api/state") return json(state());
+      const framed = url.pathname.match(/^\/frame\/([a-z]+)$/);
+      if (framed) {
+        const platform = platforms.find((each) => each.id === framed[1]);
+        return platform ? html(frame(platform, current.input)) : new Response("Not found", { status: 404 });
+      }
+      if (url.pathname === "/api/events") {
+        // An event stream stays open while idle; Bun closes idle requests after 10s otherwise.
+        server.timeout(request, 0);
+        let client: ReadableStreamDefaultController;
+        return new Response(new ReadableStream({
+          start(controller) { client = controller; clients.add(client); controller.enqueue(": studio\n\n"); },
+          cancel() { clients.delete(client); },
+        }), { headers: { ...NO_STORE, "Content-Type": "text/event-stream" } });
+      }
+      if (url.pathname === "/api/edit" && request.method === "POST") {
+        if (!ours(request)) return json({ error: "Edits come from a page this server serves" }, 403);
+        try { return json({ saved: await apply(check(await request.json())) }); }
+        catch (error) { return json({ error: (error as Error).message }, 400); }
+      }
+      return new Response("Not found", { status: 404 });
+    },
+  });
+  return server;
+};
+
+const escape = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
+// The studio page: its stylesheet and client inline, the rest drawn by the client from /api/state.
+const shell = (name: string, style: string, client: string) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(name)} studio</title>
+<style>
+${style}</style>
+</head>
+<body>
+<header class="bar">
+<h1>${escape(name)} <span>studio</span></h1>
+<fieldset class="modes" id="modes"><legend>Mode</legend></fieldset>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+</header>
+<div class="studio">
+<aside class="editor" id="editor" aria-label="Theme editor"></aside>
+<main class="frames" id="frames"></main>
+</div>
+<script type="module">
+${client}</script>
+</body>
+</html>
+`;

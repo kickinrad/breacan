@@ -1,0 +1,281 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// `breacan studio` on a fixture project, run by the real CLI and driven in Chrome through playwright-core. The fixture
+// installs test/stand-in as @breacan/material and @breacan/apple: a renderer with the web renderer's interface, until
+// the platform addons' own renderers land (tasks 13 and 14).
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Browser, type Frame, type Page } from "playwright-core";
+import { ROLES } from "breacan";
+import { SPEC } from "breacan/components";
+import { cssVar } from "breacan/css";
+
+const here = import.meta.dir;
+const core = join(here, "../../core");
+const dirs: string[] = [];
+const servers: ReturnType<typeof Bun.spawn>[] = [];
+let browser: Browser;
+afterAll(async () => {
+  await browser?.close();
+  for (const server of servers) server.kill();
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+// Chrome: $CHROME, else one on the PATH, else Playwright's download, as @breacan/website finds it.
+const chrome = () => {
+  const found = [process.env.CHROME, ...["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"].map((name) => Bun.which(name))].find(Boolean);
+  if (found) return found;
+  const cache = join(homedir(), ".cache/ms-playwright");
+  const [downloaded] = existsSync(cache) ? [...new Bun.Glob("chromium-*/chrome-linux*/chrome").scanSync({ cwd: cache, absolute: true, onlyFiles: true })].sort().reverse() : [];
+  if (downloaded) return downloaded;
+  throw new Error("Chrome not found: set CHROME, or put google-chrome or chromium on the PATH");
+};
+beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); });
+
+// A copy of the fixture as a project that ran `bun add` for breacan and studio, and for the stand-in under each name in `platforms`.
+const project = (platforms = ["material", "apple"]) => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-studio-"));
+  dirs.push(dir);
+  cpSync(join(here, "fixture"), dir, { recursive: true });
+  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(core, join(dir, "node_modules/breacan"));
+  symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
+  for (const platform of platforms) symlinkSync(join(here, "stand-in"), join(dir, `node_modules/@breacan/${platform}`));
+  return dir;
+};
+const breacan = (dir: string, ...args: string[]) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
+  return { exitCode, out: `${stdout}${stderr}` };
+};
+// Starts `breacan studio` on a free port and returns its address once it listens.
+const studio = async (dir: string, ...args: string[]) => {
+  const server = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "studio", "--port", "0", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+  servers.push(server);
+  const reader = server.stdout.getReader();
+  let text = "";
+  for (let chunk; !(chunk = await reader.read()).done; ) {
+    text += new TextDecoder().decode(chunk.value);
+    const url = text.match(/studio: (http:\/\/127\.0\.0\.1:(\d+)\/)/);
+    if (url) { reader.releaseLock(); return { url: url[1]!, port: Number(url[2]), server }; }
+  }
+  throw new Error(`studio did not start: ${text}${await new Response(server.stderr).text()}`);
+};
+const read = (dir: string, path: string) => readFileSync(join(dir, path), "utf8");
+const changed = (before: string, after: string) => after.split("\n").filter((line, i) => line !== before.split("\n")[i]);
+const post = (url: string, body: unknown, origin = url.slice(0, -1)) =>
+  fetch(`${url}api/edit`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// The custom properties a frame's stylesheets read that name a role or a component token, and each one's value on
+// the frame's root: an empty value is a role or token no stylesheet sets, which the renderer would draw as nothing.
+const unresolved = (frame: Frame) => frame.evaluate((roles: string[]) => {
+  const read = new Set(roles);
+  for (const sheet of document.styleSheets) for (const rule of sheet.cssRules) for (const match of rule.cssText.matchAll(/var\((--[a-z0-9-]+)/g)) read.add(match[1]!);
+  const style = getComputedStyle(document.documentElement);
+  return [...read].filter((name) => !/^--(bc-|value$)/.test(name) && style.getPropertyValue(name).trim() === "");
+}, ROLES.map((role) => cssVar({ segments: role.path.split(".") })));
+
+const open = async (url: string) => {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  await page.goto(url);
+  await page.waitForSelector("body[data-ready]");
+  return page;
+};
+const frameOf = async (page: Page, platform: string) => {
+  const frame = (await page.$(`iframe[data-platform="${platform}"]`))!.contentFrame();
+  await (await frame)!.waitForLoadState("load");
+  return (await frame)!;
+};
+
+test("studio shows web, material and apple frames, each with every component and screen and no unresolved role, in every mode", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  for (const mode of ["day", "night"]) {
+    await page.check(`input[name="mode"][value="${mode}"]`);
+    for (const platform of ["web", "material", "apple"]) {
+      const frame = await frameOf(page, platform);
+      expect(await frame.evaluate(() => document.documentElement.dataset.theme)).toBe(mode);
+      for (const component of Object.keys(SPEC.components)) expect(await frame.$(`[data-component="${component}"]`), `${platform} ${component}`).not.toBeNull();
+      for (const screen of Object.keys(SPEC.screens)) expect(await frame.$(`[data-screen="${screen}"]`), `${platform} ${screen}`).not.toBeNull();
+      expect(await unresolved(frame), `${platform} in ${mode}`).toEqual([]);
+    }
+  }
+  // The modes differ in each frame: night's surface is not day's.
+  const surface = async (mode: string) => {
+    await page.check(`input[name="mode"][value="${mode}"]`);
+    return (await frameOf(page, "web")).evaluate(() => getComputedStyle(document.body).backgroundColor);
+  };
+  expect(await surface("night")).not.toBe(await surface("day"));
+  await page.close();
+});
+
+test("a palette edit in studio writes its one line of theme.toml, rebuilds and reloads the frames, and breacan check passes", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(url);
+  await page.check('input[name="mode"][value="day"]');
+  const hex = page.locator('[data-palette="sea"] input[type="text"]');
+  await hex.fill("#0a4f96");
+  await hex.press("Enter");
+  await page.waitForSelector("#status:text('Saved palette.sea and rebuilt')");
+  expect(changed(before, read(dir, "theme.toml"))).toEqual(['sea = "#0a4f96" # the accent']);
+  expect(read(dir, "styles/tokens.css")).toContain("--palette-sea: #0a4f96;");
+  for (const platform of ["web", "material", "apple"]) {
+    const frame = await frameOf(page, platform);
+    await frame.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent-default").trim() === "#0a4f96");
+  }
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+  await page.close();
+});
+
+test("a role edit in another mode goes to that mode's table, after the mode's other tables; back to the base removes it", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const response = await post(url, { mode: "night", table: "roles", key: "color.border.strong", value: "sea" });
+  expect(await response.json()).toEqual({ saved: "modes.night.roles.color.border.strong" });
+  const after = read(dir, "theme.toml");
+  expect(after).toContain('[modes.night.palette]\nsea = "#6cb6ff"\n\n[modes.night.roles]\ncolor.border.strong = "sea"\n\n[palette]');
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  expect((await post(url, { mode: "night", table: "roles", key: "color.border.strong", value: null })).status).toBe(200);
+  // The key's line goes; its table stays, empty.
+  expect(read(dir, "theme.toml")).toBe(before.replace('sea = "#6cb6ff"\n', 'sea = "#6cb6ff"\n\n[modes.night.roles]\n'));
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("an edit whose build fails leaves theme.toml and the outputs as they were, and says why", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const response = await post(url, { mode: "day", table: "roles", key: "color.text.default", value: "paper" });
+  expect(response.status).toBe(400);
+  expect((await response.json()).error).toMatch(/^not saved, theme.toml is as it was: the mode "day" does not hold:\ncolor.text.default/);
+  expect(read(dir, "theme.toml")).toBe(before);
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("a bad edit fails naming what is wrong, and writes nothing", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const cases: [unknown, string][] = [
+    [{ mode: "dusk", table: "palette", key: "sea", value: "#000000" }, 'mode "dusk" is not one of this theme\'s (day, night)'],
+    [{ mode: "day", table: "palette", key: "sea", value: "blue" }, 'palette.sea must be a hex like #rrggbb, not "blue"'],
+    [{ mode: "day", table: "roles", key: "color.text.nope", value: "sea" }, '"color.text.nope" is not a role studio edits'],
+    [{ mode: "day", table: "roles", key: "corner.control", value: "sea" }, 'corner.control takes a px or rem length, not "sea"'],
+    [{ mode: "day", table: "fonts", key: "body", value: "x" }, 'an edit\'s table is "palette" or "roles", not "fonts"'],
+    [{ mode: "day", table: "roles", key: "color.scrim", value: null }, "theme.toml does not set roles.color.scrim on a line of its own"],
+  ];
+  for (const [edit, message] of cases) {
+    const response = await post(url, edit);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toContain(message);
+  }
+  expect(read(dir, "theme.toml")).toBe(before);
+});
+
+test("a platform whose addon is missing gets an empty frame that says how to add it", async () => {
+  const dir = project([]);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  for (const platform of ["material", "apple"]) {
+    const frame = await frameOf(page, platform);
+    expect(await frame.textContent("body[data-empty] p")).toBe(`@breacan/${platform} is not installed. Run breacan add ${platform} to draw this frame.`);
+  }
+  expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
+  await page.close();
+});
+
+test("--dev adds a frame of the project's own pages; a bad flag fails naming it", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("<!doctype html><title>site</title><h1 id=live>The project's page</h1>", { headers: { "Content-Type": "text/html" } }) });
+  try {
+    const { url } = await studio(dir, "--dev", `http://localhost:${site.port}/`);
+    const page = await open(url);
+    const frame = await (await page.$('[data-frame="dev"] iframe'))!.contentFrame();
+    await frame!.waitForSelector("#live");
+    expect(await frame!.textContent("#live")).toBe("The project's page");
+    await page.close();
+  } finally { site.stop(); }
+  expect(breacan(dir, "studio", "--dev", "file:///etc/passwd").out).toContain('studio: --dev must be an http or https URL, not "file:///etc/passwd"');
+  expect(breacan(dir, "studio", "--dev", "nowhere").out).toContain('studio: --dev must be a URL such as http://localhost:5173, not "nowhere"');
+  expect(breacan(dir, "studio", "--port", "http").out).toContain('studio: --port must be a port number from 0 to 65535, not "http"');
+  expect(breacan(dir, "studio", "--prot", "1").out).toContain('studio: unknown option "--prot"; the known options are --port, --dev');
+  expect(breacan(dir, "studio", "--help").out).toContain("usage: breacan studio [--port <n>] [--dev <url>]");
+});
+
+test("an edit to theme.toml on disk rebuilds and reloads; one that does not build is reported, and the outputs stay", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const listen = async (ms: number, during: () => unknown) => {
+    const reader = (await fetch(`${url}api/events`)).body!.getReader();
+    let text = "";
+    const reading = (async () => { for (let chunk; !(chunk = await reader.read()).done; ) text += new TextDecoder().decode(chunk.value); })().catch(() => {});
+    await during();
+    await Bun.sleep(ms);
+    await reader.cancel();
+    await reading;
+    return text;
+  };
+  const before = read(dir, "theme.toml");
+  expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), before.replace('paper = "#f7f9fb"', 'paper = "#fafafa"')))).toContain("event: reload");
+  expect(read(dir, "styles/tokens.css")).toContain("--palette-paper: #fafafa;");
+  const state = await (await fetch(`${url}api/state`)).json();
+  expect(state.modes[0].palette.paper).toBe("#fafafa");
+  const css = read(dir, "styles/tokens.css");
+  expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), `${before}\n[roles.oops\n`))).toContain("event: problem");
+  expect(read(dir, "styles/tokens.css")).toBe(css);
+});
+
+// A raw request, so the test sets Host itself, as a DNS-rebinding page's browser would.
+const raw = (port: number, path: string, host: string, body?: string) => new Promise<number>((done, fail) => {
+  const request = body === undefined ? `GET ${path} HTTP/1.1\r\nHost: ${host}\r\n` : `POST ${path} HTTP/1.1\r\nHost: ${host}\r\nOrigin: http://${host}\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n`;
+  const socket = connect(port, "127.0.0.1", () => socket.write(`${request}Connection: close\r\n\r\n${body ?? ""}`));
+  let reply = "";
+  socket.on("data", (chunk) => { reply += chunk; });
+  socket.on("end", () => done(Number(reply.split(" ")[1])));
+  socket.on("error", fail);
+});
+
+test("only studio's own page can edit, and only on its loopback names; a rebound name can neither read nor write", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url, port } = await studio(dir);
+  const edit = { mode: "day", table: "palette", key: "sea", value: "#00ff00" };
+  expect((await post(url, edit, "https://example.com")).status).toBe(403);
+  expect((await fetch(`${url}api/edit`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "text/plain" }, body: JSON.stringify(edit) })).status).toBe(403);
+  expect(await raw(port, "/api/edit", `rebind.example:${port}`, JSON.stringify(edit))).toBe(403);
+  for (const path of ["/", "/api/state", "/frame/web"]) {
+    expect(await raw(port, path, `rebind.example:${port}`)).toBe(403);
+    expect(await raw(port, path, `[::1]:${port}`)).toBe(403);
+    expect(await raw(port, path, `localhost:${port}`)).toBe(200);
+  }
+  expect(read(dir, "theme.toml")).toBe(before);
+});
+
+test("the event stream stays open past Bun's idle timeout", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const reader = (await fetch(`${url}api/events`)).body!.getReader();
+  let ended: unknown = false;
+  (async () => { while (!(await reader.read()).done); ended = "closed"; })().catch((error) => { ended = error; });
+  await Bun.sleep(12_000);
+  expect(ended).toBe(false);
+  await reader.cancel();
+}, 20_000);

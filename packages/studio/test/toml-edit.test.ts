@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// Studio's write-back: an edit changes the edited value's line and nothing else, a new key joins its own table in
+// its spelling, and a removed key takes only its line. Ported from tests/toml-edit.test.ts.
+import { expect, test } from "bun:test";
+import { removeValue, setValue } from "../src/toml-edit.ts";
+
+const theme = `# The acme theme.
+name = "acme"
+
+[modes]
+default = "day"
+
+[modes.night]
+media = "(prefers-color-scheme: dark)" # dark rooms
+
+[palette]
+ink = "#101418" # the ground
+blue = "#7aa2f7"
+
+# Roles, as the neutral base names them.
+[roles]
+"color.surface.default" = "ink"
+"corner.control" = "6px"
+`;
+const changed = (before: string, after: string) => after.split("\n").filter((line, i) => line !== before.split("\n")[i]);
+
+test("an existing value changes on its own line, keeping its key, spacing and comment", () => {
+  expect(changed(theme, setValue(theme, "palette.ink", "#000000"))).toEqual(['ink = "#000000" # the ground']);
+  expect(changed(theme, setValue(theme, "roles.color.surface.default", "blue"))).toEqual(['"color.surface.default" = "blue"']);
+  expect(changed(theme, setValue(theme, "modes.night.media", "(prefers-color-scheme: light)"))).toEqual(['media = "(prefers-color-scheme: light)" # dark rooms']);
+});
+
+test("a dotted key written bare is found and kept bare", () => {
+  const bare = "[roles]\ncolor.surface.default = \"ink\"\ncolor.text.default = \"blue\" # body\n";
+  expect(setValue(bare, "roles.color.text.default", "ink")).toBe("[roles]\ncolor.surface.default = \"ink\"\ncolor.text.default = \"ink\" # body\n");
+  expect(setValue(bare, "roles.color.focus", "blue")).toBe("[roles]\ncolor.surface.default = \"ink\"\ncolor.text.default = \"blue\" # body\ncolor.focus = \"blue\"\n");
+});
+
+test("a new key joins its table after the table's last key, spelt as the table spells its keys", () => {
+  expect(setValue(theme, "palette.red", "#ff0000")).toContain('blue = "#7aa2f7"\nred = "#ff0000"\n\n# Roles');
+  expect(setValue(theme, "roles.color.focus", "blue")).toEndWith('"corner.control" = "6px"\n"color.focus" = "blue"\n');
+});
+
+test("a new table follows the tables beside it, before the next table's comment, or goes at the end", () => {
+  expect(setValue(theme, "modes.night.palette.ink", "#000000")).toContain('media = "(prefers-color-scheme: dark)" # dark rooms\n\n[modes.night.palette]\nink = "#000000"\n\n[palette]');
+  expect(setValue(theme, "modes.night.roles.color.text.default", "blue")).toContain('# dark rooms\n\n[modes.night.roles]\ncolor.text.default = "blue"\n\n[palette]');
+  expect(setValue("name = \"acme\"\n", "palette.ink", "#000000")).toBe('name = "acme"\n\n[palette]\nink = "#000000"\n');
+  const before = "[palette]\nink = \"#101418\"\n\n# Roles come next.\n[roles]\n";
+  expect(setValue("[modes]\ndefault = \"day\"\n\n[modes.night]\nmedia = \"x\"\n\n# Palette.\n[palette]\n", "modes.night.palette.ink", "#000000"))
+    .toBe("[modes]\ndefault = \"day\"\n\n[modes.night]\nmedia = \"x\"\n\n[modes.night.palette]\nink = \"#000000\"\n\n# Palette.\n[palette]\n");
+  expect(Bun.TOML.parse(setValue(before, "palette.sea", "#0b5cad"))).toEqual({ palette: { ink: "#101418", sea: "#0b5cad" }, roles: {} });
+});
+
+test("a number is written bare, and so is a key with no dot", () => {
+  expect(setValue(theme, "roles.density", 0.5)).toEndWith('"corner.control" = "6px"\ndensity = 0.5\n');
+});
+
+test("a removed key takes only its own line, and one theme.toml does not set fails", () => {
+  expect(removeValue(theme, "palette.ink")).toBe(theme.replace('ink = "#101418" # the ground\n', ""));
+  expect(() => removeValue(theme, "palette.red")).toThrow("theme.toml does not set palette.red on a line of its own");
+});
+
+test("a value written as a list or an inline table is not edited, and the failure says so", () => {
+  expect(() => setValue("[palette]\nink = { value = \"#000000\" }\n", "palette.ink", "#ffffff")).toThrow("palette.ink is written as a list or inline table");
+});
