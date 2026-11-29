@@ -13,7 +13,7 @@ import { builtins } from "../src/builtins.ts";
 import { cssValue } from "../src/css.ts";
 import { ROLES } from "../src/roles.ts";
 import scheme from "../src/scheme.ts";
-import { apply, compile, loadBases, readTheme, type Theme } from "../src/theme.ts";
+import { apply, compile, loadBases, readTheme, type Theme, permutationsOf } from "../src/theme.ts";
 import { contrastFailures, mappingGaps } from "./coverage.ts";
 
 const dirs: string[] = [];
@@ -21,8 +21,8 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 
 const neutral = builtins.parts.filter((part): part is BasePart => part.kind === "base");
 const theme = (base = "neutral"): Theme => ({ file: "theme.toml", name: "t", base, palette: {}, roles: {}, platform: {} });
-const context = { mode: "default", scheme: "light" as const, read: async () => "", log() {}, warn() {} };
-const load = (each: Theme, extra: BasePart[] = []) => loadBases(each, [...neutral, ...extra], (base) => base.tokens({ options: {}, ...context }));
+const context = { scheme: "light" as const, read: async () => "", log() {}, warn() {} };
+const load = (each: Theme, extra: BasePart[] = []) => loadBases(each, [...neutral, ...extra], (base, mode) => base.tokens({ options: {}, ...context, scheme: mode.scheme }));
 const toml = (text: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-roles-"));
   dirs.push(dir);
@@ -31,11 +31,23 @@ const toml = (text: string) => {
 };
 
 test("neutral gives every core role a value of its type, a mapping row, and meets each role's contrast", async () => {
-  const tokens = apply(compile(theme(), await load(theme())))[0].tokens;
+  const tokens = permutationsOf(theme(), await load(theme()))[0].tokens;
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   for (const role of ROLES) expect(byPath.get(role.path)?.type, role.path).toBe(role.type);
   expect(contrastFailures(tokens)).toEqual([]);
   expect(mappingGaps((await neutral[0].tokens({ options: {}, ...context })).mapping)).toEqual([]);
+});
+
+test("neutral's dark scheme gives every role a value too, and meets each role's contrast", async () => {
+  const dark = { ...theme(), modes: { night: { scheme: "dark" as const, palette: {}, roles: {}, platform: {} } } };
+  const [night] = permutationsOf(dark, await load(dark));
+  expect(night.mode).toEqual({ name: "night", scheme: "dark" });
+  for (const role of ROLES) expect(night.tokens.find((token) => token.path === role.path)?.type, role.path).toBe(role.type);
+  expect(contrastFailures(night.tokens)).toEqual([]);
+  // Dark is not light: the surfaces are darker than the text on them.
+  const hex = (path: string) => cssValue(night.tokens.find((token) => token.path === path)!);
+  expect(hex("color.surface.default")).toBe("#0d1117");
+  expect(hex("color.text.default")).toBe("#f0f6fc");
 });
 
 test("the scheme base maps every core role, from a seed or a file", async () => {
@@ -47,7 +59,7 @@ test("the scheme base maps every core role, from a seed or a file", async () => 
 
 test("an optional family follows color.accent.* until something sets it", async () => {
   const each = { ...theme(), palette: { rust: "#b4441c" }, roles: { "color.accent.default": "rust" } };
-  const tokens = apply(compile(each, await load(each)))[0].tokens;
+  const tokens = permutationsOf(each, await load(each))[0].tokens;
   expect(cssValue(tokens.find((token) => token.path === "color.accent-2.default")!)).toBe("#b4441c");
 });
 

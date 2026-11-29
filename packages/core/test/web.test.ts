@@ -16,7 +16,7 @@ import { renderComponent } from "../src/web.ts";
 import { defineBase, type BasePart } from "../src/addon.ts";
 import { builtins } from "../src/builtins.ts";
 import { roleAt } from "../src/roles.ts";
-import { apply, compile, loadBases, type Theme } from "../src/theme.ts";
+import { apply, compile, loadBases, type Theme, permutationsOf } from "../src/theme.ts";
 
 const core = join(import.meta.dir, "..");
 const dirs: string[] = [];
@@ -181,7 +181,7 @@ test("[components] sets a token, and the variants that follow it move too", () =
 test("a mode's [modes.<name>.components] reaches the stylesheet as a @media block of what differs, and a dotted value is a token path, else another mode's colour", () => {
   const dir = project([
     '[modes]\ndefault = "night"\nscheme = "light"\n',
-    '[modes.day]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n',
+    '[modes.day]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "light"\n',
     '[components]\n"comp.chip.root.height" = "36px"\n',
     '[modes.day.components]\n"comp.chip.root.height" = "40px"\n"comp.card.root.background" = "night.paper"\n"comp.card.root.border-color" = "color.border.strong"',
   ].join("\n"));
@@ -196,13 +196,13 @@ test("a mode's [modes.<name>.components] reaches the stylesheet as a @media bloc
   expect(media).not.toContain("--comp-button-root-background");
   expect(breacan(dir, "check").exitCode).toBe(0);
   // A mode's own palette colour is a token in that mode, so a component can alias it by path.
-  const own = project('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n[modes.day.palette]\nfoo = "#f0f4f8"\n[modes.day.components]\n"comp.card.root.background" = "palette.foo"');
+  const own = project('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "light"\n[modes.day.palette]\nfoo = "#f0f4f8"\n[modes.day.components]\n"comp.card.root.background" = "palette.foo"');
   expect(breacan(own, "build").exitCode).toBe(0);
   expect(varOf(css(own).slice(css(own).indexOf("@media")), "comp-card-root-background")).toBe("var(--palette-foo)");
   const fails = (theme: string) => breacan(project(theme), "build").out;
-  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "dark"\n[modes.day.components]\n"comp.chip.root.heigth" = "40px"')).toContain("[modes.day.components] comp.chip.root.heigth is not a component token");
-  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "dark"\n[modes.day.roles]\n"comp.chip.root.height" = "40px"')).toContain("[modes.day.roles] comp.chip.root.height is a component token; set it under [modes.day.components]");
-  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "dark"\n[modes.day.components]\n"comp.card.root.background" = "dusk.paper"')).toContain("[modes.day.components] comp.card.root.background");
+  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.chip.root.heigth" = "40px"')).toContain("[modes.day.components] comp.chip.root.heigth is not a component token");
+  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.roles]\n"comp.chip.root.height" = "40px"')).toContain("[modes.day.roles] comp.chip.root.height is a component token; set it under [modes.day.components]");
+  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.card.root.background" = "dusk.paper"')).toContain("[modes.day.components] comp.card.root.background");
 });
 
 test("a bad [components] or [platform.<name>.components] entry fails, naming it", () => {
@@ -212,7 +212,7 @@ test("a bad [components] or [platform.<name>.components] entry fails, naming it"
     expect(out).toContain(message);
   };
   fails('[components]\n"comp.button.filled.root.corner" = "corner.full"', "[components] comp.button.filled.root.corner is not a component token");
-  fails('[components]\n"comp.text-field.placeholder.color" = "color.fill.default"', "comp.text-field.placeholder.color reads 1.00:1 on comp.text-field.input.background, below the 4.5:1 that color.text.muted needs");
+  fails('[components]\n"comp.text-field.placeholder.color" = "color.fill.default"', "comp.text-field.placeholder.color (#e6eaef) reads 1.00:1 on comp.text-field.input.background (#e6eaef), below the 4.5:1 that color.text.muted needs");
   fails('[components]\n"comp.chip.root.background" = "corner.full"', "[components] comp.chip.root.background is a color, but corner.full is a dimension");
   fails('[components]\n"comp.chip.root.background" = "4px"', "[components] comp.chip.root.background is a color, not a dimension");
   fails('[roles.comp.chip.root]\nheight = "4px"', "[roles] comp.chip.root.height is a component token; set it under [components]");
@@ -261,21 +261,21 @@ test("[platform.<name>.components] sets a component token the platform base has 
   const fab = defineBase({ name: "fabbed", base: "neutral", tokens: () => ({ tokens: { comp: { fab: { root: { size: { $type: "dimension", $value: { value: 56, unit: "px" } } } } } } }) });
   const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), fab];
   const theme: Theme = { file: "theme.toml", name: "t", base: "fabbed", palette: {}, roles: {}, platform: {}, platformComponents: { fabbed: { "comp.fab.root.size": "64px" } } };
-  const loaded = await loadBases(theme, bases, (base) => base.tokens({ options: {}, mode: "default", read: async () => "", log() {}, warn() {} }));
-  expect(apply(compile(theme, loaded))[0].components.find((token) => token.path === "comp.fab.root.size")?.value).toEqual({ value: 64, unit: "px" });
+  const loaded = await loadBases(theme, bases, (base, mode) => base.tokens({ options: {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} }));
+  expect(permutationsOf(theme, loaded)[0].components.find((token) => token.path === "comp.fab.root.size")?.value).toEqual({ value: 64, unit: "px" });
 });
 
 test("a base's value for a spec token wins over the spec's", async () => {
   const round = defineBase({ name: "round", base: "neutral", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "dimension", $value: { value: 999, unit: "px" } } } } } } }) });
   const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), round];
   const theme: Theme = { file: "theme.toml", name: "t", base: "round", palette: {}, roles: {}, platform: {} };
-  const loaded = await loadBases(theme, bases, (base) => base.tokens({ options: {}, mode: "default", read: async () => "", log() {}, warn() {} }));
-  const [{ tokens, components }] = apply(compile(theme, loaded));
+  const loaded = await loadBases(theme, bases, (base, mode) => base.tokens({ options: {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} }));
+  const [{ tokens, components }] = permutationsOf(theme, loaded);
   expect(components.find((token) => token.path === "comp.button.outlined.root.corner")?.value).toEqual({ value: 999, unit: "px" });
   expect(tokens.some((token) => token.path.startsWith("comp."))).toBe(false);
   const wrong = defineBase({ name: "wrong", base: "neutral", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0] } } } } } } }) });
   const chain: Theme = { ...theme, base: "wrong" };
-  await expect(loadBases(chain, [...bases, wrong], (base) => base.tokens({ options: {}, mode: "default", read: async () => "", log() {}, warn() {} })))
+  await expect(loadBases(chain, [...bases, wrong], (base, mode) => base.tokens({ options: {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} })))
     .rejects.toThrow("base wrong: comp.button.root.corner is a dimension component token, not a color");
 });
 

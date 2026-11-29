@@ -12,7 +12,7 @@ import type { CommandContext, OutputFile, OutputPart, Part, Talk, ThemeMode } fr
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, partsOf, type Project } from "./project.ts";
 import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
-import { apply, compile, loadBases, loadInputs, readTheme, THEME } from "./theme.ts";
+import { loadBases, loadInputs, permutationsOf, readTheme, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -40,8 +40,8 @@ const resolveTheme = async (project: Project) => {
   }
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read) }));
-  const loaded = await loadBases(theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), mode: mode.name, scheme: mode.scheme, ...talk(base, read) }));
-  return { theme: { ...theme, version, modes: loaded.modes as ThemeMode[] }, inputs, read, permutations: apply(compile(theme, loaded, inputsLoaded)) };
+  const loaded = await loadBases(theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read) }), (base) => project.optionsFor(base));
+  return { theme: { ...theme, version, modes: loaded.modes as ThemeMode[] }, inputs, read, permutations: permutationsOf(theme, loaded, inputsLoaded) };
 };
 
 const run = async (project: Project) => {

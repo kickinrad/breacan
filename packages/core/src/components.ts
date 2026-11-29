@@ -370,24 +370,22 @@ export const drawnPairs = (each: Spec = SPEC): Pair[] => Object.entries(each.com
     });
   })));
 
-const hexOf = (token: Token | undefined) => {
+/** A colour token's #rrggbb, or undefined for one with alpha or in a shape with no hex to read. */
+export const hexOf = (token: Token | undefined) => {
   // A colour with alpha has no single ratio, and one a base gave in another shape has no hex to read.
   if (token?.type !== "color" || (token.value.alpha ?? 1) < 1 || !Array.isArray(token.value.components)) return undefined;
   return token.value.hex ?? `#${token.value.components.map((each) => Math.round(Number(each) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
-/** Each drawn pair a component token breaks: one that reads below its role's ratio where the roles alone meet it. A
- * pair that fails on the roles alone is the theme's roles' to fix, not the component tokens'. */
+/** Each drawn pair that reads below its role's ratio, whether the component token or the roles under it are to blame:
+ * what a component draws must be readable in every mode. */
 export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC): string[] => {
   const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
   return drawnPairs(each).flatMap(({ color, background }) => {
     const ratio = roleAt(color.role)?.contrast?.ratio;
     const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
-    const [fgRole, bgRole] = [hexOf(byPath.get(color.role)), hexOf(byPath.get(background.role))];
-    if (!ratio || !fg || !bg || !fgRole || !bgRole) return [];
+    if (!ratio || !fg || !bg) return [];
     const reads = contrast(fg, bg);
-    return reads < ratio && contrast(fgRole, bgRole) >= ratio
-      ? [`${color.path} reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role}, below the ${ratio}:1 that ${color.role} needs`]
-      : [];
+    return reads < ratio ? [`${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs`] : [];
   });
 };
 

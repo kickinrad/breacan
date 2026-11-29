@@ -9,27 +9,33 @@ import { add, ADD_HELP } from "./add.ts";
 import { cssValue, cssVar } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { lint } from "./lint.ts";
-import { mapping, neutral } from "./neutral.ts";
+import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
 
 export const builtins = defineAddon({
   name: "breacan",
   parts: [
-    defineBase({ name: "neutral", modes: { default: "light" }, tokens: () => ({ tokens: neutral, mapping }) }),
+    defineBase({ name: "neutral", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: neutralTokens(scheme), mapping }) }),
     defineOutput({
       name: "css",
       options: { path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" } },
-      // The default mode is one :root block. Each other mode is a @media block of the tokens that differ from it.
-      write: ({ theme: { modes }, permutations: [first, ...rest], options }) => {
-        const block = (tokens: Token[], indent: string) => tokens.map((token) => `${indent}  ${cssVar(token)}: ${cssValue(token)};`).join("\n");
+      // The default mode is the :root block, with its color-scheme. Each other mode is a @media block of its query, on
+      // `:root:not([data-theme])`, and each mode is a [data-theme="<mode>"] block that pins it on the root or any element.
+      // A block holds every token that differs between modes, as that mode resolves it, so when two queries match at once
+      // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
+      write: ({ permutations, options }) => {
+        const [first, ...rest] = permutations;
+        const block = (selector: string, permutation: { mode: { scheme: string } ; tokens: Token[] }, only?: Set<string>, indent = "") =>
+          `${indent}${selector} {\n${indent}  color-scheme: ${permutation.mode.scheme};\n${permutation.tokens.filter((token) => !only || only.has(token.path)).map((token) => `${indent}  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n${indent}}\n`;
+        if (!rest.length) return [{ path: options.path, content: block(":root", first) }];
         const base = new Map(first.tokens.map((token) => [token.path, cssValue(token)]));
-        const blocks = rest.flatMap(({ input, tokens }) => {
-          const mode = modes.find((each) => each.name === input.mode);
-          if (!mode?.media) throw new Error(`css: the mode ${input.mode} has no media query`);
-          const differ = tokens.filter((token) => cssValue(token) !== base.get(token.path));
-          return differ.length ? [`@media ${mode.media} {\n  :root {\n${block(differ, "  ")}\n  }\n}\n`] : [];
+        const varying = new Set(rest.flatMap(({ tokens }) => tokens.filter((token) => cssValue(token) !== base.get(token.path)).map((token) => token.path)));
+        const media = rest.map((each) => {
+          if (!each.mode.media) throw new Error(`css: the mode ${each.mode.name} has no media query`);
+          return `@media ${each.mode.media} {\n${block(":root:not([data-theme])", each, varying, "  ")}}\n`;
         });
-        return [{ path: options.path, content: [`:root {\n${block(first.tokens, "")}\n}\n`, ...blocks].join("") }];
+        const pins = permutations.map((each) => block(`[data-theme="${each.mode.name}"]`, each, varying));
+        return [{ path: options.path, content: [block(":root", first), ...media, ...pins].join("") }];
       },
     }),
     defineCommand({
