@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Tokyo Material in the new core's shape: the kit's palettes and the roles its design/theme.toml sets, taken from the
+# Material roles they stand for (tests/kits/tokyo-material/design/theme.toml). Night is the default, as in the kit.
+name = "tokyo-material"
+base = "material"
+
+[modes]
+default = "night"
+scheme = "dark"
+
+[modes.day]
+media = "(prefers-color-scheme: light)"
+scheme = "light"
+
+[palette]
+crust = "#141414"
+mantle = "#1f1f1f"
+base = "#292929"
+surface0 = "#333333"
+surface1 = "#3d3d3d"
+text = "#ffffff"
+subtext1 = "#d6d6d6"
+subtext0 = "#adadad"
+overlay = "#666666"
+blue = "#7aa2f7"
+purple = "#bb9af7"
+red = "#f79178"
+teal = "#73daca"
+blue-ink = "#7ea6fb"
+red-ink = "#f79178"
+
+[modes.day.palette]
+crust = "#ebebeb"
+mantle = "#f5f5f5"
+base = "#ffffff"
+surface0 = "#fafafa"
+surface1 = "#d1d1d1"
+text = "#242424"
+subtext1 = "#424242"
+subtext0 = "#616161"
+overlay = "#e0e0e0"
+blue = "#2e7de9"
+purple = "#9351ea"
+red = "#f54729"
+teal = "#10856e"
+blue-ink = "#0058b3"
+red-ink = "#cb290d"
+
+# The kit's md.sys.color roles, as the core roles that carry them. Day's teal and purple are darkened from the kit's
+# (#118c74, #9854f1) to 4.5:1 under white text, since the core has no contrast exceptions, and day's sunken surface keeps
+# Material's own value, since the kit's #d1d1d1 leaves the accents under 3:1 (docs/material.md).
+[roles]
+color.surface.default = "crust"
+color.surface.sunken = "crust"
+color.surface.raised = "mantle"
+color.surface.overlay = "base"
+color.surface.inverse = "day.crust"
+color.fill.muted = "surface0"
+color.fill.default = "surface1"
+color.text.default = "text"
+color.text.muted = "subtext1"
+color.text.inverse = "day.text"
+color.border.strong = "subtext0"
+color.border.default = "surface0"
+color.accent.default = "blue-ink"
+color.accent-2.default = "teal"
+color.accent-3.default = "purple"
+color.status.danger.default = "red-ink"
+color.on-accent.default = "crust"
+color.on-accent-2.default = "crust"
+color.on-accent-3.default = "crust"
+color.on-status.danger.default = "crust"
+
+# The roles only Material has.
+[platform.material.roles]
+md.sys.color.surface-bright = "surface1"
+md.sys.color.surface-container-lowest = "crust"
+md.sys.color.surface-variant = "surface1"
+md.sys.color.background = "crust"
+md.sys.color.on-background = "text"
+md.sys.color.inverse-primary = "day.blue"
+md.sys.color.shadow = "night.crust"
+md.sys.color.surface-tint = "blue-ink"
+md.sys.color.scrim = "night.crust"
+
+[modes.day.roles]
+color.text.subtle = "subtext0"
+color.on-accent.default = "base"
+color.on-accent-2.default = "base"
+color.on-accent-3.default = "base"
+color.on-status.danger.default = "base"
+color.surface.inverse = "night.crust"
+color.text.inverse = "night.text"
+color.border.default = "overlay"
+
+[modes.day.platform.material.roles]
+md.sys.color.surface-bright = "base"
+md.sys.color.inverse-primary = "night.blue"

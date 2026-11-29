@@ -42,9 +42,13 @@
   {
     "name": "@breacan/material",
     "type": "official",
-    "description": "Material platform output and base.",
+    "description": "Material 3: a base, the md.sys names and a Material renderer.",
     "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "parts": [
+      "base:material",
+      "output:md-sys",
+      "output:material-web"
+    ]
   },
   {
     "name": "@breacan/mealie",

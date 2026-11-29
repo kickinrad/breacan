@@ -7,13 +7,15 @@
 // become aliases by name; a declaration or value form not listed here throws naming file:line.
 //   bun scripts/vendor-m3.mjs [--sha <sha>]   write, at the manifest SHA unless given
 //   bun scripts/vendor-m3.mjs --check         re-fetch at the manifest SHA, exit 1 naming any differing file
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 // Where the data lives, whatever the working directory.
 const OUT = fileURLToPath(new URL('../material/', import.meta.url));
+// @breacan/material publishes without the repo's material/ folder, so it carries a copy of the tokens (a test holds the two equal).
+const PACKAGE_COPY = fileURLToPath(new URL('../packages/material/material.tokens.json', import.meta.url));
 const REPO = 'androidx/androidx';
 const M3_DIR = 'compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens';
 const TV_DIR = 'tv/tv-material/src/main/java/androidx/tv/material3';
@@ -186,6 +188,7 @@ const main = async (args) => {
   const out = await build(sha);
   if (!args.includes('--check')) {
     for (const [p, content] of out) { mkdirSync(dirname(join(OUT, p)), { recursive: true }); writeFileSync(join(OUT, p), content); }
+    copyFileSync(join(OUT, 'material.tokens.json'), PACKAGE_COPY);
     return console.log(`Vendored ${out.size} files at ${sha}`);
   }
   const present = readdirSync(OUT, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
