@@ -34,7 +34,8 @@ const chrome = () => {
   if (downloaded) return downloaded;
   throw new Error("Chrome not found: set CHROME, or put google-chrome or chromium on the PATH");
 };
-beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); });
+// A cold CI runner takes about 10 s to start Chromium, past bun's 5 s default.
+beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); }, 60_000);
 
 // A copy of the fixture as a project that ran `bun add` for breacan, studio, material and apple; `config` replaces
 // its breacan.config.ts.

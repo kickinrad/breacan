@@ -54,7 +54,7 @@ test("breacan site reads the page into a snapshot; builds read it, give the acce
   expect((await breacan(dir, "build")).stderr).toBe("");
   expect(readFileSync(join(dir, "tokens.css"), "utf8")).toContain("--color-accent-default: #1f6f8b;");
   expect(await breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
-});
+}, 60_000);
 
 test("a built site token still carries its needs-review marker, in the DTCG file", async () => {
   const dir = project();
@@ -64,7 +64,7 @@ test("a built site token still carries its needs-review marker, in the DTCG file
   const tokens = JSON.parse(readFileSync(join(dir, "ports/tokens/bakery.tokens.json"), "utf8"));
   expect(tokens.site.color["1"].$extensions).toEqual({ "com.kickinrad.breacan": { "needs-review": true } });
   expect(tokens.site.brand.$extensions["com.kickinrad.breacan"]["needs-review"]).toBe(true);
-});
+}, 60_000);
 
 test("the receipt holds the snapshot: an edit fails the check, naming it", async () => {
   const dir = project();
