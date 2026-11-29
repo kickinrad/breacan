@@ -67,7 +67,8 @@ export const readDial = (dial: string, keep = "", take = ""): { level: Level; ta
  * (a token of Apple's family whose set is `apple`). Each replacement is listed in `changes`.
  */
 export const dialled = (tokens: Token[], apple: Token[], mode: string, level: Level, takes: Record<string, boolean>, symbols: Mapping = {}): { tokens: Token[]; changes: Change[] } => {
-  const native = new Map(apple.filter((token) => token.set === "apple").map((token) => [token.path, token]));
+  // A theme with several modes names the base's set `apple.<mode>` (a part name has no `.`), and one mode names it `apple`.
+  const native = new Map(apple.filter((token) => token.set === "apple" || token.set.startsWith("apple.")).map((token) => [token.path, token]));
   const changes: Change[] = [];
   const out = tokens.map((token) => {
     const foundation = foundationOf(token.path);

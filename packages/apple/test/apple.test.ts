@@ -160,6 +160,54 @@ test("the dial replaces only what the base chain gave: the theme's own values st
   expect(signature).toContain("Dial signature: Apple's nothing");
 });
 
+// The same theme in two modes: the base's set is named for each mode in the core's resolver document. The night mode
+// states its own surface, tint and on-colour, since the theme's light ones cannot read there.
+const TWO_MODES = `${BRAND}
+[modes]
+default = "day"
+scheme = "light"
+
+[modes.night]
+media = "(prefers-color-scheme: dark)"
+scheme = "dark"
+
+[modes.night.palette]
+paper = "#10151c"
+rust = "#e8825a"
+
+[modes.night.roles]
+color.on-accent.default = "#000000"
+`;
+const twoModes = (options: Record<string, string>) => {
+  const dir = project(TWO_MODES, options);
+  const run = breacan(dir, "build");
+  expect(run.exitCode, run.out).toBe(0);
+  return page(dir);
+};
+
+test("in a two-mode theme the dial changes each mode's values at every level, and lists them by mode", () => {
+  const modes = (html: string, path: string) => [...html.matchAll(/data-changed="([^"]+)" data-mode="([^"]+)"/g)].filter((match) => match[1] === path).map((match) => match[2]).sort();
+  const native = twoModes({ dial: "native" });
+  expect(modes(native, "color.surface.raised")).toEqual(["day", "night"]);
+  expect(modes(native, "corner.container")).toEqual(["day", "night"]);
+  expect(modes(native, "color.surface.default")).toEqual([]);
+  expect(varOf(native, "color-surface-raised")).toBe("#f2f2f7");
+  expect(varOf(native, "color-surface-raised", '[data-theme="night"] {')).toBe("#1c1c1e");
+  expect(varOf(native, "font-body", '[data-theme="night"] {')).toContain("SF Pro");
+  const tinted = twoModes({ dial: "tinted" });
+  expect(modes(tinted, "color.surface.raised")).toEqual([]);
+  expect(modes(tinted, "corner.container")).toEqual(["day", "night"]);
+  expect(varOf(tinted, "color-surface-raised", '[data-theme="night"] {')).not.toBe("#1c1c1e");
+  const branded = twoModes({ dial: "branded" });
+  expect(modes(branded, "corner.container")).toEqual([]);
+  expect(modes(branded, "size.touch")).toEqual([]);
+  expect(modes(branded, "motion.duration.short")).toEqual([]);
+  const signature = twoModes({ dial: "signature" });
+  expect([...signature.matchAll(/data-changed=/g)]).toEqual([]);
+  // Taking a foundation at signature changes both modes.
+  expect(modes(twoModes({ dial: "signature", take: "shape" }), "corner.container")).toEqual(["day", "night"]);
+});
+
 test("keep and take move one foundation against the level", () => {
   expect(varOf(built({ dial: "native", keep: "shape" }).html, "corner-container")).toBe("8px");
   const taken = built({ dial: "signature", take: "type" }).html;
