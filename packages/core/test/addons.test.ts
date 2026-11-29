@@ -51,7 +51,7 @@ test("the seed fixture builds CSS and DTCG files through scheme and dtcg, and ch
   const dir = project();
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
-  expect(built.stdout.split("\n")).toEqual(["wrote styles/tokens.css", "wrote tokens-out/seed.tokens.json", "wrote tokens-out/seed.resolver.json", ""]);
+  expect(built.stdout.split("\n")).toEqual(["wrote styles/tokens.css", "wrote tokens-out/seed.tokens.json", "wrote tokens-out/seed.resolver.json", "wrote breacan.receipt.json", ""]);
   const tokens = json(dir, "tokens-out/seed.tokens.json");
   expect(tokens.$description).toBe(text({ name: "seed" }, "dtcg"));
   for (const path of ["surface", "text", "accent", "on-accent"]) {

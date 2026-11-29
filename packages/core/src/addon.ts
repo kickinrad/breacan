@@ -187,6 +187,8 @@ export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends Pa
   kind: "command";
   /** One line for `breacan --help`. */
   summary: string;
+  /** More for `breacan <command> --help`: its usage and options. */
+  help?: string;
   run(context: CommandContext<OptionsOf<S>>): void | Promise<void>;
 }
 
