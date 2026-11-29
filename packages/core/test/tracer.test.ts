@@ -14,7 +14,7 @@ import { defineAddon, defineBase, type BasePart } from "../src/addon.ts";
 import { builtins } from "../src/builtins.ts";
 import { cssValue } from "../src/css.ts";
 import { findRoot, loadProject } from "../src/project.ts";
-import { apply, compile, loadBases, readTheme, type Theme } from "../src/theme.ts";
+import { apply, compile, loadBases, readTheme, type Theme, permutationsOf } from "../src/theme.ts";
 
 const core = join(import.meta.dir, "..");
 const fixture = join(import.meta.dir, "fixtures/tracer");
@@ -41,8 +41,8 @@ const withAddon = (parts: string) => `export default { addons: [{ name: "extra",
 const writes = (path: string) => `{ kind: "output", name: "out", write: () => [{ path: ${JSON.stringify(path)}, content: "x" }] }`;
 
 const bases = builtins.parts.filter((part): part is BasePart => part.kind === "base");
-const tokensOf = (base: BasePart) => base.tokens({ options: {}, mode: "default", scheme: "light", read: async () => "", log() {}, warn() {} });
-const resolved = async (theme: Theme, extra: BasePart[] = []) => apply(compile(theme, await loadBases(theme, [...bases, ...extra], tokensOf)))[0].tokens;
+const tokensOf = (base: BasePart, mode?: { scheme: "light" | "dark" }) => base.tokens({ options: {}, scheme: mode?.scheme ?? "light", read: async () => "", log() {}, warn() {} });
+const resolved = async (theme: Theme, extra: BasePart[] = []) => permutationsOf(theme, await loadBases(theme, [...bases, ...extra], tokensOf))[0].tokens;
 const value = (tokens: Awaited<ReturnType<typeof resolved>>, path: string) => {
   const token = tokens.find((each) => each.path === path);
   return token && cssValue(token);
@@ -130,7 +130,8 @@ test("a role the base lacks, or a value of the wrong type, fails naming the role
 
 test("the resolver document is one Terrazzo's DTCG 2025.10 parser reads to the same values", async () => {
   const theme = await readTheme(fixture, "theme.toml");
-  const document = compile(theme, await loadBases(theme, bases, tokensOf));
+  const loaded = await loadBases(theme, bases, tokensOf);
+  const document = compile(theme, loaded);
   const dir = mkdtempSync(join(tmpdir(), "breacan-resolver-"));
   dirs.push(dir);
   const file = join(dir, "theme.resolver.json");
@@ -138,7 +139,7 @@ test("the resolver document is one Terrazzo's DTCG 2025.10 parser reads to the s
   const url = pathToFileURL(file);
   const { resolver } = await parse([{ filename: url, src: readFileSync(file, "utf8") }], { config: terrazzoConfig({}, { cwd: new URL("./", url) }) });
   const theirs = resolver.apply(resolver.inputDefault);
-  const [{ input, tokens: own, components }] = apply(document);
+  const [{ input, tokens: own, components }] = apply(document, loaded.modes);
   const tokens = [...own, ...components];
   expect(input).toEqual({});
   expect(Object.keys(theirs).sort()).toEqual(tokens.map((token) => token.path).sort());

@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // React Native / Expo output: the theme's values as one typed TypeScript file, for every mode. A resolution with
-// no `platform` input is a mode of the base theme (`tokens` and `textStyles`, by the `mode` input, or the theme's one
-// mode when it has no modifier); one with a `platform` (ios, android) is that platform's own (`themes`, by platform,
-// then mode). shortcut: the `platform` input is provisional, since no base or theme declares platforms yet; rename it
+// no `platform` input is a mode of the base theme (`tokens` and `textStyles`, by its mode); one with a `platform`
+// (ios, android) is that platform's own (`themes`, by platform, then mode). shortcut: the `platform` input is provisional, since no base or theme declares platforms yet; rename it
 // with the dial (task 13).
 // CSS-only shadows and Material's component defaults stay out; the rest keep their DTCG path as a nested object.
 import { defineAddon, defineOutput, type OutputContext, type Permutation, type Token } from "breacan";
@@ -64,14 +63,14 @@ const textStyles = (tokens: Token[]): Tree => Object.fromEntries(tokens.flatMap(
   }]];
 }));
 
-const write = ({ theme: { modes }, permutations, options: { path } }: OutputContext<{ path: string }>) => {
+const write = ({ permutations, options: { path } }: OutputContext<{ path: string }>) => {
   if (!path.endsWith(".ts")) throw new Error("react-native: path must end in .ts");
   const tokens: Record<string, Tree> = {};
   const styles: Record<string, Tree> = {};
   const themes: Record<string, Record<string, { tokens: Tree; textStyles: Tree }>> = {};
   const seen = new Set<string>();
-  for (const { input, tokens: resolved } of permutations as Permutation[]) {
-    const mode = input.mode ?? modes[0].name;
+  for (const { input, mode: found, tokens: resolved } of permutations as Permutation[]) {
+    const mode = found.name;
     const key = `${input.platform ?? ""}/${mode}`;
     if (seen.has(key)) throw new Error(`react-native: two resolutions are both ${input.platform ? `platform ${input.platform}, ` : ""}mode ${mode}; each needs a mode and platform of its own`);
     seen.add(key);

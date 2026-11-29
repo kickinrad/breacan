@@ -14,12 +14,15 @@ type Table = Record<string, unknown>;
 const isTable = (value: unknown): value is Table => value !== null && typeof value === "object" && !Array.isArray(value);
 const read = (file: string): Table => Bun.TOML.parse(readFileSync(file, "utf8")) as Table;
 
-/** The neutral role, then the Material role it takes its value from. */
-export const NEUTRAL_ROLES: [string, string][] = [
+/** The neutral role, the Material role it takes its value from, and a palette name for a kit that derives that role. */
+export const NEUTRAL_ROLES: [string, string, string?][] = [
   ["color.surface.default", "md.sys.color.surface"],
   ["color.text.default", "md.sys.color.on-surface"],
   ["color.accent.default", "md.sys.color.primary"],
-  ["color.on-accent.default", "md.sys.color.on-primary"],
+  ["color.on-accent.default", "md.sys.color.on-primary", "primary-foreground"],
+  // The kit's secondary colour reads as text and as the focus ring: its primary (Boombox's orange) is a fill, not a text colour by day.
+  ["color.text.accent", "md.sys.color.secondary"],
+  ["color.focus", "md.sys.color.secondary"],
 ];
 
 // A mode's palette: `[palette.<mode>]`, or for the night mode a flat `[palette]` of colours. A kit that `extends` another file adds to it.
@@ -57,8 +60,8 @@ export const migrateTheme = (kitDir: string): string => {
     ...table("palette", palettes[first]),
     ...others.flatMap((mode) => table(`modes.${mode}.palette`, palettes[mode])),
   ];
-  const picked = NEUTRAL_ROLES.flatMap(([role, from]) => {
-    const value = typeof roles[from] === "string" ? (roles[from] as string) : undefined;
+  const picked = NEUTRAL_ROLES.flatMap(([role, from, fallback]) => {
+    const value = typeof roles[from] === "string" ? (roles[from] as string) : fallback;
     const [mode, name] = value?.split(".") ?? [];
     const known = value !== undefined && (value in palettes[first] || (name !== undefined && name in (palettes[mode] ?? {})));
     return known ? [`${role} = ${JSON.stringify(value)}`] : [];

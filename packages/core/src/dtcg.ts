@@ -37,8 +37,7 @@ const write = ({ theme: { name, version, modes }, permutations: [first, ...rest]
   const base = new Map(first.tokens.map((token) => [token.path, JSON.stringify(token.value)]));
   const files = [{ path: join(dir, `${name}.tokens.json`), content: file(first.tokens, header) }];
   const contexts: Record<string, { $ref: string }[]> = { [modes[0].name]: [] };
-  for (const { input, tokens } of rest) {
-    const mode = modes.find((each) => each.name === input.mode)!;
+  for (const { mode, tokens } of rest) {
     const differ = tokens.filter((token) => JSON.stringify(token.value) !== base.get(token.path));
     files.push({ path: join(dir, `${name}.${mode.name}.tokens.json`), content: file(differ, `${header}; the ${mode.name} mode (${mode.scheme}), over ${name}.tokens.json`) });
     contexts[mode.name] = [{ $ref: `${name}.${mode.name}.tokens.json` }];

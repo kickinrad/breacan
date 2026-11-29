@@ -5,9 +5,18 @@
 name = "m3"
 base = "material"
 
+[modes]
+default = "light"
+
+[modes.dark]
+media = "(prefers-color-scheme: dark)"
+
+[modes.dark.palette]
+rust = "#e8825a"
+
 [palette]
 paper = "#fbf7f0"
-rust = "#b4441c"
+rust = "#9c3a15"
 
 [roles]
 color.accent.default = "rust"

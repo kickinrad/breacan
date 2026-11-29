@@ -99,7 +99,12 @@ test("path moves the file and must end in .ts; a misspelt option lists the known
 
 // The write function over resolutions made by hand.
 const part = reactNative.parts[0] as OutputPart<{ path: string }>;
-const write = (permutations: Permutation[]) => part.write({ theme: { name: "acme", modes: [{ name: "night", scheme: "dark" }, { name: "day", scheme: "light", media: "(x)" }] }, permutations, options: { path: "tokens.ts" } } as never) as { path: string; content: string }[];
+// A hand-made resolution has the mode its input names, `night` when it names none.
+const write = (permutations: Partial<Permutation>[]) => part.write({
+  theme: { name: "acme", modes: [] },
+  permutations: permutations.map((each) => ({ components: [], mode: { name: each.input?.mode ?? "night", scheme: "dark" }, ...each })),
+  options: { path: "tokens.ts" },
+} as never) as { path: string; content: string }[];
 const tokenOf = (path: string, type: Token["type"], value: unknown) => ({ path, segments: path.split("."), type, value }) as Token;
 const style = (size: unknown, line: unknown, family: unknown = "Some Mono") =>
   tokenOf("type.label", "typography", { fontFamily: family, fontSize: size, fontWeight: 500, lineHeight: line, letterSpacing: { value: 0.5, unit: "px" } });
