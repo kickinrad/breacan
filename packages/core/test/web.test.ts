@@ -243,6 +243,10 @@ test("a base's value for a spec token wins over the spec's", async () => {
   const [{ tokens, components }] = apply(compile(theme, loaded));
   expect(components.find((token) => token.path === "comp.button.outlined.root.corner")?.value).toEqual({ value: 999, unit: "px" });
   expect(tokens.some((token) => token.path.startsWith("comp."))).toBe(false);
+  const wrong = defineBase({ name: "wrong", base: "neutral", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0] } } } } } } }) });
+  const chain: Theme = { ...theme, base: "wrong" };
+  await expect(loadBases(chain, [...bases, wrong], (base) => base.tokens({ options: {}, mode: "default", read: async () => "", log() {}, warn() {} })))
+    .rejects.toThrow("base wrong: comp.button.root.corner is a dimension component token, not a color");
 });
 
 test("renderComponent refuses a prop the component does not declare, naming it", () => {

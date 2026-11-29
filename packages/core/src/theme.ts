@@ -174,6 +174,11 @@ const checkBase = (base: string, tree: TokenTree, mapping: Mapping | undefined) 
     const found = lookup(tree, role.path);
     if (found?.type !== undefined && found.type !== role.type) throw new Error(`base ${base}: ${role.path} is a ${role.type} role, not a ${found.type}`);
   }
+  for (const token of componentTokens()) {
+    const found = lookup(tree, token.path);
+    const type = PROPERTIES[token.property]!.type;
+    if (found?.type !== undefined && found.type !== type) throw new Error(`base ${base}: ${token.path} is a ${type} component token, not a ${found.type}`);
+  }
   if (mapping === undefined) return;
   if (!isTable(mapping)) throw new Error(`base ${base}: mapping must map role paths to rows`);
   const tokens = new Map<string, string>();
