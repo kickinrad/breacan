@@ -13,7 +13,7 @@ const here = import.meta.dir;
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-// A project that builds its accent from the image's first colour; `options` is the image option block.
+// A project that sets a fill and a border from the image's colours, roles with no contrast to meet; `options` is the image option block.
 const project = (options: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-image-"));
   dirs.push(dir);
@@ -21,7 +21,7 @@ const project = (options: string) => {
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/image"));
   copyFileSync(join(here, "bands.png"), join(dir, "bands.png"));
-  writeFileSync(join(dir, "theme.toml"), 'name = "bands"\n\n[roles]\n"color.accent.default" = "image-1"\n"color.surface.default" = "image-2"\n');
+  writeFileSync(join(dir, "theme.toml"), 'name = "bands"\n\n[roles]\n"color.fill.muted" = "image-1"\n"color.border.default" = "image-2"\n');
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport image from "@breacan/image";\nexport default defineConfig({ addons: [image], options: { breacan: { path: "tokens.css" }, "@breacan/image": ${options} } });\n`);
   return dir;
 };
@@ -32,12 +32,12 @@ const breacan = (dir: string, ...args: string[]) => {
 const rgb = (colour: string) => [1, 3, 5].map((i) => Number.parseInt(colour.slice(i, i + 2), 16));
 const distance = (a: string, b: string) => Math.hypot(...rgb(a).map((part, i) => part - rgb(b)[i]));
 
-test("an image builds: its colours reach the accent and surface roles, near each band, and the build checks", () => {
+test("an image builds: its colours reach the fill and border roles, near each band, and the build checks", () => {
   const dir = project('{ file: "bands.png" }');
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
   const css = readFileSync(join(dir, "tokens.css"), "utf8");
-  const accents = ["accent", "surface"].map((role) => css.match(new RegExp(`--color-${role}-default: (#[0-9a-f]{6});`))?.[1]!);
+  const accents = ["fill-muted", "border-default"].map((role) => css.match(new RegExp(`--color-${role}: (#[0-9a-f]{6});`))?.[1]!);
   for (const accent of accents) expect(Math.min(...["#1b9a8a", "#222f5b", "#e86a4f"].map((band) => distance(accent, band))), accent).toBeLessThan(40);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });

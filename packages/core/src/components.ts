@@ -370,24 +370,34 @@ export const drawnPairs = (each: Spec = SPEC): Pair[] => Object.entries(each.com
     });
   })));
 
-const hexOf = (token: Token | undefined) => {
-  // A colour with alpha has no single ratio, and one a base gave in another shape has no hex to read.
-  if (token?.type !== "color" || (token.value.alpha ?? 1) < 1 || !Array.isArray(token.value.components)) return undefined;
-  return token.value.hex ?? `#${token.value.components.map((each) => Math.round(Number(each) * 255).toString(16).padStart(2, "0")).join("")}`;
+const HEX6 = /^#[0-9a-f]{6}$/i;
+/**
+ * A colour token's #rrggbb, or undefined when no ratio can be measured for it: a colour with alpha, or in a space other
+ * than sRGB, or with a component that is not a finite number (DTCG's `none` among them), or with a hex that is not
+ * #rrggbb. A #rrggbb string a base gave is read as it is.
+ */
+export const hexOf = (token: Token | undefined): string | undefined => {
+  if (token?.type !== "color") return undefined;
+  const { value } = token;
+  if (typeof value === "string") return HEX6.test(value) ? (value as string).toLowerCase() : undefined;
+  if ((value.alpha ?? 1) < 1) return undefined;
+  if (value.hex !== undefined) return HEX6.test(value.hex) ? value.hex.toLowerCase() : undefined;
+  const parts = value.components;
+  if (value.colorSpace !== "srgb" || !Array.isArray(parts) || parts.length !== 3 || parts.some((each) => typeof each !== "number" || !Number.isFinite(each))) return undefined;
+  return `#${parts.map((each) => Math.round(Math.min(1, Math.max(0, each as number)) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
-/** Each drawn pair a component token breaks: one that reads below its role's ratio where the roles alone meet it. A
- * pair that fails on the roles alone is the theme's roles' to fix, not the component tokens'. */
+/** Each drawn pair that reads below its role's ratio, whether the component token or the roles under it are to blame:
+ * what a component draws must be readable in every mode. */
 export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC): string[] => {
   const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
   return drawnPairs(each).flatMap(({ color, background }) => {
     const ratio = roleAt(color.role)?.contrast?.ratio;
     const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
-    const [fgRole, bgRole] = [hexOf(byPath.get(color.role)), hexOf(byPath.get(background.role))];
-    if (!ratio || !fg || !bg || !fgRole || !bgRole) return [];
+    if (!ratio) return [];
+    // A colour with alpha, or one in a shape with no hex, cannot be held to a ratio, so the pair fails.
+    if (!fg || !bg) return [`${color.path} on ${background.path ?? background.role} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)`];
     const reads = contrast(fg, bg);
-    return reads < ratio && contrast(fgRole, bgRole) >= ratio
-      ? [`${color.path} reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role}, below the ${ratio}:1 that ${color.role} needs`]
-      : [];
+    return reads < ratio ? [`${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs`] : [];
   });
 };
 

@@ -12,16 +12,21 @@ The package `breacan` in `packages/core` builds `theme.toml` into files through 
 
 A project's root is the nearest folder, from the cwd up, that holds `breacan.config.ts` or `theme.toml`. The commands run with the cwd at the root.
 
-`theme.toml` holds six keys:
+`theme.toml` holds these keys:
 
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
 | `base` | The base the theme starts from. The default is `neutral`, the core's built-in base. |
+| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
 | `[platform.<name>.roles]` | Role paths that base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. |
 | `[components]` and `[platform.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see Components). |
+
+The default mode has one home: the plain `[palette]`, `[roles]`, `[components]` and `[platform.<name>.*]` tables. A mode's tables add to them, so it states only what differs: `[modes.day.palette]` gives day's `ground`, and `[modes.day.roles]` sets the roles that change. A role value `day.ground` is the colour `ground` has in the mode `day`, in every mode (a document cannot alias across its modes), so a snackbar can take the other mode's surface. A `[components]` value with a dot is a known token path first, else another mode's palette colour in the same form.
+
+Every mode has a scheme: the one it states, else the one the base chain declares for a mode of that name (Material declares `light` and `dark`). A mode with neither fails and names the theme's modes and the chain's. The build also checks a mode's scheme against its colours: a light mode whose `color.surface.default` is darker than its `color.text.default` (or a dark one lighter) fails, naming the mode and the `scheme` line to add. A theme with no `[modes]` has the chain's modes, each with the query of its scheme, so a theme on `material` builds light and dark, and one on `neutral` builds one mode, `default`, which is light.
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
@@ -31,6 +36,7 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 
 - `addons` lists the addons beyond the built-ins, in order.
 - `paths.theme` moves `theme.toml`.
+- `paths.version` names the kit's version file, such as `VERSION`. It holds one semantic version, which every generated header names (`from tokyo-mono 0.7.0`), and the receipt holds the file. With no `paths.version` the build reads no version file and the headers name none. A path that cannot be read, or a file with no semantic version, fails and names it.
 - `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`.
 
 ## Commands
@@ -122,15 +128,19 @@ Each part has a `kind` and a `name`. A part's name is unique across all the proj
 | Kind | Method | Gets | Returns |
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
-| `base` | `tokens` | `options`, `mode`, `platform`, and the helpers `read`, `log` and `warn` | `{ tokens, modes?, mapping? }`, `mapping` being its mapping table |
-| `output` | `write` | `theme: { name }`, `permutations`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }` |
+| `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
+| `output` | `write` | `theme: { name, version?, modes }`, `permutations`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }` |
 | `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()` and `parts(kind)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see Lint). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens, components }`. `components` holds the component tokens (`comp.*`, see Components) apart from `tokens`, so an output that draws no components never sees them, and the renderers read them there. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`.
+A base declares the modes it builds, each with its scheme, as `modes` on the part (`{ light: "light", dark: "dark" }`, or a function of the base's options), and is asked for each mode of the theme by `scheme`. A base reads the scheme, never the mode's name: Material builds its dark values for any mode whose scheme is dark.
+
+`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first.
+
+`permutations` lists each resolution of the theme's resolver document, as `{ input, mode, tokens, components }`, `mode` being that resolution's `{ name, scheme, media? }`: one for a theme with one mode, with an empty `input`, and one per mode otherwise, the default first, each with `input: { mode }`. `components` holds the component tokens (`comp.*`, see Components) apart from `tokens`, so an output that draws no components never sees them, and the renderers read them there. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
 
 ### Helpers
 
@@ -152,7 +162,7 @@ The verbs `init`, `add`, `build`, `check` and `lint` belong to the core. `studio
 
 ### The built-ins
 
-The built-ins are the `neutral` base, which gives every core role a value, the `css` output (option `path`, default `src/styles/tokens.css`), and the `build` and `check` commands.
+The built-ins are the `neutral` base, which gives every core role a value, light or dark by the scheme it is asked for, the `css` output (option `path`, default `src/styles/tokens.css`), and the `build` and `check` commands.
 
 ### Colour helpers
 
@@ -170,7 +180,7 @@ Two inputs ship as separate packages. `@breacan/image` takes `file` and gives th
 
 ## The material base
 
-The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `neutral`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. The `dark` mode builds the dark scheme, and any other mode builds the light one.
+The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `neutral`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. A mode whose scheme is dark builds the dark scheme, and a light one builds the light scheme, whatever the mode is called.
 
 `packages/material/mapping.json` is its mapping table, and it drives the base:
 
@@ -261,15 +271,15 @@ Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to
 
 ### Theme overrides
 
-The component tokens join the theme's resolution as the set `comp`, first, so a base, an input and the theme each override them in turn. `theme.toml`'s `[components]` sets one by its path, to a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number), and the value must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`. `[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`.
+The component tokens join the theme's resolution as the set `comp`, first, so a base, an input and the theme each override them in turn. `theme.toml`'s `[components]` sets one by its path, to a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number), and the value must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`. `[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.platform.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
 
 ### The web renderer
 
 `breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet, and shows every component in its default, each other combination of its axes, each of its own states and each interaction state, then the 4 screens. It opens from disk.
 
-The stylesheet has four layers. The first sets each resolved component token as a variable, such as `--comp-button-root-background`. The second applies each token to its part, under the classes of its combination: `.bc-button` for the default and `.bc-button.bc-button--outlined.bc-button--danger` for a variant, one class per axis value that is not the default. The third is each component's structure, the layout no token names, and the fourth the interaction states. `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
+The stylesheet has four layers. The first sets each component token as a variable, such as `--comp-button-root-background`. A token that aliases another reads that token's variable (`var(--color-accent-default)`), so it follows each mode the css output writes and each edit to the token it names; any other token holds its value, and each other mode gets a `@media` block and every mode a `[data-theme]` pin, each holding every token whose value differs between modes (so overlapping queries leave the later mode whole). The second applies each token to its part, under the classes of its combination: `.bc-button` for the default and `.bc-button.bc-button--outlined.bc-button--danger` for a variant, one class per axis value that is not the default. The third is each component's structure, the layout no token names, and the fourth the interaction states. `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
 
-`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens)` and `page({ name, variables, tokens })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.
+`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens, spec?, modes?)` and `page({ name, variables, components, modes? })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.
 
 ## Lint
 
@@ -297,19 +307,23 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - An input cannot make roles by itself: it gives palette names and primitives, and a theme (or a later seed-reading base) points roles at them. The 0.x sources grew every role from their seeds through a colour engine.
 - An input reads text through `read`. A binary file such as an image goes through `read` only to record it as a build input, then through `Bun.file`.
 - `@breacan/website` reads the page with `breacan site`, not on build, so a build never touches the network. It needs Chrome, from `$CHROME`, the PATH or Playwright's download, and it keeps `design/site.json`, which the receipt holds. Its `site.brand` and `site.plain` fonts are primitives, since `[roles]` takes no font value yet.
-- A base that returns `modes` fails, and the build passes every base the mode `default`. A build on `material` is light until theme.toml has `[modes]`.
+- Every resolution is held to what the roles and the drawn components need, in every mode: each role's `contrast` pairs (roles.ts) and each colour pair the component spec draws, whether the roles or a component token is to blame. The first failing mode fails the build, naming the mode, the pair and the ratio. A hand-set role that reads badly on a base's other roles therefore fails; set the roles it reads on too, or start from a base whose scheme matches (neutral and Material build light and dark).
+- Part names cannot hold a `.`, so the sets made for modes (`<base>.<mode>`, `theme.<mode>`) cannot meet a part's.
+- A base cannot return its own modes' tokens: it declares its mode names and schemes, and the build asks for each mode's tokens by name and scheme.
 - `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. The `type.*`, `font.*`, `icon.set`, `motion.*` and `elevation.*` roles come from bases until theme.toml has `[fonts]` and `[tokens]`.
 - A `[platform.<name>]` table names a base in the theme's chain. A platform output that layers its base in through the dial needs this to widen.
 - The mapping check does not hold a row's `cite`, `token` or `value` to the base's tokens. The material coverage test holds the cites and tokens, for that base alone.
-- `permutations` holds one entry with an empty `input`, and the `css` output writes only that one, in one `:root` block. Modes and the dial add more.
+- Modes are the document's one modifier, `mode` (§4.1.5). The dial and a platform's layer are alias-only over values the mode contexts carry, since the [resolver spec](https://www.designtokens.org/tr/2025.10/resolver/) bars a modifier from referencing another modifier, even one of its own contexts (§4.1.5.1). Task 13 builds them as sets whose tokens alias the mode's, and adds no second modifier that reads a mode's values. The `platform` input is provisional: no base or theme declares platforms yet, so an output that reads `input.platform` (`@breacan/react-native`'s `themes`) waits for the dial, and may rename it.
+- `src/toml-edit.mjs` has no delete, and studio's write-back (task 15) will need one to remove a role or a mode's table; build it there, not before.
+- Contrast, as a second orthogonal modifier (Apple's increased contrast, Material's medium and high), is not built. It would be a modifier of its own whose contexts layer values over each mode, and a document with two modifiers has one resolution per pair (§4.1.5.4).
 - The core reads only the resolver documents it writes: references to its own sets with inline sources. Modifiers and file references come with the dial.
 - The receipt holds `theme.toml`, `breacan.config.ts` and each file a base reads. It does not hold an addon's own files, so an addon upgrade that changes no output passes `check`.
-- `scheme` makes one variant, since bases return no modes yet: a file gives its own, and a seed gives the one `dark` picks. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
-- `dtcg` writes the one permutation, so it has no mode or platform files yet. Those come with modes and the dial.
+- `scheme` makes one variant: a file gives its own, and a seed builds the dark scheme when the mode's scheme is dark or the option `dark` is set. It declares one mode, `default`, light, so a theme on a dark file states `scheme = "dark"` in `[modes]`; nothing checks that it matches the file. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
+- `dtcg` writes the default mode and a file of what each other mode changes, with the modes as the resolver's modifier. Its platform files come with the dial. `css` writes the default mode as `:root` with its `color-scheme`, each other mode as a `@media` block of its query on `:root:not([data-theme])`, and each mode as a `[data-theme="<mode>"]` block that pins it on any element. A block holds every token that differs between modes, as that mode resolves it, and resets (`initial`) one that mode lacks and another has, so when two queries match at once the later mode wins whole, not a mix. A theme with one mode writes only `:root`.
 - `ctx.log` and `ctx.warn` print straight to the console, so `breacan check` prints them too. An output that logs is noisy on every check.
 - `ctx.output` returns another output's files before their path check, so it can hand back a path the build then refuses for the other output. The path check runs after every output has run, so a file any output read is an input.
 - `@breacan/material` reads the vendored tokens from the repo's `material/` folder, outside its package, so it cannot publish until it carries them. It sets Material's platform roles for colour only; `md.sys.*` names for type, shape and motion come with the Material output.
-- The status seeds (`#1a7f37`, `#9a6700`, `#0969da`) and most neutral values are our judgment, marked `judged`. The neutral colours follow GitHub Primer's light theme.
+- The status seeds (`#1a7f37`, `#9a6700`, `#0969da`) and most neutral values are our judgment, marked `judged`. The neutral colours follow GitHub Primer's light theme, and its dark values (the scheme `dark`) follow Primer's dark theme, with the danger red lightened so it reads on the greys a kit's surface may be.
 - shortcut: `elevation.*` is a height and `state.*` a state-layer opacity, which are Material's models. Revisit both when the Apple or Fluent base needs shadows or another state model.
 - shortcut: `type.title` sits above `type.heading` in size, as a page title over a section heading. Revisit the order when a platform base's scale disagrees, such as Apple's title and headline.
 - shortcut: a theme has one linear base chain, so one `theme.toml` cannot hold both `[platform.material.roles]` and `[platform.apple.roles]`. Revisit it in task 18, when Boombox builds on both.
@@ -326,7 +340,5 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The page shows hover, pressed and focus through `.is-hover`, `.is-pressed` and `.is-focus` classes beside the real pseudo-classes, so a static page can show them. The slider shows no hover or pressed layer.
 - The web renderer's checkmark and switch travel are geometry the structure computes from the tokens; the focus ring's 2px width and offset are fixed.
 - The `dtcg` output writes `tokens` only, so a kit's published DTCG files hold no component decisions yet.
-- `components.css` writes each component token's resolved value, not a `var()` of its role, so a component follows a mode only once the renderer writes one block per mode. The core's modes work (task 8) takes this, with components joining the per-mode layer.
-- The build's contrast check reads opaque colours only: a component colour with alpha is not checked.
-- The web page has one scheme, since the css output writes one `:root` block until `[modes]`.
+- The contrast checks read opaque colours only, and they fail on one they cannot read: a role or a drawn component colour with alpha (a scrim over text, say) cannot be held to a ratio, so a theme that sets one where a pair is checked fails and names it. Computing a ratio over a stated background would lift this.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.

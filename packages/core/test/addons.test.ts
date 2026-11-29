@@ -12,7 +12,7 @@ import { contrast } from "../src/color.mjs";
 import { text } from "../src/header.mjs";
 import oldDtcg from "../../../src/outputs/dtcg.mjs";
 import dtcg from "../src/dtcg.ts";
-import { apply, compile, loadBases, loadInputs, readTheme } from "../src/theme.ts";
+import { apply, compile, loadBases, loadInputs, readTheme, permutationsOf } from "../src/theme.ts";
 import { builtins } from "../src/builtins.ts";
 import { neutral } from "../src/neutral.ts";
 import scheme from "../src/scheme.ts";
@@ -44,6 +44,8 @@ const json = (dir: string, path: string) => JSON.parse(read(dir, path));
 const header = `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nimport scheme from "breacan/scheme";\n`;
 const configWith = (options: string) => `${header}export default defineConfig({ addons: [scheme, dtcg], options: ${options} });\n`;
 // The fixture's own config with its scheme options replaced.
+// A dark scheme file needs a dark mode to say so: the base declares its one mode light.
+const NIGHT = 'name = "seed"\nbase = "scheme"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n';
 const withScheme = (given: string) => configWith(`{ breacan: { path: "styles/tokens.css" }, scheme: ${given}, dtcg: { path: "tokens-out" } }`);
 
 test("the seed fixture builds CSS and DTCG files through scheme and dtcg, and checks", () => {
@@ -77,8 +79,13 @@ test("a seed makes Material's tonal-spot roles, light or dark, and they read at 
   }
 });
 
+test("a dark scheme file in a theme whose mode says light fails, naming the line to add", () => {
+  const said = breacan(project(withScheme('{ file: "schemes/tokyo-mono-night.yaml" }')), "build").stderr;
+  expect(said).toContain('the mode "default" does not hold:\nits scheme is light, but color.surface.default (#292929) is darker than color.text.default (#d6d6d6); state scheme = "dark" for it');
+});
+
 test("a Base24 scheme file gives the roles, the palette and the ANSI colours, and the receipt holds the file", () => {
-  const dir = project(withScheme('{ file: "schemes/tokyo-mono-night.yaml" }'));
+  const dir = project(withScheme('{ file: "schemes/tokyo-mono-night.yaml" }'), NIGHT);
   expect(breacan(dir, "build").stderr).toBe("");
   const tokens = json(dir, "tokens-out/seed.tokens.json");
   const hex = (path: string) => path.split(".").reduce((node, key) => node?.[key], tokens)?.$value?.hex;
@@ -97,7 +104,7 @@ test("a Base24 scheme file gives the roles, the palette and the ANSI colours, an
 });
 
 test("an iTerm2 scheme gives its background, foreground and ANSI colours", () => {
-  const dir = project(withScheme('{ file: "schemes/dracula.itermcolors" }'));
+  const dir = project(withScheme('{ file: "schemes/dracula.itermcolors" }'), NIGHT);
   expect(breacan(dir, "build").stderr).toBe("");
   const tokens = json(dir, "tokens-out/seed.tokens.json");
   expect(tokens.color.surface.default.$value.hex).toBe("#282a36");
@@ -118,7 +125,7 @@ test("a scheme missing a slot, both seed and file, and neither, fail naming why"
 });
 
 test("dark with a file warns that a file gives its own variant, and the build goes on", () => {
-  const dir = project(withScheme('{ file: "schemes/tokyo-mono-night.yaml", dark: true }'));
+  const dir = project(withScheme('{ file: "schemes/tokyo-mono-night.yaml", dark: true }'), NIGHT);
   const built = breacan(dir, "build");
   expect(built.exitCode).toBe(0);
   expect(built.stderr).toBe("warning: scheme: schemes/tokyo-mono-night.yaml is a dark scheme; the option dark does not apply to a file\n");
@@ -232,9 +239,9 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
   const theme = await readTheme(dir, "theme.toml");
   const bases = [...builtins.parts, ...scheme.parts].filter((part): part is BasePart => part.kind === "base");
   const options = { seed: "#3b5bdb", dark: false };
-  const [{ tokens }] = apply(compile(theme, await loadBases(theme, bases, (base) => base.tokens({ options: base.name === "scheme" ? options : {}, mode: "default", read: async () => "", log() {}, warn() {} }))));
+  const [{ tokens }] = permutationsOf(theme, await loadBases(theme, bases, (base, mode) => base.tokens({ options: base.name === "scheme" ? options : {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} })));
   const [write] = dtcg.parts as OutputPart[];
-  const files = await write.write({ theme: { name: "seed" }, permutations: [{ input: {}, tokens, components: [] }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
+  const files = await write.write({ theme: { name: "seed", modes: [{ name: "default", scheme: "light" }] }, permutations: [{ input: {}, tokens, components: [] }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
   // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex, with its alpha as #rrggbbaa.
   const hex = ({ hex, alpha }: { hex?: string; alpha?: number }) => hex + (alpha === undefined ? "" : Math.round(alpha * 255).toString(16).padStart(2, "0"));
   const old = (oldDtcg as any).run({
@@ -247,12 +254,12 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
 test("an input runs before the bases: its palette sits under the theme's own, and its tokens are a set of its own", async () => {
   const order: string[] = [];
   const input: InputPart = { kind: "input", name: "source", load: () => { order.push("input"); return { palette: { found: "#112233", mine: "#000000" }, tokens: { extra: { $type: "number", one: { $value: 1 } } } }; } };
-  const base: BasePart = { kind: "base", name: "neutral", tokens: () => { order.push("base"); return { tokens: neutral }; } };
+  const base: BasePart = { kind: "base", name: "neutral", modes: { default: "light" }, tokens: () => { order.push("base"); return { tokens: neutral }; } };
   const loaded = await loadInputs([input], (each) => each.load({} as never));
   const bases = await loadBases({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, [base], (each) => each.tokens({} as never));
   expect(order).toEqual(["input", "base"]);
   const document = compile({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, bases, loaded);
-  const tokens = Object.fromEntries(apply(document)[0].tokens.map((token) => [token.path, token]));
+  const tokens = Object.fromEntries(apply(document, bases.modes)[0].tokens.map((token) => [token.path, token]));
   expect(tokens["color.accent.default"]).toMatchObject({ alias: "palette.found", value: { hex: "#112233" } });
   expect(tokens["palette.mine"].value).toMatchObject({ hex: "#445566" });
   expect(tokens["extra.one"].value).toBe(1);

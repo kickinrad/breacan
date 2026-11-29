@@ -7,7 +7,7 @@
 // each value: the colours after GitHub Primer's light theme, the touch target from WCAG 2.2, and our own judgment for
 // the rest. The optional accent families, the focus ring and the accent and danger text alias other roles, so a
 // theme's accent fills them too.
-import type { Mapping, TokenTree } from "./addon.ts";
+import type { Mapping, Scheme, TokenTree } from "./addon.ts";
 import { srgb } from "./color.mjs";
 import table from "./neutral.json" with { type: "json" };
 import { roleAt } from "./roles.ts";
@@ -29,9 +29,16 @@ const put = (tree: TokenTree, path: string, token: unknown) => {
   node[parts.at(-1)!] = token;
 };
 
-export const neutral: TokenTree = {};
-for (const [path, { value }] of Object.entries(mapping)) {
-  const { type } = roleAt(path)!;
-  const isHex = type === "color" && typeof value === "string" && !value.startsWith("{");
-  put(neutral, path, { $type: type, $value: isHex ? colour(value) : value });
-}
+/** The neutral base's tokens for a scheme: the light values, or the dark values a colour row gives under `modes.dark`. */
+export const neutralTokens = (scheme: Scheme): TokenTree => {
+  const tree: TokenTree = {};
+  for (const [path, row] of Object.entries(mapping)) {
+    const { type } = roleAt(path)!;
+    const value = scheme === "dark" && row.modes && Object.hasOwn(row.modes, "dark") ? row.modes.dark : row.value;
+    const isHex = type === "color" && typeof value === "string" && !value.startsWith("{");
+    put(tree, path, { $type: type, $value: isHex ? colour(value as string) : value });
+  }
+  return tree;
+};
+
+export const neutral: TokenTree = neutralTokens("light");
