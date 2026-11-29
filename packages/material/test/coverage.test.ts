@@ -13,7 +13,7 @@ import { ROLES, type BasePart, type Token } from "breacan";
 import { cssValue } from "breacan/css";
 import { builtins } from "../../core/src/builtins.ts";
 import { neutral } from "../../core/src/neutral.ts";
-import { apply, compile, loadBases, type Theme, permutationsOf } from "../../core/src/theme.ts";
+import { apply, compile, loadBases, type Theme, permutationsOf, platformsOf } from "../../core/src/theme.ts";
 import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
 import material, { derivations, materialTokens, rows } from "../src/index.ts";
 import { vendored } from "../src/colors.ts";
@@ -112,7 +112,7 @@ test("[platform.material.roles] sets a role only Material has, and each table re
     .rejects.toThrow("color.surface.default is a core role; set it under [roles]");
   await expect(resolved("light", { palette, platform: { material: { "md.sys.color.surface": "paper" } } }))
     .rejects.toThrow("md.sys.color.surface is base material's name for the core role color.surface.default; set color.surface.default under [roles]");
-  await expect(resolved("light", { platform: { apple: { "x.y": 1 } } })).rejects.toThrow("[platform.apple] names a base this theme does not start from");
+  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("[platform.apple] names no base this project has (bases: neutral, material)");
 });
 
 test("a project builds on the material base with breacan build, and check passes", () => {
