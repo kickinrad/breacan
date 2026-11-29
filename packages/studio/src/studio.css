@@ -6,20 +6,21 @@ SPDX-License-Identifier: Apache-2.0
 
 /* The studio's own chrome, in the browser's system colours, so it reads the same whatever the theme does. The frames
    are the theme's. */
-:root { color-scheme: light dark; font: 0.875rem/1.4 system-ui, sans-serif; }
+:root { color-scheme: light dark; font: 0.875rem/1.4 system-ui, sans-serif; --muted: color-mix(in srgb, CanvasText 75%, Canvas); }
+/* Secondary text is --muted, which reads above 4.5:1 on Canvas in either scheme; GrayText does not. GrayText draws only lines. */
 body { margin: 0; display: grid; grid-template-rows: auto 1fr; block-size: 100vh; background: Canvas; color: CanvasText; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.5rem 1rem; border-block-end: 1px solid GrayText; }
 .bar h1 { margin: 0; font-size: 1rem; }
-.bar h1 span { font-weight: 400; color: GrayText; }
+.bar h1 span { font-weight: 400; color: var(--muted); }
 .modes { display: flex; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
-.modes legend { float: left; margin-inline-end: 0.5rem; color: GrayText; }
+.modes legend { float: left; margin-inline-end: 0.5rem; color: var(--muted); }
 .modes label { display: inline-flex; align-items: center; gap: 0.25rem; cursor: pointer; }
-.status { margin: 0 0 0 auto; color: GrayText; }
-.status.problem { color: Mark; background: MarkText; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
+.status { margin: 0 0 0 auto; color: var(--muted); }
+.status.problem { color: MarkText; background: Mark; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
 .studio { display: grid; grid-template-columns: minmax(18rem, 22rem) 1fr; min-block-size: 0; }
 .editor { overflow: auto; padding: 0.5rem 1rem 2rem; border-inline-end: 1px solid GrayText; }
 .editor h2 { font-size: 0.9375rem; margin: 1rem 0 0.5rem; }
-.editor .scope { margin: 0.5rem 0; color: GrayText; }
+.editor .scope { margin: 0.5rem 0; color: var(--muted); }
 .editor summary { cursor: pointer; padding: 0.25rem 0; font-weight: 600; }
 .row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.375rem; padding: 0.125rem 0; }
 .row[data-palette] { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -34,7 +35,7 @@ body { margin: 0; display: grid; grid-template-rows: auto 1fr; block-size: 100vh
 .frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1px; min-block-size: 0; background: GrayText; }
 .frame { display: grid; grid-template-rows: auto 1fr; margin: 0; min-block-size: 0; background: Canvas; }
 .frame figcaption { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.375rem 0.75rem; }
-.frame figcaption span { color: GrayText; font: 0.75rem ui-monospace, monospace; }
+.frame figcaption span { color: var(--muted); font: 0.75rem ui-monospace, monospace; }
 .frame iframe { inline-size: 100%; block-size: 100%; min-block-size: 30rem; border: 0; }
 @media (max-width: 48rem) {
   body { block-size: auto; }

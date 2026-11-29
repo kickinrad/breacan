@@ -49,7 +49,7 @@ export const frame = (platform: Platform, input: RendererInput): string => {
 <head>
 <meta charset="utf-8">
 <title>${esc(platform.label)}: no renderer</title>
-<style>:root { color-scheme: light dark; } body { margin: 0; display: grid; place-items: center; min-block-size: 100vh; font: 1rem/1.5 system-ui, sans-serif; color: GrayText; background: Canvas; } p { max-inline-size: 22rem; margin: 1rem; text-align: center; }</style>
+<style>:root { color-scheme: light dark; } body { margin: 0; display: grid; place-items: center; min-block-size: 100vh; font: 1rem/1.5 system-ui, sans-serif; color: color-mix(in srgb, CanvasText 75%, Canvas); background: Canvas; } p { max-inline-size: 22rem; margin: 1rem; text-align: center; }</style>
 </head>
 <body data-empty="${esc(platform.id)}"><p>${esc(platform.empty)}</p></body>
 </html>

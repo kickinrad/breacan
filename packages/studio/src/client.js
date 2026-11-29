@@ -37,10 +37,23 @@ const pin = (iframe) => {
 };
 const pinAll = () => { for (const iframe of document.querySelectorAll("iframe[data-platform]")) pin(iframe); };
 
+// A redraw replaces the editor's controls, so it keeps what the person was doing: the focused control (by id, with
+// its caret) and which role groups are open.
+const keeping = (draw) => {
+  const focused = document.activeElement?.id;
+  const caret = typeof document.activeElement?.selectionStart === "number" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : undefined;
+  const open = new Map([...document.querySelectorAll("#editor details")].map((each) => [each.dataset.group, each.open]));
+  draw(open);
+  const again = focused && document.getElementById(focused);
+  if (!again) return;
+  again.focus();
+  if (caret && typeof again.selectionStart === "number") again.setSelectionRange(...caret);
+};
+
 const drawModes = () => {
   const fieldset = $("modes");
   fieldset.replaceChildren(make("legend", { text: "Mode" }), ...state.modes.map((each) => make("label", {},
-    make("input", { type: "radio", name: "mode", value: each.name, checked: each.name === mode, onchange: () => { mode = each.name; remember(mode); pinAll(); drawEditor(); } }),
+    make("input", { type: "radio", name: "mode", id: `mode-${each.name}`, value: each.name, checked: each.name === mode, onchange: () => { mode = each.name; remember(mode); pinAll(); keeping(drawEditor); } }),
     make("span", { text: `${each.name} (${each.scheme})` }))));
 };
 
@@ -57,18 +70,26 @@ const reloadFrames = () => {
   for (const iframe of document.querySelectorAll("iframe[data-platform]")) iframe.contentWindow.location.reload();
 };
 
+// Every edit ends in a status: saved, refused with the server's reason, or not sent, so "Saving" never stays.
 const edit = async (table, key, value) => {
   status(`Saving ${table}.${key}…`);
-  const response = await fetch("/api/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, table, key, value }) });
-  const body = await response.json();
-  if (!response.ok) { status(body.error, true); await refresh(); return; }
+  let response;
+  let body;
+  try {
+    response = await fetch("/api/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, table, key, value }) });
+    body = await response.json();
+  } catch (error) {
+    status(`Not saved: studio did not answer (${error.message}). Is breacan studio still running?`, true);
+    return;
+  }
+  if (!response.ok) { status(body.error ?? `Not saved: studio answered ${response.status}`, true); await refresh(); return; }
   status(`Saved ${body.saved} and rebuilt`);
 };
 
 // A colour picker beside a hex field, kept in step; either one's change sends the edit.
 const colourPair = (id, label, value, send) => {
   const picker = make("input", { type: "color", id, value: HEX.test(value ?? "") ? value : undefined, "aria-label": `${label} colour` });
-  const text = make("input", { type: "text", value: value ?? "", size: 8, spellcheck: "false", "aria-label": `${label} hex`, pattern: "#[0-9a-fA-F]{6}" });
+  const text = make("input", { type: "text", id: `${id}-text`, value: value ?? "", size: 8, spellcheck: "false", "aria-label": `${label} hex`, pattern: "#[0-9a-fA-F]{6}" });
   picker.addEventListener("change", () => { text.value = picker.value; send(picker.value); });
   text.addEventListener("change", () => { if (HEX.test(text.value)) { picker.value = text.value; send(text.value.toLowerCase()); } else status(`${label}: a colour is a hex like #rrggbb`, true); });
   return [picker, text];
@@ -77,7 +98,7 @@ const colourPair = (id, label, value, send) => {
 const paletteSection = (current) => {
   const rows = Object.entries(current.palette).map(([name, value]) => make("div", { class: "row", "data-palette": name },
     make("label", { for: `palette-${name}`, text: name }), ...colourPair(`palette-${name}`, name, value, (hex) => edit("palette", name, hex))));
-  const name = make("input", { type: "text", placeholder: "name", "aria-label": "New colour's name", size: 10 });
+  const name = make("input", { type: "text", id: "palette-new-name", placeholder: "name", "aria-label": "New colour's name", size: 10 });
   const [picker, text] = colourPair("palette-new", "New colour", undefined, () => {});
   const add = make("form", { class: "row add", onsubmit: (event) => {
     event.preventDefault();
@@ -118,34 +139,47 @@ const roleRow = (role, current) => {
   return make("div", { class: "row", "data-role": role.path }, make("span", { class: "swatch swatch--none", "aria-hidden": "true" }), label, input);
 };
 
-const rolesSection = (current) => {
+const rolesSection = (current, open) => {
   const groups = new Map();
   for (const role of state.roles) {
     const group = groupOf(role.path);
     (groups.get(group) ?? groups.set(group, []).get(group)).push(role);
   }
   return make("section", { "aria-labelledby": "roles-heading" }, make("h2", { id: "roles-heading", text: "Roles" }),
-    ...[...groups].map(([group, roles], at) => make("details", { open: at < 3 }, make("summary", { text: group }), ...roles.map((role) => roleRow(role, current)))));
+    ...[...groups].map(([group, roles], at) => make("details", { "data-group": group, open: open.get(group) ?? at < 3 }, make("summary", { text: group }), ...roles.map((role) => roleRow(role, current)))));
 };
 
-const drawEditor = () => {
+const drawEditor = (open = new Map()) => {
   const current = state.modes.find((each) => each.name === mode);
   const scope = state.ownModes ? (current === state.modes[0] ? "Edits go to the theme's own tables, which every mode starts from." : `Edits go to [modes.${mode}], which only this mode reads.`)
     : "theme.toml has no [modes], so an edit holds in every mode.";
-  $("editor").replaceChildren(make("p", { class: "scope", text: scope }), paletteSection(current), rolesSection(current));
+  $("editor").replaceChildren(make("p", { class: "scope", text: scope }), paletteSection(current), rolesSection(current, open));
 };
 
+// Reads the theme's state and redraws the controls; false, with the reason in the status line, when it cannot.
 const refresh = async () => {
-  state = await (await fetch("/api/state")).json();
+  try {
+    const response = await fetch("/api/state");
+    if (!response.ok) throw new Error(`studio answered ${response.status}`);
+    state = await response.json();
+  } catch (error) {
+    status(`Cannot read the theme from studio (${error.message}). Is breacan studio still running?`, true);
+    return false;
+  }
   const names = state.modes.map((each) => each.name);
   if (!names.includes(mode)) mode = names.includes(recalled()) ? recalled() : names[0];
-  drawModes();
-  drawEditor();
+  keeping((open) => { drawModes(); drawEditor(open); });
+  if (state.problem) status(state.problem, true);
+  return true;
 };
 
-await refresh();
-drawFrames();
+if (await refresh()) drawFrames();
 const events = new EventSource("/api/events");
-events.addEventListener("reload", async () => { await refresh(); reloadFrames(); });
-events.addEventListener("problem", (event) => status(JSON.parse(event.data).message, true));
+events.addEventListener("reload", async () => { if (await refresh()) reloadFrames(); });
+events.addEventListener("problem", (event) => {
+  try { status(JSON.parse(event.data).message, true); } catch { status("studio reported a problem it could not describe", true); }
+});
+// The browser reconnects by itself; until it does, say the page is not live.
+events.addEventListener("error", () => status("Lost the connection to studio; edits wait until it is back.", true));
+events.addEventListener("open", () => { if ($("status").textContent.startsWith("Lost the connection")) status("Connected to studio again."); });
 document.body.dataset.ready = "";

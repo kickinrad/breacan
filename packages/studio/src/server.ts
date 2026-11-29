@@ -8,7 +8,7 @@
 // reports why. A change to theme.toml on disk rebuilds too. After each, every open page reloads its frames.
 import { existsSync, watch } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROLES, type CommandContext, type OutputPart, type Permutation } from "breacan";
 import { cssValue } from "breacan/css";
@@ -66,6 +66,9 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     return { text, toml, permutations, input };
   };
   let current = await snapshot();
+  const file = relative(root, themeFile);
+  // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
+  let problem: string | undefined;
   // The theme states its own modes when theme.toml has [modes]; otherwise its tables hold for every mode of the chain.
   const ownModes = () => isTable(current.toml.modes);
   const tablePath = (edit: Edit) => {
@@ -80,6 +83,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       name: current.input.name,
       ownModes: ownModes(),
       dev,
+      ...(problem !== undefined && { problem }),
       platforms: platforms.map(({ id, label, addon, ...rest }) => ({ id, label, addon, ...("empty" in rest && { empty: rest.empty }) })),
       roles: EDITABLE.map(({ path, type, job }) => ({ path, type, job })),
       modes: current.permutations.map(({ mode, tokens }) => {
@@ -102,6 +106,8 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       try { client.enqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { clients.delete(client); }
     }
   };
+  const report = (message: string) => { problem = message; send("problem", { message }); };
+  const built = async () => { await context.build(); current = await snapshot(); problem = undefined; send("reload", {}); };
   // One change at a time: an edit and a change on disk never build over each other.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(job: () => Promise<T>): Promise<T> => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; };
@@ -126,36 +132,38 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   };
 
   // The text studio last wrote or built from: a change on disk to anything else rebuilds.
-  let known = current.text;
+  let known: string | undefined = current.text;
   const apply = (edit: Edit) => serial(async () => {
-    const before = await readFile(themeFile, "utf8");
+    let before: string;
+    try { before = await readFile(themeFile, "utf8"); }
+    catch (error) { throw new Error(`not saved: ${file} cannot be read (${(error as Error).message})`, { cause: error }); }
     const path = `${tablePath(edit)}.${edit.key}`;
     const after = edit.value === null ? removeValue(before, path) : setValue(before, path, edit.value);
     known = after;
     await writeFile(themeFile, after);
-    try {
-      await context.build();
-      current = await snapshot();
-    } catch (error) {
+    try { await built(); }
+    catch (error) {
+      // Put the file back only if it still holds studio's edit: a save by hand during the build stays, and the
+      // watcher builds it in turn.
+      const now = await readFile(themeFile, "utf8").catch(() => undefined);
+      if (now !== after) throw new Error(`not saved: ${file} changed on disk during the build, so studio left it as it is: ${(error as Error).message}`, { cause: error });
       known = before;
       await writeFile(themeFile, before);
-      throw new Error(`not saved, theme.toml is as it was: ${(error as Error).message}`, { cause: error });
+      throw new Error(`not saved, ${file} is as it was: ${(error as Error).message}`, { cause: error });
     }
-    send("reload", {});
     return path;
   });
 
   // theme.toml changed by hand: rebuild and reload, or say why it does not build.
   let pending: ReturnType<typeof setTimeout> | undefined;
   const onDisk = () => serial(async () => {
-    const text = await readFile(themeFile, "utf8").catch(() => undefined);
-    if (text === undefined || text === known) return;
+    let text: string;
+    try { text = await readFile(themeFile, "utf8"); }
+    catch (error) { known = undefined; return report(`${file} cannot be read (${(error as Error).message})`); }
+    if (text === known) return;
     known = text;
-    try {
-      await context.build();
-      current = await snapshot();
-      send("reload", {});
-    } catch (error) { send("problem", { message: (error as Error).message }); }
+    try { await built(); }
+    catch (error) { report(`${file} does not build, so the outputs are as they were: ${(error as Error).message}`); }
   });
   // The folder, not the file: an editor that saves by replacing the file would end a watch on the file.
   watch(dirname(themeFile), (_, file) => {

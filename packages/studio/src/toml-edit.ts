@@ -8,8 +8,8 @@
 // spelling and its comment. A new key joins its table, in the spelling the table's keys already use, or a new table
 // after the tables it sits beside. The result is parsed back, and an edit that does not land fails.
 // Ported from the 0.x editor's src/toml-edit.mjs, which stays until the old CLI goes (task 19).
-// shortcut: a value written as an inline table (`palette = { sea = "#0b5cad" }`) or across lines is not edited; widen
-// when a theme.toml needs it.
+// Each line keeps its own ending, and a new line takes the file's: CRLF when the file has any, else LF.
+// shortcut: no edit of a value in an inline table or across lines, until a theme.toml writes one that way.
 
 type Value = string | number;
 
@@ -73,9 +73,32 @@ const verify = (text: string, path: string, value: Value | undefined) => {
   return text;
 };
 
+// The file's lines without their endings, edited in place, and the text again with each line's own ending. A line
+// added takes the file's ending: CRLF when the file has any, else LF.
+const linesOf = (text: string) => {
+  const raw = text.split("\n");
+  const crlf = text.includes("\r\n");
+  // cr[at]: line `at` ends in CRLF. The last line has no ending of its own.
+  const cr = raw.map((line, at) => at < raw.length - 1 && line.endsWith("\r"));
+  const lines = raw.map((line, at) => (cr[at] ? line.slice(0, -1) : line));
+  return {
+    lines,
+    insert: (at: number, ...added: string[]) => { lines.splice(at, 0, ...added); cr.splice(at, 0, ...added.map(() => crlf)); },
+    remove: (at: number) => { lines.splice(at, 1); cr.splice(at, 1); },
+    // Ends the file with a table after one blank line, as a file that ends at its last table would be written.
+    append: (...added: string[]) => {
+      while (lines.length && !lines.at(-1)!.trim()) { lines.pop(); cr.pop(); }
+      if (lines.length) cr[lines.length - 1] = crlf;
+      for (const line of [...(lines.length ? [""] : []), ...added, ""]) { lines.push(line); cr.push(crlf); }
+    },
+    text: () => lines.map((line, at) => (at < lines.length - 1 && cr[at] ? `${line}\r` : line)).join("\n"),
+  };
+};
+
 /** `text` with `path` set to `value`: the key's own line changed when it is set, else one line added. */
 export const setValue = (text: string, path: string, value: Value): string => {
-  const lines = text.split("\n");
+  const file = linesOf(text);
+  const { lines } = file;
   const scanned = scan(lines);
   const found = scanned.findIndex((line) => line.path === path);
   if (found !== -1) {
@@ -83,7 +106,7 @@ export const setValue = (text: string, path: string, value: Value): string => {
     const rest = pair![4]!;
     if (/^[[{]/.test(rest)) throw new Error(`theme.toml: ${path} is written as a list or inline table, which studio cannot edit`);
     lines[found] = pair![1]! + pair![2]! + pair![3]! + literal(value) + rest.slice(valueEnd(rest));
-    return verify(lines.join("\n"), path, value);
+    return verify(file.text(), path, value);
   }
   const table = tableOf(path);
   const key = path.split(".").slice(table.length);
@@ -94,9 +117,8 @@ export const setValue = (text: string, path: string, value: Value): string => {
     const pairs = home.filter((line) => line.pair);
     const quoted = pairs.some((line) => /^["']/.test(line.pair![2]!) && keyParts(line.pair![2]!).length === 1 && keyParts(line.pair![2]!)[0]!.includes("."));
     const spelt = quoted && key.length > 1 ? JSON.stringify(key.join(".")) : key.map((part) => (BARE.test(part) ? part : JSON.stringify(part))).join(".");
-    const after = pairs.at(-1)?.at ?? header?.at ?? -1;
-    lines.splice(after + 1, 0, `${spelt} = ${literal(value)}`);
-    return verify(lines.join("\n"), path, value);
+    file.insert((pairs.at(-1)?.at ?? header?.at ?? -1) + 1, `${spelt} = ${literal(value)}`);
+    return verify(file.text(), path, value);
   }
   // A new table: after the last table that shares its parent (so [modes.night.roles] follows [modes.night]), else at the end.
   const parent = joined(table.slice(0, -1));
@@ -104,19 +126,22 @@ export const setValue = (text: string, path: string, value: Value): string => {
   const spelt = key.map((part) => (BARE.test(part) ? part : JSON.stringify(part))).join(".");
   const block = [`[${table.map((part) => (BARE.test(part) ? part : JSON.stringify(part))).join(".")}]`, `${spelt} = ${literal(value)}`];
   const end = kin.at(-1)?.at;
-  if (end === undefined || !scanned.slice(end + 1).some((line) => line.header)) return verify(`${text.replace(/\n*$/, "")}\n\n${block.join("\n")}\n`, path, value);
+  if (end === undefined || !scanned.slice(end + 1).some((line) => line.header)) {
+    file.append(...block);
+    return verify(file.text(), path, value);
+  }
   // Another table follows: back over the blank lines and comments that open it.
   let at = end;
   while (at > 0 && (!lines[at]!.trim() || lines[at]!.trim().startsWith("#"))) at--;
-  lines.splice(at + 1, 0, "", ...block);
-  return verify(lines.join("\n"), path, value);
+  file.insert(at + 1, "", ...block);
+  return verify(file.text(), path, value);
 };
 
 /** `text` without `path`: the key's line removed, its table left in place. It fails when theme.toml does not set the key on a line of its own. */
 export const removeValue = (text: string, path: string): string => {
-  const lines = text.split("\n");
-  const found = scan(lines).findIndex((line) => line.path === path);
+  const file = linesOf(text);
+  const found = scan(file.lines).findIndex((line) => line.path === path);
   if (found === -1) throw new Error(`theme.toml does not set ${path} on a line of its own`);
-  lines.splice(found, 1);
-  return verify(lines.join("\n"), path, undefined);
+  file.remove(found);
+  return verify(file.text(), path, undefined);
 };

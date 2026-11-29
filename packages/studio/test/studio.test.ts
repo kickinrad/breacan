@@ -136,6 +136,39 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   await page.close();
 });
 
+test("an edit keeps the focused control and the open role groups across the redraw", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  await page.click('details[data-group="corner"] > summary');
+  // Mark the controls drawn now, so the test knows when the redraw after the edit has replaced them.
+  await page.evaluate(() => { for (const each of document.querySelectorAll("#editor input")) each.setAttribute("data-old", ""); });
+  const hex = page.locator("#palette-sea-text");
+  await hex.fill("#0a4f96");
+  await hex.press("Enter");
+  await page.waitForSelector("#palette-sea-text:not([data-old])");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("palette-sea-text");
+  expect(await page.evaluate(() => (document.querySelector('details[data-group="corner"]') as HTMLDetailsElement).open)).toBe(true);
+  await page.close();
+});
+
+test("an edit studio cannot send says so, and the page says when it lost studio", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url, server } = await studio(dir);
+  const page = await open(url);
+  server.kill();
+  await server.exited;
+  const hex = page.locator("#palette-sea-text");
+  await hex.fill("#0a4f96");
+  await hex.press("Enter");
+  await page.waitForFunction(() => /^Not saved: studio did not answer|^Lost the connection to studio/.test(document.getElementById("status")!.textContent ?? ""));
+  await page.waitForSelector("#status.problem");
+  expect(await page.textContent("#status")).not.toContain("Saving");
+  await page.close();
+});
+
 test("a role edit in another mode goes to that mode's table, after the mode's other tables; back to the base removes it", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -239,7 +272,15 @@ test("an edit to theme.toml on disk rebuilds and reloads; one that does not buil
   const css = read(dir, "styles/tokens.css");
   expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), `${before}\n[roles.oops\n`))).toContain("event: problem");
   expect(read(dir, "styles/tokens.css")).toBe(css);
-});
+  // The problem is held, so a page opened now shows it.
+  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the outputs are as they were: theme.toml: not valid TOML");
+  const page = await open(url);
+  expect(await page.textContent("#status.problem")).toStartWith("theme.toml does not build");
+  await page.close();
+  expect(await listen(1500, () => rmSync(join(dir, "theme.toml")))).toContain("theme.toml cannot be read (ENOENT");
+  expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), before))).toContain("event: reload");
+  expect((await (await fetch(`${url}api/state`)).json()).problem).toBeUndefined();
+}, 20_000);
 
 // A raw request, so the test sets Host itself, as a DNS-rebinding page's browser would.
 const raw = (port: number, path: string, host: string, body?: string) => new Promise<number>((done, fail) => {

@@ -66,3 +66,15 @@ test("a removed key takes only its own line, and one theme.toml does not set fai
 test("a value written as a list or an inline table is not edited, and the failure says so", () => {
   expect(() => setValue("[palette]\nink = { value = \"#000000\" }\n", "palette.ink", "#ffffff")).toThrow("palette.ink is written as a list or inline table");
 });
+
+test("a CRLF file keeps CRLF on every line, the new ones included", () => {
+  const crlf = theme.replaceAll("\n", "\r\n");
+  const lf = (text: string) => text.replaceAll("\r\n", "\n");
+  for (const [path, value] of [["palette.ink", "#000000"], ["palette.red", "#ff0000"], ["modes.night.palette.ink", "#000000"], ["roles.color.focus", "blue"]] as const) {
+    const after = setValue(crlf, path, value);
+    expect(after.split("\n").slice(0, -1).every((line) => line.endsWith("\r")), path).toBe(true);
+    expect(lf(after)).toBe(setValue(theme, path, value));
+  }
+  expect(setValue("name = \"acme\"\r\n", "palette.ink", "#000000")).toBe('name = "acme"\r\n\r\n[palette]\r\nink = "#000000"\r\n');
+  expect(removeValue(crlf, "palette.ink")).toBe(crlf.replace('ink = "#101418" # the ground\r\n', ""));
+});
