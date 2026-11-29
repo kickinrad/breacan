@@ -1,38 +1,18 @@
 {
   "name": "breacan",
-  "version": "0.34.0",
-  "description": "Build one look into each platform's native theme files from DTCG 2025.10 design tokens, as one binary named breacan.",
+  "description": "The Breac\u00e1n workspace: the core and its addons, built from DTCG 2025.10 design tokens.",
   "type": "module",
-  "bin": {
-    "breacan": "bin/breacan.mjs"
-  },
   "license": "Apache-2.0",
   "private": true,
   "workspaces": [
     "packages/*"
   ],
   "author": "William Tierney <wils@bestfootforward.business>",
-  "dependencies": {
-    "@adobe/leonardo-contrast-colors": "latest",
-    "@material/material-color-utilities": "latest",
-    "@radix-ui/colors": "latest",
-    "@terrazzo/parser": "latest",
-    "beercss": "latest",
-    "dembrandt": "latest",
-    "pngjs": "latest",
-    "yaml": "latest"
-  },
   "devDependencies": {
     "@google/design.md": "latest",
-    "@unpunnyfuns/swatchbook-core": "latest",
-    "expo": "latest",
+    "@terrazzo/parser": "latest",
     "happy-dom": "latest",
     "lightningcss": "latest",
-    "react-native": "latest",
-    "tailwindcss": "latest",
-    "typescript": "latest"
-  },
-  "overrides": {
-    "apca-w3": "file:./stubs/apca-w3"
+    "tailwindcss": "latest"
   }
 }

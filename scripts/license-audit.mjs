@@ -4,9 +4,9 @@
 
 // Fails when a production dependency, direct or transitive, carries a copyleft license or none we can read.
 //   bun scripts/license-audit.mjs [--root <dir>]   prints one line per package, then exits 1 on any failure
-// It walks package.json's `dependencies` through node_modules the way Node resolves them, so dev dependencies are
+// It walks the `dependencies` of the root package.json and of every package under packages/ through node_modules the way Node resolves them, so dev dependencies are
 // not read. An SPDX `OR` passes when one side is permissive (the licensee picks it); `AND` fails if either side fails.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const COPYLEFT = /^(?:A?GPL|LGPL|MPL|EPL|CDDL|SSPL|EUPL|OSL|CPAL|CC-BY-(?:NC-)?SA)\b/i;
@@ -64,7 +64,9 @@ const visit = (name, from) => {
   for (const dependency of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) visit(dependency, dir);
 };
 
-for (const dependency of Object.keys(read(join(root, "package.json")).dependencies ?? {})) visit(dependency, root);
+// The root and each workspace package are starting points; a package's dev dependencies are never read.
+const packages = existsSync(join(root, "packages")) ? readdirSync(join(root, "packages")).map((name) => join(root, "packages", name)).filter((dir) => existsSync(join(dir, "package.json"))) : [];
+for (const dir of [root, ...packages]) for (const dependency of Object.keys(read(join(dir, "package.json")).dependencies ?? {})) visit(dependency, dir);
 
 const rows = [...new Map([...seen.values()].map((row) => [`${row.name}@${row.version}`, row])).values()].sort((a, b) => a.name.localeCompare(b.name));
 for (const row of rows) console.log(`${row.family.padEnd(10)} ${(row.expression ?? "(none)").padEnd(32)} ${row.name}@${row.version}`);

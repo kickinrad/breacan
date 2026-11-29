@@ -1,8 +1,0 @@
-{
-  "md": { "sys": { "color": {
-    "$type": "color",
-    "surface": { "$value": "#f6f6f6" },
-    "on-surface": { "$value": "#1b1c1f" },
-    "primary": { "$value": "#2e7de9" }
-  } } }
-}

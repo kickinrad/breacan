@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `--md-sys-*` still builds: the tokyo-material fixture, built by the new core, writes the same md.sys names as the
-// old CLI's css and dtcg outputs for the kit, which the old golden holds. Each value that differs is listed in
+// 0.33 binary's css and dtcg outputs for the kit, kept in fixtures/0.33 and held to the frozen golden. Each value that differs is listed in
 // md-sys-differences.json with its reason (docs/material.md gives the reasons).
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { build, expected, kits, prepare } from "../../../tests/golden.ts";
+import { createHash } from "node:crypto";
+import { readGolden } from "../../../tests/golden.ts";
 import { scratch } from "../../../tests/helpers.ts";
 import differences from "./md-sys-differences.json";
 
@@ -28,14 +29,9 @@ const project = (theme?: (text: string) => string) => {
   return { dir, ok: built.exitCode === 0, stderr: built.stderr.toString() };
 };
 
-// The old CLI on the kit, held to the old golden before anything is read from it.
-const kit = kits.find((each) => each.name === "tokyo-material")!;
-const old = (() => {
-  const dir = scratch("breacan-md-sys-old-");
-  prepare("old", kit, dir);
-  const built = build("old", kit, dir);
-  return { dir, built };
-})();
+// The 0.33 binary's build of the kit, kept as files; the first test holds them to the frozen golden.
+const old = join(import.meta.dir, "fixtures/0.33");
+const sha = (path: string) => createHash("sha256").update(readFileSync(join(old, path))).digest("hex");
 const fresh = project();
 
 const read = (dir: string, path: string) => readFileSync(join(dir, path), "utf8");
@@ -47,7 +43,7 @@ const declarations = (css: string, selector: string) => {
   return new Map([...css.slice(start, css.indexOf("\n}", start)).matchAll(/^\s*(--[\w-]+):\s*(.+);$/gm)].map((match) => [match[1]!, match[2]!]));
 };
 const sysNames = (css: string) => [...css.matchAll(/^\s*(--md-sys-[\w-]+):/gm)].map((match) => match[1]!);
-const oldCss = read(old.dir, CSS);
+const oldCss = readFileSync(join(old, "tokyo-material.css"), "utf8");
 // The new core's value of a name in a mode: the css output's :root, over it the mode's pin, and the md-sys file's
 // aliases followed through both.
 const newValue = (mode: "night" | "day", name: string) => {
@@ -62,9 +58,9 @@ const oldValue = (mode: "night" | "day", value: string) => {
   return pair ? pair[mode === "day" ? 1 : 2] : value;
 };
 
-test("the old CLI builds the kit's css and dtcg to the old golden, so the comparison below reads the golden's bytes", () => {
-  expect(old.built.css).toEqual(expected("old", "css", "tokyo-material")!);
-  expect(old.built.dtcg).toEqual(expected("old", "dtcg", "tokyo-material")!);
+test("the kept 0.33 files are the frozen golden's bytes, so the comparison below reads the golden's bytes", () => {
+  expect(sha("tokyo-material.css")).toBe(readGolden("old", "css")["tokyo-material"][CSS]);
+  expect(sha("tokyo-material.tokens.json")).toBe(readGolden("old", "dtcg")["tokyo-material"][TOKENS]);
 });
 
 test("the new core's build of the fixture writes exactly the --md-sys-* names the old css output wrote", () => {
@@ -140,7 +136,7 @@ test("every reference in md-sys.tokens.json is valid DTCG: a curly reference nam
 });
 
 test("the md.sys DTCG file's references resolve to the old dtcg output's values outside the faces", () => {
-  const oldTokens = JSON.parse(read(old.dir, TOKENS)).md.sys;
+  const oldTokens = JSON.parse(readFileSync(join(old, "tokyo-material.tokens.json"), "utf8")).md.sys;
   const doc = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json"));
   const fileTokens = doc.md.sys;
   expect(Object.keys(fileTokens).sort()).toEqual(["elevation", "motion", "shape", "state", "typescale"]);

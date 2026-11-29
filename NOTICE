@@ -13,14 +13,8 @@ Material 3 tokens, from the Android Open Source Project (Apache-2.0)
   Copyright 2021, 2022, 2023, 2024 The Android Open Source Project
   https://github.com/androidx/androidx
 
-Beer CSS (MIT)
-  The compiled binary embeds beer.min.css and beer.min.js from the beercss package, and the beer, playground
-  and Claude Design outputs write them into a project.
-  Copyright (c) 2021 Beer css!
-  https://github.com/beercss/beercss
-
 Dracula colour scheme (MIT), a test fixture
-  tests/schemes/dracula.itermcolors, from github.com/mbadolato/iTerm2-Color-Schemes.
+  packages/core/test/fixtures/seed/schemes/dracula.itermcolors, from github.com/mbadolato/iTerm2-Color-Schemes.
   Copyright (c) 2011 Mark Badolato; the Dracula theme is Copyright (c) Zeno Rocha.
 
 Enki Tokyo Night scope structure (MIT), a test fixture

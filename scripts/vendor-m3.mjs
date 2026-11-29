@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Vendors Google's generated androidx Compose Material 3 token files (Apache-2.0) as DTCG 2025.10 under material/,
-// the engine's built-in Material baseline (`builtin:material` in a config's include, see src/material.mjs). References
+// the Material base's values (`@breacan/material`). References
 // become aliases by name; a declaration or value form not listed here throws naming file:line.
 //   bun scripts/vendor-m3.mjs [--sha <sha>]   write, at the manifest SHA unless given
 //   bun scripts/vendor-m3.mjs --check         re-fetch at the manifest SHA, exit 1 naming any differing file

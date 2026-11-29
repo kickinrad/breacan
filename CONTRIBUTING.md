@@ -11,7 +11,7 @@ You keep the copyright in what you write, and the git history records who wrote 
   and version from them.
 - Source files start with the SPDX header below. `mise run reuse` checks it, and CI runs it.
 - `mise run license` fails on any production dependency with a copyleft or unreadable license. Do not add one.
-- `AGENTS.md` lists the rules that matter (frozen goldens, generated headers, the module shape).
+- `AGENTS.md` lists the rules that matter (frozen goldens, generated headers, the addon shape).
 
 ```
 // SPDX-FileCopyrightText: <year> <your name>

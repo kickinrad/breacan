@@ -21,7 +21,7 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
       # release-please has no make-latest option, and GitHub marks the newest release Latest. The core's release is
-      # the one that stays Latest; the old binary's `v0.x` tags and each addon's `<name>-v*` tag never take it.
+      # the one that stays Latest; each addon's `<name>-v*` tag never takes it.
       - name: Keep the core's release marked Latest
         if: steps.release.outputs.releases_created == 'true'
         run: |
@@ -30,31 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-  binary:
-    needs: release-please
-    if: needs.release-please.outputs.created == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
-        with:
-          cache: false
-      - run: mise run setup
-      - run: mise run build
-      - run: bun test
-        env:
-          BREACAN_BIN: dist/breacan
-      - run: gh release upload "$TAG" dist/breacan-linux-x64.tar.gz --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag }}
   # Trusted publishing (OIDC): npm trusts this workflow file, so there is no stored token. Provenance is automatic and
-  # `--provenance` states it. Private packages (stubs, the old CLI at the root) are skipped.
+  # `--provenance` states it. Private packages (the stubs) are skipped.
   npm:
     needs: release-please
     if: needs.release-please.outputs.paths != '' && needs.release-please.outputs.paths != '[]'
@@ -77,7 +54,7 @@ jobs:
       - name: Publish each released public package
         run: |
           for dir in $(jq -r '.[]' <<<"$PATHS"); do
-            if [ "$dir" = "." ] || [ "$(jq -r '.private // false' "$dir/package.json")" = "true" ]; then continue; fi
+            if [ "$(jq -r '.private // false' "$dir/package.json")" = "true" ]; then continue; fi
             (cd "$dir" && npm publish --provenance --access public)
           done
         env:

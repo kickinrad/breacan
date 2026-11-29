@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `breacan lint` fails a hand-typed colour, motion, type size, radius, spacing or z-index in any source file, and an
-// addon adds rules through a part's `rules`. Ported from tests/lint.test.ts, less its Beer check.
+// addon adds rules through a part's `rules`. Ported from the 0.x lint tests, less their Beer check.
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
