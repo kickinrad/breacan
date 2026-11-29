@@ -6,5 +6,3 @@ linker = "hoisted"
 [test]
 # The test helpers remove every scratch directory once the run ends.
 preload = ["./tests/helpers.ts"]
-# The first browser launch on a cold runner takes longer than the 5 s default, for the studio and website tests.
-timeout = 30000
