@@ -87,10 +87,16 @@ export interface PlatformResolution {
   permutations: Permutation[];
 }
 
-/** A page a renderer draws: the HTML, and any files it needs beside it (an icon font, images), by path from its own folder. */
+/** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
+export interface PageFile {
+  path: string;
+  content: string | Uint8Array;
+}
+
+/** A page a renderer draws: the HTML, and any files it needs beside it, which the page names by their path. */
 export interface RenderedPage {
   html: string;
-  files?: OutputFile[];
+  files?: PageFile[];
 }
 
 /** A file an output writes, its path from the project root. */

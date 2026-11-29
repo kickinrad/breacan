@@ -25,6 +25,7 @@ export default defineAddon({ name: "stand-ins", parts: [
   platform("fruit", "#aa0000", "#ff5555"), platform("mint", "#00aa00", "#55ff55"),
   defineBase({ name: "kitmodes", base: "neutral", modes: { night: "dark", day: "light" }, tokens: () => ({ tokens: {} }) }),
   defineBase({ name: "badplat", base: "neutral", platform: true, tokens: () => ({ tokens: { color: { surface: { raised: { $type: "color", $value: colour("#303030") } } } } }) }),
+  defineBase({ name: "late", base: "neutral", platform: true, tokens: ({ scheme }) => ({ tokens: scheme === "dark" ? { late: { $type: "number", x: { $value: 1 } } } : {} }) }),
   defineBase({ name: "plain", base: "neutral", modes: { default: "light" }, tokens: () => ({ tokens: {} }) }),
   defineBase({ name: "kitbase", base: "neutral", tokens: () => ({ tokens: { kit: { $type: "dimension", gap: { $value: { value: 4, unit: "px" } } } } }) }),
   defineInput({ name: "from-input", load: () => ({ tokens: { input: { $type: "number", answer: { $value: 42 } } } }) }),
@@ -119,7 +120,7 @@ test("a platform's base is under the theme's chain, so what the theme or a kit b
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, plain, kitbase)");
+  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
   expect(Object.keys(dump(project('name = "bare"\n\n[platform.mint]\n')).platforms)).toEqual(["mint"]);
@@ -208,7 +209,7 @@ test("a bad [tokens] entry fails, naming the table and the path", () => {
   expect(says('[tokens]\n"kit.x" = "wide"\n')).toContain('[tokens] kit.x = "wide" is not a palette colour');
   expect(says('[tokens]\n"kit.x" = { value = [1, 2] }\n')).toContain("[tokens] kit.x needs a type, since its value is not a string or a number");
   expect(says('[tokens]\n"kit.x" = { value = "4px", type = "color" }\n')).toContain("[tokens] kit.x is a color, but its value reads as a dimension");
-  expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "red" }\n')).toContain('[tokens] kit.x.colour = "red" is not a palette colour');
+  expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "8px" }\n')).toContain('[tokens] kit.x has a value and the key "colour"; a token takes only value, type and description');
   expect(says('[tokens]\n"kit.x" = true\n')).toContain("[tokens] kit.x must be a value, or a table with a value");
 });
 
@@ -258,12 +259,14 @@ test("each token's setBy names where its value came from, an alias's included, a
 test("a [tokens] path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
   expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('[tokens] fruit.tint is a token of the platform base fruit; set it under [platform.fruit.roles]');
   expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('[modes.dark.tokens] mint.tint is a token of the platform base mint; set it under [modes.dark.platform.mint.roles]');
+  // A platform token the base sets in one mode only is still the platform's, whichever mode comes first.
+  expect(says(`${BOTH}\n[platform.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("[tokens] late.x is a token of the platform base late; set it under [platform.late.roles]");
   // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
   expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
 });
 
 test("a group with a child named value is a group of tokens, not a token spec", () => {
-  const dir = project('name = "g"\n\n[tokens.kit]\nvalue = "4px"\nother = "8px"\n');
+  const dir = project('name = "g"\n\n[tokens.kit]\nvalue = { value = "4px" }\nother = "8px"\n');
   expect(breacan(dir, "build").stderr).toBe("");
   const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
   expect(css).toContain("--kit-value: 4px;");
@@ -277,7 +280,7 @@ test("an output that needs a platform gets its family with no table, and one tha
   expect(breacan(dir, "build").stderr).toBe("");
   expect(JSON.parse(readFileSync(join(dir, "needy.json"), "utf8"))).toEqual({ platforms: ["mint"], tint: "#00aa00" });
   writeFileSync(join(dir, "breacan.config.ts"), needy("plain"));
-  expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform plain, which names a base that is not a platform base (platform bases: fruit, mint, badplat)");
+  expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform plain, which names a base that is not a platform base (platform bases: fruit, mint, badplat, late)");
   writeFileSync(join(dir, "breacan.config.ts"), needy("pear"));
   expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform pear, which names no base this project has");
 });

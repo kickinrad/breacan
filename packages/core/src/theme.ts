@@ -137,8 +137,12 @@ const readTokens = (table: string, value: unknown) => {
   const walk = (node: Record<string, unknown>, at: string[]) => {
     for (const [key, each] of Object.entries(node)) {
       const path = [...at, key].join(".");
-      // A table is a token spec when it has a `value` and nothing but a spec's keys; any other table is a group.
-      const isSpec = isTable(each) && Object.hasOwn(each, "value") && Object.keys(each).every((field) => TOKEN_FIELDS.includes(field));
+      // A table with a `value` is a token spec when it has nothing but a spec's keys. With other keys it is a group whose child
+      // is named `value` only when that child is itself a table (`value = { value = "4px" }`); otherwise it is a misspelt spec.
+      const withValue = isTable(each) && Object.hasOwn(each, "value");
+      const stray = withValue ? Object.keys(each).filter((field) => !TOKEN_FIELDS.includes(field)) : [];
+      if (withValue && stray.length && !isTable(each.value)) fail(`[${table}] ${path} has a value and the key ${stray.map((field) => JSON.stringify(field)).join(", ")}; a token takes only value, type and description (a group with a child named value writes it as a table: value = { value = ... })`);
+      const isSpec = withValue && !stray.length;
       if (isTable(each) && !isSpec) walk(each, [...at, key]);
       else if (isTable(each)) {
         if (each.type !== undefined && typeof each.type !== "string") fail(`[${table}] ${path} type must be a string`);
@@ -690,9 +694,9 @@ export const resolveAll = async (
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name);
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
-    const held = loaded.byMode[loaded.modes[0].name].find((each) => each.name === name);
+    const held = loaded.modes.map((mode) => loaded.byMode[mode.name].find((each) => each.name === name)).filter((each) => each !== undefined);
     for (const [table, path] of tokenPaths(theme)) {
-      if (held && lookup(held.tree, path)) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
+      if (held.some((each) => lookup(each!.tree, path))) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
     }
     resolved.platforms[name] = { permutations: permutationsOf(theme, loaded, inputs, name) };
   }
