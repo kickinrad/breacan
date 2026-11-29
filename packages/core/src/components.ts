@@ -388,10 +388,12 @@ export const hexOf = (token: Token | undefined): string | undefined => {
 };
 /** Each drawn pair that reads below its role's ratio, whether the component token or the roles under it are to blame:
  * what a component draws must be readable in every mode. */
-export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC): string[] => {
+export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC, floor: (fg: string, bg: string, ratio: number) => number = (_fg, _bg, ratio) => ratio): string[] => {
   const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
   return drawnPairs(each).flatMap(({ color, background }) => {
-    const ratio = roleAt(color.role)?.contrast?.ratio;
+    // A theme's [contrast] exception for the roles' pair lowers the drawn pair's floor too.
+    const own = roleAt(color.role)?.contrast?.ratio;
+    const ratio = own && floor(color.role, background.role, own);
     const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
     if (!ratio) return [];
     // A colour with alpha, or one in a shape with no hex, cannot be held to a ratio, so the pair fails.

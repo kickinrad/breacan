@@ -158,6 +158,18 @@ export interface InputResult {
 export type Scheme = "light" | "dark";
 
 /** One mode of a theme, as an output reads it. */
+/**
+ * A theme.toml `[contrast.<name>]`: the role pair fg on bg may read as low as `min`, below the floor its role's
+ * `contrast` gives, for the reason `why`. The build lists each one, with the lowest ratio the pair reads.
+ */
+export interface ContrastException {
+  name: string;
+  fg: string;
+  bg: string;
+  min: number;
+  why: string;
+}
+
 export interface ThemeMode {
   name: string;
   scheme: Scheme;
@@ -178,7 +190,8 @@ export interface BaseResult {
 
 export interface OutputContext<O> extends Talk {
   /** The theme's name, the version `paths.version` names (when set), and its modes, the default first. */
-  theme: { name: string; version?: string; modes: ThemeMode[] };
+  /** The theme: its name, version, modes, and the exceptions its `[contrast]` makes to the role pairs' floors. */
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[] };
   /**
    * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
    * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that

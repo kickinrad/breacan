@@ -25,6 +25,9 @@ const project = (theme: string) => {
 };
 const build = (dir: string) => Bun.spawnSync(["bun", join(packages, "core/bin/breacan.mjs"), "build"], { cwd: dir, stderr: "pipe" });
 
+const modes = (night: string, day: string) => `${night}\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[modes.day]\nmedia = "(prefers-color-scheme: light)"\nscheme = "light"\n\n[modes.day.palette]\n${day}`;
+const unprefixed = (entries: string, mode: string) => entries.replaceAll(`${mode}-`, "");
+
 test("it writes a snippet per mode, with the mode's colours and the hues the project did not name left out", () => {
   const dir = project(`${palette("night")}\n${palette("day")}`);
   expect(build(dir).stderr.toString()).toBe("");
@@ -39,7 +42,7 @@ test("it writes a snippet per mode, with the mode's colours and the hues the pro
 test("a mode that lacks a named colour fails, naming the palette entry", () => {
   const result = build(project(`${palette("night")}\n${palette("day", "day-teal")}`));
   expect(result.exitCode).toBe(1);
-  expect(result.stderr.toString()).toContain('the palette has no colour "day-teal"');
+  expect(result.stderr.toString()).toContain('the mode day has no palette colour "teal"');
 });
 
 test("an empty or equal dark and light mode fails, naming the option", () => {
@@ -47,4 +50,11 @@ test("an empty or equal dark and light mode fails, naming the option", () => {
   const given = (extra: string) => { const dir = project(theme); writeFileSync(join(dir, "breacan.config.ts"), `import obsidian from "@breacan/obsidian";\nexport default { addons: [obsidian], options: { "@breacan/obsidian": ${options.replace("}", `, ${extra} }`)} } };\n`); return build(dir); };
   expect(given('dark: ""').stderr.toString()).toContain("obsidian: dark must be a mode name");
   expect(given('light: "night"').stderr.toString()).toContain("obsidian: dark and light must name different modes");
+});
+
+test("a theme's own modes fill the same files as palette names that spell the modes", () => {
+  const spelled = project(`${palette("night")}\n${palette("day")}`);
+  const own = project(modes(unprefixed(palette("night"), "night"), unprefixed(palette("day"), "day")));
+  for (const dir of [spelled, own]) expect(build(dir).stderr.toString()).toBe("");
+  for (const file of ["ports/acme-night.css", "ports/acme-day.css"]) expect(read(own, file)).toBe(read(spelled, file));
 });

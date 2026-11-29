@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The mealie output: the theme files for Mealie (v3.x), from the palette. The dark mode is Mealie's dark theme and
-// the light mode its light one. The core has no modes yet, so a mode's colour is the palette entry named
-// `<mode>-<colour>`, such as `night-cyan` and `day-cyan`; each option names a colour without its mode.
+// the light mode its light one. A mode's colour is the theme's mode's palette colour, or the palette entry named
+// `<mode>-<colour>` (`night-cyan`) when the theme has no mode of that name; each option names a colour without its mode.
 //
 // Mealie exposes seven colour slots per mode as THEME_LIGHT_* / THEME_DARK_* environment variables
 // (mealie/core/settings/themes.py) and serves them to the frontend from /api/app/about/theme. Backgrounds
@@ -22,7 +22,7 @@
 // Material's surface, surface-container-low, -container, -container-high and -container-highest, the text
 // on-surface's and the quieter text on-surface-variant's.
 import { basename } from "node:path";
-import { defineAddon, defineOutput } from "breacan";
+import { defineAddon, defineOutput, paletteOf } from "breacan";
 import { contrast, linear, rgb } from "breacan/color";
 
 const SLOT_KEYS = ["primary", "accent", "secondary", "success", "info", "warning", "error"] as const;
@@ -254,12 +254,10 @@ export default defineAddon({
   parts: [defineOutput({
     name: "mealie",
     options,
-    write({ theme, permutations: [{ tokens }], options }) {
+    write({ theme, permutations, options }) {
       const [dark, light] = [modeName("dark", options.dark), modeName("light", options.light)];
       if (dark === light) throw new Error(`mealie: dark and light must name different modes, not both ${JSON.stringify(dark)}`);
-      const colours = (mode: string): Palette => Object.fromEntries(tokens
-        .filter((token) => token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2 && token.segments[1].startsWith(`${mode}-`))
-        .map((token) => [token.segments[1].slice(mode.length + 1), (token.value as { hex: string }).hex]));
+      const colours = (mode: string): Palette => Object.fromEntries(paletteOf(permutations, mode));
       const label = (mode: string) => mode[0].toUpperCase() + mode.slice(1);
       const slots = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, options[slot]]));
       const given = {
@@ -269,7 +267,8 @@ export default defineAddon({
       const palette = { dark: colours(dark), light: colours(light) };
       for (const [variant, set] of Object.entries(palette)) {
         for (const key of [...Object.values(given.slots), ...Object.values(given.overlay), ...given.layers, given.text, given.muted, given.stars]) {
-          if (!set[key]) throw new Error(`mealie: the ${variant} palette has no colour "${variant === "dark" ? dark : light}-${key}"`);
+          const mode = variant === "dark" ? dark : light;
+          if (!set[key]) throw new Error(`mealie: the mode ${mode} has no palette colour "${key}" (neither a mode ${mode} nor a palette entry "${mode}-${key}")`);
         }
       }
       const c: Config = { path: options.path, title: options.title ?? theme.name, modes: { dark: label(dark), light: label(light) }, palette: given };

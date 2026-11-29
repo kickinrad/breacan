@@ -9,19 +9,25 @@
 // (roles.ts); [platform.<name>.roles] sets the roles base <name> has of its own, such as Material's md.sys.*.
 // The component spec's tokens (components.ts) are the set `comp`, first in every mode's stack, so a base, an input or
 // the theme overrides them. [components] sets them, and [platform.<name>.components] sets the component tokens base
-// <name> has of its own; a mode's tables hold both too.
+// <name> has of its own; a mode's tables hold both too. [fonts] sets the faces, [derived] computes colours that join
+// each mode's palette, and [contrast] names the exceptions to a role pair's floor. A theme may start from a kit, another
+// theme.toml, whose tables lie under its own.
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { BasePart, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
-import { contrast, luminance, srgb } from "./color.mjs";
+import { dirname, join, relative, resolve as resolvePath } from "node:path";
+import type { BasePart, ContrastException, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
+import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
 import { componentTokens, componentTree, contrastProblems, hexOf, isComponentToken, PROPERTIES } from "./components.ts";
 import { resolve } from "./resolve.mjs";
 import { ROLES, roleAt } from "./roles.ts";
 
 export const THEME = "theme.toml";
 export const DEFAULT_BASE = "neutral";
-const KEYS = ["name", "base", "modes", "palette", "roles", "components", "tokens", "platform"];
-const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "platform"];
+const KEYS = ["name", "base", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "platform"];
+const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "platform"];
+// [fonts]: each face and the role it sets. A face is a family or a list of them, the fallbacks after it.
+const FONTS: Record<string, string> = { body: "font.body", display: "font.display", mono: "font.mono", icon: "icon.set" };
+const CONTRAST_KEYS = ["fg", "bg", "min", "why"];
 const SCHEMES = ["light", "dark"];
 /** The key of the resolver extension that carries each mode's scheme and media query. */
 export const EXTENSION = "com.kickinrad.breacan";
@@ -56,12 +62,29 @@ export interface Theme {
   tokens?: Record<string, TokenSpec>;
   /** Each [platform.<name>.components]: a base's own component token paths to their values, by base name. */
   platformComponents?: Record<string, Record<string, string | number>>;
+  /** [fonts]: each face (body, display, mono) as its families, fallbacks last, and icon, the icon set's name. */
+  fonts?: Record<string, string | string[]>;
+  /** [derived]: colours computed from the palette or the theme's roles, by name, in the order they are computed. */
+  derived?: Record<string, DerivedRule>;
+  /** [contrast]: each named exception to a role pair's floor. */
+  contrast?: Record<string, ContrastException>;
+  /** The kits the theme starts from, nearest first: each one's theme.toml, from the root. */
+  kits?: string[];
   /**
    * The theme's modes, the default first; unset for a theme that takes its base chain's. The default mode's own
    * palette, roles and platform roles are the theme's plain tables, so its entry holds only what a mode states.
    */
   modes?: Record<string, ModeTables>;
 }
+/**
+ * A [derived] colour: another colour by name (an alias), or one computed from colours. Each colour it reads is a palette
+ * name, an earlier derived name, `<mode>.<name>`, a hex, or a role the theme sets in [roles] or [platform.<name>.roles].
+ */
+export type DerivedRule =
+  | string
+  | { tint: string; over: string; amount: number }
+  | { best: string[]; on: string[] }
+  | { text: string; toward: string; on: string[]; ratio?: number };
 /** One mode's tables: what it adds to the theme's own. */
 export interface ModeTables {
   scheme?: Scheme;
@@ -72,6 +95,8 @@ export interface ModeTables {
   components?: Record<string, string | number>;
   tokens?: Record<string, TokenSpec>;
   platformComponents?: Record<string, Record<string, string | number>>;
+  /** What the mode computes otherwise: a [derived] entry here replaces the default mode's of that name in this mode. */
+  derived?: Record<string, DerivedRule>;
 }
 /** A `[tokens]` entry: a value, or a table with the value and what the value alone cannot say. */
 export type TokenSpec = string | number | { value: unknown; type?: string; description?: string };
@@ -83,7 +108,78 @@ const fail = (message: string): never => { throw new Error(`theme.toml: ${messag
 const flatten = (table: Record<string, unknown>, at: string[] = []): [string, unknown][] => Object.entries(table).flatMap(([key, value]) =>
   isTable(value) ? flatten(value, [...at, key]) : [[[...at, key].join("."), value] as [string, unknown]]);
 
-export const readTheme = async (root: string, file: string): Promise<Theme> => {
+/**
+ * A project's theme.toml, with each kit it starts from. `base` names a base part, or a kit: a theme.toml by its path
+ * from this file (`../design/theme.toml`), or an installed package that exports one (`<package>/theme.toml`). A kit's
+ * tables lie under the theme's own, and its own `base` continues the chain. `bases` are the project's base parts; with
+ * none given, a name that is not a path is a base part.
+ */
+export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = []): Promise<Theme> => {
+  const { theme: own, kit, first } = await readThemeFile(root, file, bases);
+  if (kit === undefined) return own;
+  if ([file, ...seen].includes(kit)) fail(`the kit ${kit} starts from itself (${[...seen, file, kit].join(" → ")})`);
+  let under: Theme;
+  try { under = await readTheme(root, kit, bases, [...seen, file]); }
+  catch (error) { throw new Error(`the kit ${kit}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
+  return overKit(under, own, first, kit);
+};
+
+// The kit a theme's `base` names, as its theme.toml's path from the root, or undefined for a base part.
+const kitOf = (root: string, file: string, base: string, bases?: string[]): string | undefined => {
+  const fromRoot = (path: string) => relative(root, path).split("\\").join("/");
+  if (/^\.{0,2}\//.test(base) || base.endsWith(".toml")) {
+    const path = resolvePath(root, dirname(file), base);
+    if (!existsSync(path)) fail(`base names the kit ${base}, which is not there (${fromRoot(path)})`);
+    return fromRoot(path);
+  }
+  if (!bases || bases.includes(base)) return undefined;
+  try { return fromRoot(Bun.resolveSync(`${base}/theme.toml`, root)); }
+  catch { return fail(`base "${base}" is not one this project has (bases: ${bases.join(", ")}), nor a kit: name a kit by its theme.toml's path, such as "../design/theme.toml", or by an installed package that exports "./theme.toml"`); }
+};
+
+// A theme over the kit it starts from: the kit's tables under the theme's own, table by table and mode by mode, and the
+// kit's base as the theme's. The theme keeps its own name and file.
+const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string): Theme => {
+  const merge = <T>(under: Record<string, T> = {}, over: Record<string, T> = {}) => ({ ...under, ...over });
+  const byPlatform = (under: Theme["platform"] = {}, over: Theme["platform"] = {}) =>
+    Object.fromEntries([...new Set([...Object.keys(under), ...Object.keys(over)])].map((name) => [name, merge(under[name], over[name])]));
+  let modes: Theme["modes"];
+  if (own.modes && !kit.modes) {
+    // The kit has no modes, so the theme's own must stand alone: a default, and each other mode's query.
+    if (first === undefined) fail(NO_DEFAULT);
+    for (const [name, tables] of Object.entries(own.modes)) if (name !== first && !tables.media) fail(needsMedia(name));
+    modes = own.modes;
+  } else if (kit.modes && own.modes) {
+    const kitDefault = Object.keys(kit.modes)[0];
+    if (first !== undefined && first !== kitDefault) fail(`[modes] default = "${first}", but the kit ${path} describes the mode "${kitDefault}" with its own tables; a theme on a kit keeps its default mode`);
+    for (const name of Object.keys(own.modes)) {
+      if (name === kitDefault && first === undefined) fail(`[modes.${name}] is the kit's default mode; its tables are the theme's plain [palette] and [roles]`);
+      if (!Object.hasOwn(kit.modes, name) && !own.modes[name].media) fail(needsMedia(name));
+    }
+    modes = {};
+    for (const name of [...new Set([...Object.keys(kit.modes), ...Object.keys(own.modes)])]) {
+      const [under, over] = [kit.modes[name], own.modes[name]];
+      if (!under || !over) { modes[name] = (under ?? over)!; continue; }
+      modes[name] = {
+        ...under, ...(over.media && { media: over.media }), ...(over.scheme && { scheme: over.scheme }),
+        palette: merge(under.palette, over.palette), roles: merge(under.roles, over.roles), platform: byPlatform(under.platform, over.platform),
+        components: merge(under.components, over.components), tokens: merge(under.tokens, over.tokens),
+        platformComponents: byPlatform(under.platformComponents, over.platformComponents), derived: merge(under.derived, over.derived),
+      };
+    }
+  } else modes = kit.modes;
+  return {
+    file: own.file, name: own.name, base: kit.base,
+    palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
+    components: merge(kit.components, own.components), tokens: merge(kit.tokens, own.tokens), platformComponents: byPlatform(kit.platformComponents, own.platformComponents),
+    fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), contrast: merge(kit.contrast, own.contrast),
+    kits: [path, ...(kit.kits ?? [])], ...(modes && { modes }),
+  };
+};
+
+// One theme.toml, read and checked, with the kit its base names, if any. A theme on a kit may leave out what the kit's
+// modes state; `first` is the default mode it names.
+const readThemeFile = async (root: string, file: string, bases?: string[]): Promise<{ theme: Theme; kit?: string; first?: string }> => {
   let text;
   try { text = await readFile(join(root, file), "utf8"); }
   catch (error) { throw new Error(`${file}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "not found; run breacan init" : (error as Error).message}`, { cause: error }); }
@@ -95,13 +191,83 @@ export const readTheme = async (root: string, file: string): Promise<Theme> => {
   const name = toml.name ?? "theme";
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const base = toml.base ?? DEFAULT_BASE;
-  if (typeof base !== "string" || !base) fail("base must name a base, such as \"neutral\"");
-  const modes = readModes(toml.modes);
+  if (typeof base !== "string" || !base) fail("base must name a base, such as \"neutral\", or a kit's theme.toml");
+  const kit = kitOf(root, file, base as string, bases);
+  const read = readModes(toml.modes, kit !== undefined);
+  const modes = read?.modes;
   const platforms = readPlatforms("platform", toml.platform);
-  return {
+  const theme: Theme = {
     file, name: name as string, base: base as string, palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
-    components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: platforms.components, ...(modes && { modes }),
+    components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: platforms.components,
+    fonts: readFonts(toml.fonts), derived: readDerived("derived", toml.derived), contrast: readContrast(toml.contrast), ...(modes && { modes }),
   };
+  return { theme, ...(kit !== undefined && { kit }), ...(read?.first !== undefined && { first: read.first }) };
+};
+
+// [fonts]: body, display and mono are each a family or a list of families, the fallbacks after it; icon is the icon set's name.
+const readFonts = (value: unknown) => {
+  if (value !== undefined && !isTable(value)) fail('[fonts] must be a table, such as body = ["Inter", "sans-serif"]');
+  const fonts: Record<string, string | string[]> = {};
+  for (const [key, face] of Object.entries((value ?? {}) as Record<string, unknown>)) {
+    if (!Object.hasOwn(FONTS, key)) fail(`[fonts] has an unknown key "${key}" (expected ${Object.keys(FONTS).join(", ")})`);
+    const families = key === "icon" ? [face] : Array.isArray(face) ? face : [face];
+    if (!families.length || families.some((each) => typeof each !== "string" || !each.trim())) {
+      fail(key === "icon" ? `[fonts] icon must be the icon set's name, such as "Material Symbols Outlined"` : `[fonts] ${key} must be a family or a list of families, such as ["Inter", "sans-serif"]`);
+    }
+    fonts[key] = face as string | string[];
+  }
+  return fonts;
+};
+
+// [derived]: each name a colour, or a table that computes one. `on` takes a colour or a list of them.
+const DERIVED_KINDS: Record<string, string[]> = { tint: ["tint", "over", "amount"], best: ["best", "on"], text: ["text", "toward", "on", "ratio"] };
+const readDerived = (table: string, value: unknown) => {
+  if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table`);
+  const derived: Record<string, DerivedRule> = {};
+  const colour = (where: string, each: unknown) => { if (typeof each !== "string" || !each) fail(`[${table}] ${where} must name a colour`); return each as string; };
+  const colours = (where: string, each: unknown) => {
+    const list = Array.isArray(each) ? each : [each];
+    if (!list.length) fail(`[${table}] ${where} must name a colour or a list of colours`);
+    return list.map((one, at) => colour(`${where}[${at}]`, one));
+  };
+  for (const [name, rule] of Object.entries((value ?? {}) as Record<string, unknown>)) {
+    if (!NAME.test(name)) fail(`[${table}] "${name}" is not a valid name`);
+    if (typeof rule === "string") { derived[name] = colour(name, rule); continue; }
+    if (!isTable(rule)) fail(`[${table}] ${name} must be a colour, or a table with tint, best or text`);
+    const kinds = Object.keys(DERIVED_KINDS).filter((kind) => Object.hasOwn(rule as object, kind));
+    if (kinds.length !== 1) fail(`[${table}] ${name} needs one of tint (a colour over another), best (the colour that reads best on a fill) or text (a colour mixed until it reads)`);
+    const [kind] = kinds;
+    for (const key of Object.keys(rule as object)) if (!DERIVED_KINDS[kind].includes(key)) fail(`[${table}] ${name} has an unknown key "${key}" (a ${kind} takes ${DERIVED_KINDS[kind].join(", ")})`);
+    const r = rule as Record<string, unknown>;
+    if (kind === "tint") {
+      if (typeof r.amount !== "number" || !(r.amount > 0 && r.amount < 1)) fail(`[${table}] ${name} amount must be a fraction between 0 and 1, the share of tint over the colour`);
+      derived[name] = { tint: colour(`${name}.tint`, r.tint), over: colour(`${name}.over`, r.over), amount: r.amount as number };
+    } else if (kind === "best") {
+      if (!Array.isArray(r.best) || !r.best.length) fail(`[${table}] ${name} best must list the colours to choose from`);
+      derived[name] = { best: colours(`${name}.best`, r.best), on: colours(`${name}.on`, r.on) };
+    } else {
+      if (r.ratio !== undefined && (typeof r.ratio !== "number" || !(r.ratio >= 1))) fail(`[${table}] ${name} ratio must be a contrast ratio, 1 or more`);
+      derived[name] = { text: colour(`${name}.text`, r.text), toward: colour(`${name}.toward`, r.toward), on: colours(`${name}.on`, r.on), ...(r.ratio !== undefined && { ratio: r.ratio as number }) };
+    }
+  }
+  return derived;
+};
+
+// [contrast]: each [contrast.<name>] lowers one role pair's floor, fg on bg, to min, and says why.
+const readContrast = (value: unknown) => {
+  if (value !== undefined && !isTable(value)) fail("[contrast] must be a table of named exceptions, such as [contrast.teal-label]");
+  const exceptions: Record<string, ContrastException> = {};
+  for (const [name, each] of Object.entries((value ?? {}) as Record<string, unknown>)) {
+    if (!NAME.test(name)) fail(`[contrast.${name}] is not a valid name`);
+    if (!isTable(each)) fail(`[contrast.${name}] must be a table with fg, bg, min and why`);
+    for (const key of Object.keys(each as object)) if (!CONTRAST_KEYS.includes(key)) fail(`[contrast.${name}] has an unknown key "${key}" (expected ${CONTRAST_KEYS.join(", ")})`);
+    const { fg, bg, min, why } = each as Record<string, unknown>;
+    if (typeof fg !== "string" || typeof bg !== "string") fail(`[contrast.${name}] needs fg and bg, the role pair, such as fg = "color.on-accent-2.default" and bg = "color.accent-2.default"`);
+    if (typeof min !== "number" || !(min >= 1)) fail(`[contrast.${name}] min must be the ratio the pair may drop to, 1 or more`);
+    if (typeof why !== "string" || !why.trim()) fail(`[contrast.${name}] needs why: an exception to a floor says why it is safe`);
+    exceptions[name] = { name, fg: fg as string, bg: bg as string, min: min as number, why: why as string };
+  }
+  return exceptions;
 };
 
 // A palette table's colours by name.
@@ -159,7 +325,10 @@ const readTokens = (table: string, value: unknown) => {
 
 // A mode's platform roles, its own components and its platform components, as the fields of its tables.
 const tablesOf = (platforms: ReturnType<typeof readPlatforms>, table: string, t: Record<string, unknown>) =>
-  ({ platform: platforms.roles, components: readRoles(`${table}.components`, t.components), tokens: readTokens(`${table}.tokens`, t.tokens), platformComponents: platforms.components });
+  ({
+    platform: platforms.roles, components: readRoles(`${table}.components`, t.components), tokens: readTokens(`${table}.tokens`, t.tokens),
+    platformComponents: platforms.components, derived: readDerived(`${table}.derived`, t.derived),
+  });
 
 // Whether `query` has the shape of a media query list (CSS Media Queries 4): comma-separated queries, each a media
 // type with optional `and (feature)` conditions, or conditions joined by `and`, `or` or led by `not`. It checks the
@@ -196,36 +365,41 @@ const GROUPS = new Set([...ROLES.map((role) => role.path.split(".")[0]), "palett
 
 // [modes]: `default` names the default mode, which the theme's plain tables describe, and `scheme` is its scheme when
 // the base chain does not give one. Every other key is a mode, a table of its own with the media query that selects it.
-const readModes = (value: unknown): Theme["modes"] => {
+// A theme on a kit may leave out `default` and each mode's `media`, which the kit states (`partial`); the modes then
+// hold only the modes it gives tables, and its default, when it names one, comes back as `first`.
+const readModes = (value: unknown, partial = false): { first?: string; modes: Record<string, ModeTables> } | undefined => {
   if (value === undefined) return undefined;
   if (!isTable(value)) return fail('[modes] must be a table, such as default = "night"');
   const { default: first, scheme: firstScheme, ...others } = value;
   if (isTable(firstScheme)) fail('[modes.scheme] is not a mode: a mode is never named "scheme". scheme = "light" or "dark" under [modes] states the default mode\'s scheme');
   if (isTable(first)) fail('[modes.default] is not a mode: a mode is never named "default". Name the default mode with default = "<name>" and give the others tables of their own');
-  if (typeof first !== "string" || !NAME.test(first) || first === "default") fail('[modes] needs default = "<mode name>", the mode the theme\'s own tables describe; "default" itself is not a mode name');
-  for (const mode of [first, ...Object.keys(others)]) if (GROUPS.has(mode as string)) fail(`the mode name "${mode}" is a token group ([modes.${mode}] would read as a token path in \`<mode>.<name>\`); name the mode otherwise`);
+  if (!(partial && first === undefined) && (typeof first !== "string" || !NAME.test(first) || first === "default")) fail(NO_DEFAULT);
+  if (first === undefined && firstScheme !== undefined) fail('[modes] scheme states the default mode\'s scheme, so it needs default = "<mode name>" beside it');
+  for (const mode of [...(first === undefined ? [] : [first]), ...Object.keys(others)]) if (GROUPS.has(mode as string)) fail(`the mode name "${mode}" is a token group ([modes.${mode}] would read as a token path in \`<mode>.<name>\`); name the mode otherwise`);
   // An object lists whole-number keys first, which would put a mode before the default.
-  for (const mode of [first, ...Object.keys(others)]) if (/^\d+$/.test(mode as string)) fail(`the mode name "${mode}" is a whole number; name a mode with a letter, such as "m${mode}"`);
+  for (const mode of [...(first === undefined ? [] : [first]), ...Object.keys(others)]) if (/^\d+$/.test(mode as string)) fail(`the mode name "${mode}" is a whole number; name a mode with a letter, such as "m${mode}"`);
   const readScheme = (table: string, scheme: unknown) => {
     if (scheme !== undefined && !SCHEMES.includes(scheme as string)) fail(`[${table}] scheme must be "light" or "dark", not ${JSON.stringify(scheme)}`);
     return scheme as Scheme | undefined;
   };
-  const modes: NonNullable<Theme["modes"]> = { [first as string]: { ...(firstScheme !== undefined && { scheme: readScheme("modes", firstScheme) }), palette: {}, roles: {}, platform: {}, components: {}, platformComponents: {} } };
+  const modes: NonNullable<Theme["modes"]> = first === undefined ? {} : { [first as string]: { ...(firstScheme !== undefined && { scheme: readScheme("modes", firstScheme) }), palette: {}, roles: {}, platform: {}, components: {}, platformComponents: {} } };
   for (const [mode, table] of Object.entries(others)) {
     if (!NAME.test(mode)) fail(`[modes.${mode}] is not a valid mode name`);
     if (mode === first) fail(`[modes] ${mode} is the default mode; its tables are the theme's plain [palette] and [roles]`);
     if (!isTable(table)) fail(`[modes] ${mode} must be a table, such as [modes.${mode}] with media = "(prefers-color-scheme: light)"`);
     for (const key of Object.keys(table as object)) if (!MODE_KEYS.includes(key)) fail(`[modes.${mode}] has an unknown key "${key}" (expected ${MODE_KEYS.join(", ")})`);
     const t = table as Record<string, unknown>;
-    if (typeof t.media !== "string" || !t.media) fail(`[modes.${mode}] needs media, the query that selects it, such as "(prefers-color-scheme: light)"`);
-    if (!isMediaQueryList(t.media as string)) fail(`[modes.${mode}] media ${JSON.stringify(t.media)} is not a media query list, such as "(prefers-color-scheme: light)" or "screen and (min-width: 40rem)"`);
+    if (!(partial && t.media === undefined) && (typeof t.media !== "string" || !t.media)) fail(needsMedia(mode));
+    if (t.media !== undefined && !isMediaQueryList(t.media as string)) fail(`[modes.${mode}] media ${JSON.stringify(t.media)} is not a media query list, such as "(prefers-color-scheme: light)" or "screen and (min-width: 40rem)"`);
     modes[mode] = {
-      media: t.media as string, ...(t.scheme !== undefined && { scheme: readScheme(`modes.${mode}`, t.scheme) }),
+      ...(t.media !== undefined && { media: t.media as string }), ...(t.scheme !== undefined && { scheme: readScheme(`modes.${mode}`, t.scheme) }),
       palette: readPalette(`modes.${mode}.palette`, t.palette), roles: readRoles(`modes.${mode}.roles`, t.roles), ...tablesOf(readPlatforms(`modes.${mode}.platform`, t.platform), `modes.${mode}`, t),
     };
   }
-  return modes;
+  return { ...(first !== undefined && { first: first as string }), modes };
 };
+const NO_DEFAULT = '[modes] needs default = "<mode name>", the mode the theme\'s own tables describe; "default" itself is not a mode name';
+const needsMedia = (mode: string) => `[modes.${mode}] needs media, the query that selects it, such as "(prefers-color-scheme: light)"`;
 
 // A roles table's values by role path: each a palette name, a hex, a length or a number.
 const readRoles = (table: string, value: unknown) => {
@@ -315,6 +489,71 @@ const roleToken = (table: string, path: string, value: string | number, palette:
     return { $type: "color", $value: srgb(modes[mode][name]) };
   }
   return fail(`[${table}] ${path} = ${JSON.stringify(value)} is not a palette colour (palette: ${Object.keys(palette).join(", ") || "none"}), a hex, a px or rem length, or a number`);
+};
+
+/**
+ * Each mode's [derived] colours, by name, each with what computed it: entries in the order the table lists them, each one
+ * for every mode before the next, so an entry reads an earlier one in any mode (`day.primary-container`). A mode's own
+ * [modes.<mode>.derived] entry replaces the default mode's of that name there. Each colour joins its mode's palette.
+ */
+const deriveColours = (theme: Theme, modes: ThemeMode[], palettes: Record<string, Record<string, string>>) => {
+  const first = modes[0].name;
+  const own = theme.derived ?? {};
+  const result: Record<string, Record<string, { hex: string; description: string }>> = Object.fromEntries(modes.map(({ name }) => [name, {}]));
+  const tablesOf = (mode: string) => (mode !== first && theme.modes && Object.hasOwn(theme.modes, mode) ? theme.modes[mode] : undefined);
+  for (const { name: mode } of modes.slice(1)) {
+    for (const name of Object.keys(tablesOf(mode)?.derived ?? {})) {
+      if (!Object.hasOwn(own, name)) fail(`[modes.${mode}.derived] ${name} replaces the default mode's ${name}, which [derived] lacks; give it there first`);
+    }
+  }
+  for (const name of Object.keys(own)) {
+    for (const { name: mode } of modes) if (Object.hasOwn(palettes[mode], name)) fail(`[derived] ${name} is a palette colour already; a derived colour takes a name of its own`);
+  }
+  // A colour a rule reads, as a hex, in one mode.
+  const colourIn = (mode: string, ref: string, where: string, depth = 0): string => {
+    if (depth > 8) fail(`${where} ${ref} names roles that name each other`);
+    if (HEX.test(ref)) return ref.toLowerCase();
+    if (Object.hasOwn(palettes[mode], ref)) return palettes[mode][ref];
+    const [other, colourName, ...rest] = ref.split(".");
+    if (!rest.length && colourName !== undefined && Object.hasOwn(palettes, other)) {
+      if (Object.hasOwn(palettes[other], colourName)) return palettes[other][colourName];
+      if (Object.hasOwn(own, colourName)) fail(`${where} reads ${ref}, which [derived] computes later; list ${colourName} before it`);
+      fail(`${where} reads ${ref}, but the mode ${other} has no colour ${colourName}`);
+    }
+    // A role the theme sets, as the mode sets it: its own tables over the theme's.
+    const tables = [tablesOf(mode), theme].filter((each) => each !== undefined);
+    const value = tables.map((each) => each.roles[ref]).find((each) => each !== undefined)
+      ?? tables.flatMap((each) => Object.values(each.platform)).map((roles) => roles[ref]).find((each) => each !== undefined);
+    if (typeof value === "string") return colourIn(mode, value, where, depth + 1);
+    if (Object.hasOwn(own, ref)) fail(`${where} reads ${ref}, which [derived] computes later; list ${ref} before it`);
+    return fail(`${where} reads ${JSON.stringify(ref)}, which is not a palette colour, a derived one, \`<mode>.<name>\`, a hex, or a colour role the theme sets in [roles] or [platform.<name>.roles]`);
+  };
+  const percent = (amount: number) => Math.round(amount * 1e4) / 100;
+  for (const [name, fallback] of Object.entries(own)) {
+    for (const { name: mode } of modes) {
+      const rule = tablesOf(mode)?.derived?.[name] ?? fallback;
+      const where = `[${tablesOf(mode)?.derived?.[name] ? `modes.${mode}.` : ""}derived] ${name}`;
+      const read = (ref: string) => colourIn(mode, ref, where);
+      let made: { hex: string; description: string };
+      if (typeof rule === "string") made = { hex: read(rule), description: `Derived: ${rule}.` };
+      else if ("tint" in rule) made = { hex: mix(read(rule.over), read(rule.tint), percent(rule.amount)), description: `Derived: ${rule.tint} at ${percent(rule.amount)}% over ${rule.over}.` };
+      else if ("best" in rule) {
+        const on = rule.on.map(read);
+        const [hex, ratio] = rule.best.map(read).map((each) => [each, Math.min(...on.map((bg) => contrast(each, bg)))] as const).reduce((best, each) => (each[1] > best[1] ? each : best));
+        made = { hex, description: `Derived: the one of ${rule.best.join(", ")} that reads best on ${rule.on.join(" and ")}, ${ratio.toFixed(2)}:1.` };
+      } else {
+        const ratio = rule.ratio ?? 4.5;
+        let safe;
+        try { safe = textSafe(read(rule.text), read(rule.toward), rule.on.map(read), ratio); }
+        catch { return fail(`${where}: ${rule.text} never reads at ${ratio}:1 on ${rule.on.join(", ")} in the mode ${mode}, however far it mixes toward ${rule.toward}`); }
+        made = { hex: safe.value, description: `Derived: ${rule.text}${safe.pct ? ` mixed ${safe.pct}% toward ${rule.toward}` : ""}, ${safe.worst.toFixed(2)}:1 on ${rule.on.join(" and ")}.` };
+      }
+      result[mode][name] = made;
+    }
+    // Every mode's value is known before the next entry, which may read any mode's.
+    for (const { name: mode } of modes) palettes[mode][name] = result[mode][name].hex;
+  }
+  return result;
 };
 
 /** A DTCG 2025.10 resolver document. */
@@ -485,6 +724,8 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
   // Each mode's palette: the inputs', the theme's, then its own. A role can name a colour of any mode as `<mode>.<name>`.
   const given = Object.assign({}, ...inputs.map(({ result }) => result.palette), theme.palette) as Record<string, string>;
   const palettes = Object.fromEntries(modes.map(({ name }) => [name, { ...given, ...(theme.modes && Object.hasOwn(theme.modes, name) ? theme.modes[name].palette : {}) }]));
+  // [derived] joins each mode's palette, so every table names a derived colour as it names a palette one.
+  const derived = deriveColours(theme, modes, palettes);
   // One layer of tables over a mode's bases: the theme's own for the first mode, a mode's additions for the others.
   const layer = (mode: string, own: { palette: Record<string, string>; roles: Theme["roles"]; platform: Theme["platform"]; components?: Theme["roles"]; tokens?: Theme["tokens"]; platformComponents?: Theme["platform"] }, at: string) => {
     const bases = byMode[mode];
@@ -497,6 +738,9 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     for (const [path, value] of Object.entries(own.roles)) {
       const role = roleAt(path);
       if (!role && path.startsWith(`${COMP}.`)) fail(`[${at}roles] ${path} is a component token; set it under [${at}components]`);
+      const face = Object.entries(FONTS).find(([, each]) => each === path)?.[0];
+      if (face) fail(`[${at}roles] ${path} is a face; set it under [fonts] as ${face} = ${face === "icon" ? '"<icon set>"' : '["<family>", "<fallback>"]'}`);
+      if (role?.type === "typography") fail(`[${at}roles] ${path} is a text style, which the base chain gives; [fonts] sets the faces it uses`);
       if (!role) {
         const owner = bases.findLast(({ tree }) => lookup(tree, path));
         const core = owner && aliasedRole(owner.tree, path);
@@ -512,6 +756,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     // a table with a type for what a plain value cannot say. They cannot take a core role's path or the component or palette groups.
     for (const [path, spec] of Object.entries(own.tokens ?? {})) {
       const table = `${at}tokens`;
+      if (Object.values(FONTS).includes(path)) fail(`[${table}] ${path} is a face; set it under [fonts]`);
       if (roleAt(path)) fail(`[${table}] ${path} is a core role; set it under [${at}roles]`);
       if (path === COMP || path.startsWith(`${COMP}.`)) fail(`[${table}] ${path} is a component token; set it under [${at}components]`);
       if (path === "palette" || path.startsWith("palette.")) fail(`[${table}] ${path} is in the palette group, which [${at}palette] makes`);
@@ -575,7 +820,16 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
         component(`${at}platform.${name}.components`, path, value, known!.type);
       }
     }
-    const palette = Object.fromEntries(Object.entries(own.palette).map(([key, hex]) => [key, { $value: srgb(hex) }]));
+    // The theme's faces, in the theme's own set: every mode and every platform family has them.
+    if (mode === first && at === "") {
+      for (const [key, face] of Object.entries(theme.fonts ?? {})) put(roles, FONTS[key], { $type: key === "icon" ? "string" : "fontFamily", $value: face });
+      // One face for everything: display follows body when the theme sets body alone, as the type roles' faces do.
+      if (theme.fonts?.body !== undefined && theme.fonts.display === undefined) put(roles, FONTS.display, { $type: "fontFamily", $value: `{${FONTS.body}}` });
+    }
+    const palette = Object.fromEntries([
+      ...Object.entries(own.palette).map(([key, hex]) => [key, { $value: srgb(hex) }]),
+      ...Object.entries(derived[mode]).map(([key, { hex, description }]) => [key, { $value: srgb(hex), $description: description }]),
+    ]);
     return { ...(Object.keys(palette).length && { palette: { $type: "color", ...palette } }), ...roles };
   };
   add("theme", layer(first, { palette: { ...given }, roles: theme.roles, platform: theme.platform, components: theme.components, tokens: theme.tokens, platformComponents: theme.platformComponents }, ""), "theme");
@@ -600,9 +854,28 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
   };
 };
 
+/** The ratio a role pair must read at, and the [contrast] exception that set it, if one did. */
+type Floor = (fg: string, bg: string, ratio: number) => [number, string?];
+
+// A theme's floors: each role pair's own ratio, or the min its [contrast] exception gives.
+const floorOf = (theme: Theme): Floor => (fg, bg, ratio) => {
+  const excepted = Object.values(theme.contrast ?? {}).find((each) => each.fg === fg && each.bg === bg);
+  return excepted ? [excepted.min, excepted.name] : [ratio];
+};
+
+// Each [contrast] exception names a pair the build checks, fg a role whose contrast lists bg, and lowers its floor.
+const checkExceptions = (theme: Theme) => {
+  for (const { name, fg, bg, min } of Object.values(theme.contrast ?? {})) {
+    const role = roleAt(fg);
+    if (!role?.contrast) fail(`[contrast.${name}] fg ${fg} is not a role the build holds to a ratio (those are the roles docs/core.md's contrast table lists)`);
+    if (!role!.contrast!.on.includes(bg)) fail(`[contrast.${name}] ${fg} on ${bg} is not a pair the build checks; ${fg} reads on ${role!.contrast!.on.join(", ")}`);
+    if (min >= role!.contrast!.ratio) fail(`[contrast.${name}] min ${min} is not below the ${role!.contrast!.ratio}:1 floor of ${fg}, so it excepts nothing; remove it`);
+  }
+};
+
 // What a mode's resolved tokens must be: a scheme that matches the colours, and every contrast pair the roles and the
 // drawn components need. A mode that breaks either fails, naming it, the pair and the ratio.
-const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]): string[] => {
+const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], floor: Floor): string[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   const problems: string[] = [];
   // A colour the checks read must be opaque and in a shape with a hex; one that is not cannot be held to a ratio, so it fails.
@@ -625,17 +898,18 @@ const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]): stri
     for (const on of role.contrast.on) {
       const bg = seen.has(on) ? hexOf(byPath.get(on)) : (seen.add(on), measured(on));
       const reads = fg && bg ? contrast(fg, bg) : undefined;
-      if (reads !== undefined && reads < role.contrast.ratio) problems.push(`${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${role.contrast.ratio}:1 it needs`);
+      const [needs, excepted] = floor(role.path, on, role.contrast.ratio);
+      if (reads !== undefined && reads < needs) problems.push(`${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.${excepted}] exception` : ""}`);
     }
   }
-  return [...problems, ...contrastProblems(tokens, components)];
+  return [...problems, ...contrastProblems(tokens, components, undefined, (fg, bg, ratio) => floor(fg, bg, ratio)[0])];
 };
 
 // The document's permutations: one per context of its mode modifier, the default first, or one with no input when it
 // has none, each with its mode (`modes` says which, by name). Each is the sources of its sets merged in resolution order.
 // shortcut: reads only references to its own sets and modifiers with inline sources, which is all compile() writes;
 // read file references and more modifiers when the dial lands (task 13).
-export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?: string): Permutation[] => {
+export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?: string, floor: Floor = (_fg, _bg, ratio) => [ratio]): Permutation[] => {
   const layersOf = (refs: { $ref: string }[]) => refs.flatMap(({ $ref }) => {
     const name = $ref.match(/^#\/sets\/([^/]+)$/)?.[1];
     const set = name === undefined || !Object.hasOwn(document.sets, name) ? undefined : document.sets[name];
@@ -648,7 +922,7 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
     const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions, setBy, set }) =>
       ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }), setBy, set }) as Token);
     const permutation = { input, mode, tokens: tokens.filter((token) => !isComponentToken(token)), components: tokens.filter(isComponentToken) };
-    const broken = problemsIn(mode, permutation.tokens, permutation.components);
+    const broken = problemsIn(mode, permutation.tokens, permutation.components, floor);
     if (broken.length) throw new Error(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.join("\n")}`);
     return permutation;
   };
@@ -661,7 +935,7 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
 
 /** The theme's resolutions: its document applied to its modes. */
 export const permutationsOf = (theme: Theme, loaded: LoadedBases, inputs: { name: string; result: InputResult }[] = [], platform?: string): Permutation[] => {
-  try { return apply(compile(theme, loaded, inputs), loaded.modes, platform).map((each) => (platform ? { ...each, platform } : each)); }
+  try { return apply(compile(theme, loaded, inputs), loaded.modes, platform, floorOf(theme)).map((each) => (platform ? { ...each, platform } : each)); }
   catch (error) { throw inPlatform(error, platform); }
 };
 
@@ -677,6 +951,15 @@ export interface Resolved {
   modes: ThemeMode[];
   permutations: Permutation[];
   platforms: Record<string, PlatformResolution>;
+  /** Each [contrast] exception, with the floor it lowers and the lowest ratio its pair reads, where. */
+  contrast: ContrastRead[];
+}
+/** A [contrast] exception as the build measured it: the pair's own floor, and its lowest ratio across every mode and family. */
+export interface ContrastRead extends ContrastException {
+  floor: number;
+  reads: number;
+  mode: string;
+  platform?: string;
 }
 
 // Every [tokens] path of the theme, by the table it is in.
@@ -697,13 +980,14 @@ export const resolveAll = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,
   optionsOf: (base: BasePart) => Record<string, unknown>, inputs: { name: string; result: InputResult }[], needed: { output: string; platform: string }[] = [],
 ): Promise<Resolved> => {
+  checkExceptions(theme);
   const platforms = platformsOf(theme, bases);
   for (const { output, platform } of needed) {
     platformBase(platform, bases, `the output ${output} needs the platform ${platform}, which`);
     if (!platforms.includes(platform)) platforms.push(platform);
   }
   const own = await loadBases(theme, bases, tokensOf, optionsOf);
-  const resolved: Resolved = { modes: own.modes, permutations: permutationsOf(theme, own, inputs), platforms: {} };
+  const resolved: Resolved = { modes: own.modes, permutations: permutationsOf(theme, own, inputs), platforms: {}, contrast: [] };
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
@@ -713,5 +997,18 @@ export const resolveAll = async (
     }
     resolved.platforms[name] = { permutations: permutationsOf(theme, loaded, inputs, name), mapping: loaded.mappings[name] ?? {} };
   }
+  const families: [string | undefined, Permutation[]][] = [[undefined, resolved.permutations], ...Object.entries(resolved.platforms).map(([name, { permutations }]): [string, Permutation[]] => [name, permutations])];
+  resolved.contrast = Object.values(theme.contrast ?? {}).map((exception) => {
+    let worst: { reads: number; mode: string; platform?: string } | undefined;
+    for (const [platform, permutations] of families) {
+      for (const { mode, tokens } of permutations) {
+        const [fg, bg] = [exception.fg, exception.bg].map((path) => hexOf(tokens.find((token) => token.path === path)));
+        const reads = fg && bg ? contrast(fg, bg) : undefined;
+        if (reads !== undefined && (!worst || reads < worst.reads)) worst = { reads, mode: mode.name, ...(platform && { platform }) };
+      }
+    }
+    // Every mode has both roles as opaque colours, or its contrast check would have failed it.
+    return { ...exception, floor: roleAt(exception.fg)!.contrast!.ratio, ...worst!, reads: Math.floor(worst!.reads * 100) / 100 };
+  });
   return resolved;
 };

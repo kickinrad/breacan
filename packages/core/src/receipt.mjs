@@ -22,8 +22,9 @@ const readOrUndefined = async (path) => {
 };
 
 // The receipt's text for a build: `inputs` are paths, `outputs` the files as written, `header` says which carry the
-// generated header the check holds them to.
-export const receipt = async ({ engine, inputs, outputs, header }) => {
+// generated header the check holds them to, and `contrast` lists the theme's exceptions to a contrast floor, so none
+// is silent.
+export const receipt = async ({ engine, inputs, outputs, header, contrast = [] }) => {
   const written = new Set(outputs.map((output) => rel(output.path)));
   const read = [...new Set(inputs.filter(Boolean).map(rel))].filter((path) => !written.has(path) && path !== RECEIPT);
   const hashed = await Promise.all(read.map(async (path) => [path, (await readOrUndefined(path)) ?? ""]));
@@ -34,6 +35,7 @@ export const receipt = async ({ engine, inputs, outputs, header }) => {
     engine,
     inputs: hashed.filter(([, text]) => text !== "").map(([path, text]) => ({ path, sha256: sha(text) })).sort(byPath),
     outputs: outputs.map((output) => ({ path: rel(output.path), sha256: sha(output.content), ...(header(output) && { header: true }) })).sort(byPath),
+    ...(contrast.length && { contrast }),
   }, null, 2)}\n`;
 };
 
