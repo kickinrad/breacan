@@ -13,6 +13,7 @@ import { text } from "../src/header.mjs";
 import oldDtcg from "../../../src/outputs/dtcg.mjs";
 import dtcg from "../src/dtcg.ts";
 import { apply, compile, loadBases, loadInputs, readTheme } from "../src/theme.ts";
+import { isComponentToken } from "../src/components.ts";
 import { builtins } from "../src/builtins.ts";
 import { neutral } from "../src/neutral.ts";
 import scheme from "../src/scheme.ts";
@@ -238,7 +239,8 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
   // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex, with its alpha as #rrggbbaa.
   const hex = ({ hex, alpha }: { hex?: string; alpha?: number }) => hex + (alpha === undefined ? "" : Math.round(alpha * 255).toString(16).padStart(2, "0"));
   const old = (oldDtcg as any).run({
-    tokens: tokens.map((token) => ({ ...token, raw: token.type === "color" ? hex(token.value) : token.value })),
+    // The new output leaves the component tokens to the renderers.
+    tokens: tokens.filter((token) => !isComponentToken(token)).map((token) => ({ ...token, raw: token.type === "color" ? hex(token.value) : token.value })),
     media: {}, options: { path: "tokens-out" }, name: "seed", version: undefined,
   });
   expect(files).toEqual(await old);

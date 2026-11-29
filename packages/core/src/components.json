@@ -1,824 +1,431 @@
 {
   "components": {
     "button": {
-      "job": "Starts an action. The default is the main action; the variants step down in emphasis.",
+      "job": "Starts an action. Emphasis steps the action down from the main one; tone marks a destructive one.",
       "interactive": "root",
+      "props": {
+        "emphasis": { "type": "enum", "values": ["filled", "tonal", "outlined", "text"], "axis": true },
+        "tone": { "type": "enum", "values": ["neutral", "danger"], "axis": true },
+        "label": { "type": "string", "required": true },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "background": "color.accent.default",
-          "color": "color.on-accent.default",
-          "corner": "corner.control",
-          "padding-inline": "space.md",
-          "gap": "space.xs",
-          "min-height": "size.touch",
-          "type": "type.label"
-        }
+        "root": { "background": "color.accent.default", "color": "color.on-accent.default", "border-color": "transparent", "border-width": "1px", "corner": "corner.control", "padding-inline": "space.md", "gap": "space.xs", "height": "40px", "target": "size.touch", "type": "type.label" }
       },
-      "variants": {
-        "tonal": {
-          "root": {
-            "background": "color.accent.muted",
-            "color": "color.on-accent.muted"
-          }
-        },
-        "outlined": {
-          "root": {
-            "background": "transparent",
-            "color": "color.text.accent",
-            "border-color": "color.border.strong"
-          }
-        },
-        "text": {
-          "root": {
-            "background": "transparent",
-            "color": "color.text.accent",
-            "padding-inline": "space.xs"
-          }
-        },
-        "danger": {
-          "root": {
-            "background": "color.status.danger.default",
-            "color": "color.on-status.danger.default"
-          }
-        }
-      },
-      "example": {
-        "label": "Save"
+      "variants": [
+        { "when": { "tone": "danger" }, "parts": { "root": { "background": "color.status.danger.default", "color": "color.on-status.danger.default" } } },
+        { "when": { "emphasis": "tonal" }, "parts": { "root": { "background": "color.accent.muted", "color": "color.on-accent.muted" } } },
+        { "when": { "emphasis": "outlined" }, "parts": { "root": { "background": "transparent", "color": "color.text.accent", "border-color": "color.border.strong" } } },
+        { "when": { "emphasis": "text" }, "parts": { "root": { "background": "transparent", "color": "color.text.accent", "padding-inline": "space.xs" } } },
+        { "when": { "emphasis": "tonal", "tone": "danger" }, "parts": { "root": { "background": "color.status.danger.muted", "color": "color.on-status.danger.muted" } } },
+        { "when": { "emphasis": "outlined", "tone": "danger" }, "parts": { "root": { "color": "color.text.danger", "border-color": "color.status.danger.default" } } },
+        { "when": { "emphasis": "text", "tone": "danger" }, "parts": { "root": { "color": "color.text.danger" } } }
+      ],
+      "example": { "label": "Save" },
+      "platforms": {
+        "material": { "status": "published", "name": "Buttons", "cite": "https://m3.material.io/components/buttons/overview" },
+        "apple": { "status": "published", "name": "Button", "cite": "https://developer.apple.com/design/human-interface-guidelines/buttons" }
       }
     },
     "icon-button": {
       "job": "Starts an action shown by an icon alone, named for screen readers.",
       "interactive": "root",
+      "props": {
+        "emphasis": { "type": "enum", "values": ["standard", "filled"], "axis": true },
+        "label": { "type": "string", "required": true },
+        "icon": { "type": "enum", "values": ["search", "archive", "delete", "close"], "required": true },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "background": "transparent",
-          "color": "color.text.muted",
-          "corner": "corner.full",
-          "size": "size.touch"
-        },
-        "icon": {
-          "size": "space.lg"
-        }
+        "root": { "background": "transparent", "color": "color.text.muted", "corner": "corner.full", "size": "40px", "target": "size.touch", "icon-size": "24px" }
       },
-      "variants": {
-        "filled": {
-          "root": {
-            "background": "color.accent.default",
-            "color": "color.on-accent.default"
-          }
-        }
-      },
-      "example": {
-        "label": "Search",
-        "icon": "search"
+      "variants": [
+        { "when": { "emphasis": "filled" }, "parts": { "root": { "background": "color.accent.default", "color": "color.on-accent.default" } } }
+      ],
+      "example": { "label": "Search", "icon": "search" },
+      "platforms": {
+        "material": { "status": "published", "name": "Icon buttons", "cite": "https://m3.material.io/components/icon-buttons/overview" },
+        "apple": { "status": "derived", "name": "Button with an image label", "cite": "https://developer.apple.com/design/human-interface-guidelines/buttons", "note": "Apple has no icon button of its own: a Button whose label is a symbol." }
       }
     },
     "text-field": {
-      "job": "Takes a line of text, with its label, a description and an error.",
+      "job": "Takes a line of text, with its label, supporting text and an error.",
       "interactive": "input",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "kind": { "type": "enum", "values": ["text", "email", "password", "number", "search", "tel", "url"] },
+        "value": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "supporting": { "type": "string" },
+        "error": { "type": "string" },
+        "invalid": { "type": "boolean", "state": "invalid" },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "gap": "space.2xs"
-        },
-        "label": {
-          "color": "color.text.default",
-          "type": "type.label"
-        },
-        "input": {
-          "background": "color.fill.default",
-          "color": "color.text.default",
-          "border-color": "color.border.strong",
-          "corner": "corner.control",
-          "padding-inline": "space.sm",
-          "min-height": "size.touch",
-          "type": "type.body"
-        },
-        "placeholder": {
-          "color": "color.text.subtle"
-        },
-        "description": {
-          "color": "color.text.muted",
-          "type": "type.caption"
-        },
-        "error": {
-          "color": "color.text.danger",
-          "type": "type.caption"
-        }
+        "root": { "gap": "space.2xs" },
+        "label": { "color": "color.text.default", "type": "type.label" },
+        "input": { "background": "color.fill.default", "color": "color.text.default", "border-color": "color.border.strong", "border-width": "1px", "corner": "corner.control", "padding-inline": "space.sm", "height": "size.touch", "target": "size.touch", "type": "type.body" },
+        "placeholder": { "color": "color.text.muted", "in": "input" },
+        "supporting": { "color": "color.text.muted", "type": "type.caption" },
+        "error": { "color": "color.text.danger", "type": "type.caption" }
       },
-      "when": {
-        "invalid": {
-          "input": {
-            "border-color": "color.status.danger.default"
-          }
-        }
+      "states": {
+        "invalid": { "input": { "border-color": "color.status.danger.default" } }
       },
-      "example": {
-        "label": "Email",
-        "placeholder": "ada@example.com",
-        "description": "We never share it."
+      "example": { "label": "Email", "kind": "email", "placeholder": "ada@example.com", "supporting": "We never share it.", "error": "Enter a full address." },
+      "platforms": {
+        "material": { "status": "published", "name": "Text fields", "cite": "https://m3.material.io/components/text-fields/overview" },
+        "apple": { "status": "published", "name": "TextField", "cite": "https://developer.apple.com/design/human-interface-guidelines/text-fields" }
       }
     },
     "select": {
       "job": "Picks one option from a list.",
       "openui": "https://open-ui.org/components/customizable-select.explainer/",
-      "interactive": "button",
-      "parts": {
-        "root": {
-          "gap": "space.2xs"
-        },
-        "label": {
-          "color": "color.text.default",
-          "type": "type.label"
-        },
-        "button": {
-          "background": "color.fill.default",
-          "color": "color.text.default",
-          "border-color": "color.border.strong",
-          "corner": "corner.control",
-          "padding-inline": "space.sm",
-          "min-height": "size.touch",
-          "type": "type.body"
-        },
-        "picker-icon": {
-          "color": "color.text.muted"
-        },
-        "picker": {
-          "background": "color.surface.overlay",
-          "color": "color.text.default",
-          "corner": "corner.overlay",
-          "elevation": "elevation.overlay"
-        },
-        "option": {
-          "padding-inline": "space.sm",
-          "min-height": "size.touch",
-          "type": "type.body"
-        }
+      "interactive": "field",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "options": { "type": "list", "required": true },
+        "value": { "type": "string" },
+        "disabled": { "type": "boolean", "state": "disabled" }
       },
-      "example": {
-        "label": "Size",
-        "options": [
-          "Small",
-          "Medium",
-          "Large"
-        ]
+      "parts": {
+        "root": { "gap": "space.2xs" },
+        "label": { "color": "color.text.default", "type": "type.label" },
+        "field": { "background": "color.fill.default", "color": "color.text.default", "border-color": "color.border.strong", "border-width": "1px", "corner": "corner.control", "padding-inline": "space.sm", "height": "size.touch", "target": "size.touch", "type": "type.body" },
+        "picker-icon": { "color": "color.text.muted", "icon-size": "24px", "in": "field" },
+        "picker": { "background": "color.surface.overlay", "color": "color.text.default", "corner": "corner.overlay", "elevation": "elevation.overlay" },
+        "option": { "padding-inline": "space.sm", "height": "size.touch", "type": "type.body", "in": "picker" }
+      },
+      "example": { "label": "Size", "options": ["Small", "Medium", "Large"] },
+      "platforms": {
+        "material": { "status": "derived", "name": "Menus (exposed dropdown menu)", "cite": "https://m3.material.io/components/menus/overview", "note": "Material 3 draws a select as a text field that opens a menu." },
+        "apple": { "status": "published", "name": "Picker (menu style)", "cite": "https://developer.apple.com/design/human-interface-guidelines/pickers" }
       }
     },
     "checkbox": {
       "job": "Turns one option on or off, alone or in a group.",
-      "interactive": "indicator",
+      "interactive": "control",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "selected": { "type": "boolean", "state": "selected" },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "color": "color.text.default",
-          "gap": "space.xs",
-          "min-height": "size.touch",
-          "type": "type.body"
-        },
-        "indicator": {
-          "background": "transparent",
-          "border-color": "color.border.strong",
-          "corner": "corner.control",
-          "size": "space.md"
-        }
+        "root": { "color": "color.text.default", "gap": "space.xs", "target": "size.touch", "type": "type.body" },
+        "control": { "background": "transparent", "border-color": "color.border.strong", "border-width": "2px", "corner": "corner.control", "size": "18px" },
+        "indicator": { "color": "transparent", "border-width": "2px", "in": "control" }
       },
-      "when": {
-        "checked": {
-          "indicator": {
-            "background": "color.accent.default",
-            "border-color": "color.accent.default",
-            "color": "color.on-accent.default"
-          }
-        }
+      "states": {
+        "selected": { "control": { "background": "color.accent.default", "border-color": "color.accent.default" }, "indicator": { "color": "color.on-accent.default" } }
       },
-      "example": {
-        "label": "Email me updates"
+      "example": { "label": "Email me updates" },
+      "platforms": {
+        "material": { "status": "published", "name": "Checkbox", "cite": "https://m3.material.io/components/checkbox/overview" },
+        "apple": { "status": "derived", "name": "Toggle (checkbox style)", "cite": "https://developer.apple.com/design/human-interface-guidelines/toggles", "note": "macOS draws a Toggle as a checkbox; iOS has none and uses a switch or a list row's checkmark." }
       }
     },
     "radio": {
-      "job": "Picks one option of a small set that shows them all.",
+      "job": "Picks one option of a small set that shows them all, inside a radio group.",
       "openui": "https://open-ui.org/components/radio-button.research/",
-      "interactive": "indicator",
+      "interactive": "control",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "value": { "type": "string" },
+        "selected": { "type": "boolean", "state": "selected" },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "color": "color.text.default",
-          "gap": "space.xs",
-          "min-height": "size.touch",
-          "type": "type.body"
-        },
-        "indicator": {
-          "background": "transparent",
-          "border-color": "color.border.strong",
-          "corner": "corner.full",
-          "size": "space.md"
-        },
-        "checked-indicator": {
-          "background": "color.accent.default",
-          "corner": "corner.full"
-        }
+        "root": { "color": "color.text.default", "gap": "space.xs", "target": "size.touch", "type": "type.body" },
+        "control": { "background": "transparent", "border-color": "color.border.strong", "border-width": "2px", "corner": "corner.full", "size": "20px" },
+        "indicator": { "background": "transparent", "corner": "corner.full", "size": "10px", "in": "control" }
       },
-      "when": {
-        "checked": {
-          "indicator": {
-            "border-color": "color.accent.default"
-          }
-        }
+      "states": {
+        "selected": { "control": { "border-color": "color.accent.default" }, "indicator": { "background": "color.accent.default" } }
       },
-      "example": {
-        "label": "Standard delivery"
+      "example": { "label": "Standard delivery", "value": "standard" },
+      "platforms": {
+        "material": { "status": "published", "name": "Radio button", "cite": "https://m3.material.io/components/radio-button/overview" },
+        "apple": { "status": "derived", "name": "Picker (radio group style)", "cite": "https://developer.apple.com/design/human-interface-guidelines/pickers", "note": "macOS has a radio group Picker; iOS uses a list with a checkmark." }
       }
     },
     "switch": {
       "job": "Turns a setting on or off at once, with no save step.",
       "openui": "https://open-ui.org/components/switch.explainer/",
       "interactive": "track",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "selected": { "type": "boolean", "state": "selected" },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "color": "color.text.default",
-          "gap": "space.sm",
-          "min-height": "size.touch",
-          "type": "type.body"
-        },
-        "track": {
-          "background": "color.fill.default",
-          "border-color": "color.border.strong",
-          "corner": "corner.full"
-        },
-        "thumb": {
-          "background": "color.border.strong",
-          "corner": "corner.full"
-        }
+        "root": { "color": "color.text.default", "gap": "space.sm", "target": "size.touch", "type": "type.body" },
+        "track": { "background": "color.fill.default", "border-color": "color.border.strong", "border-width": "2px", "corner": "corner.full", "width": "52px", "height": "32px" },
+        "thumb": { "background": "color.border.strong", "corner": "corner.full", "size": "16px", "in": "track" }
       },
-      "when": {
-        "checked": {
-          "track": {
-            "background": "color.accent.default",
-            "border-color": "color.accent.default"
-          },
-          "thumb": {
-            "background": "color.on-accent.default"
-          }
-        }
+      "states": {
+        "selected": { "track": { "background": "color.accent.default", "border-color": "color.accent.default" }, "thumb": { "background": "color.on-accent.default", "size": "24px" } }
       },
-      "example": {
-        "label": "Notifications"
+      "example": { "label": "Notifications" },
+      "platforms": {
+        "material": { "status": "published", "name": "Switch", "cite": "https://m3.material.io/components/switch/overview" },
+        "apple": { "status": "published", "name": "Toggle (switch style)", "cite": "https://developer.apple.com/design/human-interface-guidelines/toggles" }
       }
     },
     "slider": {
-      "job": "Picks a value in a range by dragging a handle.",
+      "job": "Picks a value in a range by dragging a thumb.",
       "openui": "https://open-ui.org/components/slider.research/",
-      "interactive": "handle",
-      "parts": {
-        "root": {
-          "gap": "space.2xs"
-        },
-        "label": {
-          "color": "color.text.default",
-          "type": "type.label"
-        },
-        "value": {
-          "color": "color.text.muted",
-          "type": "type.label"
-        },
-        "track": {
-          "background": "color.fill.muted",
-          "corner": "corner.full"
-        },
-        "fill": {
-          "background": "color.accent.default"
-        },
-        "handle": {
-          "background": "color.accent.default",
-          "corner": "corner.full",
-          "size": "space.md"
-        }
+      "interactive": "track",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "value": { "type": "number", "required": true },
+        "disabled": { "type": "boolean", "state": "disabled" }
       },
-      "example": {
-        "label": "Volume",
-        "value": 40
+      "parts": {
+        "root": { "gap": "space.2xs" },
+        "label": { "color": "color.text.default", "type": "type.label" },
+        "value": { "color": "color.text.muted", "type": "type.label" },
+        "track": { "background": "color.fill.muted", "corner": "corner.full", "height": "4px", "target": "size.touch" },
+        "fill": { "background": "color.accent.default", "in": "track" },
+        "thumb": { "background": "color.accent.default", "corner": "corner.full", "size": "20px", "in": "track" }
+      },
+      "example": { "label": "Volume", "value": 40 },
+      "platforms": {
+        "material": { "status": "published", "name": "Sliders", "cite": "https://m3.material.io/components/sliders/overview" },
+        "apple": { "status": "published", "name": "Slider", "cite": "https://developer.apple.com/design/human-interface-guidelines/sliders" }
       }
     },
     "chip": {
       "job": "A compact choice or filter that toggles.",
       "interactive": "root",
+      "props": {
+        "label": { "type": "string", "required": true },
+        "selected": { "type": "boolean", "state": "selected" },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "background": "transparent",
-          "color": "color.text.default",
-          "border-color": "color.border.strong",
-          "corner": "corner.control",
-          "padding-inline": "space.sm",
-          "gap": "space.2xs",
-          "min-height": "space.xl",
-          "type": "type.label"
-        }
+        "root": { "background": "transparent", "color": "color.text.default", "border-color": "color.border.strong", "border-width": "1px", "corner": "corner.control", "padding-inline": "space.sm", "gap": "space.2xs", "height": "32px", "target": "size.touch", "type": "type.label" }
       },
-      "when": {
-        "selected": {
-          "root": {
-            "background": "color.accent.muted",
-            "color": "color.on-accent.muted",
-            "border-color": "color.accent.muted"
-          }
-        }
+      "states": {
+        "selected": { "root": { "background": "color.accent.muted", "color": "color.on-accent.muted", "border-color": "color.accent.muted" } }
       },
-      "example": {
-        "label": "Open now"
+      "example": { "label": "Open now" },
+      "platforms": {
+        "material": { "status": "published", "name": "Chips", "cite": "https://m3.material.io/components/chips/overview" },
+        "apple": { "status": "kept", "cite": "https://developer.apple.com/design/human-interface-guidelines/components", "note": "Apple has no chip; the renderer draws this design with a capsule Button." }
       }
     },
     "tabs": {
       "job": "Switches between views of one context.",
       "interactive": "tab",
+      "props": {
+        "tabs": { "type": "list", "required": true },
+        "value": { "type": "string" },
+        "panel": { "type": "string", "required": true },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "tablist": {
-          "border-color": "color.border.default",
-          "gap": "space.2xs"
-        },
-        "tab": {
-          "background": "transparent",
-          "color": "color.text.muted",
-          "padding-inline": "space.md",
-          "min-height": "size.touch",
-          "type": "type.label"
-        },
-        "indicator": {
-          "background": "color.accent.default"
-        },
-        "tabpanel": {
-          "color": "color.text.default",
-          "padding-block": "space.md",
-          "type": "type.body"
-        }
+        "tablist": { "border-color": "color.border.default", "border-width": "1px", "gap": "space.2xs" },
+        "tab": { "background": "transparent", "color": "color.text.muted", "padding-inline": "space.md", "height": "48px", "target": "size.touch", "type": "type.label", "in": "tablist" },
+        "active-indicator": { "background": "color.accent.default", "height": "3px", "in": "tab" },
+        "tabpanel": { "color": "color.text.default", "padding-block": "space.md", "type": "type.body" }
       },
-      "when": {
-        "selected": {
-          "tab": {
-            "color": "color.text.accent"
-          }
-        }
+      "states": {
+        "selected": { "tab": { "color": "color.text.accent" } }
       },
-      "example": {
-        "tabs": [
-          "Overview",
-          "Activity",
-          "Settings"
-        ],
-        "panel": "The overview of this project."
+      "example": { "tabs": ["Overview", "Activity", "Settings"], "panel": "The overview of this project." },
+      "platforms": {
+        "material": { "status": "published", "name": "Tabs", "cite": "https://m3.material.io/components/tabs/overview" },
+        "apple": { "status": "derived", "name": "Segmented control", "cite": "https://developer.apple.com/design/human-interface-guidelines/segmented-controls", "note": "Apple's tab bar is app navigation; switching views of one context is a segmented control." }
       }
     },
     "card": {
       "job": "Groups content and actions about one subject.",
-      "parts": {
-        "root": {
-          "background": "color.surface.raised",
-          "color": "color.text.default",
-          "border-color": "color.border.default",
-          "corner": "corner.container",
-          "padding-block": "space.md",
-          "padding-inline": "space.md",
-          "gap": "space.sm",
-          "elevation": "elevation.raised"
-        },
-        "title": {
-          "color": "color.text.default",
-          "type": "type.heading"
-        },
-        "body": {
-          "color": "color.text.muted",
-          "type": "type.body"
-        }
+      "props": {
+        "headline": { "type": "string", "required": true },
+        "supporting": { "type": "string" },
+        "children": { "type": "nodes" }
       },
-      "example": {
-        "title": "Weekly report",
-        "body": "Sales rose 12% on last week."
+      "parts": {
+        "root": { "background": "color.surface.raised", "color": "color.text.default", "border-color": "color.border.default", "border-width": "1px", "corner": "corner.container", "padding-block": "space.md", "padding-inline": "space.md", "gap": "space.sm", "elevation": "elevation.raised" },
+        "headline": { "color": "color.text.default", "type": "type.heading" },
+        "supporting": { "color": "color.text.muted", "type": "type.body" }
+      },
+      "example": { "headline": "Weekly report", "supporting": "Sales rose 12% on last week." },
+      "platforms": {
+        "material": { "status": "published", "name": "Cards", "cite": "https://m3.material.io/components/cards/overview" },
+        "apple": { "status": "derived", "name": "Box (GroupBox)", "cite": "https://developer.apple.com/design/human-interface-guidelines/boxes", "note": "Apple groups content in a box or an inset grouped list section, not a card." }
       }
     },
     "list-item": {
-      "job": "One row of a list: what it is, a line about it, and a value or action.",
+      "job": "One row of a list: what it is, a line about it, and a value.",
       "interactive": "root",
+      "props": {
+        "leading": { "type": "string" },
+        "headline": { "type": "string", "required": true },
+        "supporting": { "type": "string" },
+        "trailing": { "type": "string" },
+        "selected": { "type": "boolean", "state": "selected" },
+        "disabled": { "type": "boolean", "state": "disabled" }
+      },
       "parts": {
-        "root": {
-          "background": "transparent",
-          "color": "color.text.default",
-          "padding-inline": "space.md",
-          "padding-block": "space.xs",
-          "gap": "space.md",
-          "min-height": "size.touch"
-        },
-        "leading": {
-          "background": "color.accent.muted",
-          "color": "color.on-accent.muted",
-          "corner": "corner.full",
-          "size": "space.xl",
-          "type": "type.label"
-        },
-        "headline": {
-          "color": "color.text.default",
-          "type": "type.body"
-        },
-        "supporting": {
-          "color": "color.text.muted",
-          "type": "type.caption"
-        },
-        "trailing": {
-          "color": "color.text.muted",
-          "type": "type.label"
+        "root": { "background": "transparent", "color": "color.text.default", "padding-inline": "space.md", "padding-block": "space.xs", "gap": "space.md", "height": "56px", "target": "size.touch" },
+        "leading": { "background": "color.accent.muted", "color": "color.on-accent.muted", "corner": "corner.full", "size": "40px", "type": "type.label" },
+        "headline": { "color": "color.text.default", "type": "type.body" },
+        "supporting": { "color": "color.text.muted", "type": "type.caption" },
+        "trailing": { "color": "color.text.muted", "type": "type.label" }
+      },
+      "states": {
+        "selected": {
+          "root": { "background": "color.accent.muted", "color": "color.on-accent.muted" },
+          "leading": { "background": "color.accent.default", "color": "color.on-accent.default" },
+          "headline": { "color": "color.on-accent.muted" },
+          "supporting": { "color": "color.on-accent.muted" },
+          "trailing": { "color": "color.on-accent.muted" }
         }
       },
-      "example": {
-        "leading": "A",
-        "headline": "Ada Lovelace",
-        "supporting": "Analytical engine notes",
-        "trailing": "9:41"
+      "example": { "leading": "A", "headline": "Ada Lovelace", "supporting": "Analytical engine notes", "trailing": "9:41" },
+      "platforms": {
+        "material": { "status": "published", "name": "Lists", "cite": "https://m3.material.io/components/lists/overview" },
+        "apple": { "status": "published", "name": "List row", "cite": "https://developer.apple.com/design/human-interface-guidelines/lists-and-tables" }
       }
     },
     "dialog": {
       "job": "Asks for a decision over the page, which waits behind a scrim.",
-      "parts": {
-        "root": {
-          "background": "color.surface.overlay",
-          "color": "color.text.default",
-          "corner": "corner.overlay",
-          "padding-block": "space.lg",
-          "padding-inline": "space.lg",
-          "gap": "space.md",
-          "elevation": "elevation.overlay"
-        },
-        "backdrop": {
-          "background": "color.scrim"
-        },
-        "title": {
-          "color": "color.text.default",
-          "type": "type.title"
-        },
-        "body": {
-          "color": "color.text.muted",
-          "type": "type.body"
-        },
-        "actions": {
-          "gap": "space.xs"
-        }
+      "props": {
+        "headline": { "type": "string", "required": true },
+        "supporting": { "type": "string" },
+        "actions": { "type": "actions", "required": true }
       },
-      "example": {
-        "title": "Discard draft?",
-        "body": "Your changes will be lost.",
-        "actions": [
-          "Cancel",
-          "Discard"
-        ]
+      "parts": {
+        "root": { "background": "color.surface.overlay", "color": "color.text.default", "corner": "corner.overlay", "padding-block": "space.lg", "padding-inline": "space.lg", "gap": "space.md", "elevation": "elevation.overlay" },
+        "backdrop": { "background": "color.scrim" },
+        "headline": { "color": "color.text.default", "type": "type.title" },
+        "supporting": { "color": "color.text.muted", "type": "type.body" },
+        "actions": { "gap": "space.xs" }
+      },
+      "example": { "headline": "Discard draft?", "supporting": "Your changes will be lost.", "actions": [{ "label": "Cancel", "role": "cancel" }, { "label": "Discard", "role": "destructive" }] },
+      "platforms": {
+        "material": { "status": "published", "name": "Dialogs", "cite": "https://m3.material.io/components/dialogs/overview" },
+        "apple": { "status": "published", "name": "Alert", "cite": "https://developer.apple.com/design/human-interface-guidelines/alerts" }
       }
     },
-    "alert": {
+    "banner": {
       "job": "Tells the reader about a status in the page's flow: information, success, a warning or an error.",
+      "props": {
+        "tone": { "type": "enum", "values": ["info", "success", "warning", "danger"], "axis": true },
+        "headline": { "type": "string", "required": true },
+        "supporting": { "type": "string" }
+      },
       "parts": {
-        "root": {
-          "background": "color.status.info.muted",
-          "color": "color.on-status.info.muted",
-          "corner": "corner.container",
-          "padding-block": "space.sm",
-          "padding-inline": "space.md",
-          "gap": "space.2xs",
-          "type": "type.body"
-        },
-        "title": {
-          "type": "type.label"
-        }
+        "root": { "background": "color.status.info.muted", "color": "color.on-status.info.muted", "corner": "corner.container", "padding-block": "space.sm", "padding-inline": "space.md", "gap": "space.2xs", "type": "type.body" },
+        "headline": { "type": "type.label" },
+        "supporting": { "type": "type.body" }
       },
-      "variants": {
-        "success": {
-          "root": {
-            "background": "color.status.success.muted",
-            "color": "color.on-status.success.muted"
-          }
-        },
-        "warning": {
-          "root": {
-            "background": "color.status.warning.muted",
-            "color": "color.on-status.warning.muted"
-          }
-        },
-        "danger": {
-          "root": {
-            "background": "color.status.danger.muted",
-            "color": "color.on-status.danger.muted"
-          }
-        }
-      },
-      "example": {
-        "title": "Heads up",
-        "body": "Maintenance runs tonight at 10 pm."
+      "variants": [
+        { "when": { "tone": "success" }, "parts": { "root": { "background": "color.status.success.muted", "color": "color.on-status.success.muted" } } },
+        { "when": { "tone": "warning" }, "parts": { "root": { "background": "color.status.warning.muted", "color": "color.on-status.warning.muted" } } },
+        { "when": { "tone": "danger" }, "parts": { "root": { "background": "color.status.danger.muted", "color": "color.on-status.danger.muted" } } }
+      ],
+      "example": { "headline": "Heads up", "supporting": "Maintenance runs tonight at 10 pm." },
+      "platforms": {
+        "material": { "status": "kept", "cite": "https://m3.material.io/components", "note": "Material 3's component list has no banner; the renderer draws this design in Compose." },
+        "apple": { "status": "kept", "cite": "https://developer.apple.com/design/human-interface-guidelines/components", "note": "Apple has no in-flow banner; the renderer draws this design in SwiftUI." }
       }
     },
     "progress": {
       "job": "Shows how far a task has got.",
-      "parts": {
-        "root": {
-          "gap": "space.2xs"
-        },
-        "label": {
-          "color": "color.text.default",
-          "type": "type.label"
-        },
-        "track": {
-          "background": "color.fill.muted",
-          "corner": "corner.full",
-          "min-height": "space.2xs"
-        },
-        "indicator": {
-          "background": "color.accent.default",
-          "corner": "corner.full"
-        }
+      "props": {
+        "label": { "type": "string", "required": true },
+        "value": { "type": "number", "required": true }
       },
-      "example": {
-        "label": "Uploading",
-        "value": 60
+      "parts": {
+        "root": { "gap": "space.2xs" },
+        "label": { "color": "color.text.default", "type": "type.label" },
+        "track": { "background": "color.fill.muted", "corner": "corner.full", "height": "4px" },
+        "fill": { "background": "color.accent.default", "corner": "corner.full", "in": "track" }
+      },
+      "example": { "label": "Uploading", "value": 60 },
+      "platforms": {
+        "material": { "status": "published", "name": "Progress indicators", "cite": "https://m3.material.io/components/progress-indicators/overview" },
+        "apple": { "status": "published", "name": "ProgressView", "cite": "https://developer.apple.com/design/human-interface-guidelines/progress-indicators" }
       }
     }
   },
   "screens": {
     "sign-in": {
       "job": "Sign in with an email and a password.",
-      "layout": {
-        "center": [
-          {
-            "component": "card",
-            "title": "Sign in",
-            "body": "Welcome back.",
-            "children": [
-              {
-                "component": "alert",
-                "variant": "danger",
-                "title": "That password is wrong",
-                "body": "Try again or reset it."
-              },
-              {
-                "component": "text-field",
-                "label": "Email",
-                "type": "email",
-                "value": "ada@example.com"
-              },
-              {
-                "component": "text-field",
-                "label": "Password",
-                "type": "password",
-                "value": "secret",
-                "invalid": true,
-                "error": "That password is wrong."
-              },
-              {
-                "component": "checkbox",
-                "label": "Keep me signed in",
-                "checked": true
-              },
-              {
-                "row": [
-                  {
-                    "component": "button",
-                    "label": "Sign in"
-                  },
-                  {
-                    "component": "button",
-                    "variant": "text",
-                    "label": "Forgot password?"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
+      "layout": { "center": [
+        { "component": "card", "headline": "Sign in", "supporting": "Welcome back.", "children": [
+          { "component": "banner", "tone": "danger", "headline": "That password is wrong", "supporting": "Try again or reset it." },
+          { "component": "text-field", "label": "Email", "kind": "email", "value": "ada@example.com" },
+          { "component": "text-field", "label": "Password", "kind": "password", "value": "secret", "invalid": true, "error": "That password is wrong." },
+          { "component": "checkbox", "label": "Keep me signed in", "selected": true },
+          { "row": [
+            { "component": "button", "label": "Sign in" },
+            { "component": "button", "emphasis": "text", "label": "Forgot password?" }
+          ] }
+        ] }
+      ] }
     },
     "settings": {
       "job": "A settings form: switches, a choice, a range and a save step.",
-      "layout": {
-        "stack": [
-          {
-            "component": "tabs",
-            "tabs": [
-              "General",
-              "Privacy",
-              "Billing"
-            ],
-            "panel": "Changes save when you press Save."
-          },
-          {
-            "component": "switch",
-            "label": "Notifications",
-            "checked": true
-          },
-          {
-            "component": "switch",
-            "label": "Wi-Fi only downloads"
-          },
-          {
-            "component": "select",
-            "label": "Language",
-            "options": [
-              "English",
-              "Gaeilge",
-              "Español"
-            ]
-          },
-          {
-            "component": "slider",
-            "label": "Text size",
-            "value": 60
-          },
-          {
-            "group": "Delivery",
-            "children": [
-              {
-                "component": "radio",
-                "name": "delivery",
-                "label": "Standard",
-                "checked": true
-              },
-              {
-                "component": "radio",
-                "name": "delivery",
-                "label": "Express"
-              }
-            ]
-          },
-          {
-            "row": [
-              {
-                "component": "button",
-                "label": "Save"
-              },
-              {
-                "component": "button",
-                "variant": "outlined",
-                "label": "Cancel"
-              }
-            ]
-          }
-        ]
-      }
+      "layout": { "stack": [
+        { "component": "tabs", "tabs": ["General", "Privacy", "Billing"], "value": "General", "panel": "Changes save when you press Save." },
+        { "component": "switch", "label": "Notifications", "selected": true },
+        { "component": "switch", "label": "Wi-Fi only downloads" },
+        { "component": "select", "label": "Language", "options": ["English", "Gaeilge", "Español"], "value": "English" },
+        { "component": "slider", "label": "Text size", "value": 60 },
+        { "radio-group": "Delivery", "value": "standard", "children": [
+          { "component": "radio", "value": "standard", "label": "Standard" },
+          { "component": "radio", "value": "express", "label": "Express" }
+        ] },
+        { "row": [
+          { "component": "button", "label": "Save" },
+          { "component": "button", "emphasis": "outlined", "label": "Cancel" }
+        ] }
+      ] }
     },
     "list-detail": {
       "job": "A list of items beside the detail of the chosen one.",
-      "layout": {
-        "split": [
-          {
-            "stack": [
-              {
-                "row": [
-                  {
-                    "component": "chip",
-                    "label": "All",
-                    "selected": true
-                  },
-                  {
-                    "component": "chip",
-                    "label": "Unread"
-                  },
-                  {
-                    "component": "chip",
-                    "label": "Starred"
-                  }
-                ]
-              },
-              {
-                "list": [
-                  {
-                    "component": "list-item",
-                    "leading": "A",
-                    "headline": "Ada Lovelace",
-                    "supporting": "Notes on the engine",
-                    "trailing": "9:41",
-                    "current": true
-                  },
-                  {
-                    "component": "list-item",
-                    "leading": "G",
-                    "headline": "Grace Hopper",
-                    "supporting": "Compiler draft",
-                    "trailing": "Mon"
-                  },
-                  {
-                    "component": "list-item",
-                    "leading": "K",
-                    "headline": "Katherine Johnson",
-                    "supporting": "Orbit figures",
-                    "trailing": "Sun"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "component": "card",
-            "title": "Notes on the engine",
-            "body": "The engine weaves algebraic patterns, as the loom weaves flowers and leaves.",
-            "children": [
-              {
-                "row": [
-                  {
-                    "component": "button",
-                    "variant": "tonal",
-                    "label": "Reply"
-                  },
-                  {
-                    "component": "icon-button",
-                    "label": "Archive",
-                    "icon": "archive"
-                  },
-                  {
-                    "component": "icon-button",
-                    "label": "Delete",
-                    "icon": "delete"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
+      "layout": { "split": [
+        { "stack": [
+          { "row": [
+            { "component": "chip", "label": "All", "selected": true },
+            { "component": "chip", "label": "Unread" },
+            { "component": "chip", "label": "Starred" }
+          ] },
+          { "list": [
+            { "component": "list-item", "leading": "A", "headline": "Ada Lovelace", "supporting": "Notes on the engine", "trailing": "9:41", "selected": true },
+            { "component": "list-item", "leading": "G", "headline": "Grace Hopper", "supporting": "Compiler draft", "trailing": "Mon" },
+            { "component": "list-item", "leading": "K", "headline": "Katherine Johnson", "supporting": "Orbit figures", "trailing": "Sun" }
+          ] }
+        ] },
+        { "component": "card", "headline": "Notes on the engine", "supporting": "The engine weaves algebraic patterns, as the loom weaves flowers and leaves.", "children": [
+          { "row": [
+            { "component": "button", "emphasis": "tonal", "label": "Reply" },
+            { "component": "icon-button", "label": "Archive", "icon": "archive" },
+            { "component": "icon-button", "label": "Delete", "icon": "delete" }
+          ] }
+        ] }
+      ] }
     },
     "dashboard": {
-      "job": "A grid of cards that sum up a project.",
-      "layout": {
-        "stack": [
-          {
-            "component": "alert",
-            "variant": "success",
-            "title": "Deploy finished",
-            "body": "Version 2.4 is live."
-          },
-          {
-            "grid": [
-              {
-                "component": "card",
-                "title": "Storage",
-                "body": "38 of 50 GB used.",
-                "children": [
-                  {
-                    "component": "progress",
-                    "label": "Storage used",
-                    "value": 76
-                  }
-                ]
-              },
-              {
-                "component": "card",
-                "title": "Build",
-                "body": "Running the test suite.",
-                "children": [
-                  {
-                    "component": "progress",
-                    "label": "Tests run",
-                    "value": 40
-                  }
-                ]
-              },
-              {
-                "component": "card",
-                "title": "Team",
-                "body": "Three people are online.",
-                "children": [
-                  {
-                    "row": [
-                      {
-                        "component": "chip",
-                        "label": "Design",
-                        "selected": true
-                      },
-                      {
-                        "component": "chip",
-                        "label": "Code"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "component": "card",
-                "title": "Billing",
-                "body": "The next invoice is due on the 1st.",
-                "children": [
-                  {
-                    "row": [
-                      {
-                        "component": "button",
-                        "variant": "tonal",
-                        "label": "View invoice"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "component": "dialog",
-            "title": "Archive this project?",
-            "body": "You can restore it from Settings for 30 days.",
-            "actions": [
-              "Cancel",
-              "Archive"
-            ]
-          }
-        ]
-      }
+      "job": "A grid of cards that sum up a project, with a decision open over it.",
+      "layout": { "stack": [
+        { "component": "banner", "tone": "success", "headline": "Deploy finished", "supporting": "Version 2.4 is live." },
+        { "grid": [
+          { "component": "card", "headline": "Storage", "supporting": "38 of 50 GB used.", "children": [{ "component": "progress", "label": "Storage used", "value": 76 }] },
+          { "component": "card", "headline": "Build", "supporting": "Running the test suite.", "children": [{ "component": "progress", "label": "Tests run", "value": 40 }] },
+          { "component": "card", "headline": "Team", "supporting": "Three people are online.", "children": [{ "row": [
+            { "component": "chip", "label": "Design", "selected": true },
+            { "component": "chip", "label": "Code" }
+          ] }] },
+          { "component": "card", "headline": "Billing", "supporting": "The next invoice is due on the 1st.", "children": [{ "row": [
+            { "component": "button", "emphasis": "tonal", "label": "View invoice" }
+          ] }] }
+        ] }
+      ] },
+      "overlay": { "component": "dialog", "headline": "Archive this project?", "supporting": "You can restore it from Settings for 30 days.", "actions": [{ "label": "Cancel", "role": "cancel" }, { "label": "Archive", "role": "confirm" }] }
     }
   }
 }

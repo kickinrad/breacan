@@ -7,17 +7,21 @@
 // another; each base in the chain is one set, the theme's palette and roles the last. The resolution order is the
 // chain root first, then the theme, so each layer overrides the one before it. [roles] sets core roles
 // (roles.ts); [platform.<name>.roles] sets the roles base <name> has of its own, such as Material's md.sys.*.
+// The component spec's tokens (components.ts) are the set `comp`, after the bases and inputs and before the theme, so
+// [components] sets them and [platform.<name>.components] sets the component tokens base <name> has of its own.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BasePart, InputPart, InputResult, Mapping, Permutation, Token, TokenTree } from "./addon.ts";
 import { srgb } from "./color.mjs";
+import { componentTokens, componentTree, PROPERTIES } from "./components.ts";
 import { resolve } from "./resolve.mjs";
 import { ROLES, roleAt } from "./roles.ts";
 
 export const THEME = "theme.toml";
 export const DEFAULT_BASE = "neutral";
-const KEYS = ["name", "base", "palette", "roles", "platform"];
-const PLATFORM_KEYS = ["roles"];
+const KEYS = ["name", "base", "palette", "roles", "components", "platform"];
+const PLATFORM_KEYS = ["roles", "components"];
+const COMP = "comp";
 const SOURCES = ["published", "derived", "judged", "kept"];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -36,6 +40,10 @@ export interface Theme {
   roles: Record<string, string | number>;
   /** Each [platform.<name>.roles]: a base's own role paths to their values, by base name. */
   platform: Record<string, Record<string, string | number>>;
+  /** Component token paths to the values theme.toml gives them. */
+  components?: Record<string, string | number>;
+  /** Each [platform.<name>.components]: a base's own component token paths to their values, by base name. */
+  platformComponents?: Record<string, Record<string, string | number>>;
 }
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -66,13 +74,18 @@ export const readTheme = async (root: string, file: string): Promise<Theme> => {
     palette[key] = hex as string;
   }
   const platform: Theme["platform"] = {};
+  const platformComponents: Theme["platformComponents"] = {};
   if (toml.platform !== undefined && !isTable(toml.platform)) fail("[platform] must be a table of platforms, such as [platform.material.roles]");
   for (const [each, table] of Object.entries((toml.platform ?? {}) as Record<string, unknown>)) {
     if (!isTable(table)) fail(`[platform.${each}] must be a table`);
     for (const key of Object.keys(table as object)) if (!PLATFORM_KEYS.includes(key)) fail(`[platform.${each}] has an unknown key "${key}" (expected ${PLATFORM_KEYS.join(", ")})`);
     platform[each] = readRoles(`platform.${each}.roles`, (table as Record<string, unknown>).roles);
+    platformComponents[each] = readRoles(`platform.${each}.components`, (table as Record<string, unknown>).components);
   }
-  return { file, name: name as string, base: base as string, palette, roles: readRoles("roles", toml.roles), platform };
+  return {
+    file, name: name as string, base: base as string, palette, roles: readRoles("roles", toml.roles), platform,
+    components: readRoles("components", toml.components), platformComponents,
+  };
 };
 
 // A roles table's values by role path: each a palette name, a hex, a length or a number.
@@ -217,6 +230,7 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
   };
   for (const [path, value] of Object.entries(theme.roles)) {
     const role = roleAt(path);
+    if (!role && path.startsWith(`${COMP}.`)) fail(`[roles] ${path} is a component token; set it under [components]`);
     if (!role) {
       const owner = bases.findLast(({ tree }) => lookup(tree, path));
       const core = owner && aliasedRole(owner.tree, path);
@@ -234,11 +248,39 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
     if (!base) fail(`[platform.${name}] names a base this theme does not start from (its chain: ${bases.map((each) => each.name).join(" → ")})`);
     for (const [path, value] of Object.entries(platformRoles)) {
       if (roleAt(path)) fail(`[platform.${name}.roles] ${path} is a core role; set it under [roles]`);
+      if (path.startsWith(`${COMP}.`)) fail(`[platform.${name}.roles] ${path} is a component token; set it under [platform.${name}.components]`);
       const known = lookup(base!.tree, path);
       if (!known) fail(`[platform.${name}.roles] ${path} is not a role base ${name} has`);
       const core = aliasedRole(base!.tree, path);
       if (core) fail(`[platform.${name}.roles] ${path} is base ${name}'s name for the core role ${core}; set ${core} under [roles]`);
       set(`platform.${name}.roles`, path, value, known!.type);
+    }
+  }
+  if (sets[COMP]) fail(`a base or input named "${COMP}" takes the component tokens' set name`);
+  sets[COMP] = { sources: [componentTree()] };
+  // A component token takes a role or another token by path, or a value as [roles] does.
+  const typeAt = (path: string) => roleAt(path)?.type ?? Object.values(sets).map(({ sources: [tree] }) => lookup(tree!, path)?.type).find(Boolean);
+  const component = (table: string, path: string, value: string | number, type: unknown) => {
+    if (typeof value === "string" && value.includes(".") && !Object.hasOwn(given, value)) {
+      const target = typeAt(value);
+      if (!target) fail(`[${table}] ${path} = ${JSON.stringify(value)} names no role or token`);
+      if (target !== type) fail(`[${table}] ${path} is a ${type}, but ${value} is a ${target}`);
+      put(roles, path, { $type: type, $value: `{${value}}` });
+    } else set(table, path, value, type);
+  };
+  const spec = new Map(componentTokens().map((token) => [token.path, PROPERTIES[token.property]!.type]));
+  for (const [path, value] of Object.entries(theme.components ?? {})) {
+    if (!spec.has(path)) fail(`[components] ${path} is not a component token (docs/core.md, Components, gives the paths)`);
+    component("components", path, value, spec.get(path));
+  }
+  for (const [name, own] of Object.entries(theme.platformComponents ?? {})) {
+    const base = bases.find((each) => each.name === name);
+    if (!base && Object.keys(own).length) fail(`[platform.${name}] names a base this theme does not start from (its chain: ${bases.map((each) => each.name).join(" → ")})`);
+    for (const [path, value] of Object.entries(own)) {
+      if (spec.has(path)) fail(`[platform.${name}.components] ${path} is in the component spec; set it under [components]`);
+      const known = path.startsWith(`${COMP}.`) ? lookup(base!.tree, path) : undefined;
+      if (!known) fail(`[platform.${name}.components] ${path} is not a component token base ${name} has`);
+      component(`platform.${name}.components`, path, value, known!.type);
     }
   }
   const palette = Object.fromEntries(Object.entries(given).map(([key, hex]) => [key, { $value: srgb(hex) }]));

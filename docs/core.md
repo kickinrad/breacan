@@ -12,7 +12,7 @@ The package `breacan` in `packages/core` builds `theme.toml` into files through 
 
 A project's root is the nearest folder, from the cwd up, that holds `breacan.config.ts` or `theme.toml`. The commands run with the cwd at the root.
 
-`theme.toml` holds five keys:
+`theme.toml` holds six keys:
 
 | Key | Holds |
 | --- | --- |
@@ -21,10 +21,11 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
 | `[platform.<name>.roles]` | Role paths that base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. |
+| `[components]` and `[platform.<name>.components]` | Component token paths, such as `comp.button.filled.neutral.root.corner` (see Components). |
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
-A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a base in the theme's chain. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles`.
+A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a base in the theme's chain. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
 
 `breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options })`:
 
@@ -168,36 +169,91 @@ Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 
 
 ## Components
 
-`packages/core/src/components.json` is the component spec: the one description of each component and screen that every platform's renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()` (the tokens as a DTCG tree of role aliases) and `problems(spec)`, which the core runs on load.
+`packages/core/src/components.json` is the component spec: the one description of each component and screen that every platform's renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()`, `axes()`, `combos()` and `problems(spec)`, which the core runs on load.
 
-A component has a `job`, its `parts`, and an `example` for the gallery. Each part sets a few properties, each naming the core role it uses:
+A component has a `job`, its `props`, its `parts`, an `example` for the gallery, and a row per platform. Each part sets a few properties, each a core role, `transparent` for a colour, or a `px` length where the table allows one:
 
-| Property | Role family |
+| Property | Takes |
 | --- | --- |
-| `background`, `color`, `border-color` | `color.*`, or `transparent` |
-| `corner` | `corner.*` |
-| `padding-block`, `padding-inline`, `gap` | `space.*` |
-| `min-height`, `size` | `size.*` or `space.*` |
-| `type` | `type.*` |
-| `elevation` | `elevation.*` |
+| `background`, `color`, `border-color` | a `color.*` role, or `transparent` |
+| `border-width` | a length |
+| `corner` | a `corner.*` role or a length |
+| `padding-block`, `padding-inline`, `gap` | a `space.*` role |
+| `width`, `height`, `size`, `icon-size` | a `size.*` or `space.*` role, or a length; `height` is the visual height, `size` a square's side |
+| `target` | a `size.*` role or a length: the smallest hit area, whatever the visual size |
+| `type` | a `type.*` role |
+| `elevation` | an `elevation.*` role |
 
-Its tokens are `comp.<component>.<part>.<property>`, such as `comp.button.root.background`. A component's `variants` step its emphasis down, and each is the component `<component>-<variant>`: `comp.button-outlined.root.border-color`. Its `when` holds its own states, such as `checked`, `selected` and `invalid`, and a state prefixes the property: `comp.checkbox.indicator.checked-background`. `interactive` names the part the interaction states act on. Those states are the same for every component: hover and pressed lay the content colour over the fill at `state.hover` and `state.pressed`, focus draws a ring in `color.focus`, and disabled fades to `state.disabled`.
+A part's `in` names the part it sits inside, the root when unset, so a test can find the background under its text.
 
-Part names follow Open UI where it names them: the customizable select's `button`, `picker`, `picker-icon` and `option`; the slider's `track`, `fill` and `handle`; the switch's `track` and `thumb`; and the radio's `indicator` and `checked-indicator`. The tabs take ARIA's `tablist`, `tab` and `tabpanel`. Every other part name is ours.
+### The grammar
 
-The 15 components are button, icon button, text field, select, checkbox, radio, switch, slider, chip, tabs, card, list item, dialog, alert and progress. They cover a form's controls (text, choice, toggle and range), the containers (card, list item and dialog), navigation (tabs) and feedback (alert and progress), and Material and Apple each have a native control for every one. Menu and tooltip wait for anchored popovers, avatar is a list item's `leading` part, and a navigation bar is tabs at a screen's edge.
+A component token's path is `comp.<component>.<axis value>….<part>.<state>….<property>`:
 
-The 4 screens are `sign-in`, `settings`, `list-detail` and `dashboard`. A screen's `layout` is a tree of nodes: a component with its content, or a `stack`, `row`, `grid`, `split`, `center`, `list` or `group` of more nodes. A card holds its `children`.
+- One value per variant axis, in the order the props declare the axes, every axis always present: `comp.button.outlined.danger.root.color`. A component with no axes has no axis segment: `comp.card.root.background`.
+- The part.
+- The states, in this order: `selected`, `invalid`, `hover`, `pressed`, `focus`, `disabled`: `comp.switch.thumb.selected.size`.
+- The property.
 
-A text colour in the spec must be a role with a contrast pair, and on a part's own background it must be a pair the role data lists: `color.on-accent.default` on `color.accent.default`, never `color.text.default` on it.
+Every name is used for one kind of thing only, across components, axis values, parts, states and properties, so a path reads one way. `problems()` refuses a clash. So Open UI's `button` part of a select is `field` here, since `button` is a component.
+
+The tokens are a full matrix: every part's every property for every combination of axis values. A variant may override only a property its part sets, and a state the same. A combination's token that no variant sets aliases the token of the combination that does, and finally the default combination, each axis's first value. So `comp.button.outlined.danger.root.corner` aliases `comp.button.filled.neutral.root.corner`, and a kit that rounds the default button rounds every variant that does not set its own corner. A state's token in another combination aliases the same state's token in the default combination.
+
+The interaction states are the same for every interactive component, and `interactive` names the part they act on: hover and pressed lay the content colour over the fill at `state.hover` and `state.pressed`, focus draws a ring in `color.focus`, and disabled fades to `state.disabled`. A component's own states, such as `selected` and `invalid`, are its `states`.
+
+### Props and screens
+
+Each component declares its `props`, each `{ type, values?, required?, axis?, state? }`. The types are `string`, `number`, `boolean`, `enum`, `list` (strings), `actions` and `nodes`. An `axis` prop is an enum whose values are path segments, the first the default. A `state` prop is a boolean that turns that state on. A dialog's `actions` are `{ label, role }`, the role `cancel`, `confirm` or `destructive`, and each platform's renderer picks each action's emphasis. A text field's `kind` (`text`, `email`, `password` and so on) says what it takes, not how HTML spells it.
+
+Every example and screen node must fit its component's props: an unknown prop, a value of the wrong type or a missing required prop fails. A screen is `{ job, layout, overlay? }`. Its `layout` is a tree of nodes: a component with its props, a `stack`, `row`, `grid`, `split`, `center` or `list` of more nodes, or a `radio-group`, which names the group, holds the selected `value`, and holds radios that each have a `value`. The `overlay` is drawn over the layout behind the scrim, such as a dialog. A card holds its `children`.
+
+### The components
+
+The 15 components are button, icon button, text field, select, checkbox, radio, switch, slider, chip, tabs, card, list item, dialog, banner and progress. They cover a form's controls (text, choice, toggle and range), the containers (card, list item and dialog), switching views (tabs) and feedback (banner and progress). Menu and tooltip wait for anchored popovers, and avatar is a list item's `leading` part.
+
+The button has two axes: `emphasis` (`filled`, `tonal`, `outlined`, `text`) and `tone` (`neutral`, `danger`). The banner's `tone` is `info`, `success`, `warning` or `danger`. The icon button's `emphasis` is `standard` or `filled`.
+
+Part names follow Open UI where it names them: the customizable select's `picker`, `picker-icon` and `option`; the slider's `track`, `fill` and `thumb`; the switch's `track` and `thumb`. Checkbox and radio have a `control` (the box or ring) and an `indicator` (the mark). Progress has a `track` and a `fill`, and tabs take ARIA's `tablist`, `tab` and `tabpanel` with an `active-indicator`. Content has one pair of text parts everywhere, `headline` and `supporting`, after Material's list and card anatomy; a control's own text is its `label`, and a field's message is its `error`.
+
+A part that draws text or an icon (it sets `color`, `type` or `icon-size`) takes the nearest `color` up its `in` chain and the nearest background under it, else the page's `color.surface.default`. That colour must be a role whose contrast pairs list that background, and the test holds the fixture theme's colours to each pair's ratio.
+
+### Platforms
+
+Each component has a row for `material` and for `apple`: `published` when the platform has the component, `derived` when the renderer builds it from the platform's pieces, `kept` when the platform has none and its renderer draws the spec's own design in its toolkit, and `none` when it leaves the component out. Every row cites the platform's page: the component's, or the component list for one the platform lacks. A row other than `published` has a note that says why.
+
+| Component | Material | Apple |
+| --- | --- | --- |
+| button | published (Buttons) | published (Button) |
+| icon-button | published (Icon buttons) | derived (a Button with a symbol) |
+| text-field | published (Text fields) | published (TextField) |
+| select | derived (an exposed dropdown menu) | published (Picker, menu style) |
+| checkbox | published (Checkbox) | derived (Toggle, checkbox style, macOS) |
+| radio | published (Radio button) | derived (Picker, radio group style, macOS) |
+| switch | published (Switch) | published (Toggle) |
+| slider | published (Sliders) | published (Slider) |
+| chip | published (Chips) | kept |
+| tabs | published (Tabs) | derived (Segmented control) |
+| card | published (Cards) | derived (GroupBox) |
+| list-item | published (Lists) | published (List row) |
+| dialog | published (Dialogs) | published (Alert) |
+| banner | kept | kept |
+| progress | published (Progress indicators) | published (ProgressView) |
+
+Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one platform has, such as Material's floating action button or iOS's large title, is a component token its platform base sets under its own `comp.*` path, and a theme sets it under `[platform.<name>.components]`.
+
+### Theme overrides
+
+The component tokens join the theme's resolution as the set `comp`, after the bases and inputs and before the theme. `theme.toml`'s `[components]` sets one by its path, to a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number), and the value must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`. `[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`.
+
+The `css` and `dtcg` outputs leave the component tokens out, so a theme's stylesheet and DTCG files hold its roles and its own tokens. The renderers write them.
 
 ### The web renderer
 
-`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet, and shows every component in its default, each variant, each of its own states and each interaction state, then the 4 screens. It opens from disk.
+`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet, and shows every component in its default, each other combination of its axes, each of its own states and each interaction state, then the 4 screens. It opens from disk.
 
-The stylesheet has three layers. The first sets each component token as a custom property aliasing its role's: `--comp-button-root-background: var(--color-accent-default)`. The second applies each token to its part by the property table, one class deep, so `.bc-button` for a root and `.bc-select__button` for a part. The third is each component's structure, the geometry no role names, and the interaction states. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, and `role="switch"` and `role="tab"` where HTML has no element.
+The stylesheet has four layers. The first sets each resolved component token as a variable, such as `--comp-button-filled-neutral-root-background`. The second applies each token to its part, under the classes of its combination (`.bc-button.bc-button--outlined.bc-button--danger`). The third is each component's structure, the layout no token names, and the fourth the interaction states. `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
 
-`renderComponent(name, content, show?)`, `renderScreen(layout)`, `componentCss(spec)` and `page({ name, variables })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.
+`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens)` and `page({ name, variables, tokens })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.
 
 ## Lint
 
@@ -235,17 +291,17 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - shortcut: `type.title` sits above `type.heading` in size, as a page title over a section heading. Revisit the order when a platform base's scale disagrees, such as Apple's title and headline.
 - shortcut: a theme has one linear base chain, so one `theme.toml` cannot hold both `[platform.material.roles]` and `[platform.apple.roles]`. Revisit it in task 18, when Boombox builds on both.
 - `color.surface.sunken` is Material's `surface-dim`, which equals `surface` in the dark scheme, so a dark sunken well has no step of its own.
-- The `css` output writes every resolved token, the palette included.
+- The `css` output writes every resolved token but the component tokens, the palette included.
 - An output's file content is text. Binary files arrive with the Material addon.
 - Lint reads each file whole, so it flags a value split across lines, but not one built from parts in a template literal. A `#abc` is a reference, not a colour, after `href=` or in `url(`, and an unquoted one before a `{` is a selector; a quoted selector such as `querySelector("#abc")` is flagged. It checks no theme values: it flags the shape of a hand-typed value, not whether the theme defines that exact value.
 - The rules file (`breacan.rules.json`) checks of 0.x lint, such as unknown kit variables and emoji icons, are not ported; the `agent-plugin` addon brings them as rules.
 - `breacan lint` runs from the project root, so a path is relative to the root, not the folder it was typed in.
-- Component tokens do not join the theme's resolution, so `dtcg` does not write them and `theme.toml` cannot set one. A platform output that needs a different role for a part waits for them to join, with `[components]` or `[platform.<name>.components]`.
-- A variant and a state do not combine: there is no `comp.button-outlined.root.pressed-background`. The interaction states need none, since they lay a state layer over whatever fill the part has.
-- shortcut: the property table has no border width, track height or icon size: the web renderer's structure keeps them as `px` literals (the switch's 52 by 32, a 1px border, a 6px slider track). Add a property when a platform base needs another value.
-- The select's `picker` and `option` parts draw only where `appearance: base-select` works (Chromium 135 and later); elsewhere the browser's own picker shows. The page cannot show an open picker.
+- shortcut: a state token exists only for a property the spec's state overrides, so a kit cannot set `comp.tabs.tab.selected.type` until the spec does. Widen the matrix to every property per state when a kit asks.
+- A variant and a state combine only through aliasing: a state's token in another combination follows the default combination's, and the spec cannot set it apart.
+- The select's `picker` and `option` parts draw only where `appearance: base-select` works (Chromium 135 and later); elsewhere the browser's own picker shows, and the page's own `picker-icon` takes its place. The page cannot show an open picker.
 - The slider's `fill` reads `--value`, which the markup sets inline; a page that moves the slider by script sets it too. Firefox draws the fill natively.
-- The page shows hover, pressed and focus through `.is-hover`, `.is-pressed` and `.is-focus` classes beside the real pseudo-classes, so a static page can show them. The slider's handle shows no hover or pressed layer.
-- The contrast test holds the spec to the role data's pairs and the fixture theme's colours to their ratios. It does not check a colour on a `transparent` part against the surface it lands on; the role's own pairs cover the surfaces.
+- The page shows hover, pressed and focus through `.is-hover`, `.is-pressed` and `.is-focus` classes beside the real pseudo-classes, so a static page can show them. The slider shows no hover or pressed layer.
+- The web renderer's checkmark and switch travel are geometry the structure computes from the tokens; the focus ring's 2px width and offset are fixed.
+- The `dtcg` output leaves component tokens out until a consumer reads them, so a kit's published DTCG files hold no component spec yet.
 - The web page has one scheme, since the css output writes one `:root` block until `[modes]`.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.

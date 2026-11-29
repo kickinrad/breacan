@@ -7,6 +7,7 @@
 // 0.x dtcg output's format byte for byte; its mode and platform files come with modes and the dial.
 import { join, resolve } from "node:path";
 import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
+import { isComponentToken } from "./components.ts";
 import { text } from "./header.mjs";
 
 const options = {
@@ -26,7 +27,9 @@ const file = (tokens: Token[], description: string) => {
   return `${JSON.stringify(root, null, 2)}\n`;
 };
 
-const write = ({ theme: { name }, permutations: [{ tokens }], options }: OutputContext<{ path: string }>): OutputFile[] => {
+// shortcut: the component tokens stay out, so a kit's DTCG files hold its roles; add them when a consumer reads them.
+const write = ({ theme: { name }, permutations: [{ tokens: all }], options }: OutputContext<{ path: string }>): OutputFile[] => {
+  const tokens = all.filter((token) => !isComponentToken(token));
   const dir = options.path;
   if (resolve(dir) === resolve("tokens")) throw new Error("dtcg: tokens/ is the project's own token source; write the output elsewhere");
   const header = text({ name }, "dtcg");
