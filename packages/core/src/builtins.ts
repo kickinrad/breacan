@@ -8,9 +8,15 @@ import { defineAddon, defineBase, defineCommand, defineOutput, type Token } from
 import { add, ADD_HELP } from "./add.ts";
 import { cssValue, cssVar } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
+import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
 import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
+import { loadRules } from "./rules.ts";
+
+const LINT_FLAGS = {
+  rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as the agent-plugin's breacan.rules.json. Repeat it for each file." },
+} as const;
 
 export const builtins = defineAddon({
   name: "breacan",
@@ -78,9 +84,11 @@ export const builtins = defineAddon({
     defineCommand({
       name: "lint",
       summary: "Flag a hand-typed value the theme defines in the files or folders given (default: here).",
+      help: `breacan lint [<path>…] [--rules <file>…]\n\n${describeFlags(LINT_FLAGS)}`,
       run: ({ args, parts }) => {
-        const rules = (["base", "output", "command"] as const).flatMap((kind) => parts(kind).flatMap((part) => part.rules ?? []));
-        const found = lint(args.length ? args : ["."], rules);
+        const { flags, positionals } = readFlags("lint", args, LINT_FLAGS);
+        const rules = [...(["base", "output", "command"] as const).flatMap((kind) => parts(kind).flatMap((part) => part.rules ?? [])), ...(flags.rules ?? []).flatMap(loadRules)];
+        const found = lint(positionals.length ? positionals : ["."], rules);
         if (found.length) {
           console.log(found.join("\n"));
           throw new Error(`lint found ${found.length} hand-typed value${found.length === 1 ? "" : "s"}`);
