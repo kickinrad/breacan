@@ -2,18 +2,20 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The new core's config for the kit, beside the old breacan.config.mjs: the css output goes where the old one did, the dtcg addon writes ports/tokens, and the agent addons write the kit's DESIGN.md, Claude Design System and plugin.
+// The new core's config for the kit, beside the old breacan.config.mjs: the css output goes where the old one did, the dtcg addon writes ports/tokens, the tailwind addon ports/tailwind, and the agent addons write the kit's DESIGN.md, Claude Design System and plugin.
 import { defineConfig } from "breacan";
 import dtcg from "breacan/dtcg";
 import agentPlugin from "@breacan/agent-plugin";
 import claudeDesign from "@breacan/claude-design";
 import designMd from "@breacan/design-md";
+import tailwind from "@breacan/tailwind";
 
 export default defineConfig({
   paths: { version: "VERSION" },
-  addons: [dtcg, designMd, claudeDesign, agentPlugin],
+  addons: [dtcg, tailwind, designMd, claudeDesign, agentPlugin],
   options: {
     breacan: { path: "docs/playground/tokyo-material.css" },
+    "@breacan/tailwind": { path: "ports/tailwind/tokyo-material.css" },
     "@breacan/claude-design": { path: "ports/claude-design", notes: "design/notes.md" },
     // The skill, evals and interop are hand-owned; the manifest and the skill's references are generated.
     "@breacan/agent-plugin": {
