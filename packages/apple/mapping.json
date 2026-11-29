@@ -1,0 +1,590 @@
+{
+  "base": "apple",
+  "roles": {
+    "color.surface.default": {
+      "source": "published",
+      "token": "systemBackground",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/systembackground",
+      "note": "The base background, white in light and black in dark. Apple names systemBackground and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, white in light and black in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.systemBackground",
+        "swiftui": "Color(.systemBackground)"
+      },
+      "resolved": true
+    },
+    "color.surface.raised": {
+      "source": "derived",
+      "token": "secondarySystemBackground",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/secondarysystembackground",
+      "note": "Apple names secondarySystemBackground and lists no value for it. The value is systemGray6's, which the HIG Color page lists: #f2f2f7 light, #1c1c1e dark.",
+      "symbols": {
+        "uikit": "UIColor.secondarySystemBackground",
+        "swiftui": "Color(.secondarySystemBackground)"
+      }
+    },
+    "color.surface.overlay": {
+      "source": "published",
+      "token": "tertiarySystemBackground",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/tertiarysystembackground",
+      "note": "A surface that floats over the base: white in light, #2c2c2e (systemGray5, dark) in dark. Apple names tertiarySystemBackground and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, white in light and #2c2c2e in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.tertiarySystemBackground",
+        "swiftui": "Color(.tertiarySystemBackground)"
+      },
+      "resolved": true
+    },
+    "color.surface.sunken": {
+      "source": "published",
+      "token": "systemGroupedBackground",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/systemgroupedbackground",
+      "note": "The grouped background under inset sections; in the dark scheme it equals the base, so a dark well has no step of its own. Apple names systemGroupedBackground and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, #f2f2f7 in light and black in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.systemGroupedBackground",
+        "swiftui": "Color(.systemGroupedBackground)"
+      },
+      "resolved": true
+    },
+    "color.surface.inverse": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/label",
+      "note": "Apple has no inverse surface. It takes the primary label colour, so a tooltip reads as the opposite scheme.",
+      "symbols": {
+        "uikit": "UIColor.label",
+        "swiftui": "Color.primary"
+      }
+    },
+    "color.text.inverse": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/systembackground",
+      "note": "Apple has no inverse text. It takes the base surface colour, so text on color.surface.inverse reads as the opposite scheme.",
+      "symbols": {
+        "uikit": "UIColor.systemBackground",
+        "swiftui": "Color(.systemBackground)"
+      }
+    },
+    "color.text.default": {
+      "source": "published",
+      "token": "label",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/label",
+      "note": "The primary label colour. Apple names label and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, black in light and white in dark, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.label",
+        "swiftui": "Color.primary"
+      },
+      "resolved": true
+    },
+    "color.text.muted": {
+      "source": "derived",
+      "token": "secondaryLabel",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/secondarylabel",
+      "note": "secondaryLabel over the base reads at 3.4:1 on white, below the 4.5:1 floor, so it is mixed toward label until it meets the floor on every surface and on the fill.",
+      "symbols": {
+        "uikit": "UIColor.secondaryLabel",
+        "swiftui": "Color.secondary"
+      }
+    },
+    "color.text.subtle": {
+      "source": "derived",
+      "token": "tertiaryLabel",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/tertiarylabel",
+      "note": "tertiaryLabel over the base reads at 1.8:1, below the 3:1 floor for subtle text, so it is mixed toward label until it meets 3:1 on every surface and on the fill.",
+      "symbols": {
+        "uikit": "UIColor.tertiaryLabel",
+        "swiftui": "Color(.tertiaryLabel)"
+      }
+    },
+    "color.text.accent": {
+      "source": "derived",
+      "token": "link",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/link",
+      "note": "The link colour is the tint, which reads at 3.5:1 on white. It starts from the HIG's increased-contrast blue and mixes toward label until it meets 4.5:1 on every surface.",
+      "symbols": {
+        "uikit": "UIColor.link",
+        "swiftui": "Color.accentColor"
+      }
+    },
+    "color.text.danger": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Starts from the HIG's increased-contrast red and mixes toward label until it meets 4.5:1 on every surface.",
+      "symbols": {
+        "uikit": "UIColor.systemRed",
+        "swiftui": "Color(.systemRed)"
+      }
+    },
+    "color.accent.default": {
+      "source": "published",
+      "token": "systemBlue",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple's default tint, HIG Color's blue: #0088ff light, #0091ff dark.",
+      "symbols": {
+        "uikit": "UIView.tintColor",
+        "swiftui": "Color.accentColor"
+      }
+    },
+    "color.accent.muted": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has no tonal container. It is the tint at 15% over the base, as a tinted control draws it.",
+      "symbols": {
+        "swiftui": "Color.accentColor.opacity(0.15)"
+      }
+    },
+    "color.on-accent.default": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "White on systemBlue reads at 3.5:1, below the 4.5:1 floor, so the better of black and white is taken: black."
+    },
+    "color.on-accent.muted": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "The tint mixed toward label until it meets 4.5:1 on the muted tint."
+    },
+    "color.fill.default": {
+      "source": "published",
+      "token": "systemFill",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/systemfill",
+      "note": "systemFill is translucent, and a translucent fill cannot be held to a text ratio, so the value here is that fill composited over the base surface into an opaque colour. Apple names systemFill and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, the translucent gray the control fills use, composited over the base surface, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.systemFill",
+        "swiftui": "Color(.systemFill)"
+      },
+      "resolved": true
+    },
+    "color.fill.muted": {
+      "source": "published",
+      "token": "tertiarySystemFill",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/tertiarysystemfill",
+      "note": "tertiarySystemFill, the quieter control fill, composited over the base surface into an opaque colour. Apple names tertiarySystemFill and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, the quieter translucent gray, composited over the base surface, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.tertiarySystemFill",
+        "swiftui": "Color(.tertiarySystemFill)"
+      },
+      "resolved": true
+    },
+    "color.border.default": {
+      "source": "published",
+      "token": "separator",
+      "cite": "https://developer.apple.com/documentation/uikit/uicolor/separator",
+      "note": "The separator colour, which is translucent so content shows through. It keeps its alpha. Apple names separator and the system resolves it for the appearance and accessibility settings (HIG Color). The value here is our reading of it, a translucent gray that lets the content beneath show through, as iOS has drawn it: not published numerically, and not checked on a device on iOS 26.",
+      "symbols": {
+        "uikit": "UIColor.separator",
+        "swiftui": "Color(.separator)"
+      },
+      "resolved": true
+    },
+    "color.border.strong": {
+      "source": "published",
+      "token": "systemGray",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "systemGray's increased-contrast swatches from the HIG Color page, #6c6c70 light and #aeaeb2 dark, since the default #8e8e93 reads at 2.9:1 on systemGray6.",
+      "symbols": {
+        "uikit": "UIColor.systemGray",
+        "swiftui": "Color(.systemGray)"
+      }
+    },
+    "color.status.danger.default": {
+      "source": "published",
+      "token": "systemRed",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "HIG Color's red: #ff383c light, #ff4245 dark. Buttons mark a destructive action in red.",
+      "symbols": {
+        "uikit": "UIColor.systemRed",
+        "swiftui": "Color(.systemRed)"
+      }
+    },
+    "color.status.danger.muted": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "The red at 15% over the base."
+    },
+    "color.on-status.danger.default": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "White on systemRed reads at 3.6:1, so the better of black and white is taken: black."
+    },
+    "color.on-status.danger.muted": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "The red mixed toward label until it meets 4.5:1 on the muted red."
+    },
+    "color.status.success.default": {
+      "source": "judged",
+      "token": "systemGreen",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has no success colour. We use HIG Color's green: #34c759 light, #30d158 dark.",
+      "symbols": {
+        "uikit": "UIColor.systemGreen",
+        "swiftui": "Color.green"
+      }
+    },
+    "color.status.success.muted": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Green at 15% over the base."
+    },
+    "color.on-status.success.default": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "The better of black and white on the fill."
+    },
+    "color.on-status.success.muted": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Green mixed toward label until it meets 4.5:1 on the muted fill."
+    },
+    "color.status.warning.default": {
+      "source": "judged",
+      "token": "systemOrange",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has no warning colour. We use HIG Color's orange: #ff8d28 light, #ff9230 dark.",
+      "symbols": {
+        "uikit": "UIColor.systemOrange",
+        "swiftui": "Color.orange"
+      }
+    },
+    "color.status.warning.muted": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Orange at 15% over the base."
+    },
+    "color.on-status.warning.default": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "The better of black and white on the fill."
+    },
+    "color.on-status.warning.muted": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Orange mixed toward label until it meets 4.5:1 on the muted fill."
+    },
+    "color.status.info.default": {
+      "source": "judged",
+      "token": "systemCyan",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has no info colour. We use HIG Color's cyan: #00c0e8 light, #3cd3fe dark.",
+      "symbols": {
+        "uikit": "UIColor.systemCyan",
+        "swiftui": "Color.cyan"
+      }
+    },
+    "color.status.info.muted": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Cyan at 15% over the base."
+    },
+    "color.on-status.info.default": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "The better of black and white on the fill."
+    },
+    "color.on-status.info.muted": {
+      "source": "judged",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Cyan mixed toward label until it meets 4.5:1 on the muted fill."
+    },
+    "color.focus": {
+      "source": "derived",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/focus-and-selection",
+      "note": "iOS draws focus in the tint, and macOS draws its keyboard focus ring in the control accent colour, so it follows color.accent.default.",
+      "symbols": {
+        "swiftui": "Color.accentColor"
+      }
+    },
+    "color.scrim": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/sheets",
+      "note": "Apple publishes no scrim value, so the role keeps the neutral base's."
+    },
+    "color.accent-2.default": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+    },
+    "color.on-accent-2.default": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Follows color.on-accent.* as in the neutral base."
+    },
+    "color.accent-2.muted": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+    },
+    "color.on-accent-2.muted": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Follows color.on-accent.* as in the neutral base."
+    },
+    "color.accent-3.default": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+    },
+    "color.on-accent-3.default": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Follows color.on-accent.* as in the neutral base."
+    },
+    "color.accent-3.muted": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+    },
+    "color.on-accent-3.muted": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
+      "note": "Follows color.on-accent.* as in the neutral base."
+    },
+    "type.display": {
+      "source": "published",
+      "token": "largeTitle",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "Large Title, regular, 34 pt on 41, Large (the default Dynamic Type size).",
+      "symbols": {
+        "uikit": "UIFont.TextStyle.largeTitle",
+        "swiftui": "Font.largeTitle"
+      }
+    },
+    "type.title": {
+      "source": "published",
+      "token": "title1",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "Title 1, regular, 28 pt on 34, Large (the default Dynamic Type size).",
+      "symbols": {
+        "uikit": "UIFont.TextStyle.title1",
+        "swiftui": "Font.title1"
+      }
+    },
+    "type.heading": {
+      "source": "published",
+      "token": "title3",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "Title 3 in its emphasized weight, semibold, 20 pt on 25, Large (the default Dynamic Type size).",
+      "symbols": {
+        "uikit": "UIFont.TextStyle.title3",
+        "swiftui": "Font.title3"
+      }
+    },
+    "type.body": {
+      "source": "published",
+      "token": "body",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "Body, regular, 17 pt on 22, Large (the default Dynamic Type size).",
+      "symbols": {
+        "uikit": "UIFont.TextStyle.body",
+        "swiftui": "Font.body"
+      }
+    },
+    "type.label": {
+      "source": "published",
+      "token": "headline",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "Headline, semibold, 17 pt on 22, Large (the default Dynamic Type size).",
+      "symbols": {
+        "uikit": "UIFont.TextStyle.headline",
+        "swiftui": "Font.headline"
+      }
+    },
+    "type.caption": {
+      "source": "published",
+      "token": "caption1",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "Caption 1, regular, 12 pt on 16, Large (the default Dynamic Type size).",
+      "symbols": {
+        "uikit": "UIFont.TextStyle.caption1",
+        "swiftui": "Font.caption1"
+      }
+    },
+    "font.body": {
+      "source": "published",
+      "token": "systemFont",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "SF Pro, the system font.",
+      "symbols": {
+        "uikit": "UIFont.systemFont(ofSize:)",
+        "swiftui": "Font.system(_:design:)"
+      }
+    },
+    "font.display": {
+      "source": "derived",
+      "value": "{font.body}",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "SF Pro switches to its display optical size on its own at larger sizes, so one family serves both.",
+      "symbols": {
+        "swiftui": "Font.system(_:design:)"
+      }
+    },
+    "font.mono": {
+      "source": "published",
+      "token": "monospaced",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/typography",
+      "note": "SF Mono, a variant of the system font family.",
+      "symbols": {
+        "uikit": "UIFont.monospacedSystemFont(ofSize:weight:)",
+        "swiftui": "Font.monospaced()"
+      }
+    },
+    "icon.set": {
+      "source": "published",
+      "value": "SF Symbols",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/sf-symbols",
+      "note": "Apple's icon set."
+    },
+    "corner.control": {
+      "source": "judged",
+      "value": {
+        "value": 10,
+        "unit": "px"
+      },
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no corner scale. A control takes a small rounded rectangle."
+    },
+    "corner.container": {
+      "source": "judged",
+      "value": {
+        "value": 12,
+        "unit": "px"
+      },
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no corner scale. A grouped container takes a slightly larger radius than a control."
+    },
+    "corner.overlay": {
+      "source": "judged",
+      "value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no corner scale. An alert or sheet takes the largest radius."
+    },
+    "corner.full": {
+      "source": "judged",
+      "value": {
+        "value": 9999,
+        "unit": "px"
+      },
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "A capsule."
+    },
+    "size.touch": {
+      "source": "published",
+      "value": {
+        "value": 44,
+        "unit": "px"
+      },
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+      "note": "iOS and iPadOS's default control size, 44 by 44 pt."
+    },
+    "space.3xs": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.2xs": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.xs": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.sm": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.md": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.lg": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.xl": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.2xl": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "space.3xl": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+    },
+    "density": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
+      "note": "Apple has no density step."
+    },
+    "elevation.raised": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/materials",
+      "note": "Apple separates layers with materials and shadows it does not publish as heights, so the role keeps the neutral base's."
+    },
+    "elevation.overlay": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/materials",
+      "note": "Apple separates layers with materials and shadows it does not publish as heights, so the role keeps the neutral base's."
+    },
+    "motion.duration.short": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "note": "Apple publishes no durations, so the role keeps the neutral base's."
+    },
+    "motion.duration.medium": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "note": "Apple publishes no durations, so the role keeps the neutral base's."
+    },
+    "motion.duration.long": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "note": "Apple publishes no durations, so the role keeps the neutral base's."
+    },
+    "motion.easing.standard": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "note": "Apple publishes no curves, so the role keeps the neutral base's."
+    },
+    "motion.easing.enter": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "note": "Apple publishes no curves, so the role keeps the neutral base's."
+    },
+    "motion.easing.exit": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
+      "note": "Apple publishes no curves, so the role keeps the neutral base's."
+    },
+    "state.hover": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
+      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+    },
+    "state.pressed": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
+      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+    },
+    "state.focus": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
+      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+    },
+    "state.disabled": {
+      "source": "kept",
+      "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
+      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+    }
+  }
+}

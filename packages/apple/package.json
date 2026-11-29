@@ -15,8 +15,15 @@
     "access": "public",
     "provenance": true
   },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "mapping.json",
+    "README.md"
+  ],
   "peerDependencies": {
     "breacan": "*"
-  },
-  "private": true
+  }
 }
