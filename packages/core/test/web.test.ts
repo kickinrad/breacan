@@ -188,11 +188,12 @@ test("the web output builds and checks, and the theme's stylesheet keeps no comp
 });
 
 test("[components] sets a token, and the variants that follow it move too", () => {
-  const dir = project('[components]\n"comp.button.filled.neutral.root.corner" = "corner.full"\n"comp.chip.root.height" = "36px"\n"comp.card.root.background" = "paper"');
+  const dir = project('[components]\n"comp.button.filled.neutral.root.corner" = "corner.full"\n"comp.chip.root.height" = "36px"\n"comp.card.root.background" = "paper"\n"comp.card.root.padding-block" = "1.5rem"');
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(varOf(css(dir), "comp-button-outlined-danger-root-corner")).toBe("9999px");
   expect(varOf(css(dir), "comp-chip-root-height")).toBe("36px");
   expect(varOf(css(dir), "comp-card-root-background")).toBe("#f7f9fb");
+  expect(varOf(css(dir), "comp-card-root-padding-block")).toBe("1.5rem");
 });
 
 test("a bad [components] or [platform.<name>.components] entry fails, naming it", () => {

@@ -261,7 +261,7 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
   // A component token takes a role or another token by path, or a value as [roles] does.
   const typeAt = (path: string) => roleAt(path)?.type ?? Object.values(sets).map(({ sources: [tree] }) => lookup(tree!, path)?.type).find(Boolean);
   const component = (table: string, path: string, value: string | number, type: unknown) => {
-    if (typeof value === "string" && value.includes(".") && !Object.hasOwn(given, value)) {
+    if (typeof value === "string" && value.includes(".") && !LENGTH.test(value) && !Object.hasOwn(given, value)) {
       const target = typeAt(value);
       if (!target) fail(`[${table}] ${path} = ${JSON.stringify(value)} names no role or token`);
       if (target !== type) fail(`[${table}] ${path} is a ${type}, but ${value} is a ${target}`);

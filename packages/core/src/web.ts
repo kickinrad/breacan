@@ -349,7 +349,8 @@ h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margi
 .bc-center { display: grid; justify-items: center; } .bc-center > * { inline-size: min(100%, 26rem); }`;
 
 /** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
-export const page = ({ name, variables, tokens, spec = SPEC }: { name: string; variables: string; tokens: Token[]; spec?: Spec }): string => {
+export const page = ({ name, variables, tokens }: { name: string; variables: string; tokens: Token[] }): string => {
+  const spec = SPEC;
   serial = 0;
   const screens = Object.entries(spec.screens).map(([screen, each]) =>
     `<section class="bc-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2><p>${esc(each.job)}</p>${renderScreen(each)}</section>`).join("\n");
@@ -361,7 +362,7 @@ export const page = ({ name, variables, tokens, spec = SPEC }: { name: string; v
 <title>${esc(name)} components</title>
 <style>
 ${variables}
-${componentCss(tokens, spec)}
+${componentCss(tokens)}
 ${FRAME}
 </style>
 </head>
