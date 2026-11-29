@@ -126,10 +126,11 @@ const tablesOf = (platforms: ReturnType<typeof readPlatforms>, table: string, t:
 
 // Whether `query` has the shape of a media query list (CSS Media Queries 4): comma-separated queries, each a media
 // type with optional `and (feature)` conditions, or conditions joined by `and`, `or` or led by `not`. It checks the
-// shape, not that each feature exists.
+// shape, not that each feature exists. A comma separates queries and is never inside a feature. The test suite holds
+// it to lightningcss, a strict CSS parser: whatever that rejects, this rejects.
 const MEDIA_TYPE = /^(?:(?:not|only)\s+)?[a-z][a-z-]*(?:\s+and\s+\(\))*$/i;
 const MEDIA_CONDITION = /^(?:not\s+)?\(\)(?:\s+(?:and|or)\s+\(\))*$/i;
-const VALUE = String.raw`[^()\s;{}<>=][^();{}]*`;
+const VALUE = String.raw`[^()\s;{},<>=][^();{},]*`;
 const FEATURE = new RegExp(`^\\(\\s*(?:not\\s+)?[a-z-]+\\s*(?::\\s*${VALUE}|[<>]=?\\s*${VALUE}|=\\s*${VALUE})?\\s*\\)$|^\\(\\s*${VALUE}\\s*[<>]=?\\s*[a-z-]+\\s*(?:[<>]=?\\s*${VALUE})?\\)$`, "i");
 export const isMediaQueryList = (text: string): boolean => {
   // Each parenthesised group becomes `()`, after a check that it is a feature or a nested condition.

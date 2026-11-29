@@ -283,3 +283,27 @@ test("a media feature with no value, or with a separator in it, is no media quer
     expect(says(THEME.replace('"(prefers-color-scheme: light)"', JSON.stringify(bad))), bad).toContain("is not a media query list");
   }
 });
+
+test("a colour with a `none` component, or a hex that is no #rrggbb fails, naming the token, rather than reading as NaN", async () => {
+  const base = (value: unknown) => defineBase({ name: "odd", base: "neutral", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: value } } } } }) });
+  for (const [what, value] of [["none", { colorSpace: "srgb", components: ["none", 0, 0] }], ["a bad hex", { colorSpace: "srgb", components: [0, 0, 0], hex: "#12" }]] as const) {
+    const theme = await readTheme(project('name = "o"\nbase = "odd"\n'), "theme.toml");
+    const loaded = await loadBases(theme, [...bases, base(value)], tokensOf);
+    expect(() => permutationsOf(theme, loaded), what).toThrow("color.text.default is not an opaque colour, so no ratio can be measured for it");
+  }
+});
+
+test("a media query list is held to a strict CSS parser: whatever lightningcss rejects, isMediaQueryList rejects", async () => {
+  const { transform } = await import("lightningcss");
+  const { isMediaQueryList } = await import("../src/theme.ts");
+  const parses = (query: string) => { try { transform({ filename: "x.css", code: Buffer.from(`@media ${query} { a { color: red } }`), errorRecovery: false }); return true; } catch { return false; } };
+  const corpus = [
+    "(min-width: 1px, print)", "(min-width: 1px), print", "(prefers-color-scheme: light)", "screen and (min-width: 40rem), print", "(width >= 600px)", "(400px <= width <= 700px)",
+    "(min-width: )", "(min-width: 40rem; color: red)", "(width >= )", "prefers-color-scheme: light", "(a: b", "x)", "(min-width: {x})", "not (hover)", "((hover) and (pointer: fine))",
+    "print and (min-width: 1px, max-width: 2px)", "(color-gamut: p3), (hover: hover)",
+  ];
+  for (const query of corpus) if (!parses(query)) expect(isMediaQueryList(query), query).toBe(false);
+  // And the cases the parser takes that the shape check must too.
+  for (const query of ["(min-width: 1px), print", "(prefers-color-scheme: light)", "screen and (min-width: 40rem), print", "not (hover)"]) expect(isMediaQueryList(query), query).toBe(true);
+  expect(says(THEME.replace('"(prefers-color-scheme: light)"', '"(min-width: 1px, print)"'))).toContain('[modes.day] media "(min-width: 1px, print)" is not a media query list');
+});

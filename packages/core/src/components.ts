@@ -370,12 +370,21 @@ export const drawnPairs = (each: Spec = SPEC): Pair[] => Object.entries(each.com
     });
   })));
 
-/** A colour token's #rrggbb (a DTCG colour, or a #rrggbb string a base gave), or undefined for one with alpha or in no shape that has a hex. */
-export const hexOf = (token: Token | undefined) => {
-  // A colour with alpha has no single ratio, and one a base gave in another shape has no hex to read.
-  if (token?.type === "color" && typeof token.value === "string") return /^#[0-9a-f]{6}$/i.test(token.value) ? (token.value as string).toLowerCase() : undefined;
-  if (token?.type !== "color" || (token.value.alpha ?? 1) < 1 || !Array.isArray(token.value.components)) return undefined;
-  return token.value.hex ?? `#${token.value.components.map((each) => Math.round(Number(each) * 255).toString(16).padStart(2, "0")).join("")}`;
+const HEX6 = /^#[0-9a-f]{6}$/i;
+/**
+ * A colour token's #rrggbb, or undefined when no ratio can be measured for it: a colour with alpha, or in a space other
+ * than sRGB, or with a component that is not a finite number (DTCG's `none` among them), or with a hex that is not
+ * #rrggbb. A #rrggbb string a base gave is read as it is.
+ */
+export const hexOf = (token: Token | undefined): string | undefined => {
+  if (token?.type !== "color") return undefined;
+  const { value } = token;
+  if (typeof value === "string") return HEX6.test(value) ? (value as string).toLowerCase() : undefined;
+  if ((value.alpha ?? 1) < 1) return undefined;
+  if (value.hex !== undefined) return HEX6.test(value.hex) ? value.hex.toLowerCase() : undefined;
+  const parts = value.components;
+  if (value.colorSpace !== "srgb" || !Array.isArray(parts) || parts.length !== 3 || parts.some((each) => typeof each !== "number" || !Number.isFinite(each))) return undefined;
+  return `#${parts.map((each) => Math.round(Math.min(1, Math.max(0, each as number)) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
 /** Each drawn pair that reads below its role's ratio, whether the component token or the roles under it are to blame:
  * what a component draws must be readable in every mode. */
