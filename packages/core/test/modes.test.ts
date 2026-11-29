@@ -100,8 +100,8 @@ test("compile writes one document: the modes are a modifier whose contexts are t
   const document = compile(theme, loaded);
   expect(document.resolutionOrder).toEqual([{ $ref: "#/modifiers/mode" }]);
   expect(document.modifiers!.mode.default).toBe("night");
-  expect(document.modifiers!.mode.contexts.night.map(({ $ref }) => $ref)).toEqual(["#/sets/neutral", "#/sets/theme"]);
-  expect(document.modifiers!.mode.contexts.day.map(({ $ref }) => $ref)).toEqual(["#/sets/neutral", "#/sets/theme", "#/sets/theme.day"]);
+  expect(document.modifiers!.mode.contexts.night.map(({ $ref }) => $ref)).toEqual(["#/sets/comp", "#/sets/neutral", "#/sets/theme"]);
+  expect(document.modifiers!.mode.contexts.day.map(({ $ref }) => $ref)).toEqual(["#/sets/comp", "#/sets/neutral", "#/sets/theme", "#/sets/theme.day"]);
   const dir = mkdtempSync(join(tmpdir(), "breacan-resolver-"));
   dirs.push(dir);
   const file = join(dir, "two.resolver.json");
@@ -110,7 +110,8 @@ test("compile writes one document: the modes are a modifier whose contexts are t
   expect(permutations.map(({ input }) => input)).toEqual([{ mode: "night" }, { mode: "day" }]);
   const url = pathToFileURL(file);
   const { resolver } = await parse([{ filename: url, src: readFileSync(file, "utf8") }], { config: terrazzoConfig({}, { cwd: new URL("./", url) }) });
-  for (const { input, tokens } of permutations) {
+  for (const { input, tokens: own, components } of permutations) {
+    const tokens = [...own, ...components];
     const theirs = resolver.apply(input);
     expect(Object.keys(theirs).sort()).toEqual(tokens.map((token) => token.path).sort());
     for (const token of tokens) if (token.type === "color") expect(theirs[token.path].$value.components, `${input.mode} ${token.path}`).toEqual(token.value.components);
@@ -170,4 +171,13 @@ test("a part whose set name a mode would take fails naming the set, rather than 
   const clash = defineBase({ name: "theme.day", base: "neutral", tokens: () => ({ tokens: {} }) });
   const loaded = await loadBases({ ...theme, base: "theme.day" }, [...bases, clash], tokensOf);
   expect(() => compile({ ...theme, base: "theme.day" }, loaded)).toThrow('two parts of the build make a set named "theme.day"');
+});
+
+test("breacan/css gives a text style's fields as CSS, and fails on a missing one", async () => {
+  const { cssTypography } = await import("../src/css.ts");
+  const theme = await readTheme(project('name = "one"\n'), "theme.toml");
+  const [{ tokens }] = apply(compile(theme, await loadBases(theme, bases, tokensOf)));
+  const body = tokens.find((token) => token.path === "type.body")!;
+  expect(cssTypography(body.value as never)).toEqual({ fontFamily: "system-ui, sans-serif", fontSize: "16px", fontWeight: 400, lineHeight: 1.5, letterSpacing: "0px" });
+  expect(() => cssTypography({ fontSize: "16px" })).toThrow("Typography is missing fontFamily");
 });

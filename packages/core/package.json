@@ -21,9 +21,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./color": "./src/color.mjs",
+    "./components": "./src/components.ts",
     "./css": "./src/css.ts",
     "./dtcg": "./src/dtcg.ts",
-    "./scheme": "./src/scheme.ts"
+    "./scheme": "./src/scheme.ts",
+    "./web": "./src/web.ts"
   },
   "dependencies": {
     "@material/material-color-utilities": "latest",
