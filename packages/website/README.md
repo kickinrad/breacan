@@ -15,4 +15,4 @@ import website from "@breacan/website";
 export default defineConfig({ addons: [website], options: { "@breacan/website": { url: "https://example.com" } } });
 ```
 
-See [the core page](../../docs/core.md).
+See [the reference](../../docs/core.md).

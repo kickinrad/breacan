@@ -60,7 +60,7 @@ const CORNER: Record<string, string> = {
   full: "A fully round corner: a pill or a circle.",
 };
 
-/** Every core role, in the order docs/core.md lists them. */
+/** Every core role, in the order docs/theme.md lists them. */
 export const ROLES: readonly Role[] = [
   colour("surface.default", "The page background."),
   colour("surface.raised", "A surface above the page: a card, a navigation rail."),

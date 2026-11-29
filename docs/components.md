@@ -1,0 +1,93 @@
+<!--
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
+### Components
+
+`packages/core/src/components.json` is the component spec: the one description of each component and screen that every platform's renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()`, `axes()`, `combos()` and `problems(spec)`, which the core runs on load.
+
+A component has a `job`, its `props`, its `parts`, an `example` for the gallery, and a row per platform. Each part sets a few properties, each a core role, `transparent` for a colour, or a `px` length where the table allows one:
+
+| Property | Takes |
+| --- | --- |
+| `background`, `color`, `border-color` | a `color.*` role, or `transparent` |
+| `border-width` | a length |
+| `corner` | a `corner.*` role or a length |
+| `padding-block`, `padding-inline`, `gap` | a `space.*` role |
+| `width`, `height`, `size`, `icon-size` | a `size.*` or `space.*` role, or a length; `height` is the visual height, `size` a square's side |
+| `target` | a `size.*` role or a length: the smallest hit area, whatever the visual size |
+| `type` | a `type.*` role |
+| `elevation` | an `elevation.*` role |
+
+A part's `in` names the part it sits inside, the root when unset, so a test can find the background under its text.
+
+#### The grammar
+
+A component token's path is `comp.<component>.<axis value>….<part>.<state>….<property>`:
+
+- Each axis value that is not its axis's default, in the order the props declare the axes: `comp.button.root.color` is the default button and `comp.button.outlined.danger.root.color` a variant. A new axis adds paths and renames none, and an axis value may sit on one axis of a component only.
+- The part.
+- The states, in this order: `selected`, `invalid`, `hover`, `pressed`, `focus`, `disabled`: `comp.switch.thumb.selected.size`.
+- The property.
+
+Every name is used for one kind of thing only, across components, axis values, parts, states and properties, so a path reads one way. `problems()` refuses a clash. So Open UI's `button` part of a select is `field` here, since `button` is a component.
+
+The tokens are a full matrix: every part's every property for every combination of axis values. A variant may override only a property its part sets, and a state the same. A combination's token that no variant sets aliases the token of the combination that does, and finally the default combination, each axis's first value. So `comp.button.outlined.danger.root.corner` aliases `comp.button.root.corner`, and a kit that rounds the default button rounds every variant that does not set its own corner. A state's token in another combination aliases the same state's token in the default combination.
+
+The interaction states are the same for every interactive component, and `interactive` names the part they act on: hover and pressed lay the content colour over the fill at `state.hover` and `state.pressed`, focus draws a ring in `color.focus`, and disabled fades to `state.disabled`. A component's own states, such as `selected` and `invalid`, are its `states`.
+
+#### Props and screens
+
+Each component declares its `props`, each `{ type, values?, required?, axis?, state? }`. The types are `string`, `number`, `boolean`, `enum`, `list` (strings), `actions` and `nodes`. An `axis` prop is an enum whose values are path segments, the first the default. A `state` prop is a boolean that turns that state on. A dialog's `actions` are `{ label, role }`, the role `cancel`, `confirm` or `destructive`, and each platform's renderer picks each action's emphasis. A text field's `kind` (`text`, `email`, `password` and so on) says what it takes, not how HTML spells it.
+
+Every example and screen node must fit its component's props: an unknown prop, a value of the wrong type or a missing required prop fails. A screen is `{ job, layout, overlay? }`. Its `layout` is a tree of nodes: a component with its props, a `stack`, `row`, `grid`, `split`, `center` or `list` of more nodes, or a `radio-group`, which names the group, holds the selected `value`, and holds radios that each have a `value`. The `overlay` is drawn over the layout behind the scrim, such as a dialog. A card holds its `children`.
+
+#### The components
+
+The 15 components are button, icon button, text field, select, checkbox, radio, switch, slider, chip, tabs, card, list item, dialog, banner and progress. They cover a form's controls (text, choice, toggle and range), the containers (card, list item and dialog), switching views (tabs) and feedback (banner and progress). Menu and tooltip wait for anchored popovers, and avatar is a list item's `leading` part.
+
+The button has two axes: `emphasis` (`filled`, `tonal`, `outlined`, `text`) and `tone` (`neutral`, `danger`). The banner's `tone` is `info`, `success`, `warning` or `danger`. The icon button's `emphasis` is `standard` or `filled`.
+
+Part names follow Open UI where it names them: the customizable select's `picker`, `picker-icon` and `option`; the slider's `track`, `fill` and `thumb`; the switch's `track` and `thumb`. Checkbox and radio have a `control` (the box or ring) and an `indicator` (the mark). Progress has a `track` and a `fill`, and tabs take ARIA's `tablist`, `tab` and `tabpanel` with an `active-indicator`. Content has one pair of text parts everywhere, `headline` and `supporting`, after Material's list and card anatomy; a control's own text is its `label`, and a field's message is its `error`.
+
+A part that draws text or an icon (it sets `color`, `type` or `icon-size`) takes the nearest `color` up its `in` chain and the nearest background under it, else the page's `color.surface.default`. That colour must be a role whose contrast pairs list that background, and the test holds the fixture theme's colours to each pair's ratio. The build checks every drawn pair after the bases, inputs and theme have set the component tokens: a pair that reads below its colour role's ratio, where the same roles alone meet it, fails and names the token, what it reads and the ratio. A pair that fails on the roles alone is the roles' to fix.
+
+##### Platforms
+
+Each component has a row for `material` and for `apple`: `published` when the platform has the component, `derived` when the renderer builds it from the platform's pieces, `kept` when the platform has none and its renderer draws the spec's own design in its toolkit, and `none` when it leaves the component out. Every row cites the platform's page: the component's, or the component list for one the platform lacks. A row other than `published` has a note that says why.
+
+| Component | Material | Apple |
+| --- | --- | --- |
+| button | published (Buttons) | published (Button) |
+| icon-button | published (Icon buttons) | derived (a Button with a symbol) |
+| text-field | published (Text fields) | published (TextField) |
+| select | derived (an exposed dropdown menu) | published (Picker, menu style) |
+| checkbox | published (Checkbox) | derived (Toggle, checkbox style, macOS) |
+| radio | published (Radio button) | derived (Picker, radio group style, macOS) |
+| switch | published (Switch) | published (Toggle) |
+| slider | published (Sliders) | published (Slider) |
+| chip | published (Chips) | kept |
+| tabs | published (Tabs) | derived (Segmented control) |
+| card | published (Cards) | derived (GroupBox) |
+| list-item | published (Lists) | published (List row) |
+| dialog | published (Dialogs) | published (Alert) |
+| banner | kept | kept |
+| progress | published (Progress indicators) | published (ProgressView) |
+
+Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one platform has, such as Material's floating action button or iOS's large title, is a component token its platform base sets under its own `comp.*` path, and a theme sets it under `[platform.<name>.components]`.
+
+#### Theme overrides
+
+The component tokens join the theme's resolution as the set `comp`, first, so a base, an input and the theme each override them in turn. `theme.toml`'s `[components]` sets one by its path, to a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number), and the value must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`. `[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.platform.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
+
+#### The web renderer
+
+`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet, and shows every component in its default, each other combination of its axes, each of its own states and each interaction state, then the 4 screens. It opens from disk.
+
+The stylesheet has four layers. The first sets each component token as a variable, such as `--comp-button-root-background`. A token that aliases another reads that token's variable (`var(--color-accent-default)`), so it follows each mode the css output writes and each edit to the token it names; any other token holds its value, and each other mode gets a `@media` block and every mode a `[data-theme]` pin, each holding every token whose value differs between modes (so overlapping queries leave the later mode whole). The second applies each token to its part, under the classes of its combination: `.bc-button` for the default and `.bc-button.bc-button--outlined.bc-button--danger` for a variant, one class per axis value that is not the default. The third is each component's structure, the layout no token names, and the fourth the interaction states. `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
+
+The web output is a renderer: its `render` is the page it writes as `index.html`. Its controls are static specimens. The tabs have no `tablist`, `tab` or `tabpanel` roles, no tab stops and no buttons, and the chips and list items mark a selection with `data-selected` instead of `aria-pressed` and `aria-current`, a list item being a `div` and not a link to `#`, since the page has no script to give them the WAI-ARIA tabs keyboard pattern (arrow keys between tabs, one tab stop). Native controls (`button`, `input`, `select`) stay, as the browser makes them work. A project that makes real tabs from the tokens adds the pattern.
+
+`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens, spec?, modes?)` and `page({ name, variables, components, modes? })` are exported, so studio can draw the same page. Another platform's renderer copies the shape: read the spec, map each property to the platform's own, and draw each component with the platform's real controls.

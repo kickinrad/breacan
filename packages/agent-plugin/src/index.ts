@@ -31,7 +31,7 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const variable = (path: string) => cssVar({ segments: path.split(".") });
 
-// The rules file `breacan lint --rules` reads (docs/core.md, Lint): a usage record for each role with contrast data,
+// The rules file `breacan lint --rules` reads (docs/commands.md, Lint): a usage record for each role with contrast data,
 // the variables the theme and the component renderer define, and the emoji-icon check.
 const rules = (tokens: Token[]) => ({
   rules: [

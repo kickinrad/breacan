@@ -10,7 +10,7 @@
 //
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
 // so it follows the theme, the mode and the dial. It reads no component tokens: Apple's controls take their look from
-// the roles, and `[platform.apple.components]` is not wired yet (docs/core.md, Limits).
+// the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
 import { axes, children, combos, INTERACTION, propProblems, SPEC, type ComponentSpec, type ScreenNode } from "breacan/components";
 
 type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
