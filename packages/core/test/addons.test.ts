@@ -234,7 +234,7 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
   const options = { seed: "#3b5bdb", dark: false };
   const [{ tokens }] = apply(compile(theme, await loadBases(theme, bases, (base) => base.tokens({ options: base.name === "scheme" ? options : {}, mode: "default", scheme: "light", read: async () => "", log() {}, warn() {} }))));
   const [write] = dtcg.parts as OutputPart[];
-  const files = await write.write({ theme: { name: "seed", modes: [{ name: "default", scheme: "light" }] }, permutations: [{ input: {}, tokens }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
+  const files = await write.write({ theme: { name: "seed", modes: [{ name: "default", scheme: "light" }] }, permutations: [{ input: {}, tokens, components: [] }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
   // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex, with its alpha as #rrggbbaa.
   const hex = ({ hex, alpha }: { hex?: string; alpha?: number }) => hex + (alpha === undefined ? "" : Math.round(alpha * 255).toString(16).padStart(2, "0"));
   const old = (oldDtcg as any).run({

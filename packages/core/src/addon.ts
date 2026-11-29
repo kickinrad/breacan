@@ -60,10 +60,12 @@ interface TokenShape {
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
 
-/** One resolution of the theme's resolver document: its input (the modifier contexts chosen) and the tokens. */
+/** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the tokens, and the
+ * component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
 export interface Permutation {
   input: Record<string, string>;
   tokens: Token[];
+  components: Token[];
 }
 
 /** A file an output writes, its path from the project root. */
