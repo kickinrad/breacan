@@ -70,7 +70,7 @@ const machine = async (project: Project) => {
     return undefined;
   };
   const contextFor = (output: OutputPart) => ({
-    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast },
+    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [] },
     permutations,
     platforms,
     options: project.optionsFor(output),
@@ -118,7 +118,9 @@ const run = async (project: Project) => {
     if (reserved.has(at)) throw new Error(`output ${name} writes ${path}, which is ${at === RECEIPT ? "the receipt" : "an input of the build"}`);
   }
   for (const each of contrast) console.log(exceptionLine(each));
-  return { inputs, outputs, permutations, contrast };
+  const lowered = theme.lowered ?? [];
+  for (const { fg, bg, min, from, kit, why } of lowered) console.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
+  return { inputs, outputs, permutations, contrast, lowered };
 };
 
 // One [contrast] exception as the build and the check print it: never silent.
@@ -126,7 +128,7 @@ const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }:
   `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
 
 export const build = async (project: Project) => {
-  const { inputs, outputs, contrast } = await run(project);
+  const { inputs, outputs, contrast, lowered } = await run(project);
   // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
@@ -140,7 +142,7 @@ export const build = async (project: Project) => {
     await unlink(path);
     console.log(`removed ${path}, which the build no longer writes`);
   }
-  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), contrast }));
+  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), contrast, lowered }));
   return outputs;
 };
 

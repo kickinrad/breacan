@@ -109,7 +109,7 @@ bg = "color.surface.default"
 min = 4.5
 ```
 
-The build holds it in every mode and family that has both tokens, as it holds the roles' pairs, so a pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`.
+The build holds it in every mode and family that has both tokens, as it holds the roles' pairs, so a pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely. Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`, and the `apple` output's check after the dial holds them too.
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 
@@ -211,7 +211,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render` | `theme: { name, version?, modes, contrast }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
+| `output` | `write`, and optionally `render` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
 | `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
@@ -224,7 +224,7 @@ A base declares the modes it builds, each with its scheme, as `modes` on the par
 
 A command's `theme()` gives theme.toml's path from the root (`file`), the kits it starts from (`kits`), and `statesModes`, whether it or a kit has `[modes]`.
 
-`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`.
+`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
 
 `permutations` lists each resolution of the theme's resolver document, as `{ input, mode, tokens, components }`, `mode` being that resolution's `{ name, scheme, media? }`: one for a theme with one mode, with an empty `input`, and one per mode otherwise, the default first, each with `input: { mode }`. `components` holds the component tokens (`comp.*`, see Components) apart from `tokens`, so an output that draws no components never sees them, and the renderers read them there. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
 
@@ -444,7 +444,7 @@ An addon adds rules with a `rules` list on any of its parts: `{ name, extensions
 
 Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`. The receipt's `contrast` lists the theme's contrast exceptions, when it has any.
 
-A file the last receipt lists as an output, which this build no longer writes, goes once the build has written the rest, and the build prints `removed <path>`. So a stylesheet that `css: false` drops does not stay behind for the check to pass. A file edited since the last build stops the build before it writes anything, naming the file.
+A file inside the project that the last receipt lists as an output, which this build no longer writes, goes once the build has written the rest, and the build prints `removed <path>`. So a stylesheet that `css: false` drops does not stay behind for the check to pass. A file edited since the last build stops the build before it writes anything, naming the file.
 
 `breacan check` builds in memory and holds the tree to the receipt. It uses the receipt code the 0.x CLI uses (`packages/core/src/receipt.mjs`), so an output edited by hand fails, naming the file.
 
@@ -513,7 +513,7 @@ A file the last receipt lists as an output, which this build no longer writes, g
 - The corner scale (10, 12, 14 pt) is judged: Apple publishes no corner radii. Spacing, motion, elevation and the state opacities are kept from `neutral` for the same reason.
 - Apple's `success`, `warning` and `info` colours are HIG Color's green, orange and cyan, our pairing of them with those jobs.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.
-- Studio writes a mode's edit to `[modes.<mode>.<table>]` whenever the theme or its kit states its modes. After the build it checks that the edited mode now reads the new value, and otherwise puts theme.toml back and says so.
+- Studio writes a mode's edit to `[modes.<mode>.<table>]` whenever the theme or its kit states its modes. After the build it checks that the edited mode now reads the new value, comparing values as values (`.5rem` is `0.5rem`), and otherwise puts theme.toml back and says so.
 - Studio edits a value written on one line as a string or a number. One written as an inline table or a list fails and names the key, and a theme.toml that already holds `[modes.<mode>]` as an inline table cannot take a new table for that mode.
 - Studio adds a new role to `[roles]` (or `[modes.<mode>.roles]`). A theme.toml that writes its roles as sub-tables, such as `[roles.color]`, cannot take a new key there: the edit fails as invalid TOML, names the role, and writes nothing. Editing a role already set in a sub-table works.
 - Studio edits palette colours and the roles `[roles]` takes. Platform roles, component tokens, modes and fonts are edited in theme.toml by hand until the editor grows them.

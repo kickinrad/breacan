@@ -138,7 +138,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     }
     // The edit must reach the mode it was for: a value a later table sets (a mode's own over the theme's) would hide it.
     const reads = readsIn(edit);
-    if (edit.value !== null && reads !== expected(edit)) {
+    if (edit.value !== null && !same(reads, expected(edit))) {
       known = before;
       await writeFile(themeFile, before);
       await built();
@@ -152,6 +152,16 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     return token && cssValue(token);
   };
   const readsIn = (edit: Edit) => resolved(edit.mode, edit.table === "palette" ? `palette.${edit.key}` : edit.key);
+  // Two values as the same value, however typed: `.5rem` is `0.5rem`, `04px` is `4px`, `#ABCDEF` is `#abcdef`.
+  const same = (a: string | undefined, b: string | undefined) => {
+    if (a === undefined || b === undefined) return a === b;
+    const length = (value: string) => value.match(/^(-?\d*\.?\d+)(px|rem)$/);
+    const [x, y] = [length(a), length(b)];
+    if (x && y) return Number(x[1]) === Number(y[1]) && x[2] === y[2];
+    if (HEX.test(a) && HEX.test(b)) return a.toLowerCase() === b.toLowerCase();
+    const [m, n] = [Number(a), Number(b)];
+    return a === b || (a.trim() !== "" && b.trim() !== "" && !Number.isNaN(m) && m === n);
+  };
   const expected = (edit: Edit) => {
     const value = edit.value!;
     if (typeof value === "number") return String(value);

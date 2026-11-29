@@ -227,6 +227,16 @@ test("on a theme whose modes come from its kit, an edit in another mode goes to 
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
+test("a length typed another way, such as .5rem, saves as the value it is", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const response = await post(url, { mode: "day", table: "roles", key: "corner.control", value: ".5rem" });
+  expect(await response.json()).toEqual({ saved: "roles.corner.control" });
+  expect(read(dir, "theme.toml")).toContain('corner.control = ".5rem"');
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
 test("an edit whose build fails leaves theme.toml and the outputs as they were, and says why", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);

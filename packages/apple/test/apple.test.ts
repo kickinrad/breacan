@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import { SPEC } from "breacan/components";
-import { contrast } from "breacan/color";
-import { readDial } from "../src/output.ts";
+import { contrast, srgb } from "breacan/color";
+import { pairProblems, readDial } from "../src/output.ts";
 import { CSS } from "../src/render.ts";
 
 const core = join(import.meta.dir, "../../core");
@@ -257,4 +257,11 @@ test("the surfaces and text the page draws meet the roles' contrast floors in ev
     expect(contrast(hex("color-on-accent-muted"), hex("color-accent-muted"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(hex("color-on-status-danger-default"), hex("color-status-danger-default"))).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+test("the dial's recheck holds the theme's required pairs where the dialled tokens have both", () => {
+  const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
+  const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
+  const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
+  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that [[contrast.pairs]] requires (mode light, dial native)"]);
 });

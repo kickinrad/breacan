@@ -73,6 +73,10 @@ export interface Theme {
   pairs?: ContrastPair[];
   /** The kit exceptions this file drops (`drop = true`): read, then applied by the kit merge. */
   drops?: string[];
+  /** The kit each exception came from, by name, when a kit gave it. */
+  exceptionKits?: Record<string, string>;
+  /** Each kit pair the theme lowers, with the kit's min and the theme's why. */
+  lowered?: LoweredPair[];
   /** The kits the theme starts from, nearest first: each one's theme.toml, from the root. */
   kits?: string[];
   /**
@@ -81,6 +85,8 @@ export interface Theme {
    */
   modes?: Record<string, ModeTables>;
 }
+/** A kit's required pair that a theme lowers: the kit's min (`from`), the theme's, the kit, and why. */
+export interface LoweredPair { fg: string; bg: string; min: number; from: number; kit: string; why: string }
 /**
  * A [derived] colour: another colour by name (an alias), or one computed from colours. Each colour it reads is a palette
  * name, an earlier derived name, `<mode>.<name>`, a hex, or a role the theme sets in [roles] or [platform.<name>.roles].
@@ -215,16 +221,33 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
 
 // The kit's contrast tables under the theme's: an exception of the theme's replaces the kit's of that name, or drops it
 // with `drop = true`, and a pair of the theme's replaces the kit's of the same fg and bg.
+// A theme may raise a kit's pair freely; lowering one needs a why, and the build lists it as it lists an exception.
 const contrastOver = (kit: Theme, own: Theme, path: string) => {
   const exceptions = { ...kit.contrast };
+  const exceptionKits: Record<string, string> = Object.fromEntries(Object.keys(exceptions).map((name) => [name, kit.exceptionKits?.[name] ?? path]));
   for (const name of own.drops ?? []) {
     if (!Object.hasOwn(exceptions, name)) fail(`[contrast.exceptions.${name}] drops an exception the kit ${path} does not have (its exceptions: ${Object.keys(exceptions).join(", ") || "none"})`);
     delete exceptions[name];
+    delete exceptionKits[name];
   }
+  for (const name of Object.keys(own.contrast ?? {})) delete exceptionKits[name];
   Object.assign(exceptions, own.contrast);
   const ownPairs = own.pairs ?? [];
+  const lowered = (kit.lowered ?? []).filter((pair) => !ownPairs.some((each) => each.fg === pair.fg && each.bg === pair.bg));
+  for (const pair of ownPairs) {
+    const under = kit.pairs?.find((each) => each.fg === pair.fg && each.bg === pair.bg);
+    if (!under || pair.min >= under.min) continue;
+    if (!pair.why) fail(`[[contrast.pairs]] ${pair.fg} on ${pair.bg} lowers the kit ${path}'s ${under.min}:1 to ${pair.min}:1, so it needs why`);
+    lowered.push({ fg: pair.fg, bg: pair.bg, min: pair.min, from: under.min, kit: path, why: pair.why! });
+  }
   const pairs = [...(kit.pairs ?? []).filter((pair) => !ownPairs.some((each) => each.fg === pair.fg && each.bg === pair.bg)), ...ownPairs];
-  return { contrast: exceptions, pairs };
+  return { contrast: exceptions, pairs, exceptionKits, lowered };
+};
+
+// How to be rid of an exception that excepts nothing: drop a kit's, remove the theme's own.
+const removeHint = (theme: Theme, name: string) => {
+  const kit = theme.exceptionKits?.[name];
+  return kit ? `it is the kit ${kit}'s, so drop it with drop = true under [contrast.exceptions.${name}]` : "remove it";
 };
 
 // One theme.toml, read and checked, with the kit its base names, if any. A theme on a kit may leave out what the kit's
@@ -984,7 +1007,7 @@ const checkExceptions = (theme: Theme) => {
     const role = roleAt(fg);
     if (!role?.contrast) fail(`${where} fg ${fg} is not a role the build holds to a ratio (those are the roles docs/core.md's contrast table lists); a pair of other tokens is a [[contrast.pairs]] entry`);
     if (!role!.contrast!.on.includes(bg)) fail(`${where} ${fg} on ${bg} is not a pair the build checks; ${fg} reads on ${role!.contrast!.on.join(", ")}`);
-    if (min >= role!.contrast!.ratio) fail(`${where} min ${min} is not below the ${role!.contrast!.ratio}:1 floor of ${fg}, so it excepts nothing; remove it`);
+    if (min >= role!.contrast!.ratio) fail(`${where} min ${min} is not below the ${role!.contrast!.ratio}:1 floor of ${fg}, so it excepts nothing; ${removeHint(theme, name)}`);
     const twin = exceptions.find((each) => each.name !== name && each.fg === fg && each.bg === bg);
     if (twin) fail(`[contrast.exceptions.${twin.name}] and ${where} both except ${fg} on ${bg}; keep one (a theme drops a kit's with drop = true)`);
   }
@@ -1079,6 +1102,9 @@ export interface Resolved {
   platforms: Record<string, PlatformResolution>;
   /** Each [contrast] exception, with the floor it lowers and the lowest ratio its pair reads, where. */
   contrast: ContrastRead[];
+  /** The theme's required pairs, and the kit pairs it lowers. */
+  pairs: ContrastPair[];
+  lowered: LoweredPair[];
 }
 /** A [contrast] exception as the build measured it: the pair's own floor, and its lowest ratio across every mode and family. */
 export interface ContrastRead extends ContrastException {
@@ -1113,7 +1139,7 @@ export const resolveAll = async (
     if (!platforms.includes(platform)) platforms.push(platform);
   }
   const own = await loadBases(theme, bases, tokensOf, optionsOf);
-  const resolved: Resolved = { modes: own.modes, permutations: permutationsOf(theme, own, inputs), platforms: {}, contrast: [] };
+  const resolved: Resolved = { modes: own.modes, permutations: permutationsOf(theme, own, inputs), platforms: {}, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
@@ -1135,7 +1161,7 @@ export const resolveAll = async (
     }
     // Every mode has both roles as opaque colours, or its contrast check would have failed it.
     const floor = roleAt(exception.fg)!.contrast!.ratio;
-    if (worst!.reads >= floor) fail(`[contrast.exceptions.${exception.name}] ${exception.fg} on ${exception.bg} reads ${worst!.reads.toFixed(2)}:1 at worst, at or above its ${floor}:1 floor in every mode and family, so it excepts nothing; remove it`);
+    if (worst!.reads >= floor) fail(`[contrast.exceptions.${exception.name}] ${exception.fg} on ${exception.bg} reads ${worst!.reads.toFixed(2)}:1 at worst, at or above its ${floor}:1 floor in every mode and family, so it excepts nothing; ${removeHint(theme, exception.name)}`);
     return { ...exception, floor, ...worst!, reads: Math.floor(worst!.reads * 100) / 100 };
   });
   // A required pair must name tokens some resolution has, or it checks nothing.

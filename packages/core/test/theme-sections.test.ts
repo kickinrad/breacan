@@ -330,3 +330,37 @@ test("an output the last build wrote and this one does not is removed, or stops 
   expect(breacan(dir, "build").stderr).toContain("the last build wrote src/styles/tokens.css, which this build no longer writes, and it was edited since; move or delete it, then build");
   expect(readFileSync(join(dir, "src/styles/tokens.css"), "utf8")).toBe("/* mine */\n");
 });
+
+test("a theme raises a kit's pair freely, and lowering one needs why and is listed in the build and the receipt", () => {
+  const pair = (min: number, why = "") => `\n[[contrast.pairs]]\nfg = "palette.teal"\nbg = "palette.crust"\nmin = ${min}\n${why && `why = "${why}"\n`}`;
+  const app = (extra: string) => ({ "kit/theme.toml": KIT + pair(4), "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}${extra}` });
+  expect(says(app(pair(3)))).toContain("[[contrast.pairs]] palette.teal on palette.crust lowers the kit ../kit/theme.toml's 4:1 to 3:1, so it needs why");
+  const raised = breacan(project(app(pair(4.1))), "build");
+  expect(raised.stderr).toBe("");
+  expect(raised.stdout).not.toContain("lowered");
+  const dir = project(app(pair(3, "teal is large text here")));
+  const built = breacan(dir, "build");
+  expect(built.stderr).toBe("");
+  expect(built.stdout).toContain("contrast pair lowered: palette.teal on palette.crust may read 3:1, below the 4:1 the kit ../kit/theme.toml requires. Why: teal is large text here");
+  expect(JSON.parse(readFileSync(join(dir, "breacan.receipt.json"), "utf8")).lowered).toEqual([{ fg: "palette.teal", bg: "palette.crust", min: 3, from: 4, kit: "../kit/theme.toml", why: "teal is large text here" }]);
+});
+
+test("a kit's exception that excepts nothing says to drop it", () => {
+  const exception = '\n[contrast.exceptions.kit-label]\nfg = "color.on-accent-2.default"\nbg = "color.accent-2.default"\nmin = 4.3\nwhy = "a label"\n';
+  expect(says({ "kit/theme.toml": KIT + exception, "app/theme.toml": `base = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n` }))
+    .toContain("so it excepts nothing; it is the kit ../kit/theme.toml's, so drop it with drop = true under [contrast.exceptions.kit-label]");
+});
+
+test("a receipt entry that resolves outside the project is never removed", () => {
+  const dir = project({ "app/theme.toml": "" });
+  expect(breacan(dir, "build").stderr).toBe("");
+  const victim = join(dir, "../victim.txt");
+  writeFileSync(victim, "keep me\n");
+  const receipt = JSON.parse(readFileSync(join(dir, "breacan.receipt.json"), "utf8"));
+  receipt.outputs.push({ path: "src/../../victim.txt", sha256: new Bun.CryptoHasher("sha256").update("keep me\n").digest("hex") });
+  writeFileSync(join(dir, "breacan.receipt.json"), JSON.stringify(receipt));
+  const built = breacan(dir, "build");
+  expect(built.stderr).toBe("");
+  expect(built.stdout).not.toContain("victim");
+  expect(readFileSync(victim, "utf8")).toBe("keep me\n");
+});

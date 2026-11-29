@@ -197,8 +197,8 @@ export interface BaseResult {
 }
 
 export interface OutputContext<O> extends Talk {
-  /** The theme: its name, the version `paths.version` names (when set), its modes (the default first), and the exceptions its `[contrast]` makes to the role pairs' floors. */
-  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[] };
+  /** The theme: its name, the version `paths.version` names (when set), its modes (the default first), and the exceptions its `[contrast]` makes to the role pairs' floors, and the pairs it requires. */
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[] };
   /**
    * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
    * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that
