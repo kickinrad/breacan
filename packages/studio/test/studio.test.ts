@@ -172,6 +172,30 @@ test("an edit studio cannot send says so, and the page says when it lost studio"
   await page.close();
 });
 
+test("an edit the server accepts and never answers ends, after the wait, saying the outcome is unknown", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage();
+  // The page's timers run on a clock the test moves, so the 30 s wait passes at once.
+  await page.clock.install();
+  await page.goto(url);
+  await page.waitForSelector("body[data-ready]");
+  // The edit reaches a handler that accepts it and never answers.
+  await page.route("**/api/edit", () => {});
+  const hex = page.locator("#palette-sea-text");
+  await hex.fill("#0a4f96");
+  await hex.press("Enter");
+  await page.waitForSelector("#status:text('Saving palette.sea')");
+  await page.clock.runFor(29_000);
+  expect(await page.textContent("#status")).toStartWith("Saving palette.sea");
+  await page.clock.runFor(2_000);
+  await page.waitForSelector("#status.problem:text('whether it was saved is unknown')");
+  // The editor was redrawn from the server: the field shows theme.toml's value, not the unanswered one.
+  await page.waitForFunction(() => (document.getElementById("palette-sea-text") as HTMLInputElement).value === "#0b5cad");
+  await page.close();
+});
+
 test("a role edit in another mode goes to that mode's table after its last key; back to the base removes just that line", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);

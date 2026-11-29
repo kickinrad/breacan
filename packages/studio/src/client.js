@@ -72,18 +72,31 @@ const reloadFrames = () => {
   for (const iframe of document.querySelectorAll("iframe[data-renderer]")) iframe.contentWindow.location.reload();
 };
 
-// Every edit ends in a status: saved, refused with the server's reason, or not sent, so "Saving" never stays.
+// How long an edit waits for its answer: well past a normal build, which takes a second or two.
+const EDIT_TIMEOUT = 30_000;
+
+// Every edit ends in a status: saved, refused with the server's reason, not sent, or unknown after the wait, so
+// "Saving" never stays.
 const edit = async (table, key, value) => {
   status(`Saving ${table}.${key}…`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), EDIT_TIMEOUT);
   let response;
   let body;
   try {
-    response = await fetch("/api/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, table, key, value }) });
+    response = await fetch("/api/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, table, key, value }), signal: controller.signal });
     body = await response.json();
   } catch (error) {
+    if (controller.signal.aborted) {
+      // The server may still save it: say so, and show the theme as it is now.
+      status(`Studio did not answer ${table}.${key} within ${EDIT_TIMEOUT / 1000} s, so whether it was saved is unknown; the editor shows theme.toml as studio has it now.`, true);
+      const shown = $("status").textContent;
+      if (await refresh()) status(shown, true);
+      return;
+    }
     status(`Not saved: studio did not answer (${error.message}). Is breacan studio still running?`, true);
     return;
-  }
+  } finally { clearTimeout(timer); }
   if (!response.ok) { status(body.error ?? `Not saved: studio answered ${response.status}`, true); await refresh(); return; }
   status(`Saved ${body.saved} and rebuilt`);
 };
