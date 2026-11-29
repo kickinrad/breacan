@@ -1,7 +1,7 @@
 {
   "name": "@breacan/material",
   "version": "0.0.0",
-  "description": "The Breac\u00e1n material addon.",
+  "description": "The Breacán material addon: Material 3's baseline as a base, the md.sys names and a Material rendering of the component spec.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",
@@ -16,17 +16,19 @@
     "provenance": true
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./render": "./src/render.ts"
   },
   "files": [
     "src",
     "mapping.json",
+    "components.json",
+    "material.tokens.json",
     "README.md"
   ],
   "peerDependencies": {
     "breacan": "*"
   },
-  "private": true,
   "dependencies": {
     "@material/material-color-utilities": "latest"
   }

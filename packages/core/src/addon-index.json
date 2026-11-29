@@ -9,9 +9,12 @@
   {
     "name": "@breacan/apple",
     "type": "official",
-    "description": "Apple platform output: asset catalogs and SwiftUI values.",
+    "description": "Apple base and iOS output: Apple's values as the core roles, the dial and the iOS component renderer.",
     "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "parts": [
+      "base:apple",
+      "output:apple"
+    ]
   },
   {
     "name": "@breacan/claude-design",
@@ -39,9 +42,13 @@
   {
     "name": "@breacan/material",
     "type": "official",
-    "description": "Material platform output and base.",
+    "description": "Material 3: a base, the md.sys names and a Material renderer.",
     "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "parts": [
+      "base:material",
+      "output:md-sys",
+      "output:material-web"
+    ]
   },
   {
     "name": "@breacan/mealie",

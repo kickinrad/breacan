@@ -19,7 +19,7 @@ SPDX-License-Identifier = "Apache-2.0"
 # Google's Material 3 tokens, converted, and the Kotlin sources they come from. The Kotlin files carry the Apache
 # text without an SPDX tag, so this entry replaces it.
 [[annotations]]
-path = ["material/material.tokens.json", "scripts/fixtures/**"]
+path = ["material/material.tokens.json", "packages/material/material.tokens.json", "scripts/fixtures/**"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2021 The Android Open Source Project", "2022 The Android Open Source Project", "2023 The Android Open Source Project", "2024 The Android Open Source Project"]
 SPDX-License-Identifier = "Apache-2.0"
