@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/react-native
 
-Writes the theme's values as one typed TypeScript file for React Native and Expo: `tokens` and `textStyles` by mode, and `themes` by platform and mode when the theme resolves for platforms. Dimensions are points, durations are milliseconds.
+Writes the theme's values as one typed TypeScript file for React Native and Expo: `tokens` and `textStyles` by mode, and `themes` by platform and mode when a resolution has a `platform` input (the core builds none yet). Dimensions are points, durations are milliseconds.
 
 ```ts
 import { defineConfig } from "breacan";

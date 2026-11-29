@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The react-native output: built from the tracer fixture's theme, and fed hand-made resolutions for the modes and
-// platforms the core cannot build yet.
+// platforms the core cannot build yet: the platform grouping is proved over hand-made resolutions only, as a unit test
+// of the grouping, until the core builds platform resolutions.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -120,7 +121,7 @@ const load = async (content: string) => {
   return import(file);
 };
 
-test("every mode and platform is its own entry: modes under tokens, platforms under themes", async () => {
+test("unit, over hand-made resolutions: every mode and platform is its own entry, modes under tokens and platforms under themes", async () => {
   const [{ content }] = write([
     { input: { mode: "night" }, tokens: modes([1, 0, 0]) },
     { input: { mode: "day" }, tokens: modes([0, 1, 0]) },
