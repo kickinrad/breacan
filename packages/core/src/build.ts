@@ -8,12 +8,14 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import type { CommandContext, OutputFile, OutputPart, Part, Talk } from "./addon.ts";
+import type { CommandContext, OutputFile, OutputPart, Part, Talk, ThemeMode } from "./addon.ts";
 import { stamp, wantsHeader } from "./header.mjs";
-import { partsOf, type Project } from "./project.ts";
+import { CONFIG, partsOf, type Project } from "./project.ts";
 import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
 import { apply, compile, loadBases, loadInputs, readTheme, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
+
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 // What a part gets besides its result: reading a project file, and telling the person running the build.
 const talk = (part: Part, read: Talk["read"]): Talk => ({
@@ -26,10 +28,19 @@ const talk = (part: Part, read: Talk["read"]): Talk => ({
 const resolveTheme = async (project: Project) => {
   const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME);
   const inputs = [theme.file, project.configFile].filter((path): path is string => path !== undefined);
+  // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
+  let version: string | undefined;
+  const versionFile = project.config.paths?.version;
+  if (versionFile !== undefined) {
+    try { version = (await readFile(resolve(project.root, versionFile), "utf8")).trim(); }
+    catch (error) { throw new Error(`${CONFIG}: paths.version names ${versionFile}, which cannot be read (${(error as Error).message})`, { cause: error }); }
+    if (!SEMVER.test(version)) throw new Error(`${versionFile} must hold a semantic version, not ${JSON.stringify(version)}`);
+    inputs.push(versionFile);
+  }
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read) }));
-  const bases = await loadBases(theme, partsOf(project, "base"), (base) => base.tokens({ options: project.optionsFor(base), mode: "default", ...talk(base, read) }));
-  return { theme, inputs, read, permutations: apply(compile(theme, bases, inputsLoaded)) };
+  const loaded = await loadBases(theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), mode: mode.name, scheme: mode.scheme, ...talk(base, read) }));
+  return { theme: { ...theme, version, modes: loaded.modes as ThemeMode[] }, inputs, read, permutations: apply(compile(theme, loaded, inputsLoaded)) };
 };
 
 const run = async (project: Project) => {
@@ -55,7 +66,7 @@ const run = async (project: Project) => {
     let result = written.get(output);
     if (!result) {
       result = Promise.resolve(output.write({
-        theme: { name: theme.name },
+        theme: { name: theme.name, version: theme.version, modes: theme.modes },
         permutations,
         options: project.optionsFor(output),
         ...talk(output, read),
@@ -85,7 +96,7 @@ const run = async (project: Project) => {
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
       writers.set(at, { name: output.name, path });
     }
-    outputs.push(...stamp(own, { name: theme.name }, output.name));
+    outputs.push(...stamp(own, { name: theme.name, version: theme.version }, output.name));
   }
   const reserved = new Set([...inputs, RECEIPT].map((path) => relative(project.root, resolve(project.root, path))));
   for (const [at, { name, path }] of writers) {

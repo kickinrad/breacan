@@ -105,24 +105,36 @@ export interface InputResult {
   tokens?: TokenTree;
 }
 
+/** What a mode looks like: the colour scheme a platform reads it as. */
+export type Scheme = "light" | "dark";
+
+/** One mode of a theme, as an output reads it. */
+export interface ThemeMode {
+  name: string;
+  scheme: Scheme;
+  /** The media query that selects the mode. The default mode has none unless theme.toml gives one. */
+  media?: string;
+}
+
 export interface BaseContext<O> extends Talk {
   options: O;
-  /** The mode being built. */
+  /** The mode being built, by the name theme.toml gives it. */
   mode: string;
+  /** The mode's scheme. A base reads this, never the mode's name. */
+  scheme: Scheme;
   /** The platform being built, when an output asks for one. */
   platform?: string;
 }
 export interface BaseResult {
   tokens: TokenTree;
-  /** Token trees for other modes, by mode name. */
-  modes?: Record<string, TokenTree>;
   /** The source of each role value, by role path. */
   mapping?: Mapping;
 }
 
 export interface OutputContext<O> extends Talk {
-  theme: { name: string };
-  /** Every resolution of the theme; an output writes each one it supports. */
+  /** The theme's name, the version `paths.version` names (when set), and its modes, the default first. */
+  theme: { name: string; version?: string; modes: ThemeMode[] };
+  /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
   /**
@@ -175,6 +187,11 @@ export interface InputPart<S extends OptionsSchema = OptionsSchema> extends Part
 export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
   kind: "base";
   base?: string;
+  /**
+   * The modes this base builds, each with its scheme, the default first, such as Material's `{ light: "light", dark: "dark" }`.
+   * A theme with no `[modes]` has these. A theme's own mode names its scheme, or takes one of these names.
+   */
+  modes?: Record<string, Scheme>;
   tokens(context: BaseContext<OptionsOf<S>>): BaseResult | Promise<BaseResult>;
 }
 /** Writes files from the resolved tokens. */
@@ -207,7 +224,7 @@ export interface Config {
   /** Addons beyond the core's built-ins, in order. */
   addons?: Addon[];
   /** Where the project keeps its files, from the root. */
-  paths?: { theme?: string };
+  paths?: { theme?: string; version?: string };
   /** Each addon's options, by addon name; the core's built-ins are `breacan`. */
   options?: Record<string, Record<string, unknown>>;
 }

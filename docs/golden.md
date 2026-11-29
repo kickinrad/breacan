@@ -35,3 +35,4 @@ Each Tokyo kit holds its old inputs (`breacan.config.mjs`, `design/`) beside the
 - A test per kit and CLI fails when a build writes a path no addon owns, or an addon with no golden for the kit. Each addon's test compares the whole built map, not only the golden's paths.
 - The new core's `dtcg` output writes no mode file yet, so Tokyo Material's `golden/new/dtcg.json` lacks `tokyo-material.day.tokens.json`. Modes bring it back, and the new entry is then removed if the bytes match.
 - A fixture's new-shape files are a copy: the new core's studio and addons read them, but nothing checks they stay equal to the old inputs.
+- Boombox's migrated theme keeps its night and day modes (`tests/migrate-theme.ts`), so the new core's `css` file for it now holds a `@media (prefers-color-scheme: light)` block, and its digest in `golden/new/css.json` moved for that reason.
