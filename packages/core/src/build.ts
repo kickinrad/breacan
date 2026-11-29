@@ -15,7 +15,8 @@ import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
 import { apply, compile, loadBases, loadInputs, readTheme, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
-const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+// semver.org's own expression for Semantic Versioning 2.0.0.
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
 // What a part gets besides its result: reading a project file, and telling the person running the build.
 const talk = (part: Part, read: Talk["read"]): Talk => ({

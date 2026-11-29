@@ -49,6 +49,8 @@ test("with no paths.version a VERSION file is not read, and the headers name no 
 test("a paths.version that names no file, or a file with no semantic version, fails naming it", () => {
   expect(breacan(project("VERSION"), "build").stderr).toContain("paths.version names VERSION, which cannot be read");
   expect(breacan(project("VERSION", "latest\n"), "build").stderr).toContain('VERSION must hold a semantic version, not "latest"');
+  for (const bad of ["01.2.3", "1.2.3-alpha..1", "1.2.3+foo..bar", "1.2", "1.2.3-01"]) expect(breacan(project("VERSION", `${bad}\n`), "build").stderr, bad).toContain("must hold a semantic version");
+  for (const good of ["0.0.0", "1.2.3-alpha.1", "1.2.3+build.5", "1.0.0-rc.1+sha.5114f85"]) expect(breacan(project("VERSION", `${good}\n`), "build").stderr, good).toBe("");
 });
 
 test("an output cannot write over the version file the build read", () => {
