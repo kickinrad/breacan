@@ -66,9 +66,21 @@ test("init refuses a folder that is already a project, and a bad seed or name, b
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml"))).toBe(false);
 });
 
-test("add outside a project says to run init, and add with no addon says to name one", () => {
+test("a bare add lists the bundled index, in or out of a project, and add --option with no addon still asks for one", () => {
+  const index: { name: string; type: string; description: string }[] = JSON.parse(readFileSync(join(core, "src/addon-index.json"), "utf8"));
+  for (const dir of [folder(), folder('name = "p"\nbase = "neutral"\n')]) {
+    const { exitCode, stdout } = breacan(dir, "add");
+    expect(exitCode).toBe(0);
+    const lines = stdout.trimEnd().split("\n");
+    expect(lines).toHaveLength(index.length);
+    for (const entry of index) expect(lines.some((line) => line.startsWith(entry.name) && line.includes(`  ${entry.type}  `) && line.endsWith(entry.description))).toBe(true);
+  }
+  expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
+});
+
+test("add outside a project says to run init, and add with only an option says to name an addon", () => {
   expect(breacan(folder(), "add", "tailwind").stderr).toContain("run breacan init to start one");
-  expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add").stderr).toContain("add: name one addon");
+  expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
 });
 
 test("add wires an addon the core ships into a new breacan.config.ts, builds, and check passes", () => {

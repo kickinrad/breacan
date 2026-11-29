@@ -1,0 +1,5 @@
+name: "@breacan/tailwind"
+type: official
+description: "Tailwind theme output."
+repository: https://github.com/kickinrad/breacan
+parts: []
