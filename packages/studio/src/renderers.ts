@@ -38,7 +38,8 @@ export const loadPlatforms = async (root: string): Promise<Platform[]> => Promis
   return { ...platform, renderer: module.page as Renderer };
 }));
 
-const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
+/** Text made safe inside HTML. */
+export const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
 
 /** A frame's document: the renderer's page, or an empty frame that names what is missing. */
 export const frame = (platform: Platform, input: RendererInput): string => {

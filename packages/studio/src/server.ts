@@ -12,7 +12,7 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROLES, type CommandContext, type OutputPart, type Permutation } from "breacan";
 import { cssValue } from "breacan/css";
-import { frame, loadPlatforms, type RendererInput } from "./renderers.ts";
+import { esc, frame, loadPlatforms, type RendererInput } from "./renderers.ts";
 import { removeValue, setValue } from "./toml-edit.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -96,7 +96,12 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   };
 
   const clients = new Set<ReadableStreamDefaultController>();
-  const send = (event: string, data: unknown) => { for (const client of clients) client.enqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+  // A page that went away without closing its stream is dropped, so it cannot fail an edit that has already landed.
+  const send = (event: string, data: unknown) => {
+    for (const client of clients) {
+      try { client.enqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch { clients.delete(client); }
+    }
+  };
   // One change at a time: an edit and a change on disk never build over each other.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(job: () => Promise<T>): Promise<T> => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; };
@@ -160,7 +165,8 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   }).on("error", (error) => console.error(`studio: not watching ${themeFile}: ${error.message}`));
 
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
-  const html = (body: string) => new Response(body, { headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8" } });
+  // No other site may frame studio's pages, so none can lay its own controls over the editor.
+  const html = (body: string) => new Response(body, { headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors 'self'" } });
   const asset = (file: string) => readFile(new URL(file, import.meta.url), "utf8");
   // A write from this page only: the browser sends Origin on a cross-site POST, and a JSON body needs a preflight this
   // server never grants, so no other site can edit.
@@ -202,20 +208,19 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   return server;
 };
 
-const escape = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
 // The studio page: its stylesheet and client inline, the rest drawn by the client from /api/state.
 const shell = (name: string, style: string, client: string) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(name)} studio</title>
+<title>${esc(name)} studio</title>
 <style>
 ${style}</style>
 </head>
 <body>
 <header class="bar">
-<h1>${escape(name)} <span>studio</span></h1>
+<h1>${esc(name)} <span>studio</span></h1>
 <fieldset class="modes" id="modes"><legend>Mode</legend></fieldset>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 </header>

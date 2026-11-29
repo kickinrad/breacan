@@ -266,6 +266,8 @@ test("only studio's own page can edit, and only on its loopback names; a rebound
     expect(await raw(port, path, `localhost:${port}`)).toBe(200);
   }
   expect(read(dir, "theme.toml")).toBe(before);
+  // No other site may frame the editor.
+  for (const path of ["", "frame/web"]) expect((await fetch(`${url}${path}`)).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
 });
 
 test("the event stream stays open past Bun's idle timeout", async () => {
