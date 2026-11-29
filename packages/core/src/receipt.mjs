@@ -8,7 +8,7 @@
 // build takes it.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { checkHeader } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
@@ -52,6 +52,20 @@ export const readReceipt = async () => {
   catch (error) { throw new Error(`${RECEIPT} is not valid JSON (${error.message}); run breacan build`); }
   if (!isMap(held)) return held;
   return { ...held, inputs: asMap(held.inputs, (entry) => entry.sha256), outputs: asMap(held.outputs, ({ path, ...entry }) => entry) };
+};
+
+// The outputs the last build wrote that this one does not (`written`), which are still on disk: each with whether it
+// was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one.
+export const staleOutputs = async (held, written) => {
+  if (!isMap(held) || !isMap(held.outputs)) return [];
+  const now = new Set(written.map(rel));
+  const stale = [];
+  for (const [path, entry] of Object.entries(held.outputs)) {
+    if (now.has(path) || path.startsWith("..") || isAbsolute(path)) continue;
+    const text = await readOrUndefined(path);
+    if (text !== undefined) stale.push({ path, edited: !isMap(entry) || sha(text) !== entry.sha256 });
+  }
+  return stale;
 };
 
 // Holds the tree to the receipt. `candidates` are the input files that exist now, so a new one is caught too;

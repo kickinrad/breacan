@@ -6,12 +6,12 @@
 // the files and the receipt; `breacan check` builds in memory and holds the tree to the receipt instead.
 // Both run with the cwd at the project root, the receipt's paths being relative to it.
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { CommandContext, OutputFile, OutputPart, Part, Talk, ThemeMode } from "./addon.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, partsOf, type Project } from "./project.ts";
-import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
+import { checkReceipt, readReceipt, receipt, RECEIPT, staleOutputs } from "./receipt.mjs";
 import { type ContrastRead, loadInputs, readTheme, resolveAll, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -127,9 +127,18 @@ const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }:
 
 export const build = async (project: Project) => {
   const { inputs, outputs, contrast } = await run(project);
+  // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
+  // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
+  const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
+  const edited = stale.filter((each) => each.edited).map((each) => each.path);
+  if (edited.length) throw new Error(`the last build wrote ${edited.join(", ")}, which this build no longer writes, and ${edited.length === 1 ? "it was" : "they were"} edited since; move or delete ${edited.length === 1 ? "it" : "them"}, then build`);
   for (const { path, content } of outputs) {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content);
+  }
+  for (const { path } of stale) {
+    await unlink(path);
+    console.log(`removed ${path}, which the build no longer writes`);
   }
   await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), contrast }));
   return outputs;
@@ -150,6 +159,10 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
   build: () => build(project),
   check: () => check(project),
   tokens: async () => (await resolveTheme(project)).permutations,
+  theme: async () => {
+    const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
+    return { file: theme.file, kits: theme.kits ?? [], statesModes: theme.modes !== undefined };
+  },
   parts: (kind) => partsOf(project, kind),
   renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
   render: async (name) => {

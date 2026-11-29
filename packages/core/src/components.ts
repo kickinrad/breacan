@@ -391,15 +391,17 @@ export const hexOf = (token: Token | undefined): string | undefined => {
 export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC, floor: (fg: string, bg: string, ratio: number) => number = (_fg, _bg, ratio) => ratio): string[] => {
   const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
   return drawnPairs(each).flatMap(({ color, background }) => {
-    // A theme's [contrast] exception for the roles' pair lowers the drawn pair's floor too.
     const own = roleAt(color.role)?.contrast?.ratio;
-    const ratio = own && floor(color.role, background.role, own);
     const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
-    if (!ratio) return [];
+    if (!own) return [];
+    // A theme's exception for the roles' pair lowers the drawn pair's floor only while the drawn colours are the roles' own.
+    const theRoles = fg === hexOf(byPath.get(color.role)) && bg === hexOf(byPath.get(background.role));
+    const ratio = theRoles ? floor(color.role, background.role, own) : own;
     // A colour with alpha, or one in a shape with no hex, cannot be held to a ratio, so the pair fails.
     if (!fg || !bg) return [`${color.path} on ${background.path ?? background.role} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)`];
     const reads = contrast(fg, bg);
-    return reads < ratio ? [`${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs`] : [];
+    const note = !theRoles && floor(color.role, background.role, own) < own ? `; the theme's exception for ${color.role} on ${background.role} covers the roles' own colours, and this pair draws others` : "";
+    return reads < ratio ? [`${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs${note}`] : [];
   });
 };
 

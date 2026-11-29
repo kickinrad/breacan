@@ -7,7 +7,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 const core = join(import.meta.dir, "..");
 const dirs: string[] = [];
@@ -32,6 +32,8 @@ const project = (files: Record<string, string>) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-sections-"));
   dirs.push(dir);
   mkdirSync(join(dir, "app/node_modules"), { recursive: true });
+  // The fixture's top is a git repository, so a kit beside the app lies inside it.
+  mkdirSync(join(dir, ".git"));
   symlinkSync(core, join(dir, "app/node_modules/breacan"));
   for (const [path, content] of Object.entries({ "app/stand-ins.ts": ADDON, "app/breacan.config.ts": CONFIG(), ...files })) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -95,7 +97,7 @@ on-teal-container = { text = "color.accent-2.default", toward = "text", on = ["m
 inverse = "#141414"
 `;
 const EXCEPTION = `
-[contrast.teal-label]
+[contrast.exceptions.teal-label]
 fg = "color.on-accent-2.default"
 bg = "color.accent-2.default"
 min = 4.3
@@ -148,7 +150,8 @@ test("[derived] computes tints, on-colours and container text per mode, from the
 
 test("[derived] fails on a colour it cannot read, a name the palette has, an unknown key and a mode entry with no default", () => {
   const with_ = (derived: string, mode = "") => says({ "kit/theme.toml": KIT, "app/theme.toml": `base = "../kit/theme.toml"\n\n[derived]\n${derived}\n${mode}` });
-  expect(with_('a = "b"\nb = "teal"')).toContain("[derived] a reads b, which [derived] computes later; list b before it");
+  expect(with_('a = "b"\nb = "c"\nc = "a"')).toContain("[derived] a → b → c → a read each other");
+  expect(with_('a = { text = "teal", toward = "nothing", on = ["crust"] }')).toContain('[derived] a reads "nothing", which is not a palette colour');
   expect(with_('a = "day.nothing"')).toContain("[derived] a reads day.nothing, but the mode day has no colour nothing");
   expect(with_('a = "color.focus"')).toContain('[derived] a reads "color.focus", which is not a palette colour, a derived one, `<mode>.<name>`, a hex, or a colour role the theme sets');
   expect(with_('teal = "#000000"')).toContain("[derived] teal is a palette colour already");
@@ -177,14 +180,14 @@ test("[contrast] lowers one pair's floor with a reason, and the build, the check
 });
 
 test("[contrast] holds the pair to its min, and fails on a pair the build does not check, a min at the floor or no why", () => {
-  const exception = (fields: string) => breacan(tokyo(`${DERIVED}\n[contrast.x]\n${fields}\n`), "build").stderr;
+  const exception = (fields: string) => breacan(tokyo(`${DERIVED}\n[contrast.exceptions.x]\n${fields}\n`), "build").stderr;
   const pair = 'fg = "color.on-accent-2.default"\nbg = "color.accent-2.default"';
-  expect(exception(`${pair}\nmin = 4.45\nwhy = "y"`)).toContain("below the 4.45:1 it needs with the [contrast.x] exception");
-  expect(exception(`fg = "color.on-accent-2.default"\nbg = "color.surface.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.x] color.on-accent-2.default on color.surface.default is not a pair the build checks; color.on-accent-2.default reads on color.accent-2.default");
-  expect(exception(`fg = "color.surface.default"\nbg = "color.text.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.x] fg color.surface.default is not a role the build holds to a ratio");
-  expect(exception(`${pair}\nmin = 4.5\nwhy = "y"`)).toContain("[contrast.x] min 4.5 is not below the 4.5:1 floor of color.on-accent-2.default, so it excepts nothing; remove it");
-  expect(exception(`${pair}\nmin = 4.3`)).toContain("[contrast.x] needs why");
-  expect(exception(`${pair}\nmin = 4.3\nwhy = "y"\nmode = "day"`)).toContain('[contrast.x] has an unknown key "mode" (expected fg, bg, min, why)');
+  expect(exception(`${pair}\nmin = 4.45\nwhy = "y"`)).toContain("below the 4.45:1 it needs with the [contrast.exceptions.x] exception");
+  expect(exception(`fg = "color.on-accent-2.default"\nbg = "color.surface.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.exceptions.x] color.on-accent-2.default on color.surface.default is not a pair the build checks; color.on-accent-2.default reads on color.accent-2.default");
+  expect(exception(`fg = "color.surface.default"\nbg = "color.text.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.exceptions.x] fg color.surface.default is not a role the build holds to a ratio");
+  expect(exception(`${pair}\nmin = 4.5\nwhy = "y"`)).toContain("[contrast.exceptions.x] min 4.5 is not below the 4.5:1 floor of color.on-accent-2.default, so it excepts nothing; remove it");
+  expect(exception(`${pair}\nmin = 4.3`)).toContain("[contrast.exceptions.x] needs why");
+  expect(exception(`${pair}\nmin = 4.3\nwhy = "y"\nmode = "day"`)).toContain('[contrast.exceptions.x] has an unknown key "mode" (expected fg, bg, min, why, or drop = true alone)');
 });
 
 test("a kit is a base: its modes, palette and faces lie under the theme's, and the receipt holds its file", () => {
@@ -232,4 +235,98 @@ test("the css output can be left out, and an output that needs it then fails nam
     "app/breacan.config.ts": 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nexport default defineConfig({ addons: [web], options: { breacan: { css: false } } });\n',
   });
   expect(breacan(web, "build").stderr).toContain('output web asks for the output "css", which this project lacks');
+});
+
+test("[derived] computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {
+  const kit = KIT.replace("[fonts]", '[derived]\nteal-container = { tint = "ink", over = "mantle", amount = 0.16 }\n\n[fonts]');
+  const dir = project({ "kit/theme.toml": kit, "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}\n[derived]\nink = "teal"\n` });
+  const { own } = dump(dir);
+  expect([own.night["palette.teal-container"], own.day["palette.teal-container"]]).toEqual(["#2c3d3a", "#d1e4e0"]);
+});
+
+test("an exception covers a drawn pair only while it draws the roles' own colours", () => {
+  const accent = `color.accent.default = "teal"\ncolor.on-accent.default = "on-teal"\ncolor.text.accent = "text"\ncolor.focus = "text"\ncolor.accent-2.default = "text"\ncolor.on-accent-2.default = "crust"\ncolor.accent-3.default = "text"\ncolor.on-accent-3.default = "crust"\n`;
+  const theme = (components: string) => `${accent}\n[derived]\ninverse = "day.crust"\non-teal = { best = ["crust", "text", "inverse"], on = "teal" }\n\n[modes.day.derived]\ninverse = "#141414"\n${components}
+[contrast.exceptions.teal-label]
+fg = "color.on-accent.default"
+bg = "color.accent.default"
+min = 4.3
+why = "a filled teal carries a label, not body text"
+`;
+  expect(breacan(tokyo(theme("")), "build").stderr).toBe("");
+  const stderr = breacan(tokyo(theme('\n[components]\n"comp.button.root.color" = "#151515"\n')), "build").stderr;
+  expect(stderr).toContain("comp.button.root.color (#151515) reads 4.37:1 on comp.button.root.background (#118c74), below the 4.5:1 that color.on-accent.default needs; the theme's exception for color.on-accent.default on color.accent.default covers the roles' own colours, and this pair draws others");
+});
+
+test("an exception that excepts nothing, two for one pair, or a drop with nothing to drop fail; a theme drops a kit's", () => {
+  const exception = (name: string, min = 4.3) => `\n[contrast.exceptions.${name}]\nfg = "color.on-accent-2.default"\nbg = "color.accent-2.default"\nmin = ${min}\nwhy = "a label"\n`;
+  const kit = `${KIT}${exception("kit-label")}`;
+  // The pair reads 4.41:1 at worst; one that reads above its floor everywhere excepts nothing.
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": `base = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n${exception("x")}` }))
+    .toContain("[contrast.exceptions.x] color.on-accent-2.default on color.accent-2.default reads 21.00:1 at worst, at or above its 4.5:1 floor in every mode and family, so it excepts nothing; remove it");
+  const app = (extra: string) => `base = "../kit/theme.toml"\n\n${ROLES}${DERIVED}${extra}`;
+  expect(says({ "kit/theme.toml": kit, "app/theme.toml": app(exception("teal-label")) })).toContain("[contrast.exceptions.teal-label] and [contrast.exceptions.kit-label] both except color.on-accent-2.default on color.accent-2.default; keep one");
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app(exception("a") + exception("b").replace("min = 4.3", "min = 4.2")) })).toContain("[contrast.exceptions.b] and [contrast.exceptions.a] both except");
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app("\n[contrast.exceptions.gone]\ndrop = true\n") })).toContain("[contrast.exceptions.gone] drops an exception the kit ../kit/theme.toml does not have (its exceptions: none)");
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": "[contrast.exceptions.gone]\ndrop = true\n" }).length).toBeGreaterThan(0);
+  // Dropping the kit's exception leaves the pair at its floor, so the build fails until the theme gives its own.
+  expect(says({ "kit/theme.toml": kit, "app/theme.toml": app("\n[contrast.exceptions.kit-label]\ndrop = true\n") })).toContain("color.on-accent-2.default (#141414) reads 4.41:1 on color.accent-2.default (#118c74), below the 4.5:1 it needs");
+  expect(says({ "kit/theme.toml": kit, "app/theme.toml": app(`\n[contrast.exceptions.kit-label]\ndrop = true\n${exception("mine")}`) })).toBe("");
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app('\n[contrast.teal]\nfg = "x"\n') })).toContain('[contrast] has an unknown key "teal" (expected exceptions, pairs): an exception is [contrast.exceptions.<name>]');
+});
+
+test("[[contrast.pairs]] holds a pair the kit requires in every mode and family, and fails on one no resolution has", () => {
+  const pair = (fg: string, bg: string, min: number) => `\n[[contrast.pairs]]\nfg = "${fg}"\nbg = "${bg}"\nmin = ${min}\nwhy = "teal text on the page"\n`;
+  expect(breacan(tokyo(pair("palette.teal", "palette.crust", 3)), "build").stderr).toBe("");
+  expect(breacan(tokyo(pair("palette.teal", "palette.crust", 4.5)), "build").stderr).toContain("palette.teal (#118c74) reads 4.18:1 on palette.crust (#ffffff), below the 4.5:1 that [[contrast.pairs]] requires");
+  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("[[contrast.pairs]] palette.nothing on palette.crust names a token no mode or platform family has, so it checks nothing");
+  const twice = pair("palette.teal", "palette.crust", 3) + pair("palette.teal", "palette.crust", 4);
+  expect(breacan(tokyo(twice), "build").stderr).toContain("[[contrast.pairs]] 1 and 2 both require palette.teal on palette.crust; keep one");
+  // A theme's pair replaces its kit's for the same colours.
+  const dir = project({ "kit/theme.toml": KIT + pair("palette.teal", "palette.crust", 4.5), "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}${pair("palette.teal", "palette.crust", 4)}` });
+  expect(breacan(dir, "build").stderr).toBe("");
+});
+
+test("a kit by path lies inside the project or its git repository, never by an absolute path", () => {
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  writeFileSync(join(outside, "theme.toml"), KIT);
+  const dir = project({ "app/theme.toml": "" });
+  writeFileSync(join(dir, "theme.toml"), `base = "${relative(dir, join(outside, "theme.toml"))}"\n`);
+  expect(breacan(dir, "build").stderr).toContain("which lies outside the project and its git repository");
+  writeFileSync(join(dir, "theme.toml"), `base = "${join(outside, "theme.toml")}"\n`);
+  expect(breacan(dir, "build").stderr).toContain("by an absolute path; name it from this file");
+  // A symlink inside the project that points outside it is outside too.
+  symlinkSync(join(outside, "theme.toml"), join(dir, "linked.toml"));
+  writeFileSync(join(dir, "theme.toml"), 'base = "./linked.toml"\n');
+  expect(breacan(dir, "build").stderr).toContain("which lies outside the project and its git repository");
+});
+
+test("a package kit's own base resolves from the package, and a path kit inside a package stays inside it", () => {
+  const files = {
+    "app/node_modules/acme-kit/package.json": JSON.stringify({ name: "acme-kit", exports: { "./theme.toml": "./theme.toml" } }),
+    "app/node_modules/acme-kit/theme.toml": 'base = "acme-root"\n\n[palette]\nteal = "#73daca"\n',
+    "app/node_modules/acme-kit/node_modules/acme-root/package.json": JSON.stringify({ name: "acme-root", exports: { "./theme.toml": "./theme.toml" } }),
+    "app/node_modules/acme-kit/node_modules/acme-root/theme.toml": KIT,
+    "app/theme.toml": `base = "acme-kit"\n\n${ROLES}`,
+  };
+  expect(dump(project(files)).own.day["color.surface.default"]).toBe("#ffffff");
+  expect(says({ ...files, "app/node_modules/acme-kit/theme.toml": 'base = "../../theme.toml"\n' })).toContain("which lies outside its package");
+});
+
+test("an output the last build wrote and this one does not is removed, or stops the build when edited by hand", () => {
+  const dir = project({ "app/theme.toml": "" });
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(true);
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG("{ breacan: { css: false } }"));
+  const built = breacan(dir, "build");
+  expect(built.stdout).toContain("removed src/styles/tokens.css, which the build no longer writes");
+  expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG());
+  expect(breacan(dir, "build").stderr).toBe("");
+  writeFileSync(join(dir, "src/styles/tokens.css"), "/* mine */\n");
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG("{ breacan: { css: false } }"));
+  expect(breacan(dir, "build").stderr).toContain("the last build wrote src/styles/tokens.css, which this build no longer writes, and it was edited since; move or delete it, then build");
+  expect(readFileSync(join(dir, "src/styles/tokens.css"), "utf8")).toBe("/* mine */\n");
 });
