@@ -49,7 +49,7 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 | `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
 | `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
 | `check` | Fails when a file differs from the receipt. |
-| `lint` | Flags hand-typed values (see Lint). |
+| `lint` | Flags hand-typed values, and breaches of a data rules file (see Lint). |
 
 `breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`), `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default; with no terminal to ask on, a prompt takes its default as `--yes` does). It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write (the receipt, the css file and the two DTCG files), naming each, before it installs anything. It prints a line for each file it writes, `package.json` and the lockfile included. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg` and the addons, then builds in a new process, so it needs no more than `breacan check` does.
 
@@ -285,6 +285,16 @@ The stylesheet has four layers. The first sets each component token as a variabl
 
 `breacan lint [<path>…]` flags a value hand-typed in source that the theme defines, one `path:line: rule: value` line per finding, and exits 1 when it finds any. With no path it reads the project root. It reads a file with one of the extensions `.css`, `.scss`, `.yaml`, `.yml`, `.py`, `.js`, `.mjs`, `.ts`, `.jinja`, `.html`, `.kt`, `.kts`, `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and skips hidden folders, `node_modules` and generated files. The built-in rules are colour, motion, type size, radius, spacing and z-index. A line with `lint: own <why>` and a reason is a deliberate local value and passes.
 
+`breacan lint --rules <file>` adds the rules of a data rules file, and `--rules` repeats. An addon writes such a file so that a project holding only the file, not the theme, lints against the theme's rules; the agent-plugin's `breacan.rules.json` is one. Lint runs in a folder with no `theme.toml` or `breacan.config.ts` too, with the built-in rules and the files given. The file is `{ "rules": [ … ] }`, each record one of three kinds, and a record of any other kind fails the load, naming the file and the known kinds, so a file from a newer Breacán is never half read:
+
+| Kind | Fields | Flags |
+| --- | --- | --- |
+| `usage` | `variable`, `on` (variables) | A `color`, `fill`, `stroke` or `caret-color` declaration of `variable` in a CSS block whose last `background` variable is not in `on`. |
+| `variables` | `names` (variables, each starting `--`) | A `var(--x)` whose first segment is one the `names` use, when `--x` is not in `names`. |
+| `emoji-icon` | none | An emoji in `.html` or `.jinja` as a stand-in for an icon: one drawn as an emoji by default, or a symbol followed by the emoji selector. Text symbols such as ©, ® and ™ pass. |
+
+`usage` and `variables` read `.css`, `.scss`, `.html` and `.jinja` files, and the findings print as `path:line: usage:`, `theme ref:` and `icon:`. Each rule reads the file with its comments blanked, so a `var()` or an emoji inside one is not flagged: `/* */` in `.css` and `.scss`, plus `<!-- -->` in `.html`, and `{# #}` in `.jinja`. A malformed record fails, naming the file and the record's number.
+
 An addon adds rules with a `rules` list on any of its parts: `{ name, extensions?, check(text, file) }`. `check` reads the whole file and returns each value to flag as `{ index, value }`, where `index` is its offset in the text. Without `extensions` a rule reads every linted file. The rules field is the smaller hook: a new part kind would touch kind validation, `parts()` and the help listing, and a rule needs no options of its own.
 
 ## Build and check
@@ -331,7 +341,7 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The `css` output writes every resolved token, the palette included.
 - An output's file content is text. Binary files arrive with the Material addon.
 - Lint reads each file whole, so it flags a value split across lines, but not one built from parts in a template literal. A `#abc` is a reference, not a colour, after `href=` or in `url(`, and an unquoted one before a `{` is a selector; a quoted selector such as `querySelector("#abc")` is flagged. It checks no theme values: it flags the shape of a hand-typed value, not whether the theme defines that exact value.
-- The rules file (`breacan.rules.json`) checks of 0.x lint, such as unknown kit variables and emoji icons, are not ported; the `agent-plugin` addon brings them as rules.
+- A data rules file's `usage` rule reads a CSS block on its own, so it misses a background set by another rule or a class, and `variables` flags a namespace's name that the consumer meant as its own unless the line says `lint: own <why>`.
 - `breacan lint` runs from the project root, so a path is relative to the root, not the folder it was typed in.
 - shortcut: a state token exists only for a property the spec's state overrides, so a kit cannot set `comp.tabs.tab.selected.type` until the spec does. Widen the matrix to every property per state when a kit asks.
 - A variant and a state combine only through aliasing: a state's token in another combination follows the default combination's, and the spec cannot set it apart (#202).
@@ -342,3 +352,7 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The `dtcg` output writes `tokens` only, so a kit's published DTCG files hold no component decisions yet.
 - The contrast checks read opaque colours only, and they fail on one they cannot read: a role or a drawn component colour with alpha (a scrim over text, say) cannot be held to a ratio, so a theme that sets one where a pair is checked fails and names it. Computing a ratio over a stated background would lift this.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.
+- The `template`, `obsidian` and `mealie` addons read a mode's colours as palette entries named `<mode>-<colour>`, since the core has no modes. Modes bring the real lookup, and the fixtures' palettes then lose the prefix.
+- `obsidian` and `mealie` take each colour they use as an option, since the core has only the neutral roles. The full role set brings them back to roles, and `[mealie]` and the Minimal slots then read the role table.
+- `template` lists `from` once per build. A template added after the last build is not an input until it is built, and `breacan check` then fails for the file it would write.
+- The version in each generated header comes from a `VERSION` file at the project root, as in the 0.x CLI, and a project with none leaves it out. `theme.toml` has no version key.

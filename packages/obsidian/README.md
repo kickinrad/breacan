@@ -6,4 +6,6 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/obsidian
 
-The Breacán obsidian addon. A stub until its task in [the Plan](../../plans/breacan-addons.md) fills it.
+Writes a CSS snippet per mode for the [Minimal](https://github.com/kepano/obsidian-minimal) theme: `<path>-<mode>.css`.
+
+Each option names the palette colour that fills one of Minimal's slots; `path` and `font` are also required. A mode's colour is the palette entry named `<mode>-<colour>`, and the modes are `night` and `day` unless the `dark` and `light` options say otherwise. Hues the project does not name (`orange`, `yellow`, `green`, `cyan`) leave their slot out.

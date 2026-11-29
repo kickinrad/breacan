@@ -6,4 +6,11 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/template
 
-The Breacán template addon. A stub until its task in [the Plan](../../plans/breacan-addons.md) fills it.
+Writes your own template files with the palette filled in, for apps Breacán has no output for, such as terminal and editor themes.
+
+```ts
+import template from "@breacan/template";
+export default defineConfig({ addons: [template], options: { "@breacan/template": { from: "templates", to: "ports" } } });
+```
+
+Each file under `from` is written to the same path under `to`. A `{{<mode>.<colour>}}` slot becomes the palette entry named `<mode>-<colour>` as `#rrggbb`, and `{{name}}` becomes the theme's name. Every other byte stays.
