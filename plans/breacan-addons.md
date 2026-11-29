@@ -111,30 +111,30 @@ Waves run in order. Tasks inside a wave run in parallel, one worktree each. Only
 - [x] 1. Write the decision record for the core, addons, base chain and neutral roles through Curator. It supersedes the role-contract part of ADR-026. Route: here. Demo: Curator cites it. Blocked by: none.
 - [x] 2. Pin every consumer that tracks `latest` to 0.33, each with an Issue to unpin: tokyo-mono, tokyo-mono-site, the astro, emdash and themeco-pro stacks templates, skylight and the dotfiles. boombox-design gets its pin by a PR the owner approves. Porchlight's unused kumiko line goes. Route: here. Demo: each repo's CI is green on the pin. Blocked by: none.
 - [x] 3. Remove the kumiko traces and dead shims. These are the CLI guards, `targets`, the 0.21 receipt reader, the no-receipt check, the stale branches and the docs lines. Rename the local folder to `breacan`. Fix chezmoi, the material skill path, the markets link and the vault hub. Fix the stacks themeco-pro check and boombox-design's design-system skill (by PR). Ignore `.handoffs/`, stop `bun install` rewriting `bun.lock`, and fix #117. Route: implementation-light. Demo: the kumiko search is clean. Blocked by: 2.
-- [ ] 4. Set up the bun workspace with `packages/core` and a package for every planned addon. Configure release-please for many packages so the core's release stays GitHub's Latest. Publish to npm with provenance, and add macOS to the CI matrix. Route: implementation. Demo: a 0.x prerelease of `breacan` installs from npm. Blocked by: 0, 2.
+- [x] 4. Set up the bun workspace with `packages/core` and a package for every planned addon. Configure release-please for many packages so the core's release stays GitHub's Latest. Publish to npm with provenance, and add macOS to the CI matrix. Route: implementation. Demo: a 0.x prerelease of `breacan` installs from npm. Blocked by: 0, 2.
 
 **Wave 1: the spine**
 
-- [ ] 5a. Build a thin tracer: a few roles from `theme.toml` to CSS with a receipt, through the addon contract, `defineConfig` and the config loader. Route: implementation-hard. Demo: a fixture builds and checks. Blocked by: 4.
-- [ ] 5b. Add the full role set, `[platform.<name>.roles]`, the Material base values, one mapping-table file per base, and the coverage test. Route: implementation-hard. Demo: coverage passes for material. Blocked by: 5a.
-- [ ] 5c. Add rejection of unknown options (#84), `ctx.output(name)` and the `breacan/color` export. Port `scheme` and `dtcg` as the contract's first two users. Route: implementation. Demo: a misspelled option fails with the known list. Blocked by: 5a.
-- [ ] 5d. Rework the golden harness: migrate the fixture inputs, let the harness pick the CLI, and write one golden file per addon. Migrate the Boombox fixture from the `pre-breacan` tag. Route: implementation. Demo: the harness runs both CLIs. Blocked by: 5a.
-- [ ] 5e. Write the component spec (about 15 components and 4 screens) and the web renderer's plain-CSS components. Route: implementation-hard. Demo: the web rendering in a static page. Blocked by: 5b.
+- [x] 5a. Build a thin tracer: a few roles from `theme.toml` to CSS with a receipt, through the addon contract, `defineConfig` and the config loader. Route: implementation-hard. Demo: a fixture builds and checks. Blocked by: 4.
+- [x] 5b. Add the full role set, `[platform.<name>.roles]`, the Material base values, one mapping-table file per base, and the coverage test. Route: implementation-hard. Demo: coverage passes for material. Blocked by: 5a.
+- [x] 5c. Add rejection of unknown options (#84), `ctx.output(name)` and the `breacan/color` export. Port `scheme` and `dtcg` as the contract's first two users. Route: implementation. Demo: a misspelled option fails with the known list. Blocked by: 5a.
+- [x] 5d. Rework the golden harness: migrate the fixture inputs, let the harness pick the CLI, and write one golden file per addon. Migrate the Boombox fixture from the `pre-breacan` tag. Route: implementation. Demo: the harness runs both CLIs. Blocked by: 5a.
+- [x] 5e. Write the component spec (about 15 components and 4 screens) and the web renderer's plain-CSS components. Route: implementation-hard. Demo: the web rendering in a static page. Blocked by: 5b.
 
 **Wave 2: addons, in parallel**
 
 Each task ports its own tests from `tests/`.
 
-- [ ] 6. Add `init`, `add`, `--help`, usage on a bare call and one line per written file. Route: implementation. Demo: the first two acceptance checks. Blocked by: 5b, 5c.
-- [ ] 7. Port the `image` and `website` inputs. Route: implementation-light. Demo: each fixture builds. Blocked by: 5c.
-- [ ] 8. Port `tailwind` and `react-native`. Try the Terrazzo Tailwind plugin against the golden first. Route: implementation. Demo: their goldens. Blocked by: 5b, 5c, 5d.
-- [ ] 9. Port `template`, `obsidian` and `mealie`, with `[mealie]` moved into options. Route: implementation-light. Demo: tokyo-mono's ports stay byte-identical. Blocked by: 5c, 5d.
-- [ ] 10. Port `design-md`, `claude-design` and `agent-plugin` with its rules. Route: implementation. Demo: their goldens. Blocked by: 5d, 5e.
-- [ ] 11. Make `lint` generic, let addons add rules, add `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and drop the Beer check. Route: implementation-light. Demo: lint flags a value in an `.astro` file. Blocked by: 5c.
+- [x] 6. Add `init`, `add`, `--help`, usage on a bare call and one line per written file. Route: implementation. Demo: the first two acceptance checks. Blocked by: 5b, 5c.
+- [x] 7. Port the `image` and `website` inputs. Route: implementation-light. Demo: each fixture builds. Blocked by: 5c.
+- [x] 8. Port `tailwind` and `react-native`. Try the Terrazzo Tailwind plugin against the golden first. Route: implementation. Demo: their goldens. Blocked by: 5b, 5c, 5d.
+- [x] 9. Port `template`, `obsidian` and `mealie`, with `[mealie]` moved into options. Route: implementation-light. Demo: tokyo-mono's ports stay byte-identical. Blocked by: 5c, 5d.
+- [x] 10. Port `design-md`, `claude-design` and `agent-plugin` with its rules. Route: implementation. Demo: their goldens. Blocked by: 5d, 5e.
+- [x] 11. Make `lint` generic, let addons add rules, add `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and drop the Beer check. Route: implementation-light. Demo: lint flags a value in an `.astro` file. Blocked by: 5c.
 - [ ] 13. Build the `apple` addon: its values, mapping cells with platform symbols, dial, renderer and docs. Route: implementation. Demo: coverage passes for apple. Blocked by: 5e.
 - [ ] 14. Finish the `material` addon: its renderer, component tokens, docs and `md.sys.*` aliases. Route: implementation. Demo: `--md-sys-*` variables still build. Blocked by: 5e.
 - [ ] 15. Build the studio: the static page, the live editor with write-back to `theme.toml`, live project pages from a dev server URL, and the Playwright test. Route: implementation-hard. Demo: the studio test on a fixture. Blocked by: 5e.
-- [ ] 16. Add the `index/` folder with its YAML schema and a CI check, and list it from a bare `breacan add`. Route: implementation-light. Demo: a bad entry fails CI. Blocked by: 6.
+- [x] 16. Add the `index/` folder with its YAML schema and a CI check, and list it from a bare `breacan add`. Route: implementation-light. Demo: a bad entry fails CI. Blocked by: 6.
 
 **Wave 3: the kits**
 
@@ -167,6 +167,9 @@ Log:
 - 2026-11-27: build started; the Plan was committed to the repo and claimed (#155).
 - 2026-11-27, task 1 (here, Demo first try): Curator wrote ADR-027, marked ADR-026 superseded in part (roles and module shape), and added it to the hub's Decisions table.
 - 2026-11-27, task 2 (here, Demo passed after one fix): every consumer pins 0.33 with an Issue to unpin: tokyo-mono #127 (#126), tokyo-mono-site #18 (#17), skylight #46 (#45), porchlight #29 (#28), dotfiles #256 (#255), stacks #36 (#31), boombox-design #16 (#15, merged on Wils's approval). Porchlight's main already used `breacan lint`, so it was pinned, not dropped. Stacks first needed #32: the emdash creator now ships a `.claude/skills` link that Biome followed.
+- 2026-11-27, task 4 (implementation): #157 made the bun workspace and the npm publish job; #174 starts the core and each addon at 0.x. Publishing waits for the npm org (task 0), which Wils moved to the public launch. Tested meanwhile through a local Verdaccio registry (task 6).
+- 2026-11-28, wave 1 (all failed first review, fixed before merge): 5a #176 (Fable challenge reshaped the contract), 5c #178, 5d #179, 5b #182 (Fable challenge changed the role list; Wils approved), 5e #191 (two Fable rounds reshaped the component spec). Core follow-ups landed as core PRs: modes #199 (three rounds), lint rules #205, platforms and renderers #221 (two rounds).
+- 2026-11-29, wave 2 merged: 6 #190 (init, add; the first two acceptance checks pass against the local registry), 7 #180, 8 #189, 9 #184 (tokyo-mono's ports byte-identical: acceptance check met), 10 #204, 11 #181, 16 #203. Release-please now lists every package up front (#214), which ended the merge conflicts each addon PR caused. 13, 14 and 15 are in review on the #221 contract.
 - 2026-11-28: every first review failed, mostly on core gaps that addon workers patched on their own branches. Wils adopted a core owner, CI guards for the repeat mistakes, the AGENTS.md checklist, and no parallel work on contract pieces.
 - 2026-11-28: Wils lowered Material's colour bar from 90% to 70%, since Material 3 has no success, warning or info colours (5b measured 72%). After the Fable challenge of 5b he added `color.fill.*`, `color.text.accent` and `.danger`, emphasis on status, and a divider-first `color.border.{default,strong}`.
 - 2026-11-27, task 3 (implementation-light, Demo first try): #156 (closes #117), core #132, stacks #34 and boombox-design #17 leave no old-name match outside CHANGELOG and plans. The folder is now `~/projects/personal/breacan`; dotfiles #257 moved the marketplace path and landed the unpushed local commit, and the vault hub was updated. The Plan's own old-name mentions go in task 21.
