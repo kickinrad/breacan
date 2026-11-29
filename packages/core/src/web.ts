@@ -205,10 +205,19 @@ export interface ComponentMode { name: string; media?: string; components: Token
  * each holding every token that differs between modes, so overlapping queries leave the later mode whole, as the css
  * output does. */
 export const componentCss = (components: Token[], spec: Spec = SPEC, modes: ComponentMode[] = []): string => {
-  const line = (token: Token, indent: string) => `${indent}  ${cssVar(token)}: ${runtimeValue(token)};`;
+  const every = new Map(modes.flatMap((mode) => mode.components).concat(components).map((token) => [token.path, token]));
   const base = new Map(components.map((token) => [token.path, runtimeValue(token)]));
-  const varying = new Set(modes.slice(1).flatMap((mode) => mode.components.filter((token) => runtimeValue(token) !== base.get(token.path)).map((token) => token.path)));
-  const block = (selector: string, tokens: Token[], indent = "") => `${indent}${selector} {\n${tokens.filter((token) => varying.has(token.path)).map((token) => line(token, indent)).join("\n")}\n${indent}}`;
+  // What varies: a token that differs from the default's, or that a mode has and the default lacks, or the reverse.
+  const varying = new Set(modes.slice(1).flatMap((mode) => {
+    const own = new Set(mode.components.map((token) => token.path));
+    return [...mode.components.filter((token) => runtimeValue(token) !== base.get(token.path)).map((token) => token.path), ...[...base.keys()].filter((path) => !own.has(path))];
+  }));
+  // A token the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
+  const block = (selector: string, tokens: Token[], indent = "") => {
+    const own = new Map(tokens.map((token) => [token.path, token]));
+    const lines = [...varying].map((path) => `${indent}  ${cssVar(every.get(path)!)}: ${own.has(path) ? runtimeValue(own.get(path)!) : "initial"};`);
+    return `${indent}${selector} {\n${lines.join("\n")}\n${indent}}`;
+  };
   const blocks = varying.size ? [
     ...modes.slice(1).map((mode) => {
       if (!mode.media) throw new Error(`web: the mode ${mode.name} has no media query`);
@@ -216,7 +225,8 @@ export const componentCss = (components: Token[], spec: Spec = SPEC, modes: Comp
     }),
     ...modes.map((mode) => block(`[data-theme="${mode.name}"]`, mode.components)),
   ] : [];
-  const variables = [`:root {\n${components.map((token) => line(token, "")).join("\n")}\n}`, ...blocks].join("\n");
+  const line = (token: Token) => `  ${cssVar(token)}: ${runtimeValue(token)};`;
+  const variables = [`:root {\n${components.map(line).join("\n")}\n}`, ...blocks].join("\n");
   const rules = componentTokens(spec).flatMap((token) => {
     const body = declare(spec, token);
     return body ? selectors(spec, token).map((selector) => `${selector} { ${body}; }`) : [];

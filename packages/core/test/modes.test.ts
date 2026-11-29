@@ -255,3 +255,31 @@ test("a part name with a dot is refused, so a set made for a mode cannot meet a 
   const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 1, parts: [{ kind: "input", name: "neutral.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
   expect(says(THEME, config)).toContain('extra: a part\'s name cannot hold a "." ("neutral.night")');
 });
+
+test("a colour the checks cannot measure fails, rather than skipping its pair", async () => {
+  const ghost = defineBase({ name: "ghost", base: "neutral", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0], alpha: 0 } } } } } }) });
+  const theme = await readTheme(project('name = "g"\nbase = "ghost"\n'), "theme.toml");
+  const loaded = await loadBases(theme, [...bases, ghost], tokensOf);
+  expect(() => permutationsOf(theme, loaded)).toThrow("color.text.default is not an opaque colour, so no ratio can be measured for it");
+});
+
+test("a mode that lacks a token another mode has resets it, so a later block clears an earlier one's value", async () => {
+  // A palette colour only the middle mode has: its block sets it, and the last mode's block resets it.
+  const text = THEME.replace('media = "(prefers-color-scheme: light)"', 'media = "(min-width: 1px)"').replace('[modes.day.palette]\nground = "#f5f2ed"', '[modes.day.palette]\nground = "#f5f2ed"\nonly-day = "#112233"')
+    + '\n[modes.dusk]\nmedia = "(min-width: 1px)"\nscheme = "dark"\n';
+  const dir = project(text);
+  expect(breacan(dir, "build").stderr).toBe("");
+  const css = read(dir, "src/styles/tokens.css");
+  const medias = [...css.matchAll(/@media \(min-width: 1px\) \{\n  :root:not\(\[data-theme\]\) \{\n([\s\S]*?)\n  \}\n\}/g)].map((each) => each[1]);
+  expect(medias).toHaveLength(2);
+  expect(medias[0]).toContain("--palette-only-day: #112233;");
+  expect(medias[1]).toContain("--palette-only-day: initial;");
+  expect(css).not.toMatch(/:root \{[^}]*--palette-only-day/);
+  expect(css).toMatch(/\[data-theme="night"\] \{[^}]*--palette-only-day: initial;/);
+});
+
+test("a media feature with no value, or with a separator in it, is no media query", () => {
+  for (const bad of ["screen and (min-width: )", "screen and (min-width: 40rem; color: red)", "(min-width: {x})", "(width >= )"]) {
+    expect(says(THEME.replace('"(prefers-color-scheme: light)"', JSON.stringify(bad))), bad).toContain("is not a media query list");
+  }
+});

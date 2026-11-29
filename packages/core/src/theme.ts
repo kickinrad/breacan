@@ -129,7 +129,8 @@ const tablesOf = (platforms: ReturnType<typeof readPlatforms>, table: string, t:
 // shape, not that each feature exists.
 const MEDIA_TYPE = /^(?:(?:not|only)\s+)?[a-z][a-z-]*(?:\s+and\s+\(\))*$/i;
 const MEDIA_CONDITION = /^(?:not\s+)?\(\)(?:\s+(?:and|or)\s+\(\))*$/i;
-const FEATURE = /^\(\s*(?:not\s+)?[a-z-]+\s*(?::\s*[^()]+|[<>]=?\s*[^()]+|=\s*[^()]+)?\s*\)$|^\(\s*[^()]+\s*[<>]=?\s*[a-z-]+\s*(?:[<>]=?\s*[^()]+)?\)$/i;
+const VALUE = String.raw`[^()\s;{}<>=][^();{}]*`;
+const FEATURE = new RegExp(`^\\(\\s*(?:not\\s+)?[a-z-]+\\s*(?::\\s*${VALUE}|[<>]=?\\s*${VALUE}|=\\s*${VALUE})?\\s*\\)$|^\\(\\s*${VALUE}\\s*[<>]=?\\s*[a-z-]+\\s*(?:[<>]=?\\s*${VALUE})?\\)$`, "i");
 export const isMediaQueryList = (text: string): boolean => {
   // Each parenthesised group becomes `()`, after a check that it is a feature or a nested condition.
   let flat = "";
@@ -504,21 +505,28 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
 // drawn components need. A mode that breaks either fails, naming it, the pair and the ratio.
 const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]): string[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
-  const [surface, text] = [hexOf(byPath.get("color.surface.default")), hexOf(byPath.get("color.text.default"))];
   const problems: string[] = [];
+  // A colour the checks read must be opaque and in a shape with a hex; one that is not cannot be held to a ratio, so it fails.
+  const measured = (path: string) => {
+    const hex = hexOf(byPath.get(path));
+    if (!hex) problems.push(`${path} is not an opaque colour, so no ratio can be measured for it`);
+    return hex;
+  };
+  const [surface, text] = [measured("color.surface.default"), measured("color.text.default")];
   if (surface && text) {
     const actual: Scheme = luminance(surface) < luminance(text) ? "dark" : "light";
     if (actual !== mode.scheme) {
       problems.push(`its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: under [modes] beside default = "<name>" for the default mode, or in [modes.${mode.name}] for another`);
     }
   }
+  const seen = new Set(["color.surface.default", "color.text.default"]);
   for (const role of ROLES) {
-    const fg = hexOf(byPath.get(role.path));
-    if (!role.contrast || !fg) continue;
+    if (!role.contrast) continue;
+    const fg = seen.has(role.path) ? hexOf(byPath.get(role.path)) : (seen.add(role.path), measured(role.path));
     for (const on of role.contrast.on) {
-      const bg = hexOf(byPath.get(on));
-      const reads = bg ? contrast(fg, bg) : undefined;
-      if (bg && reads! < role.contrast.ratio) problems.push(`${role.path} (${fg}) reads ${reads!.toFixed(2)}:1 on ${on} (${bg}), below the ${role.contrast.ratio}:1 it needs`);
+      const bg = seen.has(on) ? hexOf(byPath.get(on)) : (seen.add(on), measured(on));
+      const reads = fg && bg ? contrast(fg, bg) : undefined;
+      if (reads !== undefined && reads < role.contrast.ratio) problems.push(`${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${role.contrast.ratio}:1 it needs`);
     }
   }
   return [...problems, ...contrastProblems(tokens, components)];

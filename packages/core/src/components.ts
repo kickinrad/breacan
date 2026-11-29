@@ -370,9 +370,10 @@ export const drawnPairs = (each: Spec = SPEC): Pair[] => Object.entries(each.com
     });
   })));
 
-/** A colour token's #rrggbb, or undefined for one with alpha or in a shape with no hex to read. */
+/** A colour token's #rrggbb (a DTCG colour, or a #rrggbb string a base gave), or undefined for one with alpha or in no shape that has a hex. */
 export const hexOf = (token: Token | undefined) => {
   // A colour with alpha has no single ratio, and one a base gave in another shape has no hex to read.
+  if (token?.type === "color" && typeof token.value === "string") return /^#[0-9a-f]{6}$/i.test(token.value) ? (token.value as string).toLowerCase() : undefined;
   if (token?.type !== "color" || (token.value.alpha ?? 1) < 1 || !Array.isArray(token.value.components)) return undefined;
   return token.value.hex ?? `#${token.value.components.map((each) => Math.round(Number(each) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
@@ -383,7 +384,9 @@ export const contrastProblems = (tokens: Token[], components: Token[], each: Spe
   return drawnPairs(each).flatMap(({ color, background }) => {
     const ratio = roleAt(color.role)?.contrast?.ratio;
     const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
-    if (!ratio || !fg || !bg) return [];
+    if (!ratio) return [];
+    // A colour with alpha, or one in a shape with no hex, cannot be held to a ratio, so the pair fails.
+    if (!fg || !bg) return [`${color.path} on ${background.path ?? background.role} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)`];
     const reads = contrast(fg, bg);
     return reads < ratio ? [`${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs`] : [];
   });

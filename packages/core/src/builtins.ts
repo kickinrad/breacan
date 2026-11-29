@@ -25,11 +25,23 @@ export const builtins = defineAddon({
       // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
       write: ({ permutations, options }) => {
         const [first, ...rest] = permutations;
-        const block = (selector: string, permutation: { mode: { scheme: string } ; tokens: Token[] }, only?: Set<string>, indent = "") =>
-          `${indent}${selector} {\n${indent}  color-scheme: ${permutation.mode.scheme};\n${permutation.tokens.filter((token) => !only || only.has(token.path)).map((token) => `${indent}  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n${indent}}\n`;
+        // A token the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
+        const every = new Map(permutations.flatMap((each) => each.tokens).map((token) => [token.path, token]));
+        const block = (selector: string, permutation: { mode: { scheme: string }; tokens: Token[] }, only?: Set<string>, indent = "") => {
+          const own = new Map(permutation.tokens.map((token) => [token.path, token]));
+          const lines = [...(only ?? every.keys())].filter((path) => own.has(path) || only).map((path) => {
+            const token = own.get(path);
+            return `${indent}  ${cssVar(every.get(path)!)}: ${token ? cssValue(token) : "initial"};`;
+          });
+          return `${indent}${selector} {\n${indent}  color-scheme: ${permutation.mode.scheme};\n${lines.join("\n")}\n${indent}}\n`;
+        };
         if (!rest.length) return [{ path: options.path, content: block(":root", first) }];
         const base = new Map(first.tokens.map((token) => [token.path, cssValue(token)]));
-        const varying = new Set(rest.flatMap(({ tokens }) => tokens.filter((token) => cssValue(token) !== base.get(token.path)).map((token) => token.path)));
+        // What varies: a token whose value differs from the default's, or that a mode has and the default lacks, or the reverse.
+        const varying = new Set(rest.flatMap(({ tokens }) => {
+          const own = new Set(tokens.map((token) => token.path));
+          return [...tokens.filter((token) => cssValue(token) !== base.get(token.path)).map((token) => token.path), ...[...base.keys()].filter((path) => !own.has(path))];
+        }));
         const media = rest.map((each) => {
           if (!each.mode.media) throw new Error(`css: the mode ${each.mode.name} has no media query`);
           return `@media ${each.mode.media} {\n${block(":root:not([data-theme])", each, varying, "  ")}}\n`;
