@@ -193,10 +193,40 @@ ${layered}${focusable}:focus-visible, ${focusable}.is-focus { outline: 2px solid
 ${HOLDS_ONE.has(name) ? `.bc-${name}:has(:disabled), ` : ""}${focusable}:is(:disabled, [aria-disabled="true"]) { opacity: var(--state-disabled); cursor: not-allowed; }`;
 };
 
-/** The renderer's stylesheet: the resolved component tokens (a permutation's `components`) as variables, then the
- * rules that draw the spec. */
-export const componentCss = (components: Token[], spec: Spec = SPEC): string => {
-  const variables = `:root {\n${components.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}`;
+// A component token's variable value: a token that aliases another reads that token's variable, so it follows each
+// mode the stylesheet writes and each edit to the token it names; any other token holds its value.
+const runtimeValue = (token: Token) => (token.alias ? `var(${cssVar({ segments: token.alias.split(".") })})` : cssValue(token));
+
+/** One mode of the component tokens, as the stylesheet needs it. */
+export interface ComponentMode { name: string; media?: string; components: Token[] }
+
+/** The renderer's stylesheet: the default mode's component tokens as variables, then the rules that draw the spec.
+ * Given every mode (the default first), each other mode also gets a `@media` block and every mode a `[data-theme]` pin,
+ * each holding every token that differs between modes, so overlapping queries leave the later mode whole, as the css
+ * output does. */
+export const componentCss = (components: Token[], spec: Spec = SPEC, modes: ComponentMode[] = []): string => {
+  const every = new Map(modes.flatMap((mode) => mode.components).concat(components).map((token) => [token.path, token]));
+  const base = new Map(components.map((token) => [token.path, runtimeValue(token)]));
+  // What varies: a token that differs from the default's, or that a mode has and the default lacks, or the reverse.
+  const varying = new Set(modes.slice(1).flatMap((mode) => {
+    const own = new Set(mode.components.map((token) => token.path));
+    return [...mode.components.filter((token) => runtimeValue(token) !== base.get(token.path)).map((token) => token.path), ...[...base.keys()].filter((path) => !own.has(path))];
+  }));
+  // A token the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
+  const block = (selector: string, tokens: Token[], indent = "") => {
+    const own = new Map(tokens.map((token) => [token.path, token]));
+    const lines = [...varying].map((path) => `${indent}  ${cssVar(every.get(path)!)}: ${own.has(path) ? runtimeValue(own.get(path)!) : "initial"};`);
+    return `${indent}${selector} {\n${lines.join("\n")}\n${indent}}`;
+  };
+  const blocks = varying.size ? [
+    ...modes.slice(1).map((mode) => {
+      if (!mode.media) throw new Error(`web: the mode ${mode.name} has no media query`);
+      return `@media ${mode.media} {\n${block(":root:not([data-theme])", mode.components, "  ")}\n}`;
+    }),
+    ...modes.map((mode) => block(`[data-theme="${mode.name}"]`, mode.components)),
+  ] : [];
+  const line = (token: Token) => `  ${cssVar(token)}: ${runtimeValue(token)};`;
+  const variables = [`:root {\n${components.map(line).join("\n")}\n}`, ...blocks].join("\n");
   const rules = componentTokens(spec).flatMap((token) => {
     const body = declare(spec, token);
     return body ? selectors(spec, token).map((selector) => `${selector} { ${body}; }`) : [];
@@ -354,7 +384,7 @@ h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margi
 .bc-center { display: grid; justify-items: center; } .bc-center > * { inline-size: min(100%, 26rem); }`;
 
 /** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
-export const page = ({ name, variables, components }: { name: string; variables: string; components: Token[] }): string => {
+export const page = ({ name, variables, components, modes = [] }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[] }): string => {
   const spec = SPEC;
   serial = 0;
   const screens = Object.entries(spec.screens).map(([screen, each]) =>
@@ -367,7 +397,7 @@ export const page = ({ name, variables, components }: { name: string; variables:
 <title>${esc(name)} components</title>
 <style>
 ${variables}
-${componentCss(components)}
+${componentCss(components, SPEC, modes)}
 ${FRAME}
 </style>
 </head>
@@ -387,11 +417,13 @@ const options = {
 } as const;
 
 // The page inlines the css output's stylesheet, so it opens from disk with nothing beside it.
-const write = async ({ theme: { name }, permutations: [{ components }], options, output }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
+const write = async ({ theme: { name }, permutations, options, output }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
   const variables = (await output("css")).map((file) => file.content).join("\n");
+  const [{ components }] = permutations;
+  const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return [
-    { path: join(options.path, "components.css"), content: componentCss(components) },
-    { path: join(options.path, "index.html"), content: page({ name, variables, components }) },
+    { path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) },
+    { path: join(options.path, "index.html"), content: page({ name, variables, components, modes }) },
   ];
 };
 

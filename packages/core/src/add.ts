@@ -8,13 +8,16 @@ import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Addon, OptionSpec } from "./addon.ts";
+import index from "./addon-index.json" with { type: "json" };
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
 import { CONFIG, STARTER, wire } from "./wire.ts";
 
 export const ADD_FLAGS = {
   option: { type: "string", multiple: true, value: "name=value", description: "Set an option of the addon in breacan.config.ts. Repeat it for each option." },
 } satisfies Record<string, FlagSpec>;
-export const ADD_HELP = `usage: breacan add <addon> [options]
+export const ADD_HELP = `usage: breacan add [<addon>] [options]
+
+With no addon, lists the addons in the index: name, type and description.
 
 <addon> is an official addon's short name, such as tailwind (the package @breacan/tailwind), a community addon's
 package name, such as breacan-foo or @author/breacan-foo, or scheme or dtcg, which the core ships.
@@ -62,8 +65,15 @@ const typed = (key: string, type: OptionSpec["type"] | undefined, value: string)
   return value;
 };
 
+/** The index the core bundles (index/ in the repo, by scripts/addon-index.mjs), one line for each addon. No network. */
+export const listIndex = () => {
+  const width = (key: "name" | "type") => Math.max(...index.map((entry) => entry[key].length));
+  return index.map((entry) => `${entry.name.padEnd(width("name"))}  ${entry.type.padEnd(width("type"))}  ${entry.description}`).join("\n");
+};
+
 export const add = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("add", args, ADD_FLAGS);
+  if (positionals.length === 0 && !flags.option?.length) return console.log(listIndex());
   if (positionals.length !== 1) throw new Error("add: name one addon, such as `breacan add tailwind`");
   const from = addonModule(positionals[0]);
   if (installable(from)) install(root, [from]);

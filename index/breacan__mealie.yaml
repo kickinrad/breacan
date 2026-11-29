@@ -1,0 +1,5 @@
+name: "@breacan/mealie"
+type: official
+description: "Mealie theme output."
+repository: https://github.com/kickinrad/breacan
+parts: []

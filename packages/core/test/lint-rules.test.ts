@@ -65,6 +65,26 @@ test("emoji-icon: an emoji in markup is flagged, outside a comment, and none is 
   expect(withRules(dir, "src/a.css").code).toBe(0);
 });
 
+test("a comment hides a reference and an emoji, on one line or across lines, in each file type, and offsets stay true", () => {
+  const dir = consumer({
+    "src/a.css": "/* var(--color-nope) */\n/*\n  color: var(--color-nope);\n*/\n.a { color: var(--color-gone); }\n",
+    "src/a.html": "<!--\n🔥 note var(--color-nope)\n-->\n<p>🔥 live</p>\n<style>/* var(--color-nope) */ .a { color: var(--color-gone); }</style>\n",
+    "src/a.jinja": "{# 🔥\n#}\n<p>ok</p>\n<p>🔥</p>\n",
+  });
+  expect(withRules(dir, "src/a.css").out.trim()).toBe("src/a.css:5: theme ref: --color-gone is not one of the theme's variables");
+  expect(withRules(dir, "src/a.html").out.trim().split("\n")).toEqual([
+    "src/a.html:5: theme ref: --color-gone is not one of the theme's variables",
+    "src/a.html:4: icon: 🔥 stands in for an icon; use the theme's icon set",
+  ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+  expect(withRules(dir, "src/a.jinja").out.trim()).toBe("src/a.jinja:4: icon: 🔥 stands in for an icon; use the theme's icon set");
+});
+
+test("emoji-icon: ©, ® and ™ in a footer are text, while an emoji and a symbol with the emoji selector are icons", () => {
+  const dir = consumer({ "src/footer.html": "<footer>Copyright © 2026 Acme® Cloud™</footer>\n", "src/icon.html": "<b>\u2714\uFE0F Done</b>\n" });
+  expect(withRules(dir, "src/footer.html")).toMatchObject({ code: 0, out: "" });
+  expect(withRules(dir, "src/icon.html").out).toContain("src/icon.html:1: icon:");
+});
+
 test("the rules add to the built-in ones, and --rules repeats", () => {
   const dir = consumer({ "src/a.css": "a { color: #fff; background: var(--color-surface-default); }\n", "other.json": JSON.stringify({ rules: [{ kind: "emoji-icon" }] }) });
   expect(lint(dir, "--rules", "plugin/breacan.rules.json", "--rules", "other.json", "src/a.css").out.trim()).toBe("src/a.css:1: colour: #fff");
@@ -80,14 +100,22 @@ test("an unknown rule kind refuses the whole file, naming the file, the kind and
 
 test("a missing file, bad JSON, no rules list and a malformed record each fail, naming the file", () => {
   const dir = consumer({ "bad.json": "{", "none.json": "{}", "src/a.css": "a {}\n", "usage.json": JSON.stringify({ rules: [{ kind: "usage", variable: "color" }] }) });
-  expect(lint(dir, "--rules", "nope.json", "src").err).toContain("nope.json");
-  expect(lint(dir, "--rules", "bad.json", "src").err).toContain("bad.json cannot be read as JSON");
-  expect(lint(dir, "--rules", "none.json", "src").err).toContain('none.json has no "rules" list');
-  expect(lint(dir, "--rules", "usage.json", "src").err).toContain("usage.json rule 1 (usage) needs a variable");
+  const fails = (file: string, message: string) => {
+    const result = lint(dir, "--rules", file, "src");
+    expect(result.code, file).toBe(1);
+    expect(result.out, file).toBe("");
+    expect(result.err, file).toContain(message);
+  };
+  fails("nope.json", "nope.json");
+  fails("bad.json", "bad.json cannot be read as JSON");
+  fails("none.json", 'none.json has no "rules" list');
+  fails("usage.json", "usage.json rule 1 (usage) needs a variable");
 });
 
 test("an unknown flag fails and lists the known ones, and --help lists --rules", () => {
   const dir = consumer({});
-  expect(lint(dir, "--rule", "x").err).toContain("the known options are --rules");
+  const unknown = lint(dir, "--rule", "x");
+  expect(unknown.code).toBe(1);
+  expect(unknown.err).toContain("the known options are --rules");
   expect(lint(dir, "--help").out).toContain("--rules <file>");
 });

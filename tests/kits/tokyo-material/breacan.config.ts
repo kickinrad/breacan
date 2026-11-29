@@ -10,6 +10,7 @@ import claudeDesign from "@breacan/claude-design";
 import designMd from "@breacan/design-md";
 
 export default defineConfig({
+  paths: { version: "VERSION" },
   addons: [dtcg, designMd, claudeDesign, agentPlugin],
   options: {
     breacan: { path: "docs/playground/tokyo-material.css" },

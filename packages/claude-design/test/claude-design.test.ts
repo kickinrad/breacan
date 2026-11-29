@@ -93,6 +93,24 @@ test("the notes option becomes the README without its title, and a changed notes
   expect(stale.stderr).toContain("notes.md");
 });
 
+test("a theme with modes shows a theme per mode: colours by mode in tokens.json, a [data-theme] block each in tokens.css, and the version in the headers", () => {
+  const dir = project('{}');
+  writeFileSync(join(dir, "theme.toml"), `${THEME}\n[modes]\ndefault = "day"\nscheme = "light"\n\n[modes.night]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[modes.night.palette]\nink = "#f4efe6"\npaper = "#14110f"\nflame = "#ff9a66"\n\n[modes.night.roles]\n"color.accent.default" = "night.flame"\n"color.accent.default" = "night.paper"\n`.replace('"color.accent.default" = "night.paper"', '"color.surface.default" = "night.paper"\n"color.text.default" = "night.ink"'));
+  writeFileSync(join(dir, "VERSION"), "2.1.0\n");
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport claudeDesign from "@breacan/claude-design";\nexport default defineConfig({ paths: { version: "VERSION" }, addons: [claudeDesign] });\n`);
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  const data = JSON.parse(file(dir, "tokens.json"));
+  expect(data.color.themes).toEqual([{ id: "day", name: "Day" }, { id: "night", name: "Night" }]);
+  const surface = data.color.tokens.find((token: { name: string }) => token.name === "color-surface-default");
+  expect(surface.value).toEqual({ day: "#fbf7f0", night: "#14110f" });
+  expect(data.color.tokens.find((token: { name: string }) => token.name === "color-focus").value).toBeDefined();
+  expect(file(dir, "tokens.css")).toContain(':root, [data-theme="day"] {');
+  expect(file(dir, "tokens.css")).toMatch(/\[data-theme="night"\] \{\n  --color-surface-default: #14110f;/);
+  expect(file(dir, "tokens.css").split("\n")[1]).toContain("from ember 2.1.0, output claude-design");
+  expect(file(dir, "components/bundle.css")).toContain('[data-theme="night"]');
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
 test("a theme whose name starts with a symbol fails, naming it", () => {
   const dir = project();
   writeFileSync(join(dir, "theme.toml"), THEME.replace('name = "ember"', 'name = "_ember"'));

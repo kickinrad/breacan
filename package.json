@@ -27,6 +27,7 @@
     "@unpunnyfuns/swatchbook-core": "latest",
     "expo": "latest",
     "happy-dom": "latest",
+    "lightningcss": "latest",
     "react-native": "latest",
     "typescript": "latest"
   },

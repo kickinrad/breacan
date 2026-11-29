@@ -90,9 +90,11 @@ export const prepare = (cli: Cli, kit: Kit, dir: string) => {
     }
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(join(root, "packages/core"), join(dir, "node_modules/breacan"));
-    // The addons a kit's breacan.config.ts imports resolve to the workspace's packages.
+    // Every addon package, linked as npm would install it.
     mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
-    for (const name of readdirSync(join(root, "packages")).filter((each) => each !== "core")) symlinkSync(join(root, "packages", name), join(dir, "node_modules/@breacan", name));
+    for (const addon of readdirSync(join(root, "packages")).filter((name) => name !== "core" && existsSync(join(root, "packages", name, "src/index.ts")))) {
+      symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
+    }
   }
 };
 
@@ -138,3 +140,48 @@ export const goldenAddons = (): string[] => [...new Set(["tests/kits/golden", "t
 /** The files an addon's kit must build to under `cli`: the new core's own golden where it has one, else the old. */
 export const expected = (cli: Cli, addon: string, kit: string): Record<string, string> | undefined =>
   (cli === "new" ? readGolden("new", addon)[kit] : undefined) ?? readGolden("old", addon)[kit];
+
+/** The new goldens allowed to differ from an old one, by `addon/kit/path`, each with its reason. A path in
+ * tests/kits/golden/new/ that is also in the old golden and is not here fails tests/kits.test.ts. */
+export const MOVES: Record<string, string> = {
+  "css/tokyo-material/docs/playground/tokyo-material.css": "the new core's css is the neutral base's stylesheet until the Material addon ports the md.sys variables",
+  "css/boombox-design/docs/playground/boombox-design.css": "the new core's css is the neutral base's stylesheet until the Material addon ports the md.sys variables",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json": "the tokens are the neutral base's, not Material's, and there are no modes yet",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.resolver.json": "the resolver covers the one resolution, without the mode file",
+  ...agentMoves(),
+};
+
+// The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
+// the component spec, so each file below differs for the reason beside it. Removed and added paths need none.
+function agentMoves(): Record<string, string> {
+  const plugin = "agent-plugin/tokyo-material/plugins/tokyo-material";
+  const design = "claude-design/tokyo-material/ports/claude-design/project";
+  const references = `${plugin}/skills/tokyo-material/references`;
+  const moves: Record<string, string> = {
+    [`${plugin}/.claude-plugin/plugin.json`]: "the `material-3` keyword is gone: the theme starts from the neutral base until the Material addon ports",
+    [`${references}/breacan.rules.json`]: "the rules file is the core's data format (usage, variables and emoji-icon records) over the neutral role variables, not the kit's usage over --md-sys-*",
+    [`${references}/components.md`]: "written from the component spec and its Material and Apple rows, not Beer's specimens",
+    [`${references}/index.md`]: "names the theme tokyo-material (it has a name and no title), lists DESIGN.md, and the header names the output agent-plugin",
+    [`${references}/notes.md`]: "the header names the output agent-plugin, where the old one said plugin",
+    [`${references}/theme.toml`]: "the header says this is a copy of the theme file, where the old one was the generic header",
+    [`${design}/README.md`]: "the 'Exceptions to Material 3' section is gone, since it lists Material tokens the neutral base does not set",
+    [`${design}/tokens.json`]: "the colour, type, corner, space and state roles by neutral name, with a value per mode",
+    [`${design}/tokens.css`]: "the neutral roles' variables, with a [data-theme] block per mode, and the type styles as classes",
+    [`${design}/components/bundle.css`]: "the theme's stylesheet and the web renderer's component CSS, where the old one held Beer CSS",
+    [`${design}/components/Cover/preview.html`]: "drawn from the accent and corner roles by their neutral variables, not the md-sys ones",
+  };
+  const components = ["Button", "Card", "Checkbox", "Chip", "Dialog", "IconButton", "Progress", "Radio", "Select", "Slider", "Switch", "Tabs", "TextField"];
+  for (const name of components) {
+    moves[`${design}/components/${name}/preview.html`] = "drawn by the web renderer from the spec's example and each combination of its variant axes, where the old one was Beer's markup";
+    moves[`${design}/components/${name}/README.md`] = "links the spec's Material and Apple pages, where the old one linked Beer's markup docs";
+  }
+  return moves;
+}
+
+/** The `addon/kit/path` of every new golden digest that differs from an old one and is not in MOVES. */
+export const unexplained = (): string[] => goldenAddons().flatMap((addon) => {
+  const [old, now] = [readGolden("old", addon), readGolden("new", addon)];
+  return Object.entries(now).flatMap(([kit, files]) => Object.entries(files)
+    .filter(([path, digest]) => old[kit]?.[path] !== undefined && old[kit][path] !== digest)
+    .map(([path]) => `${addon}/${kit}/${path}`).filter((key) => !(key in MOVES)));
+});

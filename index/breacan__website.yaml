@@ -1,0 +1,7 @@
+name: "@breacan/website"
+type: official
+description: "Input: a starting palette and primitives from a live website."
+repository: https://github.com/kickinrad/breacan
+parts:
+  - input:website
+  - command:site

@@ -1,0 +1,5 @@
+name: "@breacan/agent-plugin"
+type: official
+description: "Agent plugin files for a kit."
+repository: https://github.com/kickinrad/breacan
+parts: []
