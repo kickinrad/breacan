@@ -24,7 +24,10 @@ export const builtins = defineAddon({
     defineBase({ name: "neutral", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: neutralTokens(scheme), mapping }) }),
     defineOutput({
       name: "css",
-      options: { path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" } },
+      options: {
+        path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
+        css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
+      },
       // The default mode is the :root block, with its color-scheme. Each other mode is a @media block of its query, on
       // `:root:not([data-theme])`, and each mode is a [data-theme="<mode>"] block that pins it on the root or any element.
       // A block holds every token that differs between modes, as that mode resolves it, so when two queries match at once

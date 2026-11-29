@@ -6,9 +6,9 @@
 // interactive accent as HSL parts, three backgrounds, three UI tints, three text tiers, two highlights, the code
 // colours and the monospace face. Each option names the palette colour that fills one of them. Minimal's hue slots
 // take `primary`, `secondary`, `tertiary` and `error`, and the hues `orange`, `yellow`, `green` and `cyan` when the
-// project names them; a slot without one is left out and Minimal keeps its own. The core has no modes yet, so a
-// mode's colour is the palette entry named `<mode>-<colour>`: `night-base`, `day-base`.
-import { defineAddon, defineOutput } from "breacan";
+// project names them; a slot without one is left out and Minimal keeps its own. A mode's colour is the theme's mode's
+// palette colour, or the palette entry named `<mode>-<colour>` (`night-base`) when the theme has no mode of that name.
+import { defineAddon, defineOutput, paletteOf } from "breacan";
 import { contrast, hsl, rgb } from "breacan/color";
 
 const colour = (description: string, required = true) => ({ type: "string", description: `The palette colour for ${description}.`, required }) as const;
@@ -50,8 +50,8 @@ const label = (mode: string) => mode[0].toUpperCase() + mode.slice(1);
 
 const snippet = (palette: Map<string, string>, options: Options, { scope, mode, title, extra }: { scope: string; mode: string; title: string; extra: (surface: (role: string) => string) => string[] }) => {
   const prefixed = (name: string) => {
-    const hex = palette.get(`${mode}-${name}`);
-    if (!hex) throw new Error(`obsidian: the palette has no colour "${mode}-${name}"`);
+    const hex = palette.get(name);
+    if (!hex) throw new Error(`obsidian: the mode ${mode} has no palette colour "${name}" (neither a mode ${mode} nor a palette entry "${mode}-${name}")`);
     return hex;
   };
   const role = (r: string) => prefixed(options[r]!);
@@ -127,16 +127,14 @@ export default defineAddon({
   parts: [defineOutput({
     name: "obsidian",
     options,
-    write({ theme, permutations: [{ tokens }], options }) {
-      const palette = new Map<string, string>();
-      for (const token of tokens) if (token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2) palette.set(token.segments[1], token.value.hex!);
+    write({ theme, permutations, options }) {
       const title = options.title ?? theme.name;
       const [dark, light] = [modeName("dark", options.dark), modeName("light", options.light)];
       if (dark === light) throw new Error(`obsidian: dark and light must name different modes, not both ${JSON.stringify(dark)}`);
       return [
-        { path: `${options.path}-${dark}.css`, content: snippet(palette, options, { title, mode: dark, scope: "body.theme-dark",
+        { path: `${options.path}-${dark}.css`, content: snippet(paletteOf(permutations, dark), options, { title, mode: dark, scope: "body.theme-dark",
           extra: (surface) => ["/* Dark-black subvariant fallback — don't fight Minimal's ui1 override */", "body.theme-dark.minimal-dark-black {", `  --ui1: ${surface("surface-container-low")};`, "}"] }) },
-        { path: `${options.path}-${light}.css`, content: snippet(palette, options, { title, mode: light, scope: "body.theme-light",
+        { path: `${options.path}-${light}.css`, content: snippet(paletteOf(permutations, light), options, { title, mode: light, scope: "body.theme-light",
           extra: (surface) => ["/* Light-tonal subvariant — promote bg2 to bg1 */", "body.theme-light.minimal-light-tonal {", `  --bg2: ${surface("surface-container")};`, "}"] }) },
       ];
     },

@@ -5,10 +5,10 @@
 // The template output: a kit's own files for apps with no output of their own (terminal and editor themes, say).
 // Every file under `from` is written to the same path under `to`, each {{<mode>.<colour>}} slot the palette's colour
 // in that mode (#rrggbb, so an alpha can follow it) and {{name}} the theme's name; every other byte stays as the
-// template has it. The core has no modes yet, so a slot's colour is the palette entry named `<mode>-<colour>`.
+// template has it. A slot's colour is the theme's mode's palette colour, or the palette entry named `<mode>-<colour>`.
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { defineAddon, defineOutput } from "breacan";
+import { defineAddon, defineOutput, paletteOf } from "breacan";
 
 const SLOT = /\{\{\s*([\w.-]+)\s*\}\}/g;
 
@@ -28,11 +28,13 @@ export default defineAddon({
   parts: [defineOutput({
     name: "template",
     options,
-    async write({ theme: { name }, permutations: [{ tokens }], options: { from, to }, read }) {
+    async write({ theme: { name, modes }, permutations, options: { from, to }, read }) {
       const values = new Map([["name", name]]);
-      for (const token of tokens) {
-        if (token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2) values.set(token.segments[1].replace("-", "."), token.value.hex!);
+      // A palette that spells its modes in its names (`night-blue`) fills {{night.blue}}, and so does the theme's mode night.
+      for (const token of permutations[0]!.tokens) {
+        if (token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2) values.set(token.segments[1]!.replace("-", "."), token.value.hex!);
       }
+      for (const { name: mode } of modes) for (const [colour, hex] of paletteOf(permutations, mode)) values.set(`${mode}.${colour}`, hex);
       const paths = files(from);
       if (!paths.length) throw new Error(`template: no files under ${from}`);
       return Promise.all(paths.map(async (path) => ({

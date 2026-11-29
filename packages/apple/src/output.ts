@@ -9,7 +9,7 @@
 // over each mode's resolved tokens, as an alias-only layer that replaces a value the base chain gave with Apple's value
 // for the same role (read from the output's `platform: "apple"` family) and never a value the theme set.
 import { join } from "node:path";
-import { ROLES, type Mapping, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
+import { ROLES, type ContrastException, type ContrastPair, type Mapping, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
 import { contrast } from "breacan/color";
 import { cssValue, cssVar } from "breacan/css";
 import { page, type Change } from "./render.ts";
@@ -89,17 +89,31 @@ const solid = (token: Token | undefined, role: string, mode: string) => {
   return css;
 };
 
-/** The roles' contrast pairs, held on the dialled tokens: the page draws text on Apple's surfaces with the theme's tint. */
-export const readsProblems = (tokens: Token[], mode: string, at: string): string[] => {
+/** The theme's required pairs, held on the dialled tokens where they have both. */
+export const pairProblems = (tokens: Token[], mode: string, at: string, pairs: ContrastPair[]): string[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
-  return ROLES.flatMap((role) => {
+  return pairs.filter(({ fg, bg }) => byPath.has(fg) && byPath.has(bg)).flatMap(({ fg, bg, min }) => {
+    const ratio = contrast(solid(byPath.get(fg), fg, mode), solid(byPath.get(bg), bg, mode));
+    return ratio >= min ? [] : [`${fg} reads ${ratio.toFixed(2)}:1 on ${bg}, below the ${min}:1 that [[contrast.pairs]] requires (mode ${mode}, ${at})`];
+  });
+};
+
+/**
+ * The roles' contrast pairs, held on the dialled tokens: the page draws text on Apple's surfaces with the theme's tint.
+ * A theme's [contrast] exception lowers its pair's floor here as in the core's own check, and the pairs it requires
+ * (its kit's included) hold here too, where the dialled tokens have both.
+ */
+export const readsProblems = (tokens: Token[], mode: string, at: string, exceptions: ContrastException[] = [], pairs: ContrastPair[] = []): string[] => {
+  const byPath = new Map(tokens.map((token) => [token.path, token]));
+  return [...pairProblems(tokens, mode, at, pairs), ...ROLES.flatMap((role) => {
     if (!role.contrast || role.optional) return [];
     const fore = solid(byPath.get(role.path), role.path, mode);
     return role.contrast.on.flatMap((on) => {
       const ratio = contrast(fore, solid(byPath.get(on), on, mode));
-      return ratio >= role.contrast!.ratio ? [] : [`${role.path} reads ${ratio.toFixed(2)}:1 on ${on}, below ${role.contrast!.ratio}:1 (mode ${mode}, ${at})`];
+      const floor = exceptions.find((each) => each.fg === role.path && each.bg === on)?.min ?? role.contrast!.ratio;
+      return ratio >= floor ? [] : [`${role.path} reads ${ratio.toFixed(2)}:1 on ${on}, below ${floor}:1 (mode ${mode}, ${at})`];
     });
-  });
+  })];
 };
 
 // A mode's variables as CSS custom properties, in the form the css output writes: the default mode on :root, each other
@@ -124,7 +138,7 @@ const html = ({ theme, permutations, platforms, options }: Context): RenderedPag
     const apple = family.permutations.find((each) => each.mode.name === permutation.mode.name) ?? fail(`the platform apple has no mode ${permutation.mode.name}`);
     return { permutation, ...dialled(permutation.tokens, apple.tokens, permutation.mode.name, level, takes, family.mapping) };
   });
-  const problems = modes.flatMap(({ permutation, tokens }) => readsProblems(tokens, permutation.mode.name, `dial ${options.dial}`));
+  const problems = modes.flatMap(({ permutation, tokens }) => readsProblems(tokens, permutation.mode.name, `dial ${options.dial}`, theme.contrast, theme.pairs));
   if (problems.length) throw new Error(`apple: ${problems.join("; ")}. Keep colour from the theme with dial tinted, or set the theme's roles to read on Apple's.`);
   const taking = Object.entries(takes).filter(([, takes]) => takes).map(([name]) => name);
   const note = `Dial ${level}: Apple's ${taking.length ? taking.join(", ") : "nothing"}, the theme's ${Object.keys(FOUNDATIONS).filter((name) => !takes[name]).join(", ") || "nothing"}. It changes only values the base chain gave, never one the theme set.`;

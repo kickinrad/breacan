@@ -212,6 +212,31 @@ test("a role edit in another mode goes to that mode's table after its last key; 
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
+test("on a theme whose modes come from its kit, an edit in another mode goes to that mode's table and reaches that mode", async () => {
+  const dir = project();
+  // The fixture's theme becomes the kit; the project's own theme.toml only starts from it.
+  mkdirSync(join(dir, "kit"));
+  writeFileSync(join(dir, "kit/theme.toml"), read(dir, "theme.toml"));
+  writeFileSync(join(dir, "theme.toml"), 'name = "harbour"\nbase = "kit/theme.toml"\n');
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const response = await post(url, { mode: "night", table: "palette", key: "sea", value: "#5ba4ef" });
+  expect(await response.json()).toEqual({ saved: "modes.night.palette.sea" });
+  expect(read(dir, "theme.toml")).toContain('[modes.night.palette]\nsea = "#5ba4ef"');
+  expect(read(dir, "styles/tokens.css")).toMatch(/\[data-theme="night"\] \{[^}]*--palette-sea: #5ba4ef;/);
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("a length typed another way, such as .5rem, saves as the value it is", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const response = await post(url, { mode: "day", table: "roles", key: "corner.control", value: ".5rem" });
+  expect(await response.json()).toEqual({ saved: "roles.corner.control" });
+  expect(read(dir, "theme.toml")).toContain('corner.control = ".5rem"');
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
 test("an edit whose build fails leaves theme.toml and the outputs as they were, and says why", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);

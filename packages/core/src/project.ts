@@ -115,12 +115,16 @@ export const loadProject = async (cwd: string): Promise<Project> => {
     catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message}`, { cause: error }); }
     config = checkConfig(module.default);
   }
-  const addons = [builtins, ...(config.addons ?? [])];
-  checkAddons(addons);
+  const listed = [builtins, ...(config.addons ?? [])];
+  checkAddons(listed);
   for (const name of Object.keys(config.options ?? {})) {
-    if (!addons.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${addons.map((addon) => addon.name).join(", ")})`);
+    if (!listed.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${listed.map((addon) => addon.name).join(", ")})`);
   }
-  const options = new Map(addons.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
+  const options = new Map(listed.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
+  // `breacan: { css: false }` leaves the css output out, so another output that asks for it fails naming it.
+  const addons = options.get(builtins.name)!.css === false
+    ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && part.name === "css")) }, ...listed.slice(1)]
+    : listed;
   const owner = new Map(addons.flatMap((addon) => addon.parts.map((part) => [part, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (part) => options.get(owner.get(part)!)! };
 };

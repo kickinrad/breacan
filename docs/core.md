@@ -17,10 +17,13 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
-| `base` | The base the theme starts from. The default is `neutral`, the core's built-in base. |
-| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
+| `base` | The base the theme starts from: a base part, or a kit (see Kits). The default is `neutral`, the core's built-in base. |
+| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
+| `[fonts]` | The theme's faces: `body`, `display` and `mono`, each a family or a list of families with the fallbacks last, and `icon`, the icon set's name (see Fonts). |
+| `[derived]` | Colours computed from the palette or the theme's roles, by name (see Derived colours). |
+| `[contrast]` | Named exceptions to a role pair's contrast floor, each `[contrast.exceptions.<name>]`, and the pairs the theme requires, `[[contrast.pairs]]` (see Contrast). |
 | `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared platform's base sets (`[platform.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
 | `[platform.<name>.roles]` | Role paths that platform base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[platform.<name>]` table, even an empty one, declares the platform: see Platforms. |
 | `[components]` and `[platform.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see Components). |
@@ -33,12 +36,89 @@ A `[roles]` path must be a core role, and each value must have the role's type. 
 
 A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a platform base the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
 
+### Kits
+
+A kit is a theme published for other projects to use as a base. `base` names one by its theme.toml's path from the theme's own file (`base = "../../design/theme.toml"`), or by an installed package that exports `./theme.toml` (`base = "acme-kit"`). A value that starts with `./` or `../`, or ends in `.toml`, is a path, and an absolute path fails. Any other name is a base part when the project has one of that name, and a package otherwise. A name that is neither fails, listing the project's bases.
+
+A kit named by path must lie, by its real path, inside the project or the git repository that holds it, so `material/` may start from `../design/theme.toml`; a symlink that leads elsewhere fails. A kit from elsewhere is an installed package. A package resolves from the folder of the file that names it, as an import does, so a package kit's own `base` is that package's dependency. A path kit named from inside a package must lie inside that package. The receipt holds each kit's file by its path from the project root.
+
+The kit's tables lie under the theme's own, table by table. Each of the theme's tables adds to the kit's and wins a clash. The kit's own `base` continues the chain, so a kit may start from another kit. The theme keeps its own `name`. The receipt holds each kit's file, so `breacan check` fails when a kit changes.
+
+A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
+
+A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A dial keeps them as it keeps the theme's.
+
+### Fonts
+
+`[fonts]` sets the roles `font.body`, `font.display`, `font.mono` and `icon.set` from `body`, `display`, `mono` and `icon`:
+
+```toml
+[fonts]
+body = ["Google Sans Flex", "Roboto", "sans-serif"]
+mono = ["Cascadia Code", "Cascadia Mono", "monospace"]
+icon = "Material Symbols Outlined"
+```
+
+The faces join the theme's own set, so every mode and every platform family has them. Each type role's face aliases a font role: `body` moves `type.body`, `type.label` and `type.caption`, and `display` moves the others.
+
+A platform's own name that follows a font role follows the theme's face too, such as Material's `md.sys.typescale.*-font`. A theme that sets `body` and not `display` gets `display` aliased to `body`, so one face sets every type role. A face set under `[roles]` fails and names `[fonts]`. The `type.*` roles come from the base chain.
+
+### Derived colours
+
+`[derived]` computes colours the palette has no step for, such as tinted containers and the text that reads on them. Each entry is a name and a rule:
+
+| Rule | Gives |
+| --- | --- |
+| `"<colour>"` | That colour: an alias. |
+| `{ tint = "<colour>", over = "<colour>", amount = 0.16 }` | `tint` laid over `over` at the fraction `amount`, as CSS `color-mix(in srgb)` mixes them. |
+| `{ best = ["<colour>", …], on = "<colour>" }` | The colour of `best` with the highest contrast on `on`. With a list in `on`, the one whose lowest contrast across them is highest. |
+| `{ text = "<colour>", toward = "<colour>", on = ["<colour>", …], ratio = 4.5 }` | `text`, mixed toward `toward` in 1% steps until it reads at `ratio` (default 4.5) on every colour of `on`. A mix that never reaches it fails. |
+
+A rule reads a palette name, a derived name, `<mode>.<name>` (that colour in another mode) or a hex. It also reads a role path the theme sets in `[roles]` or `[platform.<name>.roles]`, as the mode sets it. So `tint = "color.accent.default"` follows the theme's accent in each mode.
+
+The build computes each entry after every entry it reads, and otherwise in the table's order, each in every mode before the next. So an entry may read another in any mode (`day.primary-container`), and a kit's entry may read one its theme adds. Entries that read each other fail, naming the cycle.
+
+A `[modes.<mode>.derived]` entry replaces the default mode's entry of that name in that mode, and `[derived]` must give the name. Each derived colour joins its mode's palette, so a role, a token or a component takes it as it takes a palette colour. Outputs see it as `palette.<name>`, with its derivation in its `$description`.
+
+An entry fails, naming itself, on a name the palette has or a colour it cannot read.
+
+### Contrast
+
+The build holds every role pair to the ratio its role's `contrast` gives (see Roles). A `[contrast.exceptions.<name>]` table lowers one pair's floor, with a reason:
+
+```toml
+[contrast.exceptions.secondary-label]
+fg = "color.on-accent-2.default"
+bg = "color.accent-2.default"
+min = 4.3
+why = "Day's teal reaches 4.41 with any palette neutral; a filled secondary carries a label, not body text"
+```
+
+`fg` must be a role with a `contrast`, `bg` one of the roles it reads on, and `min` below the role's ratio. `why` is required. The pair then fails below `min`, in every mode and every platform family. An exception whose pair reads at its floor or above in every mode and family excepts nothing, and fails.
+
+The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The `apple` output's check after the dial takes the exception too.
+
+One pair has one exception. Two for the same `fg` and `bg` fail, naming both, whether one file or a kit and its theme gave them. A theme's exception replaces its kit's of the same name, and `drop = true` alone under a kit exception's name removes it.
+
+A `[[contrast.pairs]]` entry is a pair of colour tokens the theme requires, with `fg`, `bg`, `min` and an optional `why`:
+
+```toml
+[[contrast.pairs]]
+fg = "color.status.success.default"
+bg = "color.surface.default"
+min = 4.5
+```
+
+The build holds it in every mode and family that has both tokens, as it holds the roles' pairs, so a pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely. Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`, and the `apple` output's check after the dial holds them too.
+
+An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
+
 `breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options })`:
 
 - `addons` lists the addons beyond the built-ins, in order.
 - `paths.theme` moves `theme.toml`.
 - `paths.version` names the kit's version file, such as `VERSION`. It holds one semantic version, which every generated header names (`from tokyo-mono 0.7.0`), and the receipt holds the file. With no `paths.version` the build reads no version file and the headers name none. A path that cannot be read, or a file with no semantic version, fails and names it.
-- `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`.
+- `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`. `{ breacan: { css: false } }` leaves the css output out, for a project whose outputs need no stylesheet; an output that asks for it then fails naming it.
 
 ## Commands
 
@@ -131,8 +211,8 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render` | `theme: { name, version?, modes }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
+| `output` | `write`, and optionally `render` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
@@ -142,7 +222,9 @@ A base declares the modes it builds, each with its scheme, as `modes` on the par
 
 `platforms` holds the resolutions of each platform the theme declares or an output needs (see Platforms), by the platform base's name, each as `{ permutations }` and each resolution marked with its `platform`. `permutations` is always the theme's own, without a platform. Each token also says where its value came from, as `setBy`: `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`, and `set`, the name of the set that holds it (`theme`, `theme.<mode>`, a base's, an input's, `comp`). An alias reports the token it resolves to, not its own set: a base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So an output that adapts values, as the dial will, never replaces one the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
-`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first.
+A command's `theme()` gives theme.toml's path from the root (`file`), the kits it starts from (`kits`), and `statesModes`, whether it or a kit has `[modes]`.
+
+`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
 
 `permutations` lists each resolution of the theme's resolver document, as `{ input, mode, tokens, components }`, `mode` being that resolution's `{ name, scheme, media? }`: one for a theme with one mode, with an empty `input`, and one per mode otherwise, the default first, each with `input: { mode }`. `components` holds the component tokens (`comp.*`, see Components) apart from `tokens`, so an output that draws no components never sees them, and the renderers read them there. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
 
@@ -176,11 +258,13 @@ The verbs `init`, `add`, `build`, `check` and `lint` belong to the core. `studio
 
 ### The built-ins
 
-The built-ins are the `neutral` base, which gives every core role a value, light or dark by the scheme it is asked for, the `css` output (option `path`, default `src/styles/tokens.css`), and the `build` and `check` commands.
+The built-ins are the `neutral` base, which gives every core role a value, light or dark by the scheme it is asked for, the `css` output (option `path`, default `src/styles/tokens.css`, and `css`, default `true`), and the `build` and `check` commands.
 
 ### Colour helpers
 
 `breacan/color` exports the colour helpers an addon needs, over `#rrggbb` strings: `contrast`, `luminance`, `mix`, `bestOn`, `textSafe`, `stateLayer`, `hsl`, `rgb`, `srgb` (a hex as a DTCG colour value) and `byPath`.
+
+`breacan` exports `paletteOf(permutations, mode)`, a mode's palette colours by name: the theme's mode of that name, or for a theme with no such mode, the default mode's entries named `<mode>-<colour>`, the prefix dropped. The `template`, `obsidian` and `mealie` addons read each mode's colours through it.
 
 ### Addons the core ships
 
@@ -358,7 +442,9 @@ An addon adds rules with a `rules` list on any of its parts: `{ name, extensions
 
 `breacan build` compiles the theme over its base chain into a [DTCG 2025.10 resolver document](https://www.designtokens.org/tr/2025.10/resolver/). Each base is one set, root first, then each input's tokens, and the theme's palette and roles are the last set, named `theme`. The core resolves that document and runs every output part.
 
-Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`.
+Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`. The receipt's `contrast` lists the theme's contrast exceptions, when it has any.
+
+A file inside the project that the last receipt lists as an output, which this build no longer writes, goes once the build has written the rest, and the build prints `removed <path>`. So a stylesheet that `css: false` drops does not stay behind for the check to pass. A file edited since the last build stops the build before it writes anything, naming the file.
 
 `breacan check` builds in memory and holds the tree to the receipt. It uses the receipt code the 0.x CLI uses (`packages/core/src/receipt.mjs`), so an output edited by hand fails, naming the file.
 
@@ -377,7 +463,14 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - Every resolution is held to what the roles and the drawn components need, in every mode: each role's `contrast` pairs (roles.ts) and each colour pair the component spec draws, whether the roles or a component token is to blame. The first failing mode fails the build, naming the mode, the pair and the ratio. A hand-set role that reads badly on a base's other roles therefore fails; set the roles it reads on too, or start from a base whose scheme matches (neutral and Material build light and dark).
 - Part names cannot hold a `.`, so the sets made for modes (`<base>.<mode>`, `theme.<mode>`) cannot meet a part's.
 - A base cannot return its own modes' tokens: it declares its mode names and schemes, and the build asks for each mode's tokens by name and scheme.
-- `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. The `type.*`, `font.*`, `icon.set`, `motion.*` and `elevation.*` roles come from bases until theme.toml has `[fonts]`; `[tokens]` sets a kit's own tokens, not these roles.
+- `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. `[fonts]` sets the `font.*` roles and `icon.set`. The `type.*`, `motion.*` and `elevation.*` roles come from bases; `[tokens]` sets a kit's own tokens, not these roles.
+- shortcut: a `[derived]` rule reads a role only where the theme's own tables set it, since the build derives before it resolves. Resolve twice when a kit needs to derive from a base's value.
+- shortcut: a kit's tables merge into the theme's set, so the resolver document has no set of the kit's own and a token cannot say which kit set it. Give each kit a set when an output needs that provenance.
+- A kit's `base` continues the chain, so a theme on a kit that starts from `neutral` has `neutral` as its own family's root. It reaches a platform base through the platform's family, as `[platform.material.roles]` or the `md-sys` output asks for it.
+- `[derived]` has no `tone` rule, the 0.x marks' tone 40 of an accent's hue.
+- A `[derived]` rule reads another mode's role only through an alias entry, such as `inverse = "<role>"` overridden in `[modes.<mode>.derived]`: `<mode>.<name>` names a colour, never a role.
+- shortcut: an exception applies in every mode. Add a `mode` key when a kit needs one only in a mode.
+- `[fonts]` holds faces and the icon set's name, without font files or URLs. An output that loads a face, such as the studio, builds its own link to it.
 - The mapping check does not hold a row's `cite`, `token` or `value` to the base's tokens. The material coverage test holds the cites and tokens, for that base alone.
 - Modes are the document's one modifier, `mode` (§4.1.5). The dial and a platform's layer are alias-only over values the mode contexts carry, since the [resolver spec](https://www.designtokens.org/tr/2025.10/resolver/) bars a modifier from referencing another modifier, even one of its own contexts (§4.1.5.1). Task 13 builds them as sets whose tokens alias the mode's, and adds no second modifier that reads a mode's values. A platform is a document of its own (see Platforms), so a platform layer never references the mode modifier.
 - `render(name)` resolves the project again on every call, and throws on any contrast failure, so studio cannot frame a theme while it is being fixed. Later: an optional theme-text argument for a draft, and the problems returned beside the page.
@@ -420,12 +513,11 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The corner scale (10, 12, 14 pt) is judged: Apple publishes no corner radii. Spacing, motion, elevation and the state opacities are kept from `neutral` for the same reason.
 - Apple's `success`, `warning` and `info` colours are HIG Color's green, orange and cyan, our pairing of them with those jobs.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.
-- Studio reads `paths.theme` by importing `breacan.config.ts` itself, since a command's context names the root but not theme.toml's path.
+- Studio writes a mode's edit to `[modes.<mode>.<table>]` whenever the theme or its kit states its modes. After the build it checks that the edited mode now reads the new value, comparing values as values (`.5rem` is `0.5rem`), and otherwise puts theme.toml back and says so.
 - Studio edits a value written on one line as a string or a number. One written as an inline table or a list fails and names the key, and a theme.toml that already holds `[modes.<mode>]` as an inline table cannot take a new table for that mode.
 - Studio adds a new role to `[roles]` (or `[modes.<mode>.roles]`). A theme.toml that writes its roles as sub-tables, such as `[roles.color]`, cannot take a new key there: the edit fails as invalid TOML, names the role, and writes nothing. Editing a role already set in a sub-table works.
 - Studio edits palette colours and the roles `[roles]` takes. Platform roles, component tokens, modes and fonts are edited in theme.toml by hand until the editor grows them.
 - shortcut: each studio edit is saved and built at once, with no unsaved preview or undo, since theme.toml is in version control. Add a draft step when a kit wants to try values without writing them.
-- The `template`, `obsidian` and `mealie` addons read a mode's colours as palette entries named `<mode>-<colour>`, since the core has no modes. Modes bring the real lookup, and the fixtures' palettes then lose the prefix.
 - `obsidian` and `mealie` take each colour they use as an option, since the core has only the neutral roles. The full role set brings them back to roles, and `[mealie]` and the Minimal slots then read the role table.
 - `template` lists `from` once per build. A template added after the last build is not an input until it is built, and `breacan check` then fails for the file it would write.
 - The version in each generated header comes from a `VERSION` file at the project root, as in the 0.x CLI, and a project with none leaves it out. `theme.toml` has no version key.

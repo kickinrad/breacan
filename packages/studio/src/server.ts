@@ -6,10 +6,9 @@
 // that has `render`, drawn by the core from theme.toml as it holds it now), the theme's state for the editor, and an event stream. An edit from the page writes one
 // value into theme.toml, keeping every other line, and rebuilds; a build that fails puts theme.toml back as it was and
 // reports why. A change to theme.toml on disk rebuilds too. After each, every open page reloads its frames.
-import { existsSync, watch } from "node:fs";
+import { watch } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
 import { ROLES, type CommandContext, type Permutation } from "breacan";
 import { cssValue } from "breacan/css";
 import { removeValue, setValue } from "./toml-edit.ts";
@@ -35,17 +34,9 @@ export interface Edit { mode: string; table: "palette" | "roles"; key: string; v
 
 export interface StudioOptions { port: number; dev?: string }
 
-// theme.toml's path: the config's paths.theme, else theme.toml at the root, as the core reads it.
-const themeFileOf = async (root: string) => {
-  const config = join(root, "breacan.config.ts");
-  if (!existsSync(config)) return join(root, "theme.toml");
-  const { default: loaded } = await import(pathToFileURL(config).href);
-  return join(root, loaded?.paths?.theme ?? "theme.toml");
-};
-
 export const serve = async (context: CommandContext<Record<string, never>>, { port, dev }: StudioOptions) => {
   const { root } = context;
-  const themeFile = await themeFileOf(root);
+  const themeFile = join(root, (await context.theme()).file);
   // The frames: every output of the project with a renderer, in the config's order. A project without one gets none.
   const renderers = context.renderers();
 
@@ -54,14 +45,17 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     const text = await readFile(themeFile, "utf8");
     const toml = Bun.TOML.parse(text) as Record<string, unknown>;
     const permutations: Permutation[] = await context.tokens();
-    return { text, toml, permutations, name: typeof toml.name === "string" ? toml.name : "theme" };
+    // A theme on a kit states the kit's modes, though its own file may have no [modes].
+    const { statesModes } = await context.theme();
+    return { text, toml, permutations, statesModes, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot();
   const file = relative(root, themeFile);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
   let problem: string | undefined;
-  // The theme states its own modes when theme.toml has [modes]; otherwise its tables hold for every mode of the chain.
-  const ownModes = () => isTable(current.toml.modes);
+  // The theme states its own modes when theme.toml or a kit it starts from has [modes]; otherwise its tables hold for
+  // every mode of the chain.
+  const ownModes = () => current.statesModes;
   const tablePath = (edit: Edit) => {
     const first = current.permutations[0]!.mode.name;
     return edit.mode === first || !ownModes() ? edit.table : `modes.${edit.mode}.${edit.table}`;
@@ -142,8 +136,38 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       await writeFile(themeFile, before);
       throw new Error(`not saved, ${file} is as it was: ${(error as Error).message}`, { cause: error });
     }
+    // The edit must reach the mode it was for: a value a later table sets (a mode's own over the theme's) would hide it.
+    const reads = readsIn(edit);
+    if (edit.value !== null && !same(reads, expected(edit))) {
+      known = before;
+      await writeFile(themeFile, before);
+      await built();
+      throw new Error(`not saved, ${file} is as it was: ${path} = ${JSON.stringify(edit.value)} left ${edit.key} in the mode ${edit.mode} at ${reads ?? "no value"}, so another table sets it there`);
+    }
     return path;
   });
+  // What an edited key resolves to in its mode now, and what the edit means it to be, both as CSS writes them.
+  const resolved = (mode: string, path: string) => {
+    const token = current.permutations.find((each) => each.mode.name === mode)?.tokens.find((each) => each.path === path);
+    return token && cssValue(token);
+  };
+  const readsIn = (edit: Edit) => resolved(edit.mode, edit.table === "palette" ? `palette.${edit.key}` : edit.key);
+  // Two values as the same value, however typed: `.5rem` is `0.5rem`, `04px` is `4px`, `#ABCDEF` is `#abcdef`.
+  const same = (a: string | undefined, b: string | undefined) => {
+    if (a === undefined || b === undefined) return a === b;
+    const length = (value: string) => value.match(/^(-?\d*\.?\d+)(px|rem)$/);
+    const [x, y] = [length(a), length(b)];
+    if (x && y) return Number(x[1]) === Number(y[1]) && x[2] === y[2];
+    if (HEX.test(a) && HEX.test(b)) return a.toLowerCase() === b.toLowerCase();
+    const [m, n] = [Number(a), Number(b)];
+    return a === b || (a.trim() !== "" && b.trim() !== "" && !Number.isNaN(m) && m === n);
+  };
+  const expected = (edit: Edit) => {
+    const value = edit.value!;
+    if (typeof value === "number") return String(value);
+    if (HEX.test(value)) return value.toLowerCase();
+    return edit.table === "roles" && NAME.test(value) ? resolved(edit.mode, `palette.${value}`) : value;
+  };
 
   // theme.toml changed by hand: rebuild and reload, or say why it does not build.
   let pending: ReturnType<typeof setTimeout> | undefined;

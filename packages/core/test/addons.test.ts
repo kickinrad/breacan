@@ -135,7 +135,7 @@ test("an option no part declares fails naming the addon and listing the known op
   const typo = breacan(project(configWith('{ scheme: { sed: "#3b5bdb" } }')), "build");
   expect(typo.exitCode).toBe(1);
   expect(typo.stderr).toBe('breacan: scheme: unknown option "sed"; the known options are seed, file, dark\n');
-  expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; the known options are path\n');
+  expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; the known options are path, css\n');
   const bare = `export default { addons: [{ name: "extra", contract: 1, parts: [] }], options: { extra: { x: 1 } } };\n`;
   expect(breacan(project(bare), "build").stderr).toContain('extra: unknown option "x"; this addon takes no options');
 });

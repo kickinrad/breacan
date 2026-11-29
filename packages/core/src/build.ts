@@ -6,13 +6,13 @@
 // the files and the receipt; `breacan check` builds in memory and holds the tree to the receipt instead.
 // Both run with the cwd at the project root, the receipt's paths being relative to it.
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { CommandContext, OutputFile, OutputPart, Part, Talk, ThemeMode } from "./addon.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, partsOf, type Project } from "./project.ts";
-import { checkReceipt, readReceipt, receipt, RECEIPT } from "./receipt.mjs";
-import { loadInputs, readTheme, resolveAll, THEME } from "./theme.ts";
+import { checkReceipt, readReceipt, receipt, RECEIPT, staleOutputs } from "./receipt.mjs";
+import { type ContrastRead, loadInputs, readTheme, resolveAll, THEME } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -27,8 +27,8 @@ const talk = (part: Part, read: Talk["read"]): Talk => ({
 
 // The theme resolved, and the files every part read on the way.
 const resolveTheme = async (project: Project) => {
-  const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME);
-  const inputs = [theme.file, project.configFile].filter((path): path is string => path !== undefined);
+  const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
+  const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
   let version: string | undefined;
   const versionFile = project.config.paths?.version;
@@ -45,14 +45,14 @@ const resolveTheme = async (project: Project) => {
     (base) => project.optionsFor(base), inputsLoaded,
     partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : [])),
   );
-  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms };
+  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
 const machine = async (project: Project) => {
-  const { theme, inputs, read, permutations, platforms } = await resolveTheme(project);
+  const { theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project);
   const parts = partsOf(project, "output");
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
@@ -70,7 +70,7 @@ const machine = async (project: Project) => {
     return undefined;
   };
   const contextFor = (output: OutputPart) => ({
-    theme: { name: theme.name, version: theme.version, modes: theme.modes },
+    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [] },
     permutations,
     platforms,
     options: project.optionsFor(output),
@@ -94,11 +94,11 @@ const machine = async (project: Project) => {
     }
     return result;
   };
-  return { theme, inputs, permutations, parts, files, contextFor };
+  return { theme, inputs, permutations, parts, files, contextFor, contrast };
 };
 
 const run = async (project: Project) => {
-  const { theme, inputs, permutations, parts, files } = await machine(project);
+  const { theme, inputs, permutations, parts, files, contrast } = await machine(project);
   const outputs: OutputFile[] = [];
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
@@ -117,16 +117,32 @@ const run = async (project: Project) => {
   for (const [at, { name, path }] of writers) {
     if (reserved.has(at)) throw new Error(`output ${name} writes ${path}, which is ${at === RECEIPT ? "the receipt" : "an input of the build"}`);
   }
-  return { inputs, outputs, permutations };
+  for (const each of contrast) console.log(exceptionLine(each));
+  const lowered = theme.lowered ?? [];
+  for (const { fg, bg, min, from, kit, why } of lowered) console.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
+  return { inputs, outputs, permutations, contrast, lowered };
 };
 
+// One [contrast] exception as the build and the check print it: never silent.
+const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }: ContrastRead) =>
+  `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
+
 export const build = async (project: Project) => {
-  const { inputs, outputs } = await run(project);
+  const { inputs, outputs, contrast, lowered } = await run(project);
+  // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
+  // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
+  const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
+  const edited = stale.filter((each) => each.edited).map((each) => each.path);
+  if (edited.length) throw new Error(`the last build wrote ${edited.join(", ")}, which this build no longer writes, and ${edited.length === 1 ? "it was" : "they were"} edited since; move or delete ${edited.length === 1 ? "it" : "them"}, then build`);
   for (const { path, content } of outputs) {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content);
   }
-  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path) }));
+  for (const { path } of stale) {
+    await unlink(path);
+    console.log(`removed ${path}, which the build no longer writes`);
+  }
+  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), contrast, lowered }));
   return outputs;
 };
 
@@ -145,6 +161,10 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
   build: () => build(project),
   check: () => check(project),
   tokens: async () => (await resolveTheme(project)).permutations,
+  theme: async () => {
+    const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
+    return { file: theme.file, kits: theme.kits ?? [], statesModes: theme.modes !== undefined };
+  },
   parts: (kind) => partsOf(project, kind),
   renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
   render: async (name) => {

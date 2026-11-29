@@ -158,6 +158,26 @@ export interface InputResult {
 export type Scheme = "light" | "dark";
 
 /** One mode of a theme, as an output reads it. */
+/**
+ * A theme.toml `[contrast.exceptions.<name>]`: the role pair fg on bg may read as low as `min`, below the floor its
+ * role's `contrast` gives, for the reason `why`. The build lists each one, with the lowest ratio the pair reads.
+ */
+export interface ContrastException {
+  name: string;
+  fg: string;
+  bg: string;
+  min: number;
+  why: string;
+}
+
+/** A theme.toml `[[contrast.pairs]]` entry: a pair of colour tokens the kit requires to read at `min`, checked as the roles' pairs are. */
+export interface ContrastPair {
+  fg: string;
+  bg: string;
+  min: number;
+  why?: string;
+}
+
 export interface ThemeMode {
   name: string;
   scheme: Scheme;
@@ -177,8 +197,8 @@ export interface BaseResult {
 }
 
 export interface OutputContext<O> extends Talk {
-  /** The theme's name, the version `paths.version` names (when set), and its modes, the default first. */
-  theme: { name: string; version?: string; modes: ThemeMode[] };
+  /** The theme: its name, the version `paths.version` names (when set), its modes (the default first), and the exceptions its `[contrast]` makes to the role pairs' floors, and the pairs it requires. */
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[] };
   /**
    * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
    * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that
@@ -205,6 +225,8 @@ export interface CommandContext<O> {
   build(): Promise<OutputFile[]>;
   check(): Promise<void>;
   tokens(): Promise<Permutation[]>;
+  /** theme.toml as the build reads it: its path from the root, the kits it starts from, and whether it (or a kit) states its modes in [modes]. */
+  theme(): Promise<{ file: string; kits: string[]; statesModes: boolean }>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
   /** The names of the output parts that have a renderer. */
   renderers(): string[];

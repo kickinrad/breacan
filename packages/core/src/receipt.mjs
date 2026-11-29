@@ -8,7 +8,7 @@
 // build takes it.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
 import { checkHeader } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
@@ -22,8 +22,9 @@ const readOrUndefined = async (path) => {
 };
 
 // The receipt's text for a build: `inputs` are paths, `outputs` the files as written, `header` says which carry the
-// generated header the check holds them to.
-export const receipt = async ({ engine, inputs, outputs, header }) => {
+// generated header the check holds them to, `contrast` lists the theme's exceptions to a contrast floor and `lowered`
+// the kit pairs it lowers, so none is silent.
+export const receipt = async ({ engine, inputs, outputs, header, contrast = [], lowered = [] }) => {
   const written = new Set(outputs.map((output) => rel(output.path)));
   const read = [...new Set(inputs.filter(Boolean).map(rel))].filter((path) => !written.has(path) && path !== RECEIPT);
   const hashed = await Promise.all(read.map(async (path) => [path, (await readOrUndefined(path)) ?? ""]));
@@ -34,6 +35,8 @@ export const receipt = async ({ engine, inputs, outputs, header }) => {
     engine,
     inputs: hashed.filter(([, text]) => text !== "").map(([path, text]) => ({ path, sha256: sha(text) })).sort(byPath),
     outputs: outputs.map((output) => ({ path: rel(output.path), sha256: sha(output.content), ...(header(output) && { header: true }) })).sort(byPath),
+    ...(contrast.length && { contrast }),
+    ...(lowered.length && { lowered }),
   }, null, 2)}\n`;
 };
 
@@ -50,6 +53,22 @@ export const readReceipt = async () => {
   catch (error) { throw new Error(`${RECEIPT} is not valid JSON (${error.message}); run breacan build`); }
   if (!isMap(held)) return held;
   return { ...held, inputs: asMap(held.inputs, (entry) => entry.sha256), outputs: asMap(held.outputs, ({ path, ...entry }) => entry) };
+};
+
+// The outputs the last build wrote that this one does not (`written`), which are still on disk: each with whether it
+// was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one.
+export const staleOutputs = async (held, written) => {
+  if (!isMap(held) || !isMap(held.outputs)) return [];
+  const now = new Set(written.map(rel));
+  const stale = [];
+  for (const [path, entry] of Object.entries(held.outputs)) {
+    // Only a file inside the project, as the path resolves: `src/../../x` is outside it.
+    const at = rel(path);
+    if (now.has(at) || at === "" || at.startsWith("..") || isAbsolute(at)) continue;
+    const text = await readOrUndefined(at);
+    if (text !== undefined) stale.push({ path: at, edited: !isMap(entry) || sha(text) !== entry.sha256 });
+  }
+  return stale;
 };
 
 // Holds the tree to the receipt. `candidates` are the input files that exist now, so a new one is caught too;
