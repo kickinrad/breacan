@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The new core's config for the kit, beside the old breacan.config.mjs: the css output goes where the old one did, the dtcg addon writes ports/tokens, the tailwind addon ports/tailwind, and the agent addons write the kit's DESIGN.md, Claude Design System and plugin.
+// The new core's config for the kit: the css output goes where the old one did, the dtcg addon writes ports/tokens, the tailwind addon ports/tailwind, and the agent addons write the kit's DESIGN.md, Claude Design System and plugin.
 import { defineConfig } from "breacan";
 import dtcg from "breacan/dtcg";
 import agentPlugin from "@breacan/agent-plugin";

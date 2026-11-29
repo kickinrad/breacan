@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The new core's config for the kit, beside the old breacan.config.mjs: the same three outputs, in the same places.
+// The new core's config for the kit: the same three outputs, in the same places.
 import { defineConfig } from "breacan";
 import mealie from "@breacan/mealie";
 import obsidian from "@breacan/obsidian";
