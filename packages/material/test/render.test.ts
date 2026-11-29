@@ -6,7 +6,7 @@
 // page draws all 15 components and 4 screens as Material 3, each marked with its row in the spec's coverage table, and
 // the base publishes Material's lengths for the spec's tokens, each cited by its vendored path.
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import { PROPERTIES, SPEC, componentTokens } from "breacan/components";
@@ -50,7 +50,34 @@ test("the page draws every component and screen, each component marked with its 
 test("the stylesheet and the page carry Material's anatomy over the web renderer's token rules", () => {
   expect(read("ports/material/components.css")).toContain("/* Material 3 anatomy */");
   expect(read("ports/material/components.css")).toContain("--comp-button-root-background");
-  expect(read("ports/material/index.html")).toContain('.bc-chip[aria-pressed="true"]::before');
+  expect(read("ports/material/index.html")).toContain('.bc-chip[data-selected="true"]::before');
+});
+
+test("the page keeps the renderer contract: static specimens, a data-theme pin for every mode, and a section for every component", () => {
+  const html = read("ports/material/index.html");
+  expect(html).not.toMatch(/<script|role="tab(list|panel)?"|aria-pressed|aria-current|href="#"/);
+  for (const mode of ["night", "day"]) expect(html).toContain(`[data-theme="${mode}"] {`);
+  expect(html).toContain("@media (prefers-color-scheme: light) {");
+  expect(html).toContain("color-scheme: dark;");
+  // Both modes' Material colours reach the page, so pinning a mode changes what it draws.
+  expect(html).toMatch(/\[data-theme="day"\] \{[^}]*--color-surface-default: #ebebeb;/);
+  expect(html).toMatch(/\[data-theme="night"\] \{[^}]*--color-surface-default: #141414;/);
+});
+
+test("an output that names the platform draws Material's values for a theme that does not start from material", () => {
+  const plain = scratch("breacan-material-plain-");
+  cpSync(join(import.meta.dir, "fixtures/tokyo-material"), plain, { recursive: true });
+  writeFileSync(join(plain, "theme.toml"), 'name = "plain"\n');
+  mkdirSync(join(plain, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(core, join(plain, "node_modules/breacan"));
+  symlinkSync(join(import.meta.dir, ".."), join(plain, "node_modules/@breacan/material"));
+  const result = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: plain, stderr: "pipe" });
+  expect(result.stderr.toString()).toBe("");
+  const html = readFileSync(join(plain, "ports/material/index.html"), "utf8");
+  // Material's primary and its published switch track, though the theme's own base is neutral.
+  expect(html).toContain("--color-accent-default: #6750a4;");
+  expect(html).toContain("--comp-switch-track-width: 52px;");
+  expect(readFileSync(join(plain, "ports/md-sys/md-sys.css"), "utf8")).toContain("--md-sys-shape-corner-small: var(--corner-control);");
 });
 
 test("the base publishes Material's lengths for the spec's tokens: each key is a spec token, each cited token exists, and the built variables hold the values", () => {

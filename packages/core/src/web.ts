@@ -11,7 +11,7 @@
 // spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
-import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
+import { defineAddon, defineOutput, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
 import { axes, children, combos, componentTokens, INTERACTION, marks, propProblems, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { cssValue, cssVar } from "./css.ts";
 
@@ -47,9 +47,9 @@ const STATE: Record<string, Record<string, { on: string; when: string }>> = {
   checkbox: { selected: { on: "root", when: ":has(:checked)" } },
   radio: { selected: { on: "root", when: ":has(:checked)" } },
   switch: { selected: { on: "root", when: ":has(:checked)" } },
-  chip: { selected: { on: "root", when: "[aria-pressed=\"true\"]" } },
-  "list-item": { selected: { on: "root", when: "[aria-current=\"true\"]" } },
-  tabs: { selected: { on: "tab", when: "[aria-selected=\"true\"]" } },
+  chip: { selected: { on: "root", when: "[data-selected=\"true\"]" } },
+  "list-item": { selected: { on: "root", when: "[data-selected=\"true\"]" } },
+  tabs: { selected: { on: "tab", when: "[data-selected=\"true\"]" } },
   "text-field": { invalid: { on: "root", when: ":has([aria-invalid=\"true\"])" } },
 };
 // The real element the interaction states act on.
@@ -160,13 +160,13 @@ const STRUCTURE: Record<string, string> = {
 .bc-slider__input::-moz-range-thumb { border: 0; }`,
   chip: `.bc-chip { display: inline-flex; align-items: center; box-sizing: border-box; cursor: pointer; }`,
   tabs: `.bc-tabs__tablist { display: flex; }
-.bc-tabs__tab { position: relative; border: 0; cursor: pointer; }
+.bc-tabs__tab { position: relative; border: 0; cursor: default; }
 .bc-tabs__tab::after { content: none; position: absolute; inset: auto var(--comp-tabs-tab-padding-inline) 0; }
-.bc-tabs__tab[aria-selected="true"]::after { content: ""; }`,
+.bc-tabs__tab[data-selected="true"]::after { content: ""; }`,
   card: `.bc-card { display: flex; flex-direction: column; box-sizing: border-box; min-inline-size: 0; }
 .bc-card__headline, .bc-card__supporting { margin: 0; }`,
   "list-item": `.bc-list { list-style: none; margin: 0; padding: 0; }
-.bc-list-item { display: flex; align-items: center; box-sizing: border-box; inline-size: 100%; text-align: start; text-decoration: none; cursor: pointer; }
+.bc-list-item { display: flex; align-items: center; box-sizing: border-box; inline-size: 100%; text-align: start; text-decoration: none; cursor: default; }
 .bc-list-item__leading { display: inline-grid; place-items: center; flex: none; }
 .bc-list-item__text { display: grid; flex: 1; min-inline-size: 0; }`,
   dialog: `.bc-dialog { display: flex; flex-direction: column; position: relative; inset: auto; max-inline-size: 28rem; margin: 0; border: 0; }
@@ -291,22 +291,24 @@ const RENDER: Record<string, (content: Content) => string> = {
     return `<div class="${classes("slider", content)}"><label class="bc-slider__label" for="${at}">${esc(content.label)}</label><output class="bc-slider__value" for="${at}">${esc(content.value)}</output>`
       + `<input type="range" class="bc-slider__input${showing(content)}" id="${at}" min="0" max="100" value="${esc(content.value)}" style="--value: ${Number(content.value)}%"${disabled(content)}></div>`;
   },
-  chip: (content) => `<button type="button" class="${classes("chip", content, showing(content))}" aria-pressed="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
+  chip: (content) => `<button type="button" class="${classes("chip", content, showing(content))}" data-selected="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
   tabs: (content) => {
     const at = id("tabs");
     const tabs = content.tabs as string[];
     // The gallery shows a state on the second tab, and `selected` moves the selection to it.
     const current = content.show === "selected" ? 1 : Math.max(0, tabs.indexOf(content.value));
     const marked = (index: number) => index === 1 && current !== 1;
-    return `<div class="${classes("tabs", content)}"><div class="bc-tabs__tablist" role="tablist">${tabs.map((tab, index) =>
-      `<button type="button" role="tab" class="bc-tabs__tab${marked(index) ? showing(content) : ""}" id="${at}-${index}" aria-controls="${at}-panel" aria-selected="${index === current}" tabindex="${index === current ? 0 : -1}"${marked(index) ? disabled(content) : ""}>${esc(tab)}</button>`).join("")}</div>`
-      + `<div class="bc-tabs__tabpanel" role="tabpanel" id="${at}-panel" aria-labelledby="${at}-${current}" tabindex="0">${esc(content.panel)}</div></div>`;
+    // A static specimen: no tablist, tab or tabpanel roles, since the page has no script to give them the WAI-ARIA tabs
+    // keyboard pattern (arrow keys between tabs, one tab stop); a project that makes real tabs from these tokens adds it.
+    return `<div class="${classes("tabs", content)}"><div class="bc-tabs__tablist">${tabs.map((tab, index) =>
+      `<span class="bc-tabs__tab${marked(index) ? showing(content) : ""}" id="${at}-${index}" data-selected="${index === current}"${marked(index) && content.disabled ? ' aria-disabled="true"' : ""}>${esc(tab)}</span>`).join("")}</div>`
+      + `<div class="bc-tabs__tabpanel" id="${at}-panel">${esc(content.panel)}</div></div>`;
   },
   card: (content) => `<article class="${classes("card", content)}"><h3 class="bc-card__headline">${esc(content.headline)}</h3>${content.supporting ? `<p class="bc-card__supporting">${esc(content.supporting)}</p>` : ""}`
     + `${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
-  "list-item": (content) => `<a${content.disabled ? ' aria-disabled="true"' : ' href="#"'} class="${classes("list-item", content, showing(content))}"${content.selected ? ' aria-current="true"' : ""}>`
+  "list-item": (content) => `<div${content.disabled ? ' aria-disabled="true"' : ""} class="${classes("list-item", content, showing(content))}"${content.selected ? ' data-selected="true"' : ""}>`
     + `${content.leading ? `<span class="bc-list-item__leading" aria-hidden="true">${esc(content.leading)}</span>` : ""}<span class="bc-list-item__text"><span class="bc-list-item__headline">${esc(content.headline)}</span>`
-    + `${content.supporting ? `<span class="bc-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="bc-list-item__trailing">${esc(content.trailing)}</span>` : ""}</a>`,
+    + `${content.supporting ? `<span class="bc-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="bc-list-item__trailing">${esc(content.trailing)}</span>` : ""}</div>`,
   dialog: (content) => {
     const at = id("dialog");
     const actions = (content.actions as { label: string; role: string }[]).map(({ label, role }) => RENDER.button!({ ...ACTION[role], label })).join("");
@@ -416,16 +418,24 @@ const options = {
   path: { type: "string", description: "The folder the web renderer's files go in, from the project root.", default: "ports/web" },
 } as const;
 
-// The page inlines the css output's stylesheet, so it opens from disk with nothing beside it.
-const write = async ({ theme: { name }, permutations, options, output }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
+// The page inlines the css output's stylesheet, so it opens from disk with nothing beside it. `render` is the same page
+// studio frames, from the same context as `write`.
+const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>): Promise<RenderedPage> => {
   const variables = (await output("css")).map((file) => file.content).join("\n");
+  const [{ components }] = permutations;
+  const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
+  return { html: page({ name, variables, components, modes }) };
+};
+
+const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
+  const { permutations, options } = context;
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return [
     { path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) },
-    { path: join(options.path, "index.html"), content: page({ name, variables, components, modes }) },
+    { path: join(options.path, "index.html"), content: (await html(context)).html },
   ];
 };
 
 /** The web addon: `addons: [web]` in breacan.config.ts. */
-export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", options, write })] });
+export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", options, write, render: html })] });

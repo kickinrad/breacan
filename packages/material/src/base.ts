@@ -121,4 +121,4 @@ export const materialTokens = (dark: boolean) => {
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };
 
-export const materialBase = defineBase({ name: "material", base: "neutral", modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });
+export const materialBase = defineBase({ name: "material", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });

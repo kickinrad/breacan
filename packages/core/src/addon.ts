@@ -56,6 +56,16 @@ interface TokenShape {
   description?: string;
   /** The token's `$extensions`, as the theme or an input gave them. */
   extensions?: Record<string, unknown>;
+  /**
+   * Where the token's value came from: the theme (its tables, a mode's included), the base chain (the component
+   * spec's defaults too), or an input. For an alias it is the origin of the token it resolves to, not of the alias: a
+   * base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. An
+   * output that adapts values, such as a dial, never replaces one the theme set. A composite value (a typography
+   * token) is the origin of the token itself, whatever its fields alias.
+   */
+  setBy: "theme" | "base" | "input";
+  /** The name of the set that holds that value: `theme`, `theme.<mode>`, a base's, an input's, or `comp`. */
+  set: string;
 }
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
@@ -66,8 +76,34 @@ export interface Permutation {
   input: Record<string, string>;
   /** The mode this resolution is. A theme with one mode has one resolution, with an empty `input` and that mode. */
   mode: ThemeMode;
+  /** The platform this resolution is for, when it is one of a declared platform's (`OutputContext.platforms`). */
+  platform?: string;
   tokens: Token[];
   components: Token[];
+}
+
+/** The resolutions of one platform a theme declares: the theme's own modes, each resolved over the platform's base. */
+export interface PlatformResolution {
+  permutations: Permutation[];
+  /**
+   * The platform base's own mapping table, as it returned it for the theme's default mode: for each core role the source of
+   * the platform's value, the platform's token for it, a `resolved` row's note and the `symbols` by API. A row's `modes` holds
+   * the other modes' values. Empty when the base returns none. A renderer or an output that writes a platform's own code
+   * (Apple's `Color.accentColor`) reads the symbols here.
+   */
+  mapping: Mapping;
+}
+
+/** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
+export interface PageFile {
+  path: string;
+  content: string | Uint8Array;
+}
+
+/** A page a renderer draws: the HTML, and any files it needs beside it, which the page names by their path. */
+export interface RenderedPage {
+  html: string;
+  files?: PageFile[];
 }
 
 /** A file an output writes, its path from the project root. */
@@ -97,6 +133,15 @@ export interface MappingRow {
   note?: string;
   /** The platform API's symbol for the role, by API, such as `{ swiftui: "Color(.systemBackground)" }`. */
   symbols?: Record<string, string>;
+  /**
+   * The platform names the value but does not publish it numerically: Apple's semantic colours (`systemBackground`)
+   * are resolved by the OS at runtime. A `published` row only, with its `note` saying what the value stands for. The
+   * row's `value` is then our reading of the colour, which a renderer may use and an output should not freeze; an
+   * output reads the row, with its `symbols`, in `context.platforms[name].mapping`. Apple's
+   * colours are the example: its Human Interface Guidelines name them and say the system adapts them to appearance
+   * and accessibility settings (https://developer.apple.com/design/human-interface-guidelines/color).
+   */
+  resolved?: true;
 }
 
 export interface InputContext<O> extends Talk {
@@ -134,6 +179,13 @@ export interface BaseResult {
 export interface OutputContext<O> extends Talk {
   /** The theme's name, the version `paths.version` names (when set), and its modes, the default first. */
   theme: { name: string; version?: string; modes: ThemeMode[] };
+  /**
+   * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
+   * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that
+   * platform's base under the theme's chain, so it holds the platform's own tokens and its own tables' values. Empty
+   * when there is none. `permutations` is the theme's own, without a platform.
+   */
+  platforms: Record<string, PlatformResolution>;
   /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
@@ -154,6 +206,10 @@ export interface CommandContext<O> {
   check(): Promise<void>;
   tokens(): Promise<Permutation[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
+  /** The names of the output parts that have a renderer. */
+  renderers(): string[];
+  /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
+  render(name: string): Promise<RenderedPage>;
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */
@@ -188,6 +244,11 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
   kind: "base";
   base?: string;
   /**
+   * A platform base, one a theme can declare in a `[platform.<name>]` table: Material, Apple. A platform's resolution
+   * has its own base and the theme's chain over it, and leaves out every other platform base the theme starts from.
+   */
+  platform?: true;
+  /**
    * The modes this base builds, each with its scheme, the default first, such as Material's `{ light: "light", dark: "dark" }`.
    * A theme with no `[modes]` has these. A theme's own mode names its scheme, or takes one of these names.
    */
@@ -198,6 +259,21 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
 export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
   kind: "output";
   write(context: OutputContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
+  /**
+   * The platform base this output needs, such as `apple`. The core resolves that platform's family for the output
+   * (`context.platforms[name]`) even when theme.toml has no `[platform.<name>]` table, so a project that adds the
+   * output gets the platform's own values with no setup of its own.
+   */
+  platform?: string;
+  /**
+   * The output's renderer: the HTML page studio frames, drawn from the same context `write` gets, so the page shows
+   * what the output would write (an Apple output's dial applies in the page as it does in its files). The contract:
+   * the page opens by itself, its styles inline, and any files it needs come back in `files`; it draws static specimens,
+   * never script-driven widgets; it honours `data-theme="<mode>"` on its root element for every mode of the theme
+   * (`context.theme.modes`), so studio can show a mode by setting the attribute; and it marks each
+   * component's section with `data-component="<name>"`, so studio can find one.
+   */
+  render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {

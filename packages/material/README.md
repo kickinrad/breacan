@@ -21,7 +21,7 @@ base = "material"
 
 It starts from `neutral` and gives every core role Material 3's baseline value, light or dark by the mode's scheme. `mapping.json` is its mapping table: a row per core role with its source (published, derived, judged or kept), its Material token, a citation and a note. [The core's reference](../../docs/core.md#the-material-base) describes it.
 
-The base also sets every `md.sys.color.*` role, and the component tokens Material publishes for the core's component spec. A theme sets a Material-only colour under `[platform.material.roles]`.
+The base is a platform base (`platform: true`), so a theme sets Material-only roles under `[platform.material.roles]`. It also sets every `md.sys.color.*` role, and the component tokens Material publishes for the core's component spec. A theme sets a Material-only colour under `[platform.material.roles]`.
 
 ### Component tokens
 
@@ -49,7 +49,7 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 | --- | --- | --- |
 | `webPath` | `ports/material` | `components.css` and `index.html` |
 
-The renderer draws the component spec as Material 3 in HTML and CSS, for studio. It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, each rule citing the Material 3 token or page it follows: the pressed shape morph of a button, the filter chip's check, the checkbox and radio halos, the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator. The layer sets no colour of its own: it reads the core's role variables, so the contrast the build holds the roles to holds here too.
+Both outputs name the `material` platform, so the core resolves Material's family for them (the theme's resolutions over Material's own base) even when the theme starts from another base, and a theme's own roles still win. The renderer draws the component spec as Material 3 in HTML and CSS, for studio; the output's `render` is the page it writes as `index.html`, with static specimens, every mode pinned by `data-theme`, and a `data-component` on each section. It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, each rule citing the Material 3 token or page it follows: the pressed shape morph of a button, the filter chip's check, the checkbox and radio halos, the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator. The layer sets no colour of its own: it reads the core's role variables, so the contrast the build holds the roles to holds here too.
 
 The page marks each component with its row in the spec's coverage table: `published` (Material has it), `derived` (Material builds it from its pieces, the select from a text field and a menu) or `kept` (Material has none, so the spec's design is drawn in Material's tokens). Studio imports `@breacan/material/render` for `renderComponent`, `renderScreen`, `componentCss` and `page`.
 

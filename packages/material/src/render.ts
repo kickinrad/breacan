@@ -11,8 +11,9 @@
 // with its row in the spec's coverage table: published, derived from Material's pieces, or kept (Material has none,
 // so the spec's own design is drawn in Material's tokens).
 import { SPEC } from "breacan/components";
+import { cssValue, cssVar } from "breacan/css";
 import { componentCss as webCss, page as webPage, renderComponent, renderScreen, type ComponentMode } from "breacan/web";
-import type { Token } from "breacan";
+import type { Permutation, Token } from "breacan";
 
 export { renderComponent, renderScreen, type ComponentMode };
 
@@ -24,7 +25,7 @@ export const LAYER = `/* Material 3 anatomy */
 /* A pressed button or icon button takes the small corner: md.comp.button-small.pressed-container-shape, md.comp.small-icon-button.pressed-container-shape. */
 .bc-button:active:not(:disabled), .bc-button.is-pressed, .bc-icon-button:active:not(:disabled), .bc-icon-button.is-pressed { border-radius: var(--corner-control); }
 /* A selected filter chip shows a check at md.comp.filter-chip.icon-size, 18px. */
-.bc-chip[aria-pressed="true"]::before { content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor; mask: ${CHECK} center / contain no-repeat; }
+.bc-chip[data-selected="true"]::before { content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor; mask: ${CHECK} center / contain no-repeat; }
 /* Checkbox and radio show hover and pressed as a 40px circle in the accent colour, md.comp.checkbox.state-layer-size and shape. */
 .bc-checkbox .bc-checkbox__control:hover:not(:disabled), .bc-checkbox .bc-checkbox__control.is-hover { background-image: none; box-shadow: 0 0 0 calc((40px - var(--comp-checkbox-control-size)) / 2) color-mix(in srgb, var(--color-accent-default) calc(var(--state-hover) * 100%), transparent); }
 .bc-checkbox .bc-checkbox__control:active:not(:disabled), .bc-checkbox .bc-checkbox__control.is-pressed { background-image: none; box-shadow: 0 0 0 calc((40px - var(--comp-checkbox-control-size)) / 2) color-mix(in srgb, var(--color-accent-default) calc(var(--state-pressed) * 100%), transparent); }
@@ -42,6 +43,34 @@ export const LAYER = `/* Material 3 anatomy */
 .bc-coverage { margin: 0; }
 .bc-coverage a { color: var(--color-text-accent); }
 `;
+
+/**
+ * The theme's role variables as the platform's resolutions give them, so the page draws Material's values whatever
+ * base the theme starts from: the default mode on `:root`, each other mode in a `@media` block of its query, and each
+ * mode pinned by `[data-theme="<mode>"]` on any element. A block holds every variable that differs between modes,
+ * and resets (`initial`) one that a mode lacks, as the core's css output does.
+ */
+export const variables = (permutations: Permutation[]): string => {
+  const [first, ...rest] = permutations;
+  if (!first) throw new Error("material: the renderer has no resolution to draw");
+  const each = permutations.map(({ tokens }) => new Map(tokens.map((token) => [token.path, token])));
+  const value = (token: Token) => cssValue(token);
+  const varying = new Set([...each[0]!.keys()].filter((path) => each.some((tokens) => !tokens.has(path) || value(tokens.get(path)!) !== value(each[0]!.get(path)!))));
+  for (const tokens of each.slice(1)) for (const path of tokens.keys()) if (!each[0]!.has(path)) varying.add(path);
+  const block = (selector: string, index: number, indent = "") => {
+    const lines = [`${indent}  color-scheme: ${permutations[index]!.mode.scheme};`, ...[...varying].map((path) => {
+      const token = each[index]!.get(path);
+      return `${indent}  ${cssVar({ segments: path.split(".") })}: ${token ? value(token) : "initial"};`;
+    })];
+    return `${indent}${selector} {\n${lines.join("\n")}\n${indent}}`;
+  };
+  const root = `:root {\n  color-scheme: ${first.mode.scheme};\n${[...each[0]!.values()].map((token) => `  ${cssVar(token)}: ${value(token)};`).join("\n")}\n}`;
+  const media = rest.map((each, at) => {
+    if (!each.mode.media) throw new Error(`material: the mode ${each.mode.name} has no media query`);
+    return `@media ${each.mode.media} {\n${block(":root:not([data-theme])", at + 1, "  ")}\n}`;
+  });
+  return [root, ...media, ...permutations.map((each, at) => block(`[data-theme="${each.mode.name}"]`, at))].join("\n");
+};
 
 /** The renderer's stylesheet: the web renderer's token rules and Material 3's anatomy over them. */
 export const componentCss = (components: Token[], modes: ComponentMode[] = []): string => `${webCss(components, SPEC, modes)}\n${LAYER}`;
