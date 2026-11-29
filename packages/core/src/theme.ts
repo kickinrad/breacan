@@ -111,6 +111,8 @@ const readModes = (value: unknown): Theme["modes"] => {
   const { default: first, scheme: firstScheme, ...others } = value;
   if (isTable(first)) fail('[modes.default] is not a mode: a mode is never named "default". Name the default mode with default = "<name>" and give the others tables of their own');
   if (typeof first !== "string" || !NAME.test(first) || first === "default") fail('[modes] needs default = "<mode name>", the mode the theme\'s own tables describe; "default" itself is not a mode name');
+  // An object lists whole-number keys first, which would put a mode before the default.
+  for (const mode of [first, ...Object.keys(others)]) if (/^\d+$/.test(mode as string)) fail(`the mode name "${mode}" is a whole number; name a mode with a letter, such as "m${mode}"`);
   const readScheme = (table: string, scheme: unknown) => {
     if (scheme !== undefined && !SCHEMES.includes(scheme as string)) fail(`[${table}] scheme must be "light" or "dark", not ${JSON.stringify(scheme)}`);
     return scheme as Scheme | undefined;
@@ -179,14 +181,14 @@ const put = (tree: TokenTree, path: string, token: unknown) => {
 const roleToken = (table: string, path: string, value: string | number, palette: Record<string, string>, modes: Record<string, Record<string, string>>) => {
   if (typeof value === "number") return { $type: "number", $value: value };
   if (Object.hasOwn(palette, value)) return { $type: "color", $value: `{palette.${value}}` };
+  if (HEX.test(value)) return { $type: "color", $value: srgb(value) };
+  const length = value.match(LENGTH);
+  if (length) return { $type: "dimension", $value: { value: Number(length[1]), unit: length[2] } };
   const [mode, name] = value.split(".");
   if (name !== undefined && Object.hasOwn(modes, mode)) {
     if (!Object.hasOwn(modes[mode], name)) fail(`[${table}] ${path} = ${JSON.stringify(value)}: the mode ${mode} has no palette colour ${name} (its palette: ${Object.keys(modes[mode]).join(", ") || "none"})`);
     return { $type: "color", $value: srgb(modes[mode][name]) };
   }
-  if (HEX.test(value)) return { $type: "color", $value: srgb(value) };
-  const length = value.match(LENGTH);
-  if (length) return { $type: "dimension", $value: { value: Number(length[1]), unit: length[2] } };
   return fail(`[${table}] ${path} = ${JSON.stringify(value)} is not a palette colour (palette: ${Object.keys(palette).join(", ") || "none"}), a hex, a px or rem length, or a number`);
 };
 
@@ -250,6 +252,7 @@ const aliasedRole = (tree: TokenTree, path: string) => {
 export const modesOf = (theme: Theme, chained: BasePart[]): ThemeMode[] => {
   const declared = chained.findLast((base) => base.modes)?.modes;
   const known = Object.keys(declared ?? {});
+  for (const name of known) if (/^\d+$/.test(name)) fail(`the base ${chained.findLast((base) => base.modes)!.name} declares a mode named "${name}", a whole number; name a mode with a letter`);
   if (!theme.modes) {
     if (!declared || !known.length) fail(`no base in the chain ${chained.map((base) => base.name).join(" → ")} declares its modes, and theme.toml has no [modes]`);
     // A mode the chain declares carries the query of its scheme, so an output can select it.
@@ -303,6 +306,11 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
   const { modes, byMode } = loaded;
   const first = modes[0].name;
   const sets: ResolverDocument["sets"] = {};
+  // A set's name is its part's name, or the part's with a mode (`material.dark`), or the theme's (`theme`, `theme.day`): none may take another's.
+  const add = (name: string, tokens: TokenTree) => {
+    if (sets[name]) fail(`two parts of the build make a set named "${name}": a base, an input and a mode share the names \`<part>\`, \`<part>.<mode>\`, \`theme\` and \`theme.<mode>\`; rename the part`);
+    sets[name] = { sources: [tokens] };
+  };
   const stack = (mode: string): string[] => [
     ...byMode[first].map(({ name }) => (sets[`${name}.${mode}`] ? `${name}.${mode}` : name)),
     ...inputs.filter(({ result }) => result.tokens).map(({ name }) => name),
@@ -310,12 +318,12 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
   ];
   for (const [at, { name }] of byMode[first].entries()) {
     const trees = modes.map((mode) => byMode[mode.name][at].tree);
-    if (trees.every((tree) => JSON.stringify(tree) === JSON.stringify(trees[0]))) sets[name] = { sources: [trees[0]] };
-    else for (const [i, mode] of modes.entries()) sets[`${name}.${mode.name}`] = { sources: [trees[i]] };
+    if (trees.every((tree) => JSON.stringify(tree) === JSON.stringify(trees[0]))) add(name, trees[0]);
+    else for (const [i, mode] of modes.entries()) add(`${name}.${mode.name}`, trees[i]);
   }
   for (const { name, result } of inputs) {
     if (sets[name]) fail(`input "${name}" has the name of a base; a part's name is unique`);
-    if (result.tokens) sets[name] = { sources: [result.tokens] };
+    if (result.tokens) add(name, result.tokens);
   }
   // Each mode's palette: the inputs', the theme's, then its own. A role can name a colour of any mode as `<mode>.<name>`.
   const given = Object.assign({}, ...inputs.map(({ result }) => result.palette), theme.palette) as Record<string, string>;
@@ -358,9 +366,9 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     const palette = Object.fromEntries(Object.entries(own.palette).map(([key, hex]) => [key, { $value: srgb(hex) }]));
     return { ...(Object.keys(palette).length && { palette: { $type: "color", ...palette } }), ...roles };
   };
-  sets.theme = { sources: [layer(first, { palette: { ...given }, roles: theme.roles, platform: theme.platform }, "")] };
+  add("theme", layer(first, { palette: { ...given }, roles: theme.roles, platform: theme.platform }, ""));
   for (const mode of modes.slice(1)) {
-    sets[`theme.${mode.name}`] = { sources: [layer(mode.name, theme.modes?.[mode.name] ?? { palette: {}, roles: {}, platform: {} }, `modes.${mode.name}.`)] };
+    add(`theme.${mode.name}`, layer(mode.name, theme.modes?.[mode.name] ?? { palette: {}, roles: {}, platform: {} }, `modes.${mode.name}.`));
   }
   const ref = (name: string) => ({ $ref: `#/sets/${name}` });
   if (modes.length === 1) return { version: "2025.10", name: theme.name, sets, resolutionOrder: stack(first).map(ref) };

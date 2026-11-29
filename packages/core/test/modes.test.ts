@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { defineConfig as terrazzoConfig, parse } from "@terrazzo/parser";
 import { builtins } from "../src/builtins.ts";
-import type { BasePart } from "../src/addon.ts";
+import { defineBase, type BasePart } from "../src/addon.ts";
 import { apply, compile, loadBases, readTheme } from "../src/theme.ts";
 
 const core = join(import.meta.dir, "..");
@@ -150,4 +150,24 @@ test("a role in a mode is checked against that mode's tables: a colour the mode 
   expect(run(THEME.replace('"#275d83"', '"nowhere"'))).toContain("[modes.day.roles] color.accent.default");
   expect(run(THEME.replace('"day.ground"', '"night.nothing"'))).toContain("the mode night has no palette colour nothing");
   expect(run(`${THEME}\n[modes.day.platform.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("[modes.day.platform.material] names a base this theme does not start from");
+});
+
+test("a decimal length is a length even when a mode has a number for a name", async () => {
+  const text = THEME.replaceAll("day", "1a").replace('color.surface.inverse = "1a.ground"', 'color.surface.inverse = "1a.ground"\ncorner.control = "1.5rem"');
+  const theme = await readTheme(project(text), "theme.toml");
+  const [night, one] = apply(compile(theme, await loadBases(theme, bases, tokensOf)));
+  expect(night.tokens.find((token) => token.path === "corner.control")!.value).toEqual({ value: 1.5, unit: "rem" });
+  expect(one.input).toEqual({ mode: "1a" });
+  expect(night.tokens.find((token) => token.path === "color.surface.inverse")!.value).toMatchObject({ hex: "#f5f2ed" });
+});
+
+test("a mode named with a whole number is refused, since an object would list it before the default", async () => {
+  await expect(readTheme(project(THEME.replaceAll("day", "1")), "theme.toml")).rejects.toThrow('the mode name "1" is a whole number');
+});
+
+test("a part whose set name a mode would take fails naming the set, rather than being replaced", async () => {
+  const theme = await readTheme(project(THEME), "theme.toml");
+  const clash = defineBase({ name: "theme.day", base: "neutral", tokens: () => ({ tokens: {} }) });
+  const loaded = await loadBases({ ...theme, base: "theme.day" }, [...bases, clash], tokensOf);
+  expect(() => compile({ ...theme, base: "theme.day" }, loaded)).toThrow('two parts of the build make a set named "theme.day"');
 });
