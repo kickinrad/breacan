@@ -55,6 +55,7 @@ export const owner = (kit: string, path: string): string | undefined => {
   if (/-beer\.css$/.test(path)) return "beer";
   if (path === "docs/playground/index.html" || path === "docs/playground/tailwind.html") return "playground";
   if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css") return "css";
+  if (path === "DESIGN.md") return "design-md";
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
   if (path.startsWith("ports/tailwind/")) return "tailwind";
@@ -157,7 +158,35 @@ export const MOVES: Record<string, string> = {
   "dtcg/tokyo-material/ports/tokens/tokyo-material.resolver.json": "The resolver names the tokens file, which differs, and holds no mode file yet.",
   "react-native/boombox-design/ports/react-native/tokens.ts": "The old file holds the kit's own boombox-design.* tokens and Material's md.* tokens (417 values for night, 2541 for day) and 15 Material text styles (display-large to label-small); the new core's holds the 91 neutral values for each of night and day (color, corner, space, motion, palette and the rest) and 6 text styles (display to caption). Both have the two modes and neither has platform themes. The Material output (task 14) brings the old names back.",
   "tailwind/tokyo-material/ports/tailwind/tokyo-material.css": "The new file names the neutral roles (--color-surface-default, --radius-control) in a plain @theme block, with the pointers in an @theme inline block. The old one is one @theme inline block over Material's --md-sys-* variables, so it needs the Material output (task 14) before its bytes can come back.",
+  ...agentMoves(),
 };
+
+// The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
+// the component spec, so each file below differs for the reason beside it. Removed and added paths need none.
+function agentMoves(): Record<string, string> {
+  const plugin = "agent-plugin/tokyo-material/plugins/tokyo-material";
+  const design = "claude-design/tokyo-material/ports/claude-design/project";
+  const references = `${plugin}/skills/tokyo-material/references`;
+  const moves: Record<string, string> = {
+    [`${plugin}/.claude-plugin/plugin.json`]: "the `material-3` keyword is gone: the theme starts from the neutral base until the Material addon ports",
+    [`${references}/breacan.rules.json`]: "the rules file is the core's data format (usage, variables and emoji-icon records) over the neutral role variables, not the kit's usage over --md-sys-*",
+    [`${references}/components.md`]: "written from the component spec and its Material and Apple rows, not Beer's specimens",
+    [`${references}/index.md`]: "names the theme tokyo-material (it has a name and no title), lists DESIGN.md, and the header names the output agent-plugin",
+    [`${references}/notes.md`]: "the header names the output agent-plugin, where the old one said plugin",
+    [`${references}/theme.toml`]: "the header says this is a copy of the theme file, where the old one was the generic header",
+    [`${design}/README.md`]: "the 'Exceptions to Material 3' section is gone, since it lists Material tokens the neutral base does not set",
+    [`${design}/tokens.json`]: "the colour, type, corner, space and state roles by neutral name, with a value per mode",
+    [`${design}/tokens.css`]: "the neutral roles' variables, with a [data-theme] block per mode, and the type styles as classes",
+    [`${design}/components/bundle.css`]: "the theme's stylesheet and the web renderer's component CSS, where the old one held Beer CSS",
+    [`${design}/components/Cover/preview.html`]: "drawn from the accent and corner roles by their neutral variables, not the md-sys ones",
+  };
+  const components = ["Button", "Card", "Checkbox", "Chip", "Dialog", "IconButton", "Progress", "Radio", "Select", "Slider", "Switch", "Tabs", "TextField"];
+  for (const name of components) {
+    moves[`${design}/components/${name}/preview.html`] = "drawn by the web renderer from the spec's example and each combination of its variant axes, where the old one was Beer's markup";
+    moves[`${design}/components/${name}/README.md`] = "links the spec's Material and Apple pages, where the old one linked Beer's markup docs";
+  }
+  return moves;
+}
 
 /** The `addon/kit/path` of every new golden digest that differs from an old one and is not in MOVES. */
 export const unexplained = (): string[] => goldenAddons().flatMap((addon) => {
