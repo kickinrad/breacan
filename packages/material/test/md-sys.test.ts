@@ -224,3 +224,13 @@ test("a list base starts from Material, then a kit: the same files as the one-fi
   expect(sys.get("--md-sys-shape-corner-small")).toBe("var(--corner-control)");
   expect(sys.get("--md-sys-motion-duration-short1")).toBe("50ms");
 });
+
+test("a rem line height round-trips, a platform part's size or line height is above 0, and a carried face names family", () => {
+  const built = project((text) => text.replace("[roles]\n", '[roles]\ntype.body = { size = "1rem", line-height = "1.0625rem" }\n'));
+  expect(built.stderr).toBe("");
+  expect(declarations(read(built.dir, "ports/md-sys/md-sys.css"), ":root").get("--md-sys-typescale-body-large-line-height")).toBe("1.0625rem");
+  for (const part of ['size = "0rem"', 'line-height = "-1rem"']) {
+    expect(project((text) => text.replace("[platform.material.roles]\n", `[platform.material.roles]\nmd.sys.typescale.label-small.${part}\n`)).stderr).toContain("must be a px or rem length above 0");
+  }
+  expect(project((text) => text.replace("[platform.material.roles]\n", '[platform.material.roles]\nmd.sys.typescale.body-large.font = "mono"\n')).stderr).toContain("which the core role type.body carries; set type.body.family under [roles]");
+});

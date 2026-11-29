@@ -34,9 +34,9 @@ const roleOf = new Map(Object.entries(mapping.roles).flatMap(([role, row]) => ("
 const leaves = (node: Record<string, any>, path: string[]): string[][] =>
   "$value" in node ? [path] : Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => leaves(child, [...path, key]));
 
-// A line height from a style's ratio: px to two places, rem to three (1.625rem stays 1.625rem).
+// A line height from a style's ratio: px to two places, rem to four (1.0625rem stays 1.0625rem).
 const px = (value: number, unit: string) => {
-  const places = unit === "rem" ? 1000 : 100;
+  const places = unit === "rem" ? 10000 : 100;
   return { value: Math.round(value * places) / places, unit };
 };
 

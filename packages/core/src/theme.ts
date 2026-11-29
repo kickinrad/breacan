@@ -139,6 +139,8 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
   let under: Theme | undefined;
   let last = "";
   for (const { name, kit } of entries) {
+    // A kit's tables lie over every base part, so a part listed after a kit would not win as its place says.
+    if (!kit && last) fail(`base lists the base "${name}" after the kit ${last}, but a kit's tables lie over every base part; list "${name}" before it`);
     if (!kit) { parts.push(name); continue; }
     if ([file, ...seen].includes(kit.path)) fail(`the kit ${kit.path} starts from itself (${[...seen, file, kit.path].join(" → ")})`);
     let read: Theme;
@@ -146,6 +148,8 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     catch (error) { throw new Error(`the kit ${kit.path}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
     parts.push(...[read.base].flat());
     files.push(kit.path, ...(read.kits ?? []));
+    const [before, now] = [under?.modes && Object.keys(under.modes)[0], read.modes && Object.keys(read.modes)[0]];
+    if (before && now && before !== now) fail(`the kit ${kit.path} describes the default mode "${now}", but the kit ${last} before it describes "${before}"; a later kit keeps the default mode`);
     under = under ? overKit(under, read, read.modes && Object.keys(read.modes)[0], kit.path) : read;
     last = kit.path;
   }
@@ -428,6 +432,7 @@ const readTokens = (table: string, value: unknown) => {
       const stray = withValue ? Object.keys(each).filter((field) => !TOKEN_FIELDS.includes(field)) : [];
       if (withValue && stray.length && !isTable(each.value)) fail(`[${table}] ${path} has a value and the key ${stray.map((field) => JSON.stringify(field)).join(", ")}; a token takes only value, type and description (a group with a child named value writes it as a table: value = { value = ... })`);
       const isSpec = withValue && !stray.length;
+      if ((isSpec || !isTable(each)) && Object.hasOwn(tokens, path)) fail(`[${table}] ${path} is given twice, as a quoted key and as dotted keys; keep one`);
       if (isTable(each) && !isSpec) walk(each, [...at, key]);
       else if (isTable(each)) {
         if (each.type !== undefined && typeof each.type !== "string") fail(`[${table}] ${path} type must be a string`);
@@ -528,6 +533,7 @@ const readRoles = (table: string, value: unknown) => {
     // A list of strings is a text style's family; any other list, or a value of another kind, is no role value.
     const family = Array.isArray(each) && each.length > 0 && each.every((one) => typeof one === "string");
     if (typeof each !== "string" && typeof each !== "number" && !family) fail(`[${table}] ${path} must be a palette name, a hex, a length or a number`);
+    if (Object.hasOwn(roles, path)) fail(`[${table}] ${path} is given twice, as a quoted key and as dotted keys; keep one`);
     roles[path] = each as string | number;
   }
   return roles;
@@ -599,7 +605,10 @@ const put = (tree: TokenTree, path: string, token: unknown) => {
 // mode, which the document cannot alias (its modes are contexts of one modifier), so it is the colour itself; a hex, a
 // length or a number is the value.
 const roleToken = (table: string, path: string, value: string | number, palette: Record<string, string>, modes: Record<string, Record<string, string>>) => {
-  if (typeof value === "number") return { $type: "number", $value: value };
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) fail(`[${table}] ${path} must be a finite number, not ${value}`);
+    return { $type: "number", $value: value };
+  }
   if (Object.hasOwn(palette, value)) return { $type: "color", $value: `{palette.${value}}` };
   if (HEX.test(value)) return { $type: "color", $value: srgb(value) };
   const length = value.match(LENGTH);
@@ -754,13 +763,16 @@ const baseValue = (bases: { tree: TokenTree }[], path: string): unknown => {
 const styleToken = (table: string, path: string, fields: Record<string, unknown>, under: unknown) => {
   const where = `[${table}] ${path}`;
   const value: Record<string, unknown> = isTable(under) ? { ...under } : {};
-  const length = (field: string, given: unknown) => {
+  // A size and a line height are above 0; a tracking may be 0 or below.
+  const length = (field: string, given: unknown, positive = false) => {
     const match = typeof given === "string" ? given.match(LENGTH) : undefined;
-    if (!match && given !== 0) return fail(`${where} ${field} must be a px or rem length, such as "1rem", not ${JSON.stringify(given)}`);
-    return match ? { value: Number(match[1]), unit: match[2] } : { value: 0, unit: "px" };
+    if (!match && !(given === 0 && !positive)) return fail(`${where} ${field} must be a px or rem length${positive ? " above 0" : ""}, such as "1rem", not ${JSON.stringify(given)}`);
+    const made = match ? { value: Number(match[1]), unit: match[2]! } : { value: 0, unit: "px" };
+    if (positive && !(made.value > 0)) fail(`${where} ${field} must be a px or rem length above 0, not ${JSON.stringify(given)}`);
+    return made;
   };
   if (fields.family !== undefined) value.fontFamily = faceValue(`${where} family`, fields.family);
-  if (fields.size !== undefined) value.fontSize = length("size", fields.size);
+  if (fields.size !== undefined) value.fontSize = length("size", fields.size, true);
   if (fields.weight !== undefined) {
     if (typeof fields.weight !== "number" || !(fields.weight >= 1 && fields.weight <= 1000)) fail(`${where} weight must be a number from 1 to 1000, not ${JSON.stringify(fields.weight)}`);
     value.fontWeight = fields.weight;
@@ -769,13 +781,14 @@ const styleToken = (table: string, path: string, fields: Record<string, unknown>
   if (fields["line-height"] !== undefined) {
     const given = fields["line-height"];
     if (typeof given === "number") {
-      if (!(given > 0)) fail(`${where} line-height must be a ratio above 0, or a length`);
+      if (!(given > 0 && Number.isFinite(given))) fail(`${where} line-height must be a ratio above 0, such as 1.5, or a length above 0, not ${given}`);
       value.lineHeight = given;
     } else {
-      const height = length("line-height", given);
+      const height = length("line-height", given, true);
       const size = value.fontSize as { value: number; unit: string } | undefined;
       if (!isTable(size) || size.unit !== height.unit) fail(`${where} line-height ${JSON.stringify(given)} is a length, so its size must be in the same unit (size is ${isTable(size) ? `${size.value}${size.unit}` : "unset"}); give it as a ratio, such as 1.5`);
-      value.lineHeight = Math.round(height.value / size!.value * 1e4) / 1e4;
+      // Eight places keep a length's round trip exact (1.0625rem on 1rem is 1.0625), without float noise.
+      value.lineHeight = Math.round(height.value / size!.value * 1e8) / 1e8;
     }
   }
   const missing = [["family", "fontFamily"], ["size", "fontSize"], ["weight", "fontWeight"], ["line-height", "lineHeight"], ["tracking", "letterSpacing"]].filter(([, key]) => value[key!] === undefined).map(([field]) => field);
@@ -969,6 +982,9 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       if (Array.isArray(value)) fail(`[${table}] ${path} takes a palette name, a hex, a length or a number, not a list; a list is a face's families`);
       const token = roleToken(table, path, value, palettes[mode], palettes);
       if (type !== undefined && token.$type !== type) fail(`[${table}] ${path} is a ${type}, not a ${token.$type}`);
+      // A text style's size or line height, as a platform names its parts, is above 0.
+      const part = path.split(".").at(-1)!;
+      if (token.$type === "dimension" && ["size", "line-height"].includes(part) && !((token.$value as { value: number }).value > 0)) fail(`[${table}] ${path} must be a px or rem length above 0, not ${JSON.stringify(value)}`);
       put(roles, path, token);
     };
     // A text style's fields (`type.body.size`, or `type.body = { size = ... }`) gather into one typography value.
@@ -1029,7 +1045,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
           // A part of a style a core role carries, such as md.sys.typescale.body-large.size, is that role's to set.
           const carrier = carriedStyle(loaded.mappings[name], path);
           fail(carrier
-            ? `[${table}] ${path} is part of ${carrier.token}, which the core role ${carrier.role} carries; set ${carrier.role}.${path.split(".").at(-1)} under [${at}roles]`
+            ? `[${table}] ${path} is part of ${carrier.token}, which the core role ${carrier.role} carries; set ${carrier.role}.${({ font: "family" } as Record<string, string>)[path.split(".").at(-1)!] ?? path.split(".").at(-1)} under [${at}roles]`
             : `[${table}] ${path} is not a role base ${name} has`);
         }
         // A name that stands for a core role is the role's to set; one with a mapping row of its own (a style's face that

@@ -387,14 +387,27 @@ type.body = { weight = 500 }
 test("a bad text style field fails naming the style and the field", () => {
   const style = (fields: string) => breacan(tokyo(`type.body = { ${fields} }\n`), "build").stderr;
   expect(style('leading = 1.5')).toContain('[roles] type.body has an unknown field "leading" (a text style takes family, size, weight, line-height, tracking)');
-  expect(style('size = "big"')).toContain('[roles] type.body size must be a px or rem length, such as "1rem", not "big"');
+  expect(style('size = "big"')).toContain('[roles] type.body size must be a px or rem length above 0, such as "1rem", not "big"');
   expect(style('weight = 1200')).toContain("[roles] type.body weight must be a number from 1 to 1000, not 1200");
   expect(style('line-height = "1.5rem"')).toContain('[roles] type.body line-height "1.5rem" is a length, so its size must be in the same unit (size is 16px); give it as a ratio, such as 1.5');
   expect(style('family = 3')).toContain("[roles] type.body family must be a face of [fonts] (body, display, mono), a family, or a list of families");
+  for (const size of ['"-1rem"', '"0rem"', "0"]) expect(style(`size = ${size}`)).toContain(`[roles] type.body size must be a px or rem length above 0`);
+  expect(style('line-height = inf')).toContain("[roles] type.body line-height must be a ratio above 0, such as 1.5, or a length above 0, not Infinity");
+  expect(style('size = "1rem", line-height = "0rem"')).toContain("[roles] type.body line-height must be a px or rem length above 0");
+  expect(breacan(tokyo("density = inf\n"), "build").stderr).toContain("[roles] density must be a finite number, not Infinity");
+});
+
+test("a base part listed after a kit, two kits with different default modes, and one role given twice fail, naming them", () => {
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": 'base = ["../kit/theme.toml", "fruit"]\n' })).toContain('base lists the base "fruit" after the kit ../kit/theme.toml, but a kit\'s tables lie over every base part; list "fruit" before it');
+  const dusk = KIT.replace('default = "night"', 'default = "day"').replace("[modes.day]", "[modes.night]").replace("[modes.day.palette]", "[modes.night.palette]").replace('scheme = "dark"\n\n[modes.night]', 'scheme = "light"\n\n[modes.night]').replace('media = "(prefers-color-scheme: light)"\nscheme = "light"', 'media = "(prefers-color-scheme: dark)"\nscheme = "dark"');
+  expect(says({ "kit/theme.toml": KIT, "other/theme.toml": dusk, "app/theme.toml": 'base = ["../kit/theme.toml", "../other/theme.toml"]\n' }))
+    .toContain('the kit ../other/theme.toml describes the default mode "day", but the kit ../kit/theme.toml before it describes "night"; a later kit keeps the default mode');
+  expect(says({ "app/theme.toml": '[roles]\n"corner.control" = "4px"\ncorner.control = "6px"\n' })).toContain("[roles] corner.control is given twice, as a quoted key and as dotted keys; keep one");
+  expect(says({ "app/theme.toml": '[tokens]\n"kit.gap" = "4px"\nkit.gap = "6px"\n' })).toContain("[tokens] kit.gap is given twice, as a quoted key and as dotted keys; keep one");
 });
 
 test("a list base chains its entries in order, later over earlier, each base once with neutral at the root", () => {
-  const dir = project({ "kit/theme.toml": KIT, "app/theme.toml": `base = ["fruit", "../kit/theme.toml", "neutral"]\n\n${ROLES}` });
+  const dir = project({ "kit/theme.toml": KIT, "app/theme.toml": `base = ["fruit", "neutral", "../kit/theme.toml"]\n\n${ROLES}` });
   const { own } = dump(dir);
   // fruit's own token reaches the theme's own family, under the kit's faces.
   expect(own.night["fruit.face"]).toEqual(["Inter", "sans-serif"]);
