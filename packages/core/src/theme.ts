@@ -7,13 +7,14 @@
 // another; each base in the chain is one set, the theme's palette and roles the last. The resolution order is the
 // chain root first, then the theme, so each layer overrides the one before it. [roles] sets core roles
 // (roles.ts); [platform.<name>.roles] sets the roles base <name> has of its own, such as Material's md.sys.*.
-// The component spec's tokens (components.ts) are the set `comp`, after the bases and inputs and before the theme, so
-// [components] sets them and [platform.<name>.components] sets the component tokens base <name> has of its own.
+// The component spec's tokens (components.ts) are the set `comp`, first in the order, so a base, an input or the
+// theme overrides them. [components] sets them, and [platform.<name>.components] sets the component tokens base
+// <name> has of its own.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BasePart, InputPart, InputResult, Mapping, Permutation, Token, TokenTree } from "./addon.ts";
 import { srgb } from "./color.mjs";
-import { componentTokens, componentTree, PROPERTIES } from "./components.ts";
+import { componentTokens, componentTree, contrastProblems, isComponentToken, PROPERTIES } from "./components.ts";
 import { resolve } from "./resolve.mjs";
 import { ROLES, roleAt } from "./roles.ts";
 
@@ -216,7 +217,9 @@ export const loadBases = async (theme: Theme, bases: BasePart[], tokensOf: (base
 // platform's role set as a core one, or a colour given to a corner fails here.
 // Each input's tokens are a set after the bases, and its palette sits under the theme's own.
 export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[], inputs: { name: string; result: InputResult }[] = []): ResolverDocument => {
-  const sets: ResolverDocument["sets"] = Object.fromEntries(bases.map(({ name, tree }) => [name, { sources: [tree] }]));
+  // The component tokens come first, so a base, an input or the theme overrides any of them.
+  for (const { name } of [...bases, ...inputs]) if (name === COMP) fail(`a base or input named "${COMP}" takes the component tokens' set name`);
+  const sets: ResolverDocument["sets"] = { [COMP]: { sources: [componentTree()] }, ...Object.fromEntries(bases.map(({ name, tree }) => [name, { sources: [tree] }])) };
   for (const { name, result } of inputs) {
     if (sets[name]) fail(`input "${name}" has the name of a base; a part's name is unique`);
     if (result.tokens) sets[name] = { sources: [result.tokens] };
@@ -256,8 +259,6 @@ export const compile = (theme: Theme, bases: { name: string; tree: TokenTree }[]
       set(`platform.${name}.roles`, path, value, known!.type);
     }
   }
-  if (sets[COMP]) fail(`a base or input named "${COMP}" takes the component tokens' set name`);
-  sets[COMP] = { sources: [componentTree()] };
   // A component token takes a role or another token by path, or a value as [roles] does.
   const typeAt = (path: string) => roleAt(path)?.type ?? Object.values(sets).map(({ sources: [tree] }) => lookup(tree!, path)?.type).find(Boolean);
   const component = (table: string, path: string, value: string | number, type: unknown) => {
@@ -300,5 +301,8 @@ export const apply = (document: ResolverDocument): Permutation[] => {
   });
   const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions }) =>
     ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }) }) as Token);
-  return [{ input: {}, tokens }];
+  const permutation = { input: {}, tokens: tokens.filter((token) => !isComponentToken(token)), components: tokens.filter(isComponentToken) };
+  const unreadable = contrastProblems(permutation.tokens, permutation.components);
+  if (unreadable.length) throw new Error(`the component tokens break a contrast pair:\n${unreadable.join("\n")}`);
+  return [permutation];
 };

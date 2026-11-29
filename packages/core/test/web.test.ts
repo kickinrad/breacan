@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
 import { contrast } from "../src/color.mjs";
-import { axes, combos, componentTokens, componentTree, PLATFORMS, problems, SPEC, STATES, TRANSPARENT, type ComponentSpec, type Parts, type Spec } from "../src/components.ts";
+import { axes, combos, componentTokens, componentTree, drawnPairs, PLATFORMS, problems, SPEC, STATES, type Spec } from "../src/components.ts";
+import { renderComponent } from "../src/web.ts";
 import { defineBase, type BasePart } from "../src/addon.ts";
 import { builtins } from "../src/builtins.ts";
 import { roleAt } from "../src/roles.ts";
@@ -55,7 +56,8 @@ test("the spec has 15 components and 4 screens, each token path in the grammar",
   expect(problems(SPEC)).toEqual([]);
   for (const token of componentTokens()) {
     const component = SPEC.components[token.component]!;
-    expect(token.path).toBe(["comp", token.component, ...axes(component).map((axis) => token.combo[axis.name]), token.part, ...token.states, token.property].join("."));
+    const marks = axes(component).filter((axis) => token.combo[axis.name] !== axis.values[0]).map((axis) => token.combo[axis.name]);
+    expect(token.path).toBe(["comp", token.component, ...marks, token.part, ...token.states, token.property].join("."));
   }
 });
 
@@ -103,19 +105,26 @@ test("a spec with a clashing name, a bad role, prop, override or node fails, nam
 test("the component tokens are a full matrix, each variant aliasing the token it follows", () => {
   const tree = componentTree() as any;
   const button = tree.comp.button;
-  expect(button.filled.neutral.root.background).toEqual({ $type: "color", $value: "{color.accent.default}" });
-  expect(button.outlined.neutral.root.corner.$value).toBe("{comp.button.filled.neutral.root.corner}");
+  expect(button.root.background).toEqual({ $type: "color", $value: "{color.accent.default}" });
+  expect(button.outlined.root.corner.$value).toBe("{comp.button.root.corner}");
   expect(button.outlined.danger.root.color.$value).toBe("{color.text.danger}");
-  expect(button.outlined.danger.root.background.$value).toBe("{comp.button.outlined.neutral.root.background}");
-  expect(button.tonal.danger.root["padding-inline"].$value).toBe("{comp.button.filled.neutral.root.padding-inline}");
-  expect(button.filled.neutral.root.height.$value).toEqual({ value: 40, unit: "px" });
+  expect(button.outlined.danger.root.background.$value).toBe("{comp.button.outlined.root.background}");
+  expect(button.danger.root.background.$value).toBe("{color.status.danger.default}");
+  expect(button.tonal.danger.root["padding-inline"].$value).toBe("{comp.button.root.padding-inline}");
+  expect(button.root.height.$value).toEqual({ value: 40, unit: "px" });
   expect(tree.comp.switch.thumb.selected.size.$value).toEqual({ value: 24, unit: "px" });
-  expect(tree.comp["icon-button"].standard.root.background.$value.alpha).toBe(0);
+  expect(tree.comp["icon-button"].root.background.$value.alpha).toBe(0);
   // Every combination has every property its part sets.
   const paths = new Set(componentTokens().map((token) => token.path));
-  for (const combo of combos(SPEC.components.button!)) for (const property of Object.keys(SPEC.components.button!.parts.root!)) {
-    expect(paths.has(`comp.button.${combo.emphasis}.${combo.tone}.root.${property}`)).toBe(true);
+  for (const marks of [[], ["tonal"], ["outlined"], ["text"], ["danger"], ["tonal", "danger"], ["outlined", "danger"], ["text", "danger"]]) {
+    for (const property of Object.keys(SPEC.components.button!.parts.root!)) expect(paths.has(["comp.button", ...marks, "root", property].join("."))).toBe(true);
   }
+});
+
+test("an axis value on two axes of a component fails", () => {
+  const twice = structuredClone(SPEC);
+  twice.components.button!.props.tone!.values = ["neutral", "text"];
+  expect(problems(twice)).toContain("button: the axis value text is on two axes");
 });
 
 test("every component maps to Material and Apple, with a cite or a note", () => {
@@ -129,51 +138,21 @@ test("every component maps to Material and Apple, with a cite or a note", () => 
   expect(share("apple")).toBeGreaterThanOrEqual(0.5);
 });
 
-// Each part's properties for every combination and state, after the variants and states that apply, as drawn.
-const drawn = (component: ComponentSpec) => {
-  const variants = (component.variants ?? []).map((variant, order) => ({ ...variant, order }))
-    .sort((a, b) => Object.keys(a.when).length - Object.keys(b.when).length || a.order - b.order);
-  return combos(component).flatMap((combo) => ["", ...Object.keys(component.states ?? {})].map((state) => {
-    const parts: Parts = structuredClone(component.parts);
-    const merge = (each: Parts) => { for (const [part, props] of Object.entries(each)) Object.assign(parts[part]!, props); };
-    for (const variant of variants) if (Object.entries(variant.when).every(([axis, value]) => combo[axis] === value)) merge(variant.parts);
-    if (state) merge(component.states![state]!);
-    return { at: [...Object.values(combo), state].filter(Boolean).join(" "), parts };
-  }));
-};
-// The pairs a part draws. Its text or icon (when it sets a colour, a type or an icon size) is the nearest colour up
-// its `in` chain on the nearest background under it; its border is on the nearest background around it. The page's
-// own surface is under everything. A text pair must be one its role lists; a border's role may have no contrast
-// data, such as a divider, and then gives no ratio.
-const pairs = () => Object.entries(SPEC.components).flatMap(([name, component]) => drawn(component).flatMap(({ at, parts }) =>
-  Object.keys(parts).flatMap((part) => {
-    const chain = [part];
-    while (chain.at(-1) !== "root" && parts.root) chain.push(parts[chain.at(-1)!]!.in ?? "root");
-    const first = (property: string, from = chain) => from.map((each) => parts[each]?.[property]).find((value) => value !== undefined && value !== TRANSPARENT);
-    const where = `${name} ${at} ${part}`.replace(/\s+/g, " ");
-    const found: { at: string; color: string; background: string; text: boolean }[] = [];
-    const draws = ["color", "type", "icon-size"].some((property) => parts[part]![property] !== undefined) && parts[part]!.color !== TRANSPARENT;
-    const color = first("color");
-    if (draws && color) found.push({ at: where, color, background: first("background") ?? "color.surface.default", text: true });
-    const border = parts[part]!["border-color"];
-    if (border && border !== TRANSPARENT && roleAt(border)?.contrast) found.push({ at: `${where} border`, color: border, background: first("background", chain.slice(1)) ?? "color.surface.default", text: false });
-    return found;
-  })));
-
 test("every colour the spec draws reads on its background by the role data's pairs", () => {
-  const broken = pairs().filter(({ color, background }) => !roleAt(color)?.contrast?.on.includes(background)).map(({ at, color, background }) => `${at}: ${color} on ${background}`);
+  // A text pair's colour must list its background; a border pair is only one whose role has contrast data.
+  const broken = drawnPairs().filter(({ color, background }) => !roleAt(color.role)?.contrast?.on.includes(background.role)).map(({ at, color, background }) => `${at}: ${color.role} on ${background.role}`);
   expect(broken).toEqual([]);
-  expect(pairs().filter(({ text }) => !text).length).toBeGreaterThan(0);
+  expect(drawnPairs().filter(({ text }) => !text).length).toBeGreaterThan(0);
 });
 
 test("the fixture's colours meet each drawn pair's ratio", () => {
   const tokens = read(built.dir, "styles/tokens.css");
   const hex = (role: string) => varOf(tokens, role.replaceAll(".", "-"));
-  const low = pairs().flatMap(({ at, color, background }) => {
-    const [fg, bg] = [hex(color), hex(background)];
-    const ratio = roleAt(color)!.contrast!.ratio;
-    if (!fg || !bg) return [`${at}: the fixture gives ${fg ? background : color} no hex`];
-    return contrast(fg, bg) < ratio ? [`${at}: ${color} on ${background} is ${contrast(fg, bg).toFixed(2)}`] : [];
+  const low = drawnPairs().flatMap(({ at, color, background }) => {
+    const [fg, bg] = [hex(color.role), hex(background.role)];
+    const ratio = roleAt(color.role)!.contrast!.ratio;
+    if (!fg || !bg) return [`${at}: the fixture gives ${fg ? background.role : color.role} no hex`];
+    return contrast(fg, bg) < ratio ? [`${at}: ${color.role} on ${background.role} is ${contrast(fg, bg).toFixed(2)}`] : [];
   });
   expect(low).toEqual([]);
 });
@@ -184,11 +163,11 @@ test("the web output builds and checks, and the theme's stylesheet keeps no comp
   expect(built.run.exitCode).toBe(0);
   expect(breacan(built.dir, "check").exitCode).toBe(0);
   expect(read(built.dir, "styles/tokens.css")).not.toContain("--comp-");
-  expect(varOf(css(built.dir), "comp-button-filled-neutral-root-background")).toBe("#0f6e74");
+  expect(varOf(css(built.dir), "comp-button-root-background")).toBe("#0f6e74");
 });
 
 test("[components] sets a token, and the variants that follow it move too", () => {
-  const dir = project('[components]\n"comp.button.filled.neutral.root.corner" = "corner.full"\n"comp.chip.root.height" = "36px"\n"comp.card.root.background" = "paper"\n"comp.card.root.padding-block" = "1.5rem"');
+  const dir = project('[components]\n"comp.button.root.corner" = "corner.full"\n"comp.chip.root.height" = "36px"\n"comp.card.root.background" = "paper"\n"comp.card.root.padding-block" = "1.5rem"');
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(varOf(css(dir), "comp-button-outlined-danger-root-corner")).toBe("9999px");
   expect(varOf(css(dir), "comp-chip-root-height")).toBe("36px");
@@ -202,7 +181,8 @@ test("a bad [components] or [platform.<name>.components] entry fails, naming it"
     expect(exitCode).not.toBe(0);
     expect(out).toContain(message);
   };
-  fails('[components]\n"comp.button.root.corner" = "corner.full"', "[components] comp.button.root.corner is not a component token");
+  fails('[components]\n"comp.button.filled.root.corner" = "corner.full"', "[components] comp.button.filled.root.corner is not a component token");
+  fails('[components]\n"comp.text-field.placeholder.color" = "color.fill.default"', "comp.text-field.placeholder.color reads 1.00:1 on comp.text-field.input.background, below the 4.5:1 that color.text.muted needs");
   fails('[components]\n"comp.chip.root.background" = "corner.full"', "[components] comp.chip.root.background is a color, but corner.full is a dimension");
   fails('[components]\n"comp.chip.root.background" = "4px"', "[components] comp.chip.root.background is a color, not a dimension");
   fails('[roles.comp.chip.root]\nheight = "4px"', "[roles] comp.chip.root.height is a component token; set it under [components]");
@@ -252,6 +232,22 @@ test("[platform.<name>.components] sets a component token the platform base has 
   const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), fab];
   const theme: Theme = { file: "theme.toml", name: "t", base: "fabbed", palette: {}, roles: {}, platform: {}, platformComponents: { fabbed: { "comp.fab.root.size": "64px" } } };
   const loaded = await loadBases(theme, bases, (base) => base.tokens({ options: {}, mode: "default", read: async () => "", log() {}, warn() {} }));
-  const tokens = apply(compile(theme, loaded))[0].tokens;
-  expect(tokens.find((token) => token.path === "comp.fab.root.size")?.value).toEqual({ value: 64, unit: "px" });
+  expect(apply(compile(theme, loaded))[0].components.find((token) => token.path === "comp.fab.root.size")?.value).toEqual({ value: 64, unit: "px" });
+});
+
+test("a base's value for a spec token wins over the spec's", async () => {
+  const round = defineBase({ name: "round", base: "neutral", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "dimension", $value: { value: 999, unit: "px" } } } } } } }) });
+  const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), round];
+  const theme: Theme = { file: "theme.toml", name: "t", base: "round", palette: {}, roles: {}, platform: {} };
+  const loaded = await loadBases(theme, bases, (base) => base.tokens({ options: {}, mode: "default", read: async () => "", log() {}, warn() {} }));
+  const [{ tokens, components }] = apply(compile(theme, loaded));
+  expect(components.find((token) => token.path === "comp.button.outlined.root.corner")?.value).toEqual({ value: 999, unit: "px" });
+  expect(tokens.some((token) => token.path.startsWith("comp."))).toBe(false);
+});
+
+test("renderComponent refuses a prop the component does not declare, naming it", () => {
+  expect(() => renderComponent("icon-button", { label: "Go", icon: "rocket" })).toThrow("icon-button: icon must be one of search, archive, delete, close");
+  expect(() => renderComponent("chip", { label: "A", colour: "red" })).toThrow("chip: unknown prop colour");
+  expect(renderComponent("button", { label: "Go", emphasis: "outlined" })).toContain('class="bc-button bc-button--outlined"');
+  expect(renderComponent("button", { label: "Go" })).toContain('class="bc-button"');
 });

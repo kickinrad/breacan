@@ -4,7 +4,7 @@
 
 // `breacan/web`: the web renderer, which draws the component spec (components.json) in plain CSS and HTML. Its
 // stylesheet has four layers. The first sets each resolved component token as a custom property, such as
-// `--comp-button-filled-neutral-root-background`, so a theme's [components] reach it. The second applies each token
+// `--comp-button-root-background`, so a theme's [components] reach it. The second applies each token
 // to its part by the property table. The third is each component's structure: layout that no token names. The
 // fourth is the interaction states, drawn the same for every component from the `state.*` roles and `color.focus`.
 // The `web` output writes the stylesheet and a static page that shows every component in every state and the
@@ -12,7 +12,7 @@
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
 import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
-import { axes, children, combos, componentTokens, INTERACTION, isComponentToken, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
+import { axes, children, combos, componentTokens, INTERACTION, marks, propProblems, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { cssValue, cssVar } from "./css.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
@@ -62,8 +62,9 @@ const FOCUSABLE: Record<string, string> = {
 const HOLDS_ONE = new Set(["text-field", "select", "checkbox", "radio", "switch", "slider"]);
 
 const own = (component: string, part: string) => PARTS[component]?.[part] ?? [part === "root" ? `.bc-${component}` : `.bc-${component}__${part}`];
+// A combination's classes: the component's, and one for each axis value that is not the default.
 const scopeOf = (name: string, component: ComponentSpec, combo: Record<string, string>) =>
-  `.bc-${name}${axes(component).map((axis) => `.bc-${name}--${combo[axis.name]}`).join("")}`;
+  `.bc-${name}${marks(component, combo).map((value) => `.bc-${name}--${value}`).join("")}`;
 // A selector under a scope: the root's own selector takes the scope in place, any other sits inside it.
 const under = (scope: string, name: string, selector: string) =>
   new RegExp(`^\\.bc-${name}(?![\\w-])`).test(selector) ? `${scope}${selector.slice(`.bc-${name}`.length)}` : `${scope} ${selector}`;
@@ -192,10 +193,10 @@ ${layered}${focusable}:focus-visible, ${focusable}.is-focus { outline: 2px solid
 ${HOLDS_ONE.has(name) ? `.bc-${name}:has(:disabled), ` : ""}${focusable}:is(:disabled, [aria-disabled="true"]) { opacity: var(--state-disabled); cursor: not-allowed; }`;
 };
 
-/** The renderer's stylesheet: the resolved component tokens as variables, then the rules that draw the spec. */
-export const componentCss = (tokens: Token[], spec: Spec = SPEC): string => {
-  const values = tokens.filter(isComponentToken);
-  const variables = `:root {\n${values.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}`;
+/** The renderer's stylesheet: the resolved component tokens (a permutation's `components`) as variables, then the
+ * rules that draw the spec. */
+export const componentCss = (components: Token[], spec: Spec = SPEC): string => {
+  const variables = `:root {\n${components.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}`;
   const rules = componentTokens(spec).flatMap((token) => {
     const body = declare(spec, token);
     return body ? selectors(spec, token).map((selector) => `${selector} { ${body}; }`) : [];
@@ -213,8 +214,11 @@ const id = (stem: string) => `bc-${stem}-${++serial}`;
 const showing = (content: Content) => (["hover", "pressed", "focus"].includes(content.show ?? "") ? ` is-${content.show}` : "");
 const disabled = (content: Content) => (content.disabled ? " disabled" : "");
 const checked = (content: Content) => (content.selected ? " checked" : "");
-const classes = (name: string, content: Content, extra = "") =>
-  `bc-${name}${axes(SPEC.components[name]!).map((axis) => ` bc-${name}--${content[axis.name] ?? axis.values[0]}`).join("")}${extra}`;
+const classes = (name: string, content: Content, extra = "") => {
+  const component = SPEC.components[name]!;
+  const combo = Object.fromEntries(axes(component).map((axis) => [axis.name, (content[axis.name] as string | undefined) ?? axis.values[0]!]));
+  return `bc-${name}${marks(component, combo).map((value) => ` bc-${name}--${value}`).join("")}${extra}`;
+};
 
 const ICONS: Record<string, string> = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
@@ -306,7 +310,8 @@ const backdrop = (html: string) => `<div class="bc-dialog__backdrop">${html}</di
 /** One component as HTML, from its props and the state to show. */
 export const renderComponent = (name: string, content: Record<string, unknown>, show?: string): string => {
   const component = SPEC.components[name];
-  if (!component) throw new Error(`web: no component ${name}`);
+  const wrong = propProblems(name, content);
+  if (!component || wrong.length) throw new Error(`web: ${wrong.join("; ")}`);
   const prop = Object.entries(component.props).find(([, each]) => each.state !== undefined && each.state === show)?.[0];
   return node({ component: name, ...content, ...(show && { show }), ...(prop && { [prop]: true }) } as ScreenNode);
 };
@@ -349,7 +354,7 @@ h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margi
 .bc-center { display: grid; justify-items: center; } .bc-center > * { inline-size: min(100%, 26rem); }`;
 
 /** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
-export const page = ({ name, variables, tokens }: { name: string; variables: string; tokens: Token[] }): string => {
+export const page = ({ name, variables, components }: { name: string; variables: string; components: Token[] }): string => {
   const spec = SPEC;
   serial = 0;
   const screens = Object.entries(spec.screens).map(([screen, each]) =>
@@ -362,7 +367,7 @@ export const page = ({ name, variables, tokens }: { name: string; variables: str
 <title>${esc(name)} components</title>
 <style>
 ${variables}
-${componentCss(tokens)}
+${componentCss(components)}
 ${FRAME}
 </style>
 </head>
@@ -382,11 +387,11 @@ const options = {
 } as const;
 
 // The page inlines the css output's stylesheet, so it opens from disk with nothing beside it.
-const write = async ({ theme: { name }, permutations: [{ tokens }], options, output }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
+const write = async ({ theme: { name }, permutations: [{ components }], options, output }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
   const variables = (await output("css")).map((file) => file.content).join("\n");
   return [
-    { path: join(options.path, "components.css"), content: componentCss(tokens) },
-    { path: join(options.path, "index.html"), content: page({ name, variables, tokens }) },
+    { path: join(options.path, "components.css"), content: componentCss(components) },
+    { path: join(options.path, "index.html"), content: page({ name, variables, components }) },
   ];
 };
 

@@ -7,16 +7,17 @@
 //
 // A component has props (its content, its variant axes and the props that turn a state on), parts, and properties
 // on each part that name a core role, `transparent`, or a px length. Its tokens are
-// `comp.<component>.<axis value>….<part>.<state>….<property>`: one value per axis in the order the props declare the
-// axes, then the part, then the states in STATES order, then the property. A component with no axes has no axis
-// segment: `comp.card.root.background`, `comp.button.outlined.danger.root.color`,
-// `comp.switch.thumb.selected.size`. Every name is unique across components, axis values, parts, states and
-// properties, so a path reads one way.
+// `comp.<component>.<axis value>….<part>.<state>….<property>`: each axis value that is not the axis's default, in
+// the order the props declare the axes, then the part, then the states in STATES order, then the property. So
+// `comp.button.root.color` is the default button, `comp.button.outlined.danger.root.color` a variant, and
+// `comp.switch.thumb.selected.size` a state; a new axis adds paths and renames none. Every name is unique across
+// components, axis values, parts, states and properties, so a path reads one way.
 //
 // The tokens are a full matrix: every part's every property for every combination of axis values. A combination's
 // token that no variant sets aliases the token of the combination that does, and finally the default combination
 // (each axis's first value), so a kit that changes the default moves every variant that does not set its own.
-import type { TokenTree } from "./addon.ts";
+import type { Token, TokenTree } from "./addon.ts";
+import { contrast } from "./color.mjs";
 import spec from "./components.json" with { type: "json" };
 import { roleAt, type Role } from "./roles.ts";
 
@@ -132,14 +133,20 @@ export const combos = (component: ComponentSpec): Record<string, string>[] =>
 
 const isDefault = (component: ComponentSpec, combo: Record<string, string>) => axes(component).every(({ name, values }) => combo[name] === values[0]);
 const filled = (component: ComponentSpec, when: Record<string, string>) => Object.fromEntries(axes(component).map(({ name, values }) => [name, when[name] ?? values[0]!]));
+/** The non-default axis values of a combination, in axis order: its path segments and its classes. */
+export const marks = (component: ComponentSpec, combo: Record<string, string>): string[] =>
+  axes(component).filter(({ name, values }) => combo[name] !== values[0]).map(({ name }) => combo[name]!);
 const pathOf = (name: string, component: ComponentSpec, combo: Record<string, string>, part: string, states: string[], property: string) =>
-  ["comp", name, ...axes(component).map((axis) => combo[axis.name]!), part, ...states, property].join(".");
+  ["comp", name, ...marks(component, combo), part, ...states, property].join(".");
 const props = (part: PartSpec) => Object.entries(part).filter(([key]) => key !== "in");
 
 // A component's tokens: each combination's parts, then each state's overrides.
+// A component's variants in the order they apply: fewer axes first, then spec order.
+const ordered = (component: ComponentSpec) => (component.variants ?? []).map((variant, order) => ({ ...variant, order }))
+  .sort((a, b) => Object.keys(a.when).length - Object.keys(b.when).length || a.order - b.order);
+
 const tokensOf = (name: string, component: ComponentSpec): ComponentToken[] => {
-  const variants = (component.variants ?? []).map((variant, order) => ({ ...variant, order }))
-    .sort((a, b) => Object.keys(a.when).length - Object.keys(b.when).length || a.order - b.order);
+  const variants = ordered(component);
   const base = filled(component, {});
   const found: ComponentToken[] = [];
   for (const combo of combos(component)) {
@@ -232,7 +239,9 @@ export const problems = (each: Spec): string[] => {
   for (const property of Object.keys(PROPERTIES)) claim(property, "property");
   for (const [name, component] of Object.entries(each.components)) {
     claim(name, "component");
-    for (const { values } of axes(component)) for (const value of values) claim(value, "axis value");
+    const values = axes(component).flatMap((axis) => axis.values);
+    for (const value of values) claim(value, "axis value");
+    for (const value of new Set(values.filter((each, index) => values.indexOf(each) !== index))) found.push(`${name}: the axis value ${value} is on two axes`);
     for (const part of Object.keys(component.parts)) claim(part, "part");
     for (const [key, prop] of Object.entries(component.props)) {
       if (prop.axis && (prop.type !== "enum" || !prop.values?.length)) found.push(`${name}: the axis ${key} must be an enum with values`);
@@ -279,6 +288,15 @@ export const problems = (each: Spec): string[] => {
   return found;
 };
 
+/** A component's props against the ones it declares: each problem, none when they fit. */
+export const propProblems = (name: string, given: Record<string, unknown>, each: Spec = SPEC): string[] => {
+  const component = each.components[name];
+  if (!component) return [`no component ${name}`];
+  const found: string[] = [];
+  checkProps(name, component, given, found);
+  return found;
+};
+
 /** The nodes a screen node holds. */
 export const children = (node: ScreenNode): ScreenNode[] => {
   if ("component" in node) return (node.children as ScreenNode[] | undefined) ?? [];
@@ -308,6 +326,69 @@ export const componentTree = (each: Spec = SPEC): TokenTree => {
     };
   }
   return tree;
+};
+
+/** A colour a part draws, as a role and as the component token that carries it, and the colour under it. */
+export interface Pair {
+  at: string;
+  color: { role: string; path: string };
+  /** The part's background token, or none when the page's surface is under it. */
+  background: { role: string; path?: string };
+  /** Text or an icon; otherwise a border. */
+  text: boolean;
+}
+
+/** Every colour pair the spec draws, in every combination and state. A part draws text or an icon when it sets a
+ * colour, a type or an icon size: the nearest colour up its `in` chain, on the nearest background under it. Its
+ * border sits on the nearest background around it. The page's `color.surface.default` is under everything. A
+ * border whose role has no contrast data, such as a divider, is no pair. */
+export const drawnPairs = (each: Spec = SPEC): Pair[] => Object.entries(each.components).flatMap(([name, component]) =>
+  combos(component).flatMap((combo) => ["", ...Object.keys(component.states ?? {})].flatMap((state) => {
+    const states = state ? state.split(".") : [];
+    const parts: Parts = structuredClone(component.parts);
+    const merge = (over: Parts) => { for (const [part, props] of Object.entries(over)) Object.assign(parts[part]!, props); };
+    for (const variant of ordered(component)) if (Object.entries(variant.when).every(([axis, value]) => combo[axis] === value)) merge(variant.parts);
+    if (state) merge(component.states![state]!);
+    // A property's token as drawn: the state's own when the state sets it, else the combination's.
+    const pathAt = (part: string, property: string) => pathOf(name, component, combo, part, component.states?.[state]?.[part]?.[property] !== undefined ? states : [], property);
+    const where = [name, ...marks(component, combo), ...states].join(" ");
+    return Object.keys(parts).flatMap((part) => {
+      const chain = [part];
+      while (chain.at(-1) !== "root" && parts.root) chain.push(parts[chain.at(-1)!]!.in ?? "root");
+      const holder = (property: string, from: string[]) => from.find((each) => parts[each]?.[property] !== undefined && parts[each]![property] !== TRANSPARENT);
+      const under = (from: string[]) => {
+        const at = holder("background", from);
+        return at ? { role: parts[at]!.background!, path: pathAt(at, "background") } : { role: "color.surface.default" };
+      };
+      const found: Pair[] = [];
+      const draws = ["color", "type", "icon-size"].some((property) => parts[part]![property] !== undefined) && parts[part]!.color !== TRANSPARENT;
+      const colour = holder("color", chain);
+      if (draws && colour) found.push({ at: `${where} ${part}`, color: { role: parts[colour]!.color!, path: pathAt(colour, "color") }, background: under(chain), text: true });
+      const border = parts[part]!["border-color"];
+      if (border && border !== TRANSPARENT && roleAt(border)?.contrast) found.push({ at: `${where} ${part} border`, color: { role: border, path: pathAt(part, "border-color") }, background: under(chain.slice(1)), text: false });
+      return found;
+    });
+  })));
+
+const hexOf = (token: Token | undefined) => {
+  // A colour with alpha has no single ratio, and one a base gave in another shape has no hex to read.
+  if (token?.type !== "color" || (token.value.alpha ?? 1) < 1 || !Array.isArray(token.value.components)) return undefined;
+  return token.value.hex ?? `#${token.value.components.map((each) => Math.round(Number(each) * 255).toString(16).padStart(2, "0")).join("")}`;
+};
+/** Each drawn pair a component token breaks: one that reads below its role's ratio where the roles alone meet it. A
+ * pair that fails on the roles alone is the theme's roles' to fix, not the component tokens'. */
+export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC): string[] => {
+  const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
+  return drawnPairs(each).flatMap(({ color, background }) => {
+    const ratio = roleAt(color.role)?.contrast?.ratio;
+    const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
+    const [fgRole, bgRole] = [hexOf(byPath.get(color.role)), hexOf(byPath.get(background.role))];
+    if (!ratio || !fg || !bg || !fgRole || !bgRole) return [];
+    const reads = contrast(fg, bg);
+    return reads < ratio && contrast(fgRole, bgRole) >= ratio
+      ? [`${color.path} reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role}, below the ${ratio}:1 that ${color.role} needs`]
+      : [];
+  });
 };
 
 /** Whether a resolved token is a component token. The css and dtcg outputs leave them to the renderers. */

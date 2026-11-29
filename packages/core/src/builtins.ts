@@ -6,7 +6,6 @@
 // commands. Every project has it, first, and its options block in the config is `breacan`.
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
-import { isComponentToken } from "./components.ts";
 import { cssValue, cssVar } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { lint } from "./lint.ts";
@@ -20,11 +19,10 @@ export const builtins = defineAddon({
     defineOutput({
       name: "css",
       options: { path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" } },
-      // shortcut: the first permutation only, as one :root block; modes arrive with [modes]. The component tokens
-      // are the renderers' to write, so a theme's stylesheet stays the roles and its own tokens.
+      // shortcut: the first permutation only, as one :root block; modes arrive with [modes].
       write: ({ permutations: [{ tokens }], options }) => [{
         path: options.path,
-        content: `:root {\n${tokens.filter((token) => !isComponentToken(token)).map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}\n`,
+        content: `:root {\n${tokens.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}\n`,
       }],
     }),
     defineCommand({
