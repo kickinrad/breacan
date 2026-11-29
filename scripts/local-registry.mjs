@@ -20,7 +20,6 @@ const root = resolve(import.meta.dir, "..");
 export const STUBS = {
   "@breacan/studio": "the studio command and its page",
   "@breacan/design-md": "DESIGN.md",
-  "@breacan/tailwind": "the Tailwind stylesheet",
 };
 
 /** The registry a `bun publish --dry-run` reports it would publish to. */

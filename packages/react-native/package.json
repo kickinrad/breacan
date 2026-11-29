@@ -1,7 +1,7 @@
 {
   "name": "@breacan/react-native",
   "version": "0.0.0",
-  "description": "The Breac\u00e1n react-native addon.",
+  "description": "Breacán output: React Native and Expo tokens as a typed TypeScript file.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",
@@ -18,5 +18,9 @@
   "peerDependencies": {
     "breacan": "*"
   },
-  "private": true
+  "exports": "./src/index.ts",
+  "files": [
+    "src",
+    "README.md"
+  ]
 }
