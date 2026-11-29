@@ -195,6 +195,20 @@ Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 
 
 `color.text.subtle` is Material's outline, mixed toward on-surface-variant until it reads at 3:1 on each role its contrast lists. `color.text.accent`, `color.text.danger` and `color.focus` alias `color.accent.default`, `color.status.danger.default` and `color.accent-2.default`, since Material colours them primary, error and secondary. `color.scrim` is Material's scrim at its 32% opacity. `font.mono`, the `space.*` scale and `density` are kept.
 
+## The apple base and output
+
+The addon `@breacan/apple` in `packages/apple` has the `apple` base, which starts from `neutral`, and the `ios` output. A part's name is unique across addons, so the output is `ios`, not `apple`.
+
+`packages/apple/mapping.json` is the base's mapping table, with Apple's symbols in each row's `symbols` (`uikit` and `swiftui`), and `packages/apple/src/values.ts` holds the numbers behind it. Apple's colours come from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color), whose swatch values are the alt text of its images; its type from [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography)'s Large Dynamic Type table and SF Pro's tracking at each size; the 44 pt size from [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility).
+
+Of the 37 required colour roles, Apple publishes 9, 15 are derived, 12 are judged and 1 is kept. Of the 17 it has a counterpart for, it publishes 9 (53%); the coverage test holds it to half. It has none for the status colours of success, warning and info, an inverse surface and its text, a scrim, a tonal container for the tint and for danger, or a focus colour on iOS, and each row says so.
+
+`color.text.subtle` is derived from `tertiaryLabel`, which reads at 1.8:1 on white, mixed toward `label` until it reads at 3:1. `color.text.muted` does the same from `secondaryLabel` (3.4:1) to 4.5:1, and `color.text.accent` and `color.text.danger` start from HIG Color's increased-contrast blue and red. The fills composite `systemFill` and `tertiarySystemFill` over the base surface, since the contrast checks read opaque colours only. `color.on-accent.default` is black, because white on `systemBlue` reads at 3.5:1.
+
+The `ios` output (options `path`, default `ports/apple`, `dial`, `keep` and `take`) writes `index.html`. It draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls, and marks each gallery card from the spec's Apple row: `published` draws the control and names it, `derived` names the control it is derived from, and `kept` and `none` draw the spec's design under a "No native control" marker. It shows the component's states and axes like the web page does, then the 4 screens.
+
+The dial has four levels, `native`, `tinted`, `branded` and `signature`, over seven foundations (colour, type, shape, spacing, motion, elevation, icons). `native` takes Apple's value for each foundation, `tinted` keeps the theme's colour, `branded` keeps its colour, type and shape, and `signature` keeps all. `keep` and `take` move one foundation against the level. Below `signature` the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) stays the theme's. After the dial, the output holds every role's contrast pair on the page's colours in each mode, and fails naming the pair, the mode and the dial.
+
 ## Components
 
 `packages/core/src/components.json` is the component spec: the one description of each component and screen that every platform's renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()`, `axes()`, `combos()` and `problems(spec)`, which the core runs on load.
@@ -341,4 +355,12 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The web renderer's checkmark and switch travel are geometry the structure computes from the tokens; the focus ring's 2px width and offset are fixed.
 - The `dtcg` output writes `tokens` only, so a kit's published DTCG files hold no component decisions yet.
 - The contrast checks read opaque colours only, and they fail on one they cannot read: a role or a drawn component colour with alpha (a scrim over text, say) cannot be held to a ratio, so a theme that sets one where a pair is checked fails and names it. Computing a ratio over a stated background would lift this.
+- The dial is applied in the `ios` output, over each mode's resolved tokens, not as resolver sets. It replaces a token with Apple's value for the same role and adds none, so it is alias-only as the mode contract needs. A theme's `[platform.apple]` table, `input.platform` and a dtcg file of what the dial changes need the core to take platform sets (the Limit above); until then no other output sees the dial.
+- The Apple renderer reads the core roles and no component tokens, so `[components]` and `[platform.apple.components]` do not reach the iOS controls. Its control sizes (a 56 pt row, a 51 by 31 switch, a 28 pt slider thumb, a 4 pt track) imitate iOS by eye: Apple publishes the 44 pt minimum and no other control geometry. The switch and slider thumbs are white in both schemes, as iOS draws them.
+- The renderer's glyphs are plain strokes. SF Symbols is Apple's licensed set and cannot ship in a page.
+- Apple's values for the semantic backgrounds, `label`, `separator` and the translucent fills are the system's resolved colours as iOS has drawn them: the UIKit docs name each colour and list no values. They are not checked against a device on iOS 26. The system colours and grays are HIG Color's swatches.
+- A theme that sets `color.accent.default` must set `color.text.accent` too under the `apple` base: Apple's accent text is derived from its own blue, since the accent alone reads at 3.5:1 on white, so it does not follow a theme's accent.
+- `type.heading` is Title 3 in its emphasized (semibold) weight and `type.label` is Headline, so Apple's headline is the same size as its body; the order of `type.title` over `type.heading` holds (28 pt over 20 pt).
+- The corner scale (10, 12, 14 pt) is judged: Apple publishes no corner radii. Spacing, motion, elevation and the state opacities are kept from `neutral` for the same reason.
+- Apple's `success`, `warning` and `info` colours are HIG Color's green, orange and cyan, our pairing of them with those jobs.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.

@@ -1,5 +1,7 @@
 name: "@breacan/apple"
 type: official
-description: "Apple platform output: asset catalogs and SwiftUI values."
+description: "Apple base and iOS output: Apple's values as the core roles, the dial and the iOS component renderer."
 repository: https://github.com/kickinrad/breacan
-parts: []
+parts:
+  - base:apple
+  - output:ios
