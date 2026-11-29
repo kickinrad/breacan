@@ -21,6 +21,8 @@ export interface SysEntry {
   value: unknown;
   /** The declaration's value: `var(--corner-control)` for a role's alias, else the value itself. */
   css: string;
+  /** The core role (or a property of it) the name follows, as the DTCG file writes it: `color.surface.default`, `type.body.fontSize`. */
+  ref?: string;
   /** A name only the stylesheet carries, because DTCG has no type for it: a spring's easing and settle time. */
   cssOnly?: boolean;
 }
@@ -67,13 +69,13 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
     const carried = roleOf.get(path);
     if (carried) {
       const token = role(carried);
-      return { path, type: token.type, value: token.value, css: `var(${cssVar(token)})` };
+      return { path, type: token.type, value: token.value, ref: carried, css: `var(${cssVar(token)})` };
     }
     // A part of a type style a role carries: the font is the font role's, the rest come from the style's typography.
     const [, , , style, part] = segments;
     if (group === "typescale" && part === "font") {
       const token = role(own.$value === "{md.ref.typeface.brand}" ? "font.display" : "font.body");
-      return { path, type: token.type, value: token.value, css: `var(${cssVar(token)})` };
+      return { path, type: token.type, value: token.value, ref: token.path, css: `var(${cssVar(token)})` };
     }
     const styleRole = group === "typescale" ? roleOf.get(`md.sys.typescale.${style}`) : undefined;
     if (styleRole) {
@@ -82,7 +84,9 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
       const value = { size, tracking: typography.letterSpacing, weight: typography.fontWeight, "line-height": px(size.value * Number(typography.lineHeight), size.unit) }[part!];
       if (value === undefined) throw new Error(`material: ${path} is not a part of a type style`);
       const kind = part === "weight" ? "fontWeight" : "dimension";
-      return { path, type: kind, value, css: cssValue({ type: kind, value } as Token) };
+      // A line height is a ratio in the role and a length here, so it stays a value; the rest follow the style's fields.
+      const field = { size: "fontSize", tracking: "letterSpacing", weight: "fontWeight" }[part!];
+      return { path, type: kind, value, ...(field && { ref: `${styleRole}.${field}` }), css: cssValue({ type: kind, value } as Token) };
     }
     const value = follow(own.$value);
     return { path, type, value, css: cssValue({ type, value } as Token) };
@@ -104,11 +108,11 @@ export const sysCss = (entries: SysEntry[]): string =>
 
 export const sysTokens = (entries: SysEntry[], description: string): string => {
   const root: Record<string, any> = { $description: description };
-  for (const { path, type, value } of entries.filter((entry) => !entry.cssOnly)) {
+  for (const { path, type, value, ref } of entries.filter((entry) => !entry.cssOnly)) {
     let node = root;
     const segments = path.split(".");
     for (const segment of segments.slice(0, -1)) node = node[segment] ??= {};
-    node[segments.at(-1)!] = { $type: type, $value: value };
+    node[segments.at(-1)!] = { $type: type, $value: ref ? `{${ref}}` : value };
   }
   return `${JSON.stringify(root, null, 2)}\n`;
 };

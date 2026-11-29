@@ -102,19 +102,33 @@ test("the colours the kit sets agree: its roles reach the same --md-sys-color-* 
   }
 });
 
-test("the md.sys DTCG file holds the same names and values as the old dtcg output outside the colours, except the faces", () => {
+test("the md.sys DTCG file references the core role behind each role-backed name, and its references resolve to the old dtcg output's values outside the faces", () => {
   const oldTokens = JSON.parse(read(old.dir, TOKENS)).md.sys;
   const fileTokens = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json")).md.sys;
+  const roles = JSON.parse(read(fresh.dir, TOKENS));
   expect(Object.keys(fileTokens).sort()).toEqual(["elevation", "motion", "shape", "state", "typescale"]);
   const leaves = (node: Record<string, any>, path: string): [string, any][] =>
     "$value" in node ? [[path, node]] : Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => leaves(child, `${path}.${key}`));
+  // A reference is a role token's path, or a field of a typography role's value.
+  const follow = (value: any): any => {
+    if (typeof value !== "string" || !/^\{.+\}$/.test(value)) return value;
+    let node: any = roles;
+    for (const segment of value.slice(1, -1).split(".")) node = "$value" in node && typeof node.$value === "object" ? node.$value[segment] : node[segment];
+    return follow(node !== null && typeof node === "object" && "$value" in node ? node.$value : node);
+  };
   const was = new Map(["elevation", "motion", "shape", "state", "typescale"].flatMap((group) => leaves(oldTokens[group], group)));
   const now = new Map(Object.entries(fileTokens).flatMap(([group, node]) => leaves(node as Record<string, any>, group)));
   expect([...now.keys()].sort()).toEqual([...was.keys()].sort());
   for (const [path, token] of now) {
-    if (path.endsWith(".font")) continue;
-    expect(token, path).toEqual(was.get(path));
+    if (path.endsWith(".font")) { expect(token.$value, path).toMatch(/^\{font\.(body|display)\}$/); continue; }
+    expect({ ...token, $value: follow(token.$value) }, path).toEqual(was.get(path));
   }
+  // The names a core role carries are references, not copies.
+  for (const path of ["shape.corner.small", "shape.corner.full", "elevation.level1", "state.hover.state-layer-opacity", "motion.duration.short4", "typescale.body-large.size", "typescale.body-large.weight"]) {
+    expect(now.get(path)!.$value, path).toMatch(/^\{(corner|elevation|state|motion|type)\./);
+  }
+  expect(now.get("shape.corner.small")!.$value).toBe("{corner.control}");
+  expect(now.get("typescale.body-large.size")!.$value).toBe("{type.body.fontSize}");
 });
 
 test("a theme that gives a role a different value in a mode, so an md.sys name would differ between modes, fails naming the name and the mode", () => {
