@@ -5,7 +5,7 @@
 // The addon index: every entry in index/ passes, the core's bundled copy matches it, and each way an entry can be bad
 // fails naming its file. The bad entries run through the script as CI does, on a copy of the folder.
 import { expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bundle, fileFor, load } from "../scripts/addon-index.mjs";
@@ -29,12 +29,18 @@ test("every entry passes, the bundled copy matches, and each @breacan package is
   for (const dir of packages) expect(entries.map((entry) => entry.name)).toContain(`@breacan/${dir}`);
 });
 
-test("the script exits 1 on a bad entry, naming the file, and 0 on the repo's index", () => {
-  expect(Bun.spawnSync(["bun", join(root, "scripts/addon-index.mjs")]).exitCode).toBe(0);
-  const dir = mkdtempSync(join(tmpdir(), "breacan-index-"));
-  cpSync(join(root, "index"), dir, { recursive: true });
-  writeFileSync(join(dir, "breacan__demo.yaml"), good.replace("official", "popular"));
-  expect(load(dir).problems).toEqual(['breacan__demo.yaml: unknown type "popular"; the types are official, verified, community, paid']);
+test("the script exits 1 on a bad entry in an isolated index, naming the file, and 0 on the repo's index", () => {
+  const script = join(root, "scripts/addon-index.mjs");
+  expect(Bun.spawnSync(["bun", script]).exitCode).toBe(0);
+  const fixture = mkdtempSync(join(tmpdir(), "breacan-index-"));
+  cpSync(join(root, "index"), join(fixture, "index"), { recursive: true });
+  mkdirSync(join(fixture, "packages/core/src"), { recursive: true });
+  cpSync(join(root, "packages/core/src/addon-index.json"), join(fixture, "packages/core/src/addon-index.json"));
+  expect(Bun.spawnSync(["bun", script, "--root", fixture]).exitCode).toBe(0);
+  writeFileSync(join(fixture, "index/breacan__demo.yaml"), good.replace("official", "popular"));
+  const { exitCode, stderr } = Bun.spawnSync(["bun", script, "--root", fixture]);
+  expect(exitCode).toBe(1);
+  expect(stderr.toString()).toBe('breacan__demo.yaml: unknown type "popular"; the types are official, verified, community, paid\n');
 });
 
 test("a bad entry fails and says why", () => {

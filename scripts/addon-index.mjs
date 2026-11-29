@@ -5,6 +5,7 @@
 // Checks the addon index (index/*.yaml, see index/README.md) and the copy the core bundles.
 //   bun scripts/addon-index.mjs           fails on a bad entry or a stale bundle, one line per problem
 //   bun scripts/addon-index.mjs --write   rewrites packages/core/src/addon-index.json from the entries
+//   --root <dir>                          reads <dir>/index and <dir>/packages/core/src instead of this repo's
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
@@ -65,7 +66,8 @@ export const load = (dir) => {
 export const bundle = (entries) => `${JSON.stringify([...entries].sort((a, b) => a.name.localeCompare(b.name)).map((entry) => Object.fromEntries(FIELDS.map((key) => [key, entry[key]]))), null, 2)}\n`;
 
 if (import.meta.main) {
-  const root = resolve(import.meta.dir, "..");
+  const at = process.argv.indexOf("--root");
+  const root = at > 0 ? resolve(process.argv[at + 1]) : resolve(import.meta.dir, "..");
   const target = join(root, "packages/core/src/addon-index.json");
   const { entries, problems } = load(join(root, "index"));
   if (!problems.length && process.argv.includes("--write")) { writeFileSync(target, bundle(entries)); console.log(`wrote ${basename(target)}: ${entries.length} addons`); }

@@ -78,6 +78,14 @@ test("a bare add lists the bundled index, in or out of a project, and add --opti
   expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
 });
 
+test("a bare add lists the index without loading the project's config, so a throwing config does not block it", () => {
+  const dir = folder('name = "p"\nbase = "neutral"\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'throw new Error("config ran");\n');
+  const { exitCode, stdout, stderr } = breacan(dir, "add");
+  expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
+  expect(stdout).toContain("@breacan/image");
+});
+
 test("add outside a project says to run init, and add with only an option says to name an addon", () => {
   expect(breacan(folder(), "add", "tailwind").stderr).toContain("run breacan init to start one");
   expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");

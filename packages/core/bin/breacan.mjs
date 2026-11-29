@@ -22,7 +22,7 @@ if (verb === undefined || verb === "--help" || verb === "-h") {
   try {
     // `init` makes the project, so it runs where none exists. Help needs none either, nor does a bare `add`, which lists the index.
     const cwd = process.cwd();
-    const project = verb === "init" ? emptyProject(cwd) : helpFlag(args) || (verb === "add" && !args.length) ? await orEmpty(cwd) : await loadProject(cwd);
+    const project = verb === "init" || (verb === "add" && !args.length) ? emptyProject(cwd) : helpFlag(args) ? await orEmpty(cwd) : await loadProject(cwd);
     const command = partsOf(project, "command").find((each) => each.name === verb);
     if (!command) fail(`unknown command "${verb}"\n${usage(partsOf(project, "command"))}`);
     if (helpFlag(args)) console.log(command.help ?? `usage: breacan ${command.name}\n\n${command.summary}`);
