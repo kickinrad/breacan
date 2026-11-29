@@ -8,7 +8,7 @@
 // derivation below on the published values. A judged row grows Material's custom colour from our seed. A kept row
 // leaves the role to `neutral`. The base also sets every md.sys.color.* role under its own name, for
 // [platform.material.roles]: the ones a core role takes alias that role, and the rest hold Material's values. The
-// `dark` mode builds the dark scheme; any other mode, the light one.
+// scheme decides which values it builds, never the mode's name: a dark scheme builds the dark values, a light one the light.
 import { argbFromHex, customColor, hexFromArgb } from "@material/material-color-utilities";
 import { defineAddon, defineBase, roleAt, type Mapping, type MappingRow, type TokenTree } from "breacan";
 import { srgb, textSafe } from "breacan/color";
@@ -131,5 +131,5 @@ export const materialTokens = (dark: boolean) => {
 /** The material addon: `addons: [material]` in breacan.config.ts, then `base = "material"` in theme.toml. */
 export default defineAddon({
   name: "@breacan/material",
-  parts: [defineBase({ name: "material", base: "neutral", tokens: ({ mode }) => materialTokens(mode === "dark") })],
+  parts: [defineBase({ name: "material", base: "neutral", modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") })],
 });

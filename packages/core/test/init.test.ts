@@ -1,0 +1,162 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// init, add, --help and the usage line, without a network: `add` runs on the addons the core ships, which need no
+// install. The install itself is proven against a local registry in registry.test.ts.
+import { afterAll, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { addonModule } from "../src/add.ts";
+import { readFlags } from "../src/cli.ts";
+import { identOf, STARTER, wire } from "../src/wire.ts";
+
+const core = join(import.meta.dir, "..");
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+
+// An empty folder, or a project with a theme.toml and the core installed beside it.
+const folder = (theme?: string) => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-init-"));
+  dirs.push(dir);
+  if (theme !== undefined) {
+    writeFileSync(join(dir, "theme.toml"), theme);
+    mkdirSync(join(dir, "node_modules"));
+    symlinkSync(core, join(dir, "node_modules/breacan"));
+  }
+  return dir;
+};
+const breacan = (dir: string, ...args: string[]) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
+  return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
+};
+
+test("a bare breacan and --help list the commands, outside a project too", () => {
+  const dir = folder();
+  for (const args of [[], ["--help"], ["-h"]]) {
+    const { exitCode, stdout } = breacan(dir, ...args);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/^usage: breacan <command>/);
+    for (const verb of ["init", "add", "build", "check", "lint"]) expect(stdout).toContain(`  ${verb}`);
+  }
+});
+
+test("a command's --help lists its options", () => {
+  const dir = folder();
+  expect(breacan(dir, "init", "--help").stdout).toMatch(/--name .*\n.*--seed <hex> .*\n.*--addons <list> .*\n.*--yes /);
+  expect(breacan(dir, "add", "--help").stdout).toContain("--option <name=value>");
+  expect(breacan(dir, "build", "--help").stdout).toContain("Build every output");
+});
+
+test("a misspelled option fails and lists the known ones", () => {
+  const dir = folder();
+  expect(breacan(dir, "init", "--sed", "#3b5bdb")).toMatchObject({ exitCode: 1, stderr: 'breacan: init: unknown option "--sed"; the known options are --name, --seed, --addons, --yes\n' });
+  expect(breacan(folder("name = \"p\"\nbase = \"neutral\"\n"), "add", "dtcg", "--opton", "x").stderr).toContain('unknown option "--opton"; the known options are --option');
+  expect(() => readFlags("init", ["--yes", "--nope"], { yes: { type: "boolean", description: "" } })).toThrow('init: unknown option "--nope"; the known options are --yes');
+});
+
+test("init refuses a folder that is already a project, and a bad seed or name, before it installs anything", () => {
+  const project = folder('name = "p"\nbase = "neutral"\n');
+  expect(breacan(project, "init", "--yes").stderr).toContain("already has theme.toml; to install an addon, run breacan add");
+  const dir = folder();
+  expect(breacan(dir, "init", "--seed", "blue", "--yes").stderr).toContain('init: the seed must be a hex like #3b5bdb, not "blue"');
+  expect(breacan(dir, "init", "--name", "a b", "--yes").stderr).toContain('init: the name "a b" must be letters, digits, "-" or "_"');
+  expect(breacan(dir, "init", "extra", "--yes").stderr).toContain('init: takes no arguments, not "extra"');
+  expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml"))).toBe(false);
+});
+
+test("add outside a project says to run init, and add with no addon says to name one", () => {
+  expect(breacan(folder(), "add", "tailwind").stderr).toContain("run breacan init to start one");
+  expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add").stderr).toContain("add: name one addon");
+});
+
+test("add wires an addon the core ships into a new breacan.config.ts, builds, and check passes", () => {
+  const dir = folder('name = "p"\nbase = "neutral"\n');
+  const added = breacan(dir, "add", "dtcg");
+  expect(added.stderr).toBe("");
+  expect(added.stdout.split("\n")).toEqual(["added breacan/dtcg to breacan.config.ts", "wrote src/styles/tokens.css", "wrote ports/tokens/p.tokens.json", "wrote ports/tokens/p.resolver.json", "wrote breacan.receipt.json", ""]);
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(`import dtcg from "breacan/dtcg";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({\n  addons: [dtcg],\n});\n`);
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("add keeps the config's own code, takes options, and adding twice lists the addon once", () => {
+  const dir = folder('name = "p"\nbase = "neutral"\n');
+  breacan(dir, "add", "dtcg");
+  expect(breacan(dir, "add", "scheme", "--option", "seed=#3b5bdb").stderr).toBe("");
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(config).toContain("addons: [dtcg, scheme]");
+  expect(config).toMatch(/options: \{\s*scheme: \{\s*seed: "#3b5bdb",?\s*\},?\s*\}/);
+  writeFileSync(join(dir, "theme.toml"), 'name = "p"\nbase = "scheme"\n');
+  expect(breacan(dir, "add", "dtcg", "--option", "path=out").stdout).toContain("wrote out/p.tokens.json");
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("addons: [dtcg, scheme]");
+});
+
+test("add puts the config back when the build refuses it, and lists the known options", () => {
+  const dir = folder('name = "p"\nbase = "neutral"\n');
+  breacan(dir, "add", "dtcg");
+  const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  const refused = breacan(dir, "add", "dtcg", "--option", "pth=out");
+  expect(refused).toMatchObject({ exitCode: 1, stderr: 'breacan: dtcg: unknown option "pth"; the known options are path\n' });
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
+  // With no config to go back to, the one add made is removed.
+  const fresh = folder('name = "p"\nbase = "neutral"\n');
+  expect(breacan(fresh, "add", "dtcg", "--option", "pth=out").exitCode).toBe(1);
+  expect(existsSync(join(fresh, "breacan.config.ts"))).toBe(false);
+});
+
+test("an addon names its module by its short name, its package or the core", () => {
+  expect(["tailwind", "@breacan/tailwind", "breacan-foo", "@author/breacan-foo", "scheme", "breacan/dtcg", "breacan/../../evil"].map(addonModule)).toEqual([
+    "@breacan/tailwind", "@breacan/tailwind", "breacan-foo", "@author/breacan-foo", "breacan/scheme", "breacan/dtcg", "@breacan/breacan/../../evil",
+  ]);
+  expect(["@breacan/design-md", "breacan/dtcg", "breacan-foo", "@author/breacan-foo-bar"].map(identOf)).toEqual(["designMd", "dtcg", "foo", "breacanFooBar".replace("breacanF", "f")]);
+});
+
+test("wire edits a config without touching its other code, and refuses a name another import has", () => {
+  const own = `// my config\nimport { defineConfig } from "breacan";\nimport mine from "./mine.ts";\n\nexport default defineConfig({ addons: [mine], paths: { theme: "x.toml" } });\n`;
+  const wired = wire(own, { from: "@breacan/tailwind" });
+  expect(wired).toContain("// my config");
+  expect(wired).toContain("paths: { theme: \"x.toml\" }");
+  expect(wired).toContain("addons: [mine, tailwind]");
+  expect(wire(wired, { from: "@breacan/tailwind" })).toBe(wired);
+  expect(() => wire(own, { from: "breacan-mine" })).toThrow('already imports "mine" from ./mine.ts');
+  expect(() => wire("export default 5;\n", { from: "@breacan/tailwind" })).toThrow("cannot edit it");
+  expect(wire(STARTER, { from: "@breacan/image", name: "@breacan/image", options: { file: "a.png" } })).toContain('"@breacan/image": {');
+});
+
+test("init refuses a folder where its build would overwrite a file, naming it, before it installs anything", () => {
+  const dir = folder();
+  mkdirSync(join(dir, "src/styles"), { recursive: true });
+  writeFileSync(join(dir, "src/styles/tokens.css"), "mine\n");
+  writeFileSync(join(dir, "breacan.receipt.json"), "{}\n");
+  const { exitCode, stderr } = breacan(dir, "init", "--name", "mine", "--yes");
+  expect(exitCode).toBe(1);
+  expect(stderr).toContain("init: a build would overwrite breacan.receipt.json, src/styles/tokens.css; move them first");
+  expect(existsSync(join(dir, "package.json"))).toBe(false);
+  expect(existsSync(join(dir, "theme.toml"))).toBe(false);
+  expect(readFileSync(join(dir, "src/styles/tokens.css"), "utf8")).toBe("mine\n");
+  writeFileSync(join(dir, "breacan.receipt.json"), "{}\n");
+  mkdirSync(join(dir, "ports/tokens"), { recursive: true });
+  writeFileSync(join(dir, "ports/tokens/mine.tokens.json"), "{}\n");
+  expect(breacan(dir, "init", "--name", "mine", "--yes").stderr).toContain("ports/tokens/mine.tokens.json");
+});
+
+test("a boolean option takes true or false, and a number takes a number", () => {
+  const dir = folder('name = "p"\nbase = "neutral"\n');
+  expect(breacan(dir, "add", "scheme", "--option", "dark=yes").stderr).toBe('breacan: add: the option "dark" is true or false, not "yes"\n');
+  expect(existsSync(join(dir, "breacan.config.ts"))).toBe(false);
+  expect(breacan(dir, "add", "scheme", "--option", "seed=#3b5bdb", "--option", "dark=true").stderr).toBe("");
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("dark: true");
+});
+
+test("--help falls back to the core's help only where there is no project; any other failure is shown", () => {
+  const broken = folder('name = "p"\nbase = "neutral"\n');
+  writeFileSync(join(broken, "breacan.config.ts"), 'throw new Error("boom");\n');
+  for (const args of [["--help"], ["build", "--help"]]) {
+    const { exitCode, stderr, stdout } = breacan(broken, ...args);
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("breacan.config.ts did not load: boom");
+    expect(stdout).toBe("");
+  }
+  expect(breacan(folder(), "build", "--help").exitCode).toBe(0);
+});

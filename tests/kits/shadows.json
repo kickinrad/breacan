@@ -1,7 +1,7 @@
 {
   "css": {
     "boombox-design": {
-      "docs/playground/boombox-design.css": "The new core's stylesheet is the neutral roles in the default mode; the old one is Material's --md-sys-* variables in both modes. The Material output (task 14) brings them back."
+      "docs/playground/boombox-design.css": "The new core's stylesheet is the neutral roles, night and day; the old one is Material's --md-sys-* variables in both modes. The Material output (task 14) brings them back."
     },
     "tokyo-material": {
       "docs/playground/tokyo-material.css": "The new core's stylesheet is the neutral roles in one :root block; the old one is Material's --md-sys-* variables and a light-dark() for each colour. The Material output (task 14) brings them back."

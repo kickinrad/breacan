@@ -12,17 +12,20 @@ The package `breacan` in `packages/core` builds `theme.toml` into files through 
 
 A project's root is the nearest folder, from the cwd up, that holds `breacan.config.ts` or `theme.toml`. The commands run with the cwd at the root.
 
-`theme.toml` holds five keys:
+`theme.toml` holds six keys:
 
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
 | `base` | The base the theme starts from. The default is `neutral`, the core's built-in base. |
+| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]` and `[modes.<mode>.platform.<name>.roles]`. A mode is never named `default`. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
 | `[platform.<name>.roles]` | Role paths that base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. |
-| `[modes]` | `default = "<mode>"`, the mode the theme is written in, and a media query for each other mode, such as `day = "(prefers-color-scheme: light)"`. |
-| `[palette.<mode>]`, `[roles.<mode>]` | A mode's own colours and roles, added to the theme's `[palette]` and `[roles]`. A role group is never named for a mode. |
+
+The default mode has one home: the plain `[palette]`, `[roles]` and `[platform.<name>.roles]`. A mode's tables add to them, so it states only what differs: `[modes.day.palette]` gives day's `ground`, and `[modes.day.roles]` sets the roles that change. A role value `day.ground` is the colour `ground` has in the mode `day`, in every mode (a document cannot alias across its modes), so a snackbar can take the other mode's surface.
+
+Every mode has a scheme: the one it states, else the one the base chain declares for a mode of that name (Material declares `light` and `dark`). A mode with neither fails and names the theme's modes and the chain's. A theme with no `[modes]` has the chain's modes, each with the query of its scheme, so a theme on `material` builds light and dark, and one on `neutral` builds one mode, `default`, which is light.
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
@@ -32,7 +35,24 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 
 - `addons` lists the addons beyond the built-ins, in order.
 - `paths.theme` moves `theme.toml`.
+- `paths.version` names the kit's version file, such as `VERSION`. It holds one semantic version, which every generated header names (`from tokyo-mono 0.7.0`), and the receipt holds the file. With no `paths.version` the build reads no version file and the headers name none. A path that cannot be read, or a file with no semantic version, fails and names it.
 - `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`.
+
+## Commands
+
+`breacan` with no command, or with `--help`, lists the commands of the project's addons, and `breacan <command> --help` lists a command's options. Outside a project both list the core's. A command takes its options as flags, and every prompt has a flag, so a script never waits for an answer. An unknown flag fails and lists the known ones.
+
+| Command | Does |
+| --- | --- |
+| `init` | Sets up the current folder, which has no project yet. |
+| `add <addon>` | Installs an addon and wires it into `breacan.config.ts`. |
+| `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
+| `check` | Fails when a file differs from the receipt. |
+| `lint` | Flags hand-typed values (see Lint). |
+
+`breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`), `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default; with no terminal to ask on, a prompt takes its default as `--yes` does). It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write (the receipt, the css file and the two DTCG files), naming each, before it installs anything. It prints a line for each file it writes, `package.json` and the lockfile included. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg` and the addons, then builds in a new process, so it needs no more than `breacan check` does.
+
+`breacan add <addon>` takes the short name of an official addon, such as `tailwind` for `@breacan/tailwind`, a community package (`breacan-foo` or `@author/breacan-foo`), or `scheme` or `dtcg`, which the core ships and need no install. It installs the package with `bun add -d`, imports the addon in `breacan.config.ts` (made if there is none) and lists it in `addons`, as magicast edits it, so the rest of the file stays as written. It builds in a new process. When the build refuses, such as for a misspelled option, the config goes back as it was, or is removed if `add` made it. `--option name=value` sets an option of the addon, repeated for each; a boolean takes `true` or `false` and a number a number. An option the addon requires and the flags leave out is asked for, and without a terminal it fails naming the flag.
 
 ## Roles
 
@@ -105,15 +125,19 @@ Each part has a `kind` and a `name`. A part's name is unique across all the proj
 | Kind | Method | Gets | Returns |
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
-| `base` | `tokens` | `options`, `mode`, `platform`, and the helpers `read`, `log` and `warn` | `{ tokens, modes?, mapping? }`, `mapping` being its mapping table |
-| `output` | `write` | `theme: { name }`, `permutations`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }` |
+| `base` | `tokens` | `options`, `mode`, `scheme`, `platform`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
+| `output` | `write` | `theme: { name, version?, modes }`, `permutations`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }` |
 | `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()` and `parts(kind)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see Lint). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. A theme with no `[modes]` has one, with an empty `input`. A theme with modes has one per mode, the default first, with `input: { mode }`, and each base is asked for the mode by name. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
+A base declares the modes it builds, each with its scheme, as `modes` on the part (`{ light: "light", dark: "dark" }`), and is asked for each mode of the theme by `mode` (the name theme.toml gives it) and `scheme`. A base reads the scheme, never the name: Material builds its dark values for any mode whose scheme is dark.
+
+`theme` is `{ name, version?, modes }`, where `modes` lists each mode as `{ name, scheme, media? }`, the default first.
+
+`permutations` lists each resolution of the theme's resolver document, as `{ input, tokens }`. A theme with one mode has one, with an empty `input`. A theme with several has one per mode, the default first, each with `input: { mode }`. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`.
 
 ### Helpers
 
@@ -153,11 +177,11 @@ Two inputs ship as separate packages. `@breacan/image` takes `file` and gives th
 Two outputs ship as separate packages, each with the option `path`:
 
 - `@breacan/tailwind` writes one Tailwind v4 `@theme` block (default `src/styles/tailwind.css`) and names the `css` output's stylesheet in its header. A colour keeps its runtime name, `--color-surface-default`, which is already Tailwind's, and holds the value, because a variable that named itself would loop. Every other role points at the runtime variable: `--radius-control: var(--corner-control)`, `--spacing-sm`, `--font-sans` (the body face), `--font-display`, `--font-mono`, `--ease-*`, and the default transition's duration and timing. A text style is written out as `--text-<role>` with its `--line-height`, `--letter-spacing` and `--font-weight`, since the runtime variable is one shorthand. Breakpoints and shadows stay Tailwind's. It is not `@theme inline`: Tailwind writes an inline variable into `:root` as well, so a colour that pointed at itself would shadow the stylesheet's.
-- `@breacan/react-native` writes one typed TypeScript file (default `ports/react-native/tokens.ts`; it must end in `.ts`). A resolution with no `platform` input is a mode of the base theme and goes under `tokens` and `textStyles`, by its `mode` input (`default` when it has none). One with a `platform` goes under `themes[platform][mode]`, which holds both. Dimensions become points (a rem is 16), durations milliseconds, families their first face, and a unitless line height a number of points. Shadows, typography and `md.comp.*` tokens stay out of `tokens`; the `type.*` roles become `textStyles`.
+- `@breacan/react-native` writes one typed TypeScript file (default `ports/react-native/tokens.ts`; it must end in `.ts`). A resolution with no `platform` input is a mode of the base theme and goes under `tokens` and `textStyles`, by its `mode` input (the theme's one mode when it has no modifier). One with a `platform` input, which is provisional (see Limits), goes under `themes[platform][mode]`, which holds both. Dimensions become points (a rem is 16), durations milliseconds, families their first face, and a unitless line height a number of points. Shadows, typography and `md.comp.*` tokens stay out of `tokens`; the `type.*` roles become `textStyles`.
 
 ## The material base
 
-The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `neutral`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. The `dark` mode builds the dark scheme, and any other mode builds the light one.
+The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `neutral`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. A mode whose scheme is dark builds the dark scheme, and a light one builds the light scheme, whatever the mode is called.
 
 `packages/material/mapping.json` is its mapping table, and it drives the base:
 
@@ -188,19 +212,27 @@ Before it writes anything, the build checks every output path. It fails, naming 
 
 ## Limits
 
+- `init` cannot know the files a default addon writes until it is installed, so it checks only the core's own outputs for a collision. The build refuses a path an input holds, but it replaces an existing file that is neither.
+- `add` and `init` call `bun add`, so they need Bun on the PATH, and the registry bun is set to. A failed `add` leaves the package installed and in `package.json`, since only the config is put back.
+- `add` takes one addon at a time. A bare `breacan add` fails naming one; task 16 lists the index there.
+- `add` and `init` read the addon's default export. An addon that exports its parts another way is wired by hand.
+- magicast edits `export default defineConfig({ ... })` or a plain object. Another shape fails with the import line to add by hand, and its answer to `some` on an array is wrong, so `add` spreads the array first.
+- A bare `bunx breacan` runs a `breacan` on the PATH first, such as the 0.x binary. `bunx breacan@latest` always asks the registry.
+- `scripts/local-registry.mjs` is the way to try the packages before they are on npm: it runs Verdaccio, publishes every workspace package to it from its packed tarball, and proxies the rest to npm. It runs bun with a temporary HOME, no inherited registry, scope or token, and a `@breacan` scope set to its own URL, and it refuses to publish unless `bun publish --dry-run` names localhost or 127.0.0.1. Until a package has an entry point it is published as an addon with no parts, so `init` and `add` wire it and it builds nothing. A package with an entry point is published as it is. Now the stubs are `@breacan/studio` (no `studio` command or page), `@breacan/design-md` (no `DESIGN.md`) and `@breacan/tailwind` (no Tailwind stylesheet).
 - An input cannot make roles by itself: it gives palette names and primitives, and a theme (or a later seed-reading base) points roles at them. The 0.x sources grew every role from their seeds through a colour engine.
 - An input reads text through `read`. A binary file such as an image goes through `read` only to record it as a build input, then through `Bun.file`.
 - `@breacan/website` reads the page with `breacan site`, not on build, so a build never touches the network. It needs Chrome, from `$CHROME`, the PATH or Playwright's download, and it keeps `design/site.json`, which the receipt holds. Its `site.brand` and `site.plain` fonts are primitives, since `[roles]` takes no font value yet.
-- A base that returns `modes` fails: the build asks the base for each mode of the theme by name instead. A theme with no `[modes]` passes every base the mode `default`, and a build on `material` is light.
+- A base cannot return its own modes' tokens: it declares its mode names and schemes, and the build asks for each mode's tokens by name and scheme.
 - `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. The `type.*`, `font.*`, `icon.set`, `motion.*` and `elevation.*` roles come from bases until theme.toml has `[fonts]` and `[tokens]`.
 - A `[platform.<name>]` table names a base in the theme's chain. A platform output that layers its base in through the dial needs this to widen.
 - The mapping check does not hold a row's `cite`, `token` or `value` to the base's tokens. The material coverage test holds the cites and tokens, for that base alone.
-- A theme with `[modes]` has a resolution per mode, but the `css` and `dtcg` outputs write only the first, in one `:root` block, and no resolution has a `platform` input: no base or theme declares platforms yet, so `@breacan/react-native`'s `themes` waits for the dial. A base sees only the mode's name, so Material builds its dark scheme for a mode named `dark` only.
+- Modes are the document's one modifier, `mode` (§4.1.5). The dial and a platform's layer are alias-only over values the mode contexts carry, since the [resolver spec](https://www.designtokens.org/tr/2025.10/resolver/) bars a modifier from referencing another modifier, even one of its own contexts (§4.1.5.1). Task 13 builds them as sets whose tokens alias the mode's, and adds no second modifier that reads a mode's values. The `platform` input is provisional: no base or theme declares platforms yet, so an output that reads `input.platform` (`@breacan/react-native`'s `themes`) waits for the dial, and may rename it.
+- Contrast, as a second orthogonal modifier (Apple's increased contrast, Material's medium and high), is not built. It would be a modifier of its own whose contexts layer values over each mode, and a document with two modifiers has one resolution per pair (§4.1.5.4).
 - The core reads only the resolver documents it writes: references to its own sets with inline sources. Modifiers and file references come with the dial.
 - The receipt holds `theme.toml`, `breacan.config.ts` and each file a base reads. It does not hold an addon's own files, so an addon upgrade that changes no output passes `check`.
-- `scheme` makes one variant, since bases return no modes yet: a file gives its own, and a seed gives the one `dark` picks. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
-- `dtcg` writes the default mode, so it has no mode or platform files yet. Those come with the dial.
-- `@breacan/tailwind` and `@breacan/react-native` build the roles the core has. The 0.x outputs read Material's `md.sys.*` names and the ios and android themes; their goldens in `tests/kits/golden/new/` are the neutral roles, each with its reason in `tests/kits/shadows.json`. React Native writes every mode the theme has, and reads a `platform` input by that name, which the dial must use. A mode's colours reach Tailwind through the stylesheet's variables, which the `css` output writes for the default mode only.
+- `scheme` makes one variant: a file gives its own, and a seed builds the dark scheme when the mode's scheme is dark or the option `dark` is set. It declares one mode, `default`, light, so a theme on a dark file states `scheme = "dark"` in `[modes]`; nothing checks that it matches the file. The 0.x source took a light and a dark file together. It sets four roles and returns no mapping table, so every other role is kept from `neutral`.
+- `dtcg` writes the default mode and a file of what each other mode changes, with the modes as the resolver's modifier. Its platform files come with the dial. `css` writes the default mode as `:root` and each other mode as a `@media` block of the tokens that differ, and it writes no `color-scheme` property.
+- `@breacan/tailwind` and `@breacan/react-native` build the roles the core has. The 0.x outputs read Material's `md.sys.*` names and the ios and android themes; their goldens in `tests/kits/golden/new/` are the neutral roles, each with its reason in `tests/kits/shadows.json`. React Native writes every mode the theme has, and reads a `platform` input by that name, which is provisional until the dial lands. A mode's colours reach Tailwind through the stylesheet's variables, which the `css` output writes for every mode.
 - `@terrazzo/plugin-tailwind` (2.11) was tried first and not used. It needs `@terrazzo/cli`, the parser and the css plugin beside it, a template file with an `@tz` rule, and a Tailwind-shaped theme map that we would generate anyway. It writes the css plugin's values (`rgb(30.98% 35.69% 57.25%)`, not `#fbf8ff`) and its own header, so no byte of it matches the golden. Its query matched none of the seed fixture's tokens with the file or the resolver as input, and the cause was not found. Revisit it when the studio needs Terrazzo anyway.
 - `ctx.log` and `ctx.warn` print straight to the console, so `breacan check` prints them too. An output that logs is noisy on every check.
 - `ctx.output` returns another output's files before their path check, so it can hand back a path the build then refuses for the other output. The path check runs after every output has run, so a file any output read is an input.

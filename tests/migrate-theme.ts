@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Old kit inputs to the new core's project shape. A kit's design/theme.toml (palettes per mode, Material roles) becomes
-// a theme.toml the new core reads: the night palette and the four neutral roles, each taken from the Material role it
-// stands for. Roles the new core does not have yet (modes, faces, tokens, derived, contrast) are dropped; each task
+// a theme.toml the new core reads: the palettes and the four neutral roles, each taken from the Material role it
+// stands for, and its modes. Roles the new core does not have yet (faces, tokens, derived, contrast) are dropped; each task
 // that adds one extends this map, so the fixtures grow with the core. The two Tokyo fixtures were seeded from it and
 // are edited by hand since; Boombox's inputs stay in its private repo, so its theme.toml is made from this each run.
 import { readFileSync } from "node:fs";
@@ -29,8 +29,13 @@ const paletteOf = (toml: Table, mode: string): Record<string, string> => {
   return Object.fromEntries(Object.entries(own as Table).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 };
 
+// The scheme the old kits' modes have: Tokyo's and Boombox's night is dark and their day is light.
+const SCHEME: Record<string, "light" | "dark"> = { night: "dark", day: "light" };
+const schemeOf = (mode: string) => SCHEME[mode] ?? (() => { throw new Error(`migrate-theme: the mode ${mode} has no scheme; add it to SCHEME`); })();
+
 /** theme.toml's text for the kit at `kitDir`, which holds design/theme.toml. A kit with a `[media]` table keeps its
- * modes: `[modes]` names the default and each other mode's query, and each mode has its own palette. */
+ * modes: `[modes]` names the default mode, `[modes.<mode>]` the others with their media query and scheme, and each
+ * mode has its own palette (the default's is the plain `[palette]`). A role naming another mode's colour, `day.crust`, keeps it. */
 export const migrateTheme = (kitDir: string): string => {
   const file = join(kitDir, "design/theme.toml");
   const toml = read(file);
@@ -39,18 +44,24 @@ export const migrateTheme = (kitDir: string): string => {
   const named = toml.default ?? parent.default;
   if (Object.keys(media).length && typeof named !== "string") throw new Error(`${file}: a kit with [media] must name its default mode`);
   const first = String(named ?? "night");
-  const modes = Object.keys(media).length ? [first, ...Object.keys(media)] : undefined;
-  const palettes = Object.fromEntries((modes ?? ["night"]).map((mode) => [mode, { ...paletteOf(parent, mode), ...paletteOf(toml, mode) }]));
+  const others = Object.keys(media);
+  const palettes = Object.fromEntries([first, ...others].map((mode) => [mode, { ...paletteOf(parent, mode), ...paletteOf(toml, mode) }]));
   const roles = { ...(isTable(parent.roles) ? parent.roles : {}), ...(isTable(toml.roles) ? toml.roles : {}) };
-  const table = (name: string, colours: Record<string, string>) => [`[${name}]`, ...Object.entries(colours).map(([key, hex]) => `${key} = ${JSON.stringify(hex)}`)];
+  const table = (name: string, colours: Record<string, string>) => [`[${name}]`, ...Object.entries(colours).map(([key, hex]) => `${key} = ${JSON.stringify(hex)}`), ""];
   const lines = [
     `name = ${JSON.stringify(toml.name)}`, "",
-    ...(modes ? ["[modes]", `default = ${JSON.stringify(first)}`, ...Object.entries(media).map(([mode, query]) => `${mode} = ${JSON.stringify(query)}`), ""] : []),
-    ...(modes ? modes.flatMap((mode) => [...table(`palette.${mode}`, palettes[mode]), ""]) : table("palette", palettes.night)),
+    ...(others.length ? [
+      "[modes]", `default = ${JSON.stringify(first)}`, `scheme = ${JSON.stringify(schemeOf(first))}`, "",
+      ...others.flatMap((mode) => [`[modes.${mode}]`, `media = ${JSON.stringify(media[mode])}`, `scheme = ${JSON.stringify(schemeOf(mode))}`, ""]),
+    ] : []),
+    ...table("palette", palettes[first]),
+    ...others.flatMap((mode) => table(`modes.${mode}.palette`, palettes[mode])),
   ];
   const picked = NEUTRAL_ROLES.flatMap(([role, from]) => {
-    const value = typeof roles[from] === "string" ? (roles[from] as string).replace(/^night\./, "") : undefined;
-    return value !== undefined && value in palettes[first] ? [`${role} = ${JSON.stringify(value)}`] : [];
+    const value = typeof roles[from] === "string" ? (roles[from] as string) : undefined;
+    const [mode, name] = value?.split(".") ?? [];
+    const known = value !== undefined && (value in palettes[first] || (name !== undefined && name in (palettes[mode] ?? {})));
+    return known ? [`${role} = ${JSON.stringify(value)}`] : [];
   });
-  return `${[...lines, ...(picked.length ? ["", "[roles]", ...picked] : [])].join("\n")}\n`;
+  return `${[...lines, ...(picked.length ? ["[roles]", ...picked] : [])].join("\n")}\n`;
 };

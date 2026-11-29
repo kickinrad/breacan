@@ -21,7 +21,7 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 
 const neutral = builtins.parts.filter((part): part is BasePart => part.kind === "base");
 const theme = (base = "neutral"): Theme => ({ file: "theme.toml", name: "t", base, palette: {}, roles: {}, platform: {} });
-const context = { mode: "default", read: async () => "", log() {}, warn() {} };
+const context = { mode: "default", scheme: "light" as const, read: async () => "", log() {}, warn() {} };
 const load = (each: Theme, extra: BasePart[] = []) => loadBases(each, [...neutral, ...extra], (base) => base.tokens({ options: {}, ...context }));
 const toml = (text: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-roles-"));
@@ -52,7 +52,7 @@ test("an optional family follows color.accent.* until something sets it", async 
 });
 
 test("a chain that leaves a core role unset, or a base that gives one the wrong type, fails naming it", async () => {
-  const root = defineBase({ name: "bare", tokens: () => ({ tokens: { color: { $type: "color", focus: { $value: "#000000" } } } }) });
+  const root = defineBase({ name: "bare", modes: { default: "light" }, tokens: () => ({ tokens: { color: { $type: "color", focus: { $value: "#000000" } } } }) });
   await expect(load(theme("bare"), [root])).rejects.toThrow("the base chain bare gives no value to color.surface.default, ");
   const wrong = defineBase({ name: "wrong", base: "neutral", tokens: () => ({ tokens: { corner: { control: { $type: "color", $value: "#000000" } } } }) });
   await expect(load(theme("wrong"), [wrong])).rejects.toThrow("base wrong: corner.control is a dimension role, not a color");
@@ -62,7 +62,7 @@ test("a base's mapping must name core roles, with a source that matches what the
   const mapped = (mapping: object) => [defineBase({
     name: "mapped", base: "neutral", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }),
   })];
-  await expect(load(theme("mapped"), mapped({ "color.focus": { source: "published" }, "font.mono": { source: "kept" } }))).resolves.toHaveLength(2);
+  await expect(load(theme("mapped"), mapped({ "color.focus": { source: "published" }, "font.mono": { source: "kept" } }))).resolves.toHaveProperty("modes");
   await expect(load(theme("mapped"), mapped({ "color.focus": { source: "kept" } }))).rejects.toThrow("its mapping says color.focus is kept, but the base sets it");
   await expect(load(theme("mapped"), mapped({ "font.mono": { source: "derived" } }))).rejects.toThrow("its mapping says font.mono is derived, but the base does not set it");
   await expect(load(theme("mapped"), mapped({ "color.focuss": { source: "kept" } }))).rejects.toThrow("its mapping names color.focuss, which is neither a core role nor one of the base's tokens");

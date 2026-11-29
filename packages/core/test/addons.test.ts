@@ -50,7 +50,7 @@ test("the seed fixture builds CSS and DTCG files through scheme and dtcg, and ch
   const dir = project();
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
-  expect(built.stdout.split("\n")).toEqual(["wrote styles/tokens.css", "wrote tokens-out/seed.tokens.json", "wrote tokens-out/seed.resolver.json", ""]);
+  expect(built.stdout.split("\n")).toEqual(["wrote styles/tokens.css", "wrote tokens-out/seed.tokens.json", "wrote tokens-out/seed.resolver.json", "wrote breacan.receipt.json", ""]);
   const tokens = json(dir, "tokens-out/seed.tokens.json");
   expect(tokens.$description).toBe(text({ name: "seed" }, "dtcg"));
   for (const path of ["surface", "text", "accent", "on-accent"]) {
@@ -232,9 +232,9 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
   const theme = await readTheme(dir, "theme.toml");
   const bases = [...builtins.parts, ...scheme.parts].filter((part): part is BasePart => part.kind === "base");
   const options = { seed: "#3b5bdb", dark: false };
-  const [{ tokens }] = apply(compile(theme, await loadBases(theme, bases, (base) => base.tokens({ options: base.name === "scheme" ? options : {}, mode: "default", read: async () => "", log() {}, warn() {} }))));
+  const [{ tokens }] = apply(compile(theme, await loadBases(theme, bases, (base) => base.tokens({ options: base.name === "scheme" ? options : {}, mode: "default", scheme: "light", read: async () => "", log() {}, warn() {} }))));
   const [write] = dtcg.parts as OutputPart[];
-  const files = await write.write({ theme: { name: "seed" }, permutations: [{ input: {}, tokens }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
+  const files = await write.write({ theme: { name: "seed", modes: [{ name: "default", scheme: "light" }] }, permutations: [{ input: {}, tokens }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
   // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex, with its alpha as #rrggbbaa.
   const hex = ({ hex, alpha }: { hex?: string; alpha?: number }) => hex + (alpha === undefined ? "" : Math.round(alpha * 255).toString(16).padStart(2, "0"));
   const old = (oldDtcg as any).run({
@@ -247,7 +247,7 @@ test("the dtcg output writes the 0.x output's tokens and resolver files byte for
 test("an input runs before the bases: its palette sits under the theme's own, and its tokens are a set of its own", async () => {
   const order: string[] = [];
   const input: InputPart = { kind: "input", name: "source", load: () => { order.push("input"); return { palette: { found: "#112233", mine: "#000000" }, tokens: { extra: { $type: "number", one: { $value: 1 } } } }; } };
-  const base: BasePart = { kind: "base", name: "neutral", tokens: () => { order.push("base"); return { tokens: neutral }; } };
+  const base: BasePart = { kind: "base", name: "neutral", modes: { default: "light" }, tokens: () => { order.push("base"); return { tokens: neutral }; } };
   const loaded = await loadInputs([input], (each) => each.load({} as never));
   const bases = await loadBases({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, [base], (each) => each.tokens({} as never));
   expect(order).toEqual(["input", "base"]);

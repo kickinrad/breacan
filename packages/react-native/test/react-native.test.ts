@@ -59,13 +59,17 @@ const TWO_MODES = `name = "two"
 
 [modes]
 default = "night"
-day = "(prefers-color-scheme: light)"
+scheme = "dark"
 
-[palette.night]
+[modes.day]
+media = "(prefers-color-scheme: light)"
+scheme = "light"
+
+[palette]
 ground = "#0b0b0b"
 ink = "#ede7dc"
 
-[palette.day]
+[modes.day.palette]
 ground = "#f5f2ed"
 ink = "#0b0b0b"
 
@@ -95,7 +99,7 @@ test("path moves the file and must end in .ts; a misspelt option lists the known
 
 // The write function over resolutions made by hand.
 const part = reactNative.parts[0] as OutputPart<{ path: string }>;
-const write = (permutations: Permutation[]) => part.write({ theme: { name: "acme" }, permutations, options: { path: "tokens.ts" } } as never) as { path: string; content: string }[];
+const write = (permutations: Permutation[]) => part.write({ theme: { name: "acme", modes: [{ name: "night", scheme: "dark" }, { name: "day", scheme: "light", media: "(x)" }] }, permutations, options: { path: "tokens.ts" } } as never) as { path: string; content: string }[];
 const tokenOf = (path: string, type: Token["type"], value: unknown) => ({ path, segments: path.split("."), type, value }) as Token;
 const style = (size: unknown, line: unknown, family: unknown = "Some Mono") =>
   tokenOf("type.label", "typography", { fontFamily: family, fontSize: size, fontWeight: 500, lineHeight: line, letterSpacing: { value: 0.5, unit: "px" } });
@@ -138,10 +142,10 @@ test("a rem is 16 points, a duration is milliseconds, and a family names its fir
     tokenOf("elevation.card", "shadow", { offsetX: 0 }),
   ] }]);
   const module = await load(content);
-  expect(module.tokens.default.space.gap).toBe(40);
-  expect(module.tokens.default.motion.duration.long).toBe(400);
-  expect(module.tokens.default.font.mono).toBe("Some Mono");
-  expect(module.tokens.default.elevation).toBeUndefined();
+  expect(module.tokens.night.space.gap).toBe(40);
+  expect(module.tokens.night.motion.duration.long).toBe(400);
+  expect(module.tokens.night.font.mono).toBe("Some Mono");
+  expect(module.tokens.night.elevation).toBeUndefined();
 });
 
 test("a value with no native form fails, naming the token", () => {
