@@ -19,7 +19,6 @@ const root = resolve(import.meta.dir, "..");
 // What each stub can't build until its task lands.
 export const STUBS = {
   "@breacan/design-md": "DESIGN.md",
-  "@breacan/tailwind": "the Tailwind stylesheet",
 };
 
 /** The registry a `bun publish --dry-run` reports it would publish to. */
