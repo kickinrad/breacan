@@ -1,0 +1,10 @@
+{
+  "tokyo-material": {
+    "plugins/tokyo-material/.claude-plugin/plugin.json": "609c35c89421a625339c212d83fa2915f1b147c52087e2f3243c6ed01d6c725b",
+    "plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md": "0baa453d91f6dd0ed8356e21a501f48e4cf55188713bb15cbf256def47d14d7b",
+    "plugins/tokyo-material/skills/tokyo-material/references/components.md": "f7c93f90589cb2a6169305984afea5324972f18d096f33f51977f3b560fe8746",
+    "plugins/tokyo-material/skills/tokyo-material/references/index.md": "8e49515fb99e715ea2aa7048992c06aa980123a0078d7b3e44a51f437be3d1b1",
+    "plugins/tokyo-material/skills/tokyo-material/references/notes.md": "71bb06c78a58068f33f94e99854bcfc54a282608d1137d2b761ac65532a32a42",
+    "plugins/tokyo-material/skills/tokyo-material/references/theme.toml": "00b12ce9e446a3c55408f52d38a3d5e9ea32995cc4e82c28ddfb37979c005ca2"
+  }
+}

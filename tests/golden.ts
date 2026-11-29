@@ -53,6 +53,7 @@ export const owner = (kit: string, path: string): string | undefined => {
   if (/-beer\.css$/.test(path)) return "beer";
   if (path === "docs/playground/index.html") return "playground";
   if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css") return "css";
+  if (path === "DESIGN.md") return "design-md";
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
   if (path.startsWith("ports/claude-design/")) return "claude-design";
@@ -89,6 +90,9 @@ export const prepare = (cli: Cli, kit: Kit, dir: string) => {
     }
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(join(root, "packages/core"), join(dir, "node_modules/breacan"));
+    // The addons a kit's breacan.config.ts imports resolve to the workspace's packages.
+    mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+    for (const name of readdirSync(join(root, "packages")).filter((each) => each !== "core")) symlinkSync(join(root, "packages", name), join(dir, "node_modules/@breacan", name));
   }
 };
 

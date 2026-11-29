@@ -24,6 +24,24 @@
       "component": "website",
       "package-name": "@breacan/website",
       "initial-version": "0.1.0"
+    },
+    "packages/design-md": {
+      "release-type": "node",
+      "component": "design-md",
+      "package-name": "@breacan/design-md",
+      "initial-version": "0.1.0"
+    },
+    "packages/claude-design": {
+      "release-type": "node",
+      "component": "claude-design",
+      "package-name": "@breacan/claude-design",
+      "initial-version": "0.1.0"
+    },
+    "packages/agent-plugin": {
+      "release-type": "node",
+      "component": "agent-plugin",
+      "package-name": "@breacan/agent-plugin",
+      "initial-version": "0.1.0"
     }
   }
 }
