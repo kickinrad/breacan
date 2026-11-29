@@ -131,7 +131,7 @@ test("a face set under [roles], or a bad [fonts] value, fails naming the table",
   expect(says({ "app/theme.toml": '[fonts]\nserif = "Georgia"\n' })).toContain('[fonts] has an unknown key "serif" (expected body, display, mono, icon)');
   expect(says({ "app/theme.toml": "[fonts]\nbody = []\n" })).toContain("[fonts] body must be a family or a list of families");
   expect(says({ "app/theme.toml": '[fonts]\nicon = ["a", "b"]\n' })).toContain("[fonts] icon must be the icon set's name");
-  expect(says({ "app/theme.toml": '[roles]\ntype.body = "x"\n' })).toContain("[roles] type.body is a text style, which the base chain gives; [fonts] sets the faces it uses");
+  expect(says({ "app/theme.toml": '[roles]\ntype.body = "x"\n' })).toContain('[roles] type.body is a text style; give its fields, such as type.body = { size = "1rem", weight = 400 } (family, size, weight, line-height, tracking)');
 });
 
 test("[derived] computes tints, on-colours and container text per mode, from the palette, the roles and other modes", () => {
@@ -363,4 +363,42 @@ test("a receipt entry that resolves outside the project is never removed", () =>
   expect(built.stderr).toBe("");
   expect(built.stdout).not.toContain("victim");
   expect(readFileSync(victim, "utf8")).toBe("keep me\n");
+});
+
+test("[roles] sets a text style's fields over the base's, a mode's over the theme's, and a face of [fonts] follows it", () => {
+  const theme = `type.body = { size = "1rem", weight = 450, line-height = "1.625rem", tracking = "0.01rem" }
+type.title.family = "mono"
+type.caption.family = ["Georgia", "serif"]
+
+[modes.day.roles]
+type.body = { weight = 500 }
+`;
+  const { own, fruit } = dump(tokyo(theme));
+  const body = { fontFamily: ["Inter", "sans-serif"], fontSize: { value: 1, unit: "rem" }, fontWeight: 450, lineHeight: 1.625, letterSpacing: { value: 0.01, unit: "rem" } };
+  expect(own.night["type.body"]).toEqual(body);
+  expect(own.day["type.body"]).toEqual({ ...body, fontWeight: 500 });
+  expect(fruit.day["type.body"]).toEqual({ ...body, fontWeight: 500 });
+  // The rest of a style the theme touches stays the base's.
+  expect(own.night["type.title"].fontFamily).toBe("Cascadia Code");
+  expect(own.night["type.title"].fontSize).toEqual({ value: 28, unit: "px" });
+  expect(own.night["type.caption"].fontFamily).toEqual(["Georgia", "serif"]);
+});
+
+test("a bad text style field fails naming the style and the field", () => {
+  const style = (fields: string) => breacan(tokyo(`type.body = { ${fields} }\n`), "build").stderr;
+  expect(style('leading = 1.5')).toContain('[roles] type.body has an unknown field "leading" (a text style takes family, size, weight, line-height, tracking)');
+  expect(style('size = "big"')).toContain('[roles] type.body size must be a px or rem length, such as "1rem", not "big"');
+  expect(style('weight = 1200')).toContain("[roles] type.body weight must be a number from 1 to 1000, not 1200");
+  expect(style('line-height = "1.5rem"')).toContain('[roles] type.body line-height "1.5rem" is a length, so its size must be in the same unit (size is 16px); give it as a ratio, such as 1.5');
+  expect(style('family = 3')).toContain("[roles] type.body family must be a face of [fonts] (body, display, mono), a family, or a list of families");
+});
+
+test("a list base chains its entries in order, later over earlier, each base once with neutral at the root", () => {
+  const dir = project({ "kit/theme.toml": KIT, "app/theme.toml": `base = ["fruit", "../kit/theme.toml", "neutral"]\n\n${ROLES}` });
+  const { own } = dump(dir);
+  // fruit's own token reaches the theme's own family, under the kit's faces.
+  expect(own.night["fruit.face"]).toEqual(["Inter", "sans-serif"]);
+  expect(own.day["color.surface.default"]).toBe("#ffffff");
+  expect(says({ "app/theme.toml": "base = []\n" })).toContain('base must name a base, such as "neutral", or a kit\'s theme.toml, or list them in order');
+  expect(says({ "app/theme.toml": 'base = ["neutral", "nothing"]\n' })).toContain('base "nothing" is not one this project has');
 });

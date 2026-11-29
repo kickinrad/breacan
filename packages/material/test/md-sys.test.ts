@@ -169,8 +169,58 @@ test("the md.sys DTCG file's references resolve to the old dtcg output's values 
   expect(now.get("typescale.body-large.line-height")!.$value).toEqual({ value: 24, unit: "px" });
 });
 
-test("a theme that gives a role a different value in a mode, so an md.sys name would differ between modes, fails naming the name and the mode", () => {
+test("a role that differs in a mode reaches the md.sys names through its variable, and the mode's DTCG file holds the name", () => {
   const built = project((text) => text.replace("[modes.day.roles]\n", '[modes.day.roles]\ncorner.control = "12px"\n'));
-  expect(built.ok).toBe(false);
-  expect(built.stderr).toContain("md.sys.shape.corner.small differs in the mode day");
+  expect(built.stderr).toBe("");
+  // The declaration is var(--corner-control) in both modes, so the stylesheet needs no pin; the css output's has the value.
+  expect(read(built.dir, "ports/md-sys/md-sys.css")).not.toContain("data-theme");
+  const day = JSON.parse(read(built.dir, "ports/md-sys/md-sys.day.tokens.json"));
+  expect(day.md.sys.shape.corner.small.$value).toBe("{corner.control}");
+  expect(day.corner.control.$value).toEqual({ value: 12, unit: "px" });
+});
+
+test("[platform.material.roles] sets the parts of a style no role carries, per mode, and [roles] sets a carried style's", () => {
+  const built = project((text) => text
+    .replace("[platform.material.roles]\n", '[platform.material.roles]\nmd.sys.typescale.label-small = { font = "mono", size = "0.75rem", weight = 500, line-height = "1rem", tracking = "0.03rem" }\nmd.sys.typescale.display-large.size = "3rem"\n')
+    .replace("[modes.day.platform.material.roles]\n", '[modes.day.platform.material.roles]\nmd.sys.typescale.display-large.size = "2.75rem"\n')
+    .replace("[roles]\n", '[roles]\ntype.label = { family = "mono", weight = 600 }\n'));
+  expect(built.stderr).toBe("");
+  const css = read(built.dir, "ports/md-sys/md-sys.css");
+  const root = declarations(css, ":root");
+  expect(root.get("--md-sys-typescale-label-small-font")).toBe("var(--font-mono)");
+  expect(root.get("--md-sys-typescale-label-small-size")).toBe("0.75rem");
+  expect(root.get("--md-sys-typescale-label-small-line-height")).toBe("1rem");
+  expect(root.get("--md-sys-typescale-label-large-font")).toBe("var(--font-mono)");
+  expect(root.get("--md-sys-typescale-label-large-weight")).toBe("600");
+  expect(root.get("--md-sys-typescale-display-large-size")).toBe("3rem");
+  expect(declarations(css, '[data-theme="day"]').get("--md-sys-typescale-display-large-size")).toBe("2.75rem");
+  expect(css).toContain("@media (prefers-color-scheme: light) {\n  :root:not([data-theme]) {\n    --md-sys-typescale-display-large-size: 2.75rem;");
+  const tokens = JSON.parse(read(built.dir, "ports/md-sys/md-sys.tokens.json"));
+  expect(tokens.md.sys.typescale["label-small"].font.$value).toBe("{font.mono}");
+  expect(JSON.parse(read(built.dir, "ports/md-sys/md-sys.day.tokens.json")).md.sys.typescale["display-large"].size.$value).toEqual({ value: 2.75, unit: "rem" });
+  expect(Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: built.dir }).exitCode).toBe(0);
+});
+
+test("a part of a style a role carries, set under [platform.material.roles], fails naming the role to set", () => {
+  const built = project((text) => text.replace("[platform.material.roles]\n", '[platform.material.roles]\nmd.sys.typescale.body-large.size = "1rem"\n'));
+  expect(built.stderr).toContain("[platform.material.roles] md.sys.typescale.body-large.size is part of md.sys.typescale.body-large, which the core role type.body carries; set type.body.size under [roles]");
+});
+
+test("a list base starts from Material, then a kit: the same files as the one-file theme, so Material's shape, motion and md.sys colours reach every output", () => {
+  // The fixture's own theme becomes a kit on neutral; the project's theme.toml starts from material, then the kit.
+  const kit = (text: string) => text.replace('base = "material"\n', "");
+  const split = project(() => 'name = "tokyo-material"\nbase = ["material", "kit/theme.toml"]\n');
+  // project() builds before the kit is there, which fails; write the kit and build again.
+  mkdirSync(join(split.dir, "kit"));
+  writeFileSync(join(split.dir, "kit/theme.toml"), kit(read(fresh.dir, "theme.toml")));
+  const built = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: split.dir, stderr: "pipe" });
+  expect(built.stderr.toString()).toBe("");
+  for (const path of [CSS, TOKENS, "ports/md-sys/md-sys.css", "ports/md-sys/md-sys.tokens.json"]) expect(read(split.dir, path), path).toBe(read(fresh.dir, path));
+  const css = read(split.dir, CSS);
+  expect(declarations(css, ":root").get("--corner-control")).toBe("8px");
+  expect(declarations(css, ":root").get("--md-sys-color-primary")).toBeDefined();
+  expect(JSON.parse(read(split.dir, TOKENS)).md.sys.color.primary).toBeDefined();
+  const sys = declarations(read(split.dir, "ports/md-sys/md-sys.css"), ":root");
+  expect(sys.get("--md-sys-shape-corner-small")).toBe("var(--corner-control)");
+  expect(sys.get("--md-sys-motion-duration-short1")).toBe("50ms");
 });

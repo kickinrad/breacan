@@ -17,7 +17,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
-| `base` | The base the theme starts from: a base part, or a kit (see Kits). The default is `neutral`, the core's built-in base. |
+| `base` | The base the theme starts from: a base part, or a kit (see Kits), or a list of them in order. The default is `neutral`, the core's built-in base. |
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
@@ -42,6 +42,8 @@ A kit is a theme published for other projects to use as a base. `base` names one
 
 A kit named by path must lie, by its real path, inside the project or the git repository that holds it, so `material/` may start from `../design/theme.toml`; a symlink that leads elsewhere fails. A kit from elsewhere is an installed package. A package resolves from the folder of the file that names it, as an import does, so a package kit's own `base` is that package's dependency. A path kit named from inside a package must lie inside that package. The receipt holds each kit's file by its path from the project root.
 
+`base` may list several, applied in order, later over earlier: `base = ["material", "../../design/theme.toml"]` starts from Material, then takes the root kit's decisions. Each entry's chain joins in turn, and a base two entries share appears once, at its first place, so `neutral` stays the one root. A later kit's tables lie over an earlier one's.
+
 The kit's tables lie under the theme's own, table by table. Each of the theme's tables adds to the kit's and wins a clash. The kit's own `base` continues the chain, so a kit may start from another kit. The theme keeps its own `name`. The receipt holds each kit's file, so `breacan check` fails when a kit changes.
 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
@@ -61,7 +63,15 @@ icon = "Material Symbols Outlined"
 
 The faces join the theme's own set, so every mode and every platform family has them. Each type role's face aliases a font role: `body` moves `type.body`, `type.label` and `type.caption`, and `display` moves the others.
 
-A platform's own name that follows a font role follows the theme's face too, such as Material's `md.sys.typescale.*-font`. A theme that sets `body` and not `display` gets `display` aliased to `body`, so one face sets every type role. A face set under `[roles]` fails and names `[fonts]`. The `type.*` roles come from the base chain.
+A platform's own name that follows a font role follows the theme's face too, such as Material's `md.sys.typescale.*-font`. A theme that sets `body` and not `display` gets `display` aliased to `body`, so one face sets every type role. A face set under `[roles]` fails and names `[fonts]`.
+
+### Text styles
+
+`[roles]` sets a `type.*` role's fields over the value the base chain gives it: `family`, `size`, `weight`, `line-height` and `tracking`, as a table (`type.body = { size = "1rem", weight = 450 }`) or as dotted keys (`type.body.size = "1rem"`). A field left out keeps the base's. `family` is a face of `[fonts]` (`body`, `display` or `mono`), which the style then follows, or a family, or a list of families. `size` and `tracking` are `px` or `rem` lengths, and `weight` a number from 1 to 1000. `line-height` is a ratio, or a length in the size's unit, which the build turns into the ratio.
+
+A mode's `[modes.<mode>.roles]` fields add to the theme's own for that mode.
+
+A platform's own text tokens are set under `[platform.<name>.roles]` the same way, part by part. A face there also takes `body`, `display` or `mono`, and a weight takes a number.
 
 ### Derived colours
 
@@ -292,7 +302,7 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 - A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed, harmonized to the scheme's primary.
 - A kept row leaves the role to `neutral`.
 
-The base also sets every `md.sys.color.*` role under its own name. One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
+The base also sets every `md.sys.color.*` role under its own name, and each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[platform.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
 
 Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged.
 
@@ -463,7 +473,7 @@ A file inside the project that the last receipt lists as an output, which this b
 - Every resolution is held to what the roles and the drawn components need, in every mode: each role's `contrast` pairs (roles.ts) and each colour pair the component spec draws, whether the roles or a component token is to blame. The first failing mode fails the build, naming the mode, the pair and the ratio. A hand-set role that reads badly on a base's other roles therefore fails; set the roles it reads on too, or start from a base whose scheme matches (neutral and Material build light and dark).
 - Part names cannot hold a `.`, so the sets made for modes (`<base>.<mode>`, `theme.<mode>`) cannot meet a part's.
 - A base cannot return its own modes' tokens: it declares its mode names and schemes, and the build asks for each mode's tokens by name and scheme.
-- `[roles]` and `[platform.<name>.roles]` take colours, lengths and numbers only. `[fonts]` sets the `font.*` roles and `icon.set`. The `type.*`, `motion.*` and `elevation.*` roles come from bases; `[tokens]` sets a kit's own tokens, not these roles.
+- `[roles]` and `[platform.<name>.roles]` take colours, lengths, numbers, faces and the fields of a text style. `[fonts]` sets the `font.*` roles and `icon.set`. The `motion.*` and `elevation.*` roles come from bases; `[tokens]` sets a kit's own tokens, not these roles.
 - shortcut: a `[derived]` rule reads a role only where the theme's own tables set it, since the build derives before it resolves. Resolve twice when a kit needs to derive from a base's value.
 - shortcut: a kit's tables merge into the theme's set, so the resolver document has no set of the kit's own and a token cannot say which kit set it. Give each kit a set when an output needs that provenance.
 - A kit's `base` continues the chain, so a theme on a kit that starts from `neutral` has `neutral` as its own family's root. It reaches a platform base through the platform's family, as `[platform.material.roles]` or the `md-sys` output asks for it.

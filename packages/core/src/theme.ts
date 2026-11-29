@@ -50,7 +50,8 @@ export interface Theme {
   file: string;
   name: string;
   /** The base the theme starts from. */
-  base: string;
+  /** The base parts the theme starts from, in order, later over earlier: one name, or a list once `base` lists several or a kit's base joins. */
+  base: string | string[];
   /** Named raw colours, as #rrggbb. */
   palette: Record<string, string>;
   /** Role paths to the values theme.toml gives them. */
@@ -126,16 +127,30 @@ const flatten = (table: Record<string, unknown>, at: string[] = []): [string, un
  * none given, a name that is not a path is a base part.
  */
 export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = [], scope = projectScope(root)): Promise<Theme> => {
-  const { theme: own, kit, first } = await readThemeFile(root, file, bases, scope);
-  if (kit === undefined) {
+  const { theme: own, entries, first } = await readThemeFile(root, file, bases, scope);
+  if (!entries.some((entry) => entry.kit)) {
     if (own.drops?.length) fail(`[contrast.exceptions.${own.drops[0]}] drops an exception, but the theme starts from no kit`);
     return own;
   }
-  if ([file, ...seen].includes(kit.path)) fail(`the kit ${kit.path} starts from itself (${[...seen, file, kit.path].join(" → ")})`);
-  let under: Theme;
-  try { under = await readTheme(root, kit.path, bases, [...seen, file], kit.scope); }
-  catch (error) { throw new Error(`the kit ${kit.path}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
-  return overKit(under, own, first, kit.path);
+  // Each entry in order, later over earlier: a base part joins the chain; a kit joins its own base parts and lays its
+  // tables over the kits before it.
+  const parts: string[] = [];
+  const files: string[] = [];
+  let under: Theme | undefined;
+  let last = "";
+  for (const { name, kit } of entries) {
+    if (!kit) { parts.push(name); continue; }
+    if ([file, ...seen].includes(kit.path)) fail(`the kit ${kit.path} starts from itself (${[...seen, file, kit.path].join(" → ")})`);
+    let read: Theme;
+    try { read = await readTheme(root, kit.path, bases, [...seen, file], kit.scope); }
+    catch (error) { throw new Error(`the kit ${kit.path}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
+    parts.push(...[read.base].flat());
+    files.push(kit.path, ...(read.kits ?? []));
+    under = under ? overKit(under, read, read.modes && Object.keys(read.modes)[0], kit.path) : read;
+    last = kit.path;
+  }
+  const unique = [...new Set(parts)];
+  return { ...overKit(under!, own, first, last), kits: [...new Set(files)], base: unique.length === 1 ? unique[0]! : unique };
 };
 
 // Whether `path` is `dir` or inside it.
@@ -252,7 +267,7 @@ const removeHint = (theme: Theme, name: string) => {
 
 // One theme.toml, read and checked, with the kit its base names, if any. A theme on a kit may leave out what the kit's
 // modes state; `first` is the default mode it names.
-const readThemeFile = async (root: string, file: string, bases: string[] | undefined, scope: string[]): Promise<{ theme: Theme; kit?: { path: string; scope: string[] }; first?: string }> => {
+const readThemeFile = async (root: string, file: string, bases: string[] | undefined, scope: string[]): Promise<{ theme: Theme; entries: { name: string; kit?: { path: string; scope: string[] } }[]; first?: string }> => {
   let text;
   try { text = await readFile(join(root, file), "utf8"); }
   catch (error) { throw new Error(`${file}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "not found; run breacan init" : (error as Error).message}`, { cause: error }); }
@@ -264,17 +279,18 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   const name = toml.name ?? "theme";
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const base = toml.base ?? DEFAULT_BASE;
-  if (typeof base !== "string" || !base) fail("base must name a base, such as \"neutral\", or a kit's theme.toml");
-  const kit = kitOf(root, file, base as string, scope, bases);
-  const read = readModes(toml.modes, kit !== undefined);
+  const listed = Array.isArray(base) ? base : [base];
+  if (!listed.length || listed.some((each) => typeof each !== "string" || !each)) fail('base must name a base, such as "neutral", or a kit\'s theme.toml, or list them in order, such as ["material", "../design/theme.toml"]');
+  const entries = (listed as string[]).map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }));
+  const read = readModes(toml.modes, entries.some((entry) => entry.kit));
   const modes = read?.modes;
   const platforms = readPlatforms("platform", toml.platform);
   const theme: Theme = {
-    file, name: name as string, base: base as string, palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
+    file, name: name as string, base: base as string | string[], palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
     components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: platforms.components,
     fonts: readFonts(toml.fonts), derived: readDerived("derived", toml.derived), ...readContrast(toml.contrast), ...(modes && { modes }),
   };
-  return { theme, ...(kit !== undefined && { kit }), ...(read?.first !== undefined && { first: read.first }) };
+  return { theme, entries, ...(read?.first !== undefined && { first: read.first }) };
 };
 
 // [fonts]: body, display and mono are each a family or a list of families, the fallbacks after it; icon is the icon set's name.
@@ -509,14 +525,18 @@ const readRoles = (table: string, value: unknown) => {
   if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table`);
   const roles: Record<string, string | number> = {};
   for (const [path, each] of flatten((value ?? {}) as Record<string, unknown>)) {
-    if (typeof each !== "string" && typeof each !== "number") fail(`[${table}] ${path} must be a palette name, a hex, a length or a number`);
+    // A list of strings is a text style's family; any other list, or a value of another kind, is no role value.
+    const family = Array.isArray(each) && each.length > 0 && each.every((one) => typeof one === "string");
+    if (typeof each !== "string" && typeof each !== "number" && !family) fail(`[${table}] ${path} must be a palette name, a hex, a length or a number`);
     roles[path] = each as string | number;
   }
   return roles;
 };
 
 // The base chain from the theme's base down to its root, returned root first.
-export const chain = (name: string, bases: BasePart[]): BasePart[] => {
+export const chain = (name: string | string[], bases: BasePart[]): BasePart[] => {
+  // A list chains each name's chain in order, later over earlier, each base once at its first place: neutral roots them all.
+  if (Array.isArray(name)) return [...new Set(name.flatMap((each) => chain(each, bases)))];
   const found: BasePart[] = [];
   for (let next: string | undefined = name; next !== undefined; next = found.at(-1)!.base) {
     const base = bases.find((each) => each.name === next);
@@ -533,7 +553,7 @@ export const chain = (name: string, bases: BasePart[]): BasePart[] => {
  * only it has. Every other platform base in the theme's chain is left out: a theme that starts from `material` gets
  * none of Material's values in Apple's family. A theme whose chain holds only the platform is unchanged.
  */
-export const chainFor = (name: string, bases: BasePart[], platform?: string): BasePart[] => {
+export const chainFor = (name: string | string[], bases: BasePart[], platform?: string): BasePart[] => {
   const own = chain(name, bases);
   if (platform === undefined) return own;
   const under = chain(platform, bases);
@@ -683,6 +703,84 @@ const deriveColours = (theme: Theme, modes: ThemeMode[], palettes: Record<string
     for (const { name: mode } of modes) palettes[mode][name] = result[mode][name].hex;
   }
   return result;
+};
+
+// A face as a token value: a face of [fonts] (`body`, `display`, `mono`) aliases its font role, so it follows [fonts];
+// a family or a list of families is the value itself.
+const FACES = ["body", "display", "mono"];
+const faceValue = (where: string, given: unknown) => {
+  if (typeof given === "string" && FACES.includes(given)) return `{font.${given}}`;
+  if ((typeof given === "string" && given.trim()) || (Array.isArray(given) && given.length && given.every((each) => typeof each === "string" && each.trim()))) return given;
+  return fail(`${where} must be a face of [fonts] (${FACES.join(", ")}), a family, or a list of families`);
+};
+
+// The style a core role carries that a path is a part of, by the base's mapping: md.sys.typescale.body-large.size is
+// part of md.sys.typescale.body-large, which type.body carries.
+const carriedStyle = (mapping: Mapping | undefined, path: string) => {
+  const style = path.slice(0, path.lastIndexOf("."));
+  const found = Object.entries(mapping ?? {}).find(([role, row]) => roleAt(role) && row.token === style);
+  return found && { role: found[0], token: style };
+};
+
+// A text style's fields in theme.toml and the DTCG typography fields they set.
+const STYLE_FIELDS = ["family", "size", "weight", "line-height", "tracking"];
+
+// A table's entries, with each text style's fields gathered by the style's path: `isStyle` says which paths are styles.
+const gatherStyles = (table: string, entries: Record<string, string | number>, isStyle: (path: string) => boolean) => {
+  const plain: [string, string | number][] = [];
+  const styles = new Map<string, Record<string, unknown>>();
+  for (const [path, value] of Object.entries(entries)) {
+    const at = path.lastIndexOf(".");
+    const [style, field] = [path.slice(0, at), path.slice(at + 1)];
+    if (at > 0 && isStyle(style)) {
+      if (!STYLE_FIELDS.includes(field)) fail(`[${table}] ${style} has an unknown field "${field}" (a text style takes ${STYLE_FIELDS.join(", ")})`);
+      styles.set(style, { ...styles.get(style), [field]: value });
+    } else plain.push([path, value]);
+  }
+  return { plain, styles };
+};
+
+// The value the base chain gives a path in a mode: the last base that sets it.
+const baseValue = (bases: { tree: TokenTree }[], path: string): unknown => {
+  for (const { tree } of [...bases].reverse()) {
+    const node = path.split(".").reduce<unknown>((at, part) => (isTable(at) ? at[part] : undefined), tree);
+    if (isTable(node) && "$value" in node) return node.$value;
+  }
+  return undefined;
+};
+
+// A text style from its fields over the value the base chain gives it. `family` is a face of [fonts] (`body`, `display`,
+// `mono`), which the style then follows, or a family or a list of them; a length line height becomes DTCG's ratio to the size.
+const styleToken = (table: string, path: string, fields: Record<string, unknown>, under: unknown) => {
+  const where = `[${table}] ${path}`;
+  const value: Record<string, unknown> = isTable(under) ? { ...under } : {};
+  const length = (field: string, given: unknown) => {
+    const match = typeof given === "string" ? given.match(LENGTH) : undefined;
+    if (!match && given !== 0) return fail(`${where} ${field} must be a px or rem length, such as "1rem", not ${JSON.stringify(given)}`);
+    return match ? { value: Number(match[1]), unit: match[2] } : { value: 0, unit: "px" };
+  };
+  if (fields.family !== undefined) value.fontFamily = faceValue(`${where} family`, fields.family);
+  if (fields.size !== undefined) value.fontSize = length("size", fields.size);
+  if (fields.weight !== undefined) {
+    if (typeof fields.weight !== "number" || !(fields.weight >= 1 && fields.weight <= 1000)) fail(`${where} weight must be a number from 1 to 1000, not ${JSON.stringify(fields.weight)}`);
+    value.fontWeight = fields.weight;
+  }
+  if (fields.tracking !== undefined) value.letterSpacing = length("tracking", fields.tracking);
+  if (fields["line-height"] !== undefined) {
+    const given = fields["line-height"];
+    if (typeof given === "number") {
+      if (!(given > 0)) fail(`${where} line-height must be a ratio above 0, or a length`);
+      value.lineHeight = given;
+    } else {
+      const height = length("line-height", given);
+      const size = value.fontSize as { value: number; unit: string } | undefined;
+      if (!isTable(size) || size.unit !== height.unit) fail(`${where} line-height ${JSON.stringify(given)} is a length, so its size must be in the same unit (size is ${isTable(size) ? `${size.value}${size.unit}` : "unset"}); give it as a ratio, such as 1.5`);
+      value.lineHeight = Math.round(height.value / size!.value * 1e4) / 1e4;
+    }
+  }
+  const missing = [["family", "fontFamily"], ["size", "fontSize"], ["weight", "fontWeight"], ["line-height", "lineHeight"], ["tracking", "letterSpacing"]].filter(([, key]) => value[key!] === undefined).map(([field]) => field);
+  if (missing.length) fail(`${where} needs ${missing.join(", ")}, which the base chain does not give it`);
+  return { $type: "typography", $value: value };
 };
 
 /** A DTCG 2025.10 resolver document. */
@@ -856,20 +954,33 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
   // [derived] joins each mode's palette, so every table names a derived colour as it names a palette one.
   const derived = deriveColours(theme, modes, palettes);
   // One layer of tables over a mode's bases: the theme's own for the first mode, a mode's additions for the others.
+  // The default mode's text styles, so a mode's fields add to them rather than to the base's alone.
+  const firstStyles = new Map<string, Record<string, unknown>>();
   const layer = (mode: string, own: { palette: Record<string, string>; roles: Theme["roles"]; platform: Theme["platform"]; components?: Theme["roles"]; tokens?: Theme["tokens"]; platformComponents?: Theme["platform"] }, at: string) => {
     const bases = byMode[mode];
     const roles: TokenTree = {};
     const set = (table: string, path: string, value: string | number, type: unknown) => {
+      // A face takes a face of [fonts], a family or a list of them; a weight takes a number.
+      if (type === "fontFamily") return void put(roles, path, { $type: "fontFamily", $value: faceValue(`[${table}] ${path}`, value) });
+      if (type === "fontWeight") {
+        if (typeof value !== "number" || !(value >= 1 && value <= 1000)) fail(`[${table}] ${path} is a font weight, a number from 1 to 1000, not ${JSON.stringify(value)}`);
+        return void put(roles, path, { $type: "fontWeight", $value: value });
+      }
+      if (Array.isArray(value)) fail(`[${table}] ${path} takes a palette name, a hex, a length or a number, not a list; a list is a face's families`);
       const token = roleToken(table, path, value, palettes[mode], palettes);
       if (type !== undefined && token.$type !== type) fail(`[${table}] ${path} is a ${type}, not a ${token.$type}`);
       put(roles, path, token);
     };
-    for (const [path, value] of Object.entries(own.roles)) {
+    // A text style's fields (`type.body.size`, or `type.body = { size = ... }`) gather into one typography value.
+    const { plain: plainRoles, styles } = gatherStyles(`${at}roles`, own.roles, (path) => roleAt(path)?.type === "typography");
+    for (const [path, fields] of styles) put(roles, path, styleToken(`${at}roles`, path, { ...firstStyles.get(path), ...fields }, baseValue(bases, path)));
+    if (mode === first) for (const [path, fields] of styles) firstStyles.set(path, fields);
+    for (const [path, value] of plainRoles) {
       const role = roleAt(path);
       if (!role && path.startsWith(`${COMP}.`)) fail(`[${at}roles] ${path} is a component token; set it under [${at}components]`);
       const face = Object.entries(FONTS).find(([, each]) => each === path)?.[0];
       if (face) fail(`[${at}roles] ${path} is a face; set it under [fonts] as ${face} = ${face === "icon" ? '"<icon set>"' : '["<family>", "<fallback>"]'}`);
-      if (role?.type === "typography") fail(`[${at}roles] ${path} is a text style, which the base chain gives; [fonts] sets the faces it uses`);
+      if (role?.type === "typography") fail(`[${at}roles] ${path} is a text style; give its fields, such as ${path} = { size = "1rem", weight = 400 } (${STYLE_FIELDS.join(", ")})`);
       if (!role) {
         const owner = bases.findLast(({ tree }) => lookup(tree, path));
         const core = owner && aliasedRole(owner.tree, path);
@@ -909,14 +1020,23 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       const base = bases.find((each) => each.name === name);
       // A platform's tables apply in the resolution that has its base: the platform's own, or a theme that starts from it.
       if (!base) continue;
+      const table = `${at}platform.${name}.roles`;
       for (const [path, value] of Object.entries(platformRoles)) {
         if (roleAt(path)) fail(`[${at}platform.${name}.roles] ${path} is a core role; set it under [${at}roles]`);
         if (path.startsWith(`${COMP}.`)) fail(`[${at}platform.${name}.roles] ${path} is a component token; set it under [${at}platform.${name}.components]`);
         const known = lookup(base!.tree, path);
-        if (!known) fail(`[${at}platform.${name}.roles] ${path} is not a role base ${name} has`);
-        const core = aliasedRole(base!.tree, path);
+        if (!known) {
+          // A part of a style a core role carries, such as md.sys.typescale.body-large.size, is that role's to set.
+          const carrier = carriedStyle(loaded.mappings[name], path);
+          fail(carrier
+            ? `[${table}] ${path} is part of ${carrier.token}, which the core role ${carrier.role} carries; set ${carrier.role}.${path.split(".").at(-1)} under [${at}roles]`
+            : `[${table}] ${path} is not a role base ${name} has`);
+        }
+        // A name that stands for a core role is the role's to set; one with a mapping row of its own (a style's face that
+        // follows a font role by default) is the platform's.
+        const core = loaded.mappings[name]?.[path] ? undefined : aliasedRole(base!.tree, path);
         if (core) fail(`[${at}platform.${name}.roles] ${path} is base ${name}'s name for the core role ${core}; set ${core} under [${at}roles]`);
-        set(`${at}platform.${name}.roles`, path, value, known!.type);
+        set(table, path, value, known!.type);
       }
     }
     // A component token takes a role or another token by path, else a value as [roles] does, which includes `<mode>.<name>`, another mode's palette colour.
