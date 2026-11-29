@@ -27,6 +27,10 @@ run = "scripts/pack-smoke.sh"
 # Runs a local npm registry with the workspace packages published to it, and prints the environment that points bun at it.
 run = "bun scripts/local-registry.mjs"
 
+[tasks.index]
+# Fails on a bad entry in index/, or when the core's bundled copy of it is stale. `mise run index -- --write` refreshes it.
+run = "bun scripts/addon-index.mjs"
+
 [tasks.reuse]
 run = "uvx reuse lint"
 

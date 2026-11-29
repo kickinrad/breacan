@@ -1,0 +1,5 @@
+name: "@breacan/apple"
+type: official
+description: "Apple platform output: asset catalogs and SwiftUI values."
+repository: https://github.com/kickinrad/breacan
+parts: []
