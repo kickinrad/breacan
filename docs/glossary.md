@@ -55,7 +55,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 ## Commands
 
-`init`, `add`, `build`, `check` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the `kumiko` name.
+`init`, `add`, `build`, `check` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the engine's old binary name.
 
 ## theme.toml sections
 
