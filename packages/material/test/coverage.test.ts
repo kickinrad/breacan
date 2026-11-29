@@ -6,14 +6,14 @@
 // the vendored tokens, the fill order runs published, then derived, then kept, and a theme sets Material's own
 // roles under [platform.material.roles].
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROLES, type BasePart, type Token } from "breacan";
 import { cssValue } from "breacan/css";
 import { builtins } from "../../core/src/builtins.ts";
 import { neutral } from "../../core/src/neutral.ts";
-import { apply, compile, loadBases, type Theme } from "../../core/src/theme.ts";
+import { apply, compile, loadBases, type Theme, permutationsOf } from "../../core/src/theme.ts";
 import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
 import material, { derivations, materialTokens, rows } from "../src/index.ts";
 import { vendored } from "../src/colors.ts";
@@ -26,8 +26,8 @@ const bases = [...builtins.parts, ...material.parts].filter((part): part is Base
 const theme = (extra: Partial<Theme> = {}): Theme => ({ file: "theme.toml", name: "m3", base: "material", palette: {}, roles: {}, platform: {}, ...extra });
 const list = async (mode: string, extra?: Partial<Theme>) => {
   const each = theme(extra);
-  const loaded = await loadBases(each, bases, (base) => base.tokens({ options: {}, mode, read: async () => "", log() {}, warn() {} }));
-  return apply(compile(each, loaded))[0].tokens;
+  const loaded = await loadBases(each, bases, (base, wanted) => base.tokens({ options: {}, scheme: wanted.scheme, read: async () => "", log() {}, warn() {} }));
+  return permutationsOf(each, loaded).find(({ mode: found }) => found.name === mode)!.tokens;
 };
 const resolved = async (mode: string, extra?: Partial<Theme>) => new Map((await list(mode, extra)).map((token) => [token.path, token]));
 const hex = (tokens: Map<string, Token>, path: string) => cssValue(tokens.get(path)!);
@@ -78,8 +78,13 @@ test("a published role takes Material's token, in the light and the dark scheme"
 test("a derived role is computed from Material's values or aliases another role", async () => {
   const { mapping } = materialTokens(false);
   expect(mapping["color.text.subtle"]).toMatchObject({ source: "derived", cite: "md.sys.color.outline" });
-  const tokens = await resolved("light", { palette: { rust: "#b4441c" }, roles: { "color.accent.default": "rust" } });
-  expect(hex(tokens, "color.text.accent")).toBe("#b4441c");
+  // A darker rust for the light scheme, a lighter one for the dark: one colour cannot read in both.
+  const tables = (palette: Record<string, string>) => ({ palette, roles: {}, platform: {} });
+  const tokens = await resolved("light", {
+    palette: { rust: "#9c3a15" }, roles: { "color.accent.default": "rust" },
+    modes: { light: tables({}), dark: { media: "(prefers-color-scheme: dark)", ...tables({ rust: "#e8825a" }) } },
+  });
+  expect(hex(tokens, "color.text.accent")).toBe("#9c3a15");
   expect(hex(tokens, "color.focus")).toBe(hex(tokens, "color.accent-2.default"));
 });
 
@@ -121,8 +126,40 @@ test("a project builds on the material base with breacan build, and check passes
   const built = run("build");
   expect(built.stderr.toString()).toBe("");
   const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
-  expect(css).toContain("--color-accent-default: #b4441c;");
+  expect(css).toContain("--color-accent-default: #9c3a15;");
   expect(css).toContain("--md-sys-color-surface-container-lowest: #fbf7f0;");
   expect(css).toContain(`--color-surface-raised: ${vendored.md.ref.palette.neutral96.$value};`);
   expect(run("check").exitCode).toBe(0);
+});
+
+// A project on the material base, its theme.toml replaced, built through the CLI.
+const build = (theme: string) => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-material-"));
+  dirs.push(dir);
+  cpSync(join(import.meta.dir, "fixtures/material"), dir, { recursive: true });
+  writeFileSync(join(dir, "theme.toml"), theme);
+  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(core, join(dir, "node_modules/breacan"));
+  symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));
+  const built = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir });
+  return { stderr: built.stderr.toString(), css: built.exitCode === 0 ? readFileSync(join(dir, "src/styles/tokens.css"), "utf8") : "" };
+};
+const surface = (scheme: "light" | "dark") => cssValue({ type: "color", value: (materialTokens(scheme === "dark").tokens as any).color.surface.default.$value } as Token);
+
+test("material builds a dark scheme from the mode's scheme, whatever the mode is called, and a theme with no [modes] gets Material's light and dark", () => {
+  const named = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "midnight"\nscheme = "dark"\n\n[modes.noon]\nmedia = "(prefers-color-scheme: light)"\nscheme = "light"\n');
+  expect(named.stderr).toBe("");
+  expect(named.css).toContain(`:root {\n  color-scheme: dark;\n  --color-surface-default: ${surface("dark")};`);
+  expect(named.css).toContain(`@media (prefers-color-scheme: light) {\n  :root:not([data-theme]) {\n    color-scheme: light;\n    --color-surface-default: ${surface("light")};`);
+  // A mode named `dark` is not dark unless it says so.
+  const trap = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "dark"\nscheme = "light"\n\n[modes.light]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n');
+  expect(trap.css).toContain(`:root {\n  color-scheme: light;\n  --color-surface-default: ${surface("light")};`);
+  const inherited = build('name = "m3"\nbase = "material"\n');
+  expect(inherited.css).toContain(`:root {\n  color-scheme: light;\n  --color-surface-default: ${surface("light")};`);
+  expect(inherited.css).toContain(`@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n    color-scheme: dark;\n    --color-surface-default: ${surface("dark")};`);
+});
+
+test("a mode of a material theme with no scheme of its own and no Material name fails, naming both lists", () => {
+  const { stderr } = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "midnight"\n');
+  expect(stderr).toContain('the mode "midnight" has no scheme: give it scheme = "light" or "dark", or name one of the modes the base chain declares (theme modes: midnight; chain modes: light, dark)');
 });

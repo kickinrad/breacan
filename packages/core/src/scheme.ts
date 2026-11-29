@@ -104,20 +104,20 @@ const FILE_MAPPING = mappingOf({
 const options = {
   seed: { type: "string", description: "A hex colour, such as #3b5bdb, that Material's tonal-spot scheme grows the colours from." },
   file: { type: "string", description: "A Base16, Base24 or iTerm2 scheme file, from the project root. Give it or a seed, not both." },
-  dark: { type: "boolean", description: "With a seed, make the dark scheme. A file gives its own variant.", default: false },
+  dark: { type: "boolean", description: "With a seed, make the theme without [modes] dark: its one mode has the dark scheme. A file gives its own variant.", default: false },
 } as const;
 
-const tokens = async ({ options, read, warn }: BaseContext<{ seed?: string; file?: string; dark: boolean }>) => {
+const tokens = async ({ options, scheme, read, warn }: BaseContext<{ seed?: string; file?: string; dark: boolean }>) => {
   const { seed, file, dark } = options;
   if ((seed === undefined) === (file === undefined)) throw new Error("scheme: give one of the options seed and file");
-  if (seed !== undefined) return { tokens: fromSeed(seed, dark), mapping: SEED_MAPPING };
-  const scheme = readScheme(file!, await read(file!));
-  if (dark) warn(`${file} is a ${scheme.variant} scheme; the option dark does not apply to a file`);
-  return { tokens: fromFile(scheme), mapping: FILE_MAPPING };
+  if (seed !== undefined) return { tokens: fromSeed(seed, scheme === "dark"), mapping: SEED_MAPPING };
+  const parsed = readScheme(file!, await read(file!));
+  if (dark) warn(`${file} is a ${parsed.variant} scheme; the option dark does not apply to a file`);
+  return { tokens: fromFile(parsed), mapping: FILE_MAPPING };
 };
 
 /** The scheme addon: `addons: [scheme]` in breacan.config.ts, then `base = "scheme"` in theme.toml. */
 export default defineAddon({
   name: "scheme",
-  parts: [defineBase({ name: "scheme", base: "neutral", options, tokens })],
+  parts: [defineBase({ name: "scheme", base: "neutral", modes: ({ dark }) => ({ default: dark ? "dark" : "light" }), options, tokens })],
 });

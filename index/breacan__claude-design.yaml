@@ -1,0 +1,5 @@
+name: "@breacan/claude-design"
+type: official
+description: "Claude Design design-system output."
+repository: https://github.com/kickinrad/breacan
+parts: []

@@ -1,0 +1,98 @@
+[
+  {
+    "name": "@breacan/agent-plugin",
+    "type": "official",
+    "description": "Agent plugin files for a kit.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/apple",
+    "type": "official",
+    "description": "Apple platform output: asset catalogs and SwiftUI values.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/claude-design",
+    "type": "official",
+    "description": "Claude Design design-system output.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/design-md",
+    "type": "official",
+    "description": "DESIGN.md output for coding agents.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/image",
+    "type": "official",
+    "description": "Input: a starting palette from an image.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": [
+      "input:image"
+    ]
+  },
+  {
+    "name": "@breacan/material",
+    "type": "official",
+    "description": "Material platform output and base.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/mealie",
+    "type": "official",
+    "description": "Mealie theme output.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/obsidian",
+    "type": "official",
+    "description": "Obsidian theme output.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/react-native",
+    "type": "official",
+    "description": "React Native theme output.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/studio",
+    "type": "official",
+    "description": "The studio: preview every platform and edit the theme.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/tailwind",
+    "type": "official",
+    "description": "Tailwind theme output.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/template",
+    "type": "official",
+    "description": "Template output: fill your own files from tokens.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": []
+  },
+  {
+    "name": "@breacan/website",
+    "type": "official",
+    "description": "Input: a starting palette and primitives from a live website.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": [
+      "input:website",
+      "command:site"
+    ]
+  }
+]

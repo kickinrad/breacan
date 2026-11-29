@@ -14,7 +14,7 @@ import { CONFIG } from "./wire.ts";
 
 export { CONFIG };
 const CONFIG_KEYS = ["addons", "paths", "options"];
-const PATH_KEYS = ["theme"];
+const PATH_KEYS = ["theme", "version"];
 const KINDS = ["input", "base", "output", "command"];
 // The core's verbs, and the one addon each may come from.
 const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, lint: builtins.name, studio: "@breacan/studio" };
@@ -70,6 +70,7 @@ const checkAddons = (addons: Addon[]) => {
     if (contract !== CONTRACT) throw new Error(`${addon.name} is written for addon contract ${contract}; this core reads contract ${CONTRACT}`);
     for (const part of addon.parts) {
       if (!KINDS.includes(part?.kind)) throw new Error(`${addon.name}: a part has kind "${part?.kind}"; the kinds are ${KINDS.join(", ")}`);
+      if (typeof part.name !== "string" || part.name.includes(".")) throw new Error(`${addon.name}: a part's name cannot hold a "." (${JSON.stringify(part.name)}), since a set made for it is named \`<part>.<mode>\``);
       if (owners.has(part.name)) throw new Error(`${addon.name} and ${owners.get(part.name)} both provide a part named "${part.name}"`);
       owners.set(part.name, addon.name);
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
