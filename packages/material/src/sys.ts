@@ -21,8 +21,8 @@ export interface SysEntry {
   value: unknown;
   /** The declaration's value: `var(--corner-control)` for a role's alias, else the value itself. */
   css: string;
-  /** The core role (or a property of it) the name follows, as the DTCG file writes it: `color.surface.default`, `type.body.fontSize`. */
-  ref?: string;
+  /** The core role the name follows, and the field of its value when only one field is the name's (`fontSize` of `type.body`). */
+  ref?: { token: Token; field?: string };
   /** A name only the stylesheet carries, because DTCG has no type for it: a spring's easing and settle time. */
   cssOnly?: boolean;
 }
@@ -69,13 +69,13 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
     const carried = roleOf.get(path);
     if (carried) {
       const token = role(carried);
-      return { path, type: token.type, value: token.value, ref: carried, css: `var(${cssVar(token)})` };
+      return { path, type: token.type, value: token.value, ref: { token }, css: `var(${cssVar(token)})` };
     }
     // A part of a type style a role carries: the font is the font role's, the rest come from the style's typography.
     const [, , , style, part] = segments;
     if (group === "typescale" && part === "font") {
       const token = role(own.$value === "{md.ref.typeface.brand}" ? "font.display" : "font.body");
-      return { path, type: token.type, value: token.value, ref: token.path, css: `var(${cssVar(token)})` };
+      return { path, type: token.type, value: token.value, ref: { token }, css: `var(${cssVar(token)})` };
     }
     const styleRole = group === "typescale" ? roleOf.get(`md.sys.typescale.${style}`) : undefined;
     if (styleRole) {
@@ -86,7 +86,7 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
       const kind = part === "weight" ? "fontWeight" : "dimension";
       // A line height is a ratio in the role and a length here, so it stays a value; the rest follow the style's fields.
       const field = { size: "fontSize", tracking: "letterSpacing", weight: "fontWeight" }[part!];
-      return { path, type: kind, value, ...(field && { ref: `${styleRole}.${field}` }), css: cssValue({ type: kind, value } as Token) };
+      return { path, type: kind, value, ...(field && { ref: { token: role(styleRole), field } }), css: cssValue({ type: kind, value } as Token) };
     }
     const value = follow(own.$value);
     return { path, type, value, css: cssValue({ type, value } as Token) };
@@ -106,13 +106,26 @@ export const sysEntriesOf = (permutations: Permutation[]): SysEntry[] => {
 export const sysCss = (entries: SysEntry[]): string =>
   `:root {\n${entries.map(({ path, css }) => `  --${path.replaceAll(".", "-")}: ${css};`).join("\n")}\n}\n`;
 
+// A role's path as a JSON Pointer into the document, such as `#/type/body/$value/fontSize`.
+const pointer = (path: string, field?: string) => `#/${[...path.split("."), ...(field ? ["$value", field] : [])].join("/")}`;
+
+/**
+ * The md.sys names as a DTCG 2025.10 document. A name that follows a core role refers to it: a name that is a whole role
+ * is a curly reference (`{corner.control}`, §7.1 allows them to whole tokens only), and a name that is one field of a
+ * typography role is a JSON Pointer `$ref` into it. The roles they refer to are in the same document, so every
+ * reference resolves inside it.
+ */
 export const sysTokens = (entries: SysEntry[], description: string): string => {
   const root: Record<string, any> = { $description: description };
-  for (const { path, type, value, ref } of entries.filter((entry) => !entry.cssOnly)) {
+  const put = (path: string, token: Record<string, unknown>) => {
     let node = root;
     const segments = path.split(".");
     for (const segment of segments.slice(0, -1)) node = node[segment] ??= {};
-    node[segments.at(-1)!] = { $type: type, $value: ref ? `{${ref}}` : value };
+    node[segments.at(-1)!] = token;
+  };
+  for (const { path, type, value, ref } of entries.filter((entry) => !entry.cssOnly)) {
+    if (ref) put(ref.token.path, { $type: ref.token.type, $value: ref.token.value });
+    put(path, { $type: type, $value: ref ? (ref.field ? { $ref: pointer(ref.token.path, ref.field) } : `{${ref.token.path}}`) : value });
   }
   return `${JSON.stringify(root, null, 2)}\n`;
 };

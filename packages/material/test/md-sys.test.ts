@@ -102,19 +102,58 @@ test("the colours the kit sets agree: its roles reach the same --md-sys-color-* 
   }
 });
 
-test("the md.sys DTCG file references the core role behind each role-backed name, and its references resolve to the old dtcg output's values outside the faces", () => {
-  const oldTokens = JSON.parse(read(old.dir, TOKENS)).md.sys;
-  const fileTokens = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json")).md.sys;
+// Every reference in a DTCG 2025.10 document is valid: a curly reference names a whole token of the document (§7.1), and
+// a `$ref` is a JSON Pointer to a path that exists in it.
+const references = (doc: Record<string, any>) => {
+  const curly: string[] = [];
+  const pointers: string[] = [];
+  const walk = (node: any) => {
+    if (node === null || typeof node !== "object") return;
+    if ("$ref" in node) pointers.push(node.$ref);
+    if (typeof node.$value === "string" && /^\{.+\}$/.test(node.$value)) curly.push(node.$value.slice(1, -1));
+    for (const [key, child] of Object.entries(node)) if (key !== "$ref") walk(child);
+  };
+  walk(doc);
+  const tokenAt = (path: string[]) => path.reduce<any>((node, segment) => node?.[segment], doc);
+  return { curly, pointers, tokenAt };
+};
+
+test("every reference in md-sys.tokens.json is valid DTCG: a curly reference names a whole token of the file, a $ref points at a path that exists in it", () => {
+  const doc = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json"));
+  const { curly, pointers, tokenAt } = references(doc);
+  expect(curly.length).toBeGreaterThan(40);
+  expect(pointers.length).toBeGreaterThan(15);
+  for (const path of curly) expect(tokenAt(path.split(".")), `{${path}}`).toHaveProperty("$value");
+  for (const pointer of pointers) {
+    expect(pointer, pointer).toMatch(/^#\//);
+    expect(tokenAt(pointer.slice(2).split("/")), pointer).toBeDefined();
+  }
+  // A curly reference never reaches into a token's value: no `{type.body.fontSize}`.
+  expect(curly.filter((path) => path.startsWith("type.") && path.split(".").length > 2)).toEqual([]);
+  expect(curly).toContain("corner.control");
+  expect(pointers).toContain("#/type/body/$value/fontSize");
+  // The roles the references reach are the build's own: the same values the core's dtcg output writes.
   const roles = JSON.parse(read(fresh.dir, TOKENS));
+  for (const path of [...curly, ...pointers.map((pointer) => pointer.slice(2).split("/").slice(0, 2).join("."))]) {
+    expect(tokenAt(path.split(".")), path).toEqual(path.split(".").reduce<any>((node, segment) => node?.[segment], roles));
+  }
+});
+
+test("the md.sys DTCG file's references resolve to the old dtcg output's values outside the faces", () => {
+  const oldTokens = JSON.parse(read(old.dir, TOKENS)).md.sys;
+  const doc = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json"));
+  const fileTokens = doc.md.sys;
   expect(Object.keys(fileTokens).sort()).toEqual(["elevation", "motion", "shape", "state", "typescale"]);
   const leaves = (node: Record<string, any>, path: string): [string, any][] =>
     "$value" in node ? [[path, node]] : Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => leaves(child, `${path}.${key}`));
-  // A reference is a role token's path, or a field of a typography role's value.
+  // A curly reference to a token of the file, or a `$ref` pointer into one's value.
   const follow = (value: any): any => {
+    if (value !== null && typeof value === "object" && "$ref" in value) {
+      const node = value.$ref.slice(2).split("/").reduce((at: any, segment: string) => at[segment], doc);
+      return follow(node);
+    }
     if (typeof value !== "string" || !/^\{.+\}$/.test(value)) return value;
-    let node: any = roles;
-    for (const segment of value.slice(1, -1).split(".")) node = "$value" in node && typeof node.$value === "object" ? node.$value[segment] : node[segment];
-    return follow(node !== null && typeof node === "object" && "$value" in node ? node.$value : node);
+    return follow(value.slice(1, -1).split(".").reduce((at: any, segment: string) => at[segment], doc).$value);
   };
   const was = new Map(["elevation", "motion", "shape", "state", "typescale"].flatMap((group) => leaves(oldTokens[group], group)));
   const now = new Map(Object.entries(fileTokens).flatMap(([group, node]) => leaves(node as Record<string, any>, group)));
@@ -124,11 +163,10 @@ test("the md.sys DTCG file references the core role behind each role-backed name
     expect({ ...token, $value: follow(token.$value) }, path).toEqual(was.get(path));
   }
   // The names a core role carries are references, not copies.
-  for (const path of ["shape.corner.small", "shape.corner.full", "elevation.level1", "state.hover.state-layer-opacity", "motion.duration.short4", "typescale.body-large.size", "typescale.body-large.weight"]) {
-    expect(now.get(path)!.$value, path).toMatch(/^\{(corner|elevation|state|motion|type)\./);
-  }
   expect(now.get("shape.corner.small")!.$value).toBe("{corner.control}");
-  expect(now.get("typescale.body-large.size")!.$value).toBe("{type.body.fontSize}");
+  expect(now.get("typescale.body-large.size")!.$value).toEqual({ $ref: "#/type/body/$value/fontSize" });
+  expect(now.get("typescale.body-large.weight")!.$value).toEqual({ $ref: "#/type/body/$value/fontWeight" });
+  expect(now.get("typescale.body-large.line-height")!.$value).toEqual({ value: 24, unit: "px" });
 });
 
 test("a theme that gives a role a different value in a mode, so an md.sys name would differ between modes, fails naming the name and the mode", () => {
