@@ -20,7 +20,7 @@
   },
   "tailwind": {
     "tokyo-material": {
-      "ports/tailwind/tokyo-material.css": "The new file names the neutral roles (--color-surface-default, --radius-control) in a plain @theme block. The old one is an @theme inline block over Material's --md-sys-* variables, so it needs the Material output (task 14) before its bytes can come back."
+      "ports/tailwind/tokyo-material.css": "The new file names the neutral roles (--color-surface-default, --radius-control) in a plain @theme block, with the pointers in an @theme inline block. The old one is one @theme inline block over Material's --md-sys-* variables, so it needs the Material output (task 14) before its bytes can come back."
     }
   }
 }
