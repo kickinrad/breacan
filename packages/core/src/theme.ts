@@ -383,7 +383,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     }
     for (const [name, platformRoles] of Object.entries(own.platform)) {
       const base = bases.find((each) => each.name === name);
-      // shortcut: a platform is a base in the theme's chain; let it be any platform base once the dial layers one in.
+      // shortcut: a platform is a base in the theme's chain, so any other platform base fails; allow one when the dial layers it in (task 13).
       if (!base) fail(`[${at}platform.${name}] names a base this theme does not start from (its chain: ${bases.map((each) => each.name).join(" → ")})`);
       for (const [path, value] of Object.entries(platformRoles)) {
         if (roleAt(path)) fail(`[${at}platform.${name}.roles] ${path} is a core role; set it under [${at}roles]`);
@@ -396,7 +396,10 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       }
     }
     // A component token takes a role or another token by path, else a value as [roles] does, which includes `<mode>.<name>`, another mode's palette colour.
-    const typeAt = (path: string) => roleAt(path)?.type ?? Object.values(sets).map(({ sources: [tree] }) => lookup(tree!, path)?.type).find(Boolean);
+    const typeAt = (path: string) => roleAt(path)?.type
+      // The mode's own palette is not a set yet: its colours are tokens at `palette.<name>`.
+      ?? (path.startsWith("palette.") && Object.hasOwn(palettes[mode], path.slice("palette.".length)) ? "color" : undefined)
+      ?? Object.values(sets).map(({ sources: [tree] }) => lookup(tree!, path)?.type).find(Boolean);
     const component = (table: string, path: string, value: string | number, type: unknown) => {
       if (typeof value === "string" && value.includes(".") && !LENGTH.test(value) && !Object.hasOwn(palettes[mode], value)) {
         const target = typeAt(value);

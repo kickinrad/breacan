@@ -195,6 +195,10 @@ test("a mode's [modes.<name>.components] reaches the stylesheet as a @media bloc
   // What an alias reads follows the mode on its own, so no other token is repeated.
   expect(media).not.toContain("--comp-button-root-background");
   expect(breacan(dir, "check").exitCode).toBe(0);
+  // A mode's own palette colour is a token in that mode, so a component can alias it by path.
+  const own = project('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n[modes.day.palette]\nfoo = "#f0f4f8"\n[modes.day.components]\n"comp.card.root.background" = "palette.foo"');
+  expect(breacan(own, "build").exitCode).toBe(0);
+  expect(varOf(css(own).slice(css(own).indexOf("@media")), "comp-card-root-background")).toBe("var(--palette-foo)");
   const fails = (theme: string) => breacan(project(theme), "build").out;
   expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "dark"\n[modes.day.components]\n"comp.chip.root.heigth" = "40px"')).toContain("[modes.day.components] comp.chip.root.heigth is not a component token");
   expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "dark"\n[modes.day.roles]\n"comp.chip.root.height" = "40px"')).toContain("[modes.day.roles] comp.chip.root.height is a component token; set it under [modes.day.components]");
