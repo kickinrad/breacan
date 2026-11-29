@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contrast } from "../src/color.mjs";
 import { text } from "../src/header.mjs";
-import oldDtcg from "../../../src/outputs/dtcg.mjs";
 import dtcg from "../src/dtcg.ts";
 import { apply, compile, loadBases, loadInputs, readTheme, permutationsOf } from "../src/theme.ts";
 import { builtins } from "../src/builtins.ts";
@@ -231,24 +230,6 @@ test("an addon imports the colour helpers from breacan/color", () => {
   const dir = project(extra(`{ kind: "output", name: "ratio", write: () => [{ path: "out/ratio.txt", content: contrast("#000000", "#ffffff").toFixed(0) + " " + mix("#000000", "#ffffff", 50) }] }`), plain);
   expect(breacan(dir, "build").stderr).toBe("");
   expect(read(dir, "out/ratio.txt")).toBe("21 #808080");
-});
-
-// The 0.x dtcg output wrote these files, so the new output must write the same bytes for the same tokens.
-test("the dtcg output writes the 0.x output's tokens and resolver files byte for byte", async () => {
-  const dir = project();
-  const theme = await readTheme(dir, "theme.toml");
-  const bases = [...builtins.parts, ...scheme.parts].filter((part): part is BasePart => part.kind === "base");
-  const options = { seed: "#3b5bdb", dark: false };
-  const [{ tokens }] = permutationsOf(theme, await loadBases(theme, bases, (base, mode) => base.tokens({ options: base.name === "scheme" ? options : {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} })));
-  const [write] = dtcg.parts as OutputPart[];
-  const files = await write.write({ theme: { name: "seed", modes: [{ name: "default", scheme: "light" }] }, permutations: [{ input: {}, tokens, components: [] }], options: { path: "tokens-out" }, read: async () => "", log() {}, warn() {}, output: async () => [] });
-  // The 0.x output reads tokens as { path, segments, type, raw }: a colour's raw is its hex, with its alpha as #rrggbbaa.
-  const hex = ({ hex, alpha }: { hex?: string; alpha?: number }) => hex + (alpha === undefined ? "" : Math.round(alpha * 255).toString(16).padStart(2, "0"));
-  const old = (oldDtcg as any).run({
-    tokens: tokens.map((token) => ({ ...token, raw: token.type === "color" ? hex(token.value) : token.value })),
-    media: {}, options: { path: "tokens-out" }, name: "seed", version: undefined,
-  });
-  expect(files).toEqual(await old);
 });
 
 test("an input runs before the bases: its palette sits under the theme's own, and its tokens are a set of its own", async () => {

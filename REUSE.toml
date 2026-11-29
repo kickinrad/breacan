@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Source files carry their own SPDX headers. This file covers what cannot: JSON, lockfiles, Markdown, generated
-# outputs and the golden fixtures (a header would change their bytes), the src/web stylesheets and tailwind.html (the
-# beer and playground outputs embed them as written), and the third-party works the repo holds.
+# outputs and the golden fixtures (a header would change their bytes), and the third-party works the repo holds.
 version = 1
 SPDX-PackageName = "breacan"
 SPDX-PackageSupplier = "William Tierney"
@@ -25,7 +24,7 @@ SPDX-FileCopyrightText = ["2021 The Android Open Source Project", "2022 The Andr
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = ["tests/schemes/dracula.itermcolors", "packages/core/test/fixtures/seed/schemes/dracula.itermcolors"]
+path = ["packages/core/test/fixtures/seed/schemes/dracula.itermcolors"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2011 Mark Badolato", "Zeno Rocha"]
 SPDX-License-Identifier = "MIT"

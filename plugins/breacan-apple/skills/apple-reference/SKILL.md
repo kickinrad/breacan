@@ -5,7 +5,7 @@ description: Look up Apple's iOS Human Interface Guidelines and the Breacán App
 
 # Apple reference
 
-Answer Apple design questions from Apple's current guidance. Breacán's built-in language is `src/languages/apple.mjs` in [Breacán](https://github.com/kickinrad/breacan).
+Answer Apple design questions from Apple's current guidance. Breacán's Apple base and output are the `@breacan/apple` addon, `packages/apple` in [Breacán](https://github.com/kickinrad/breacan).
 
 ## Procedure
 

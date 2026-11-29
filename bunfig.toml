@@ -1,5 +1,5 @@
 [install]
-# A workspace makes bun default to the isolated linker. The license audit and the old CLI's asset paths read a flat
+# A workspace makes bun default to the isolated linker. The license audit reads a flat
 # node_modules, so keep the hoisted layout.
 linker = "hoisted"
 

@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # The core
 
-The package `breacan` in `packages/core` builds `theme.toml` into files through addons. This page is reference for addon authors and for anyone reading the core. The 0.x binary in `src/` and `bin/` is a separate CLI, described by the other pages here.
+The package `breacan` in `packages/core` builds `theme.toml` into files through addons. This page is reference for addon authors and for anyone reading the core.
 
 ## Project files
 
@@ -465,7 +465,7 @@ A file inside the project that the last receipt lists as an output, which this b
 - `add` takes one addon at a time. `breacan add --option x=y` with no addon fails naming one; only a bare `add` lists the index. The index holds an entry for each `@breacan/*` package, so a stub with no parts yet (`parts: []`) is listed although it is private and cannot be installed; the entry is the plan's record of it until its task publishes it, and a listed name is not proof it is on npm.
 - `add` and `init` read the addon's default export. An addon that exports its parts another way is wired by hand.
 - magicast edits `export default defineConfig({ ... })` or a plain object. Another shape fails with the import line to add by hand, and its answer to `some` on an array is wrong, so `add` spreads the array first.
-- A bare `bunx breacan` runs a `breacan` on the PATH first, such as the 0.x binary. `bunx breacan@latest` always asks the registry.
+- A bare `bunx breacan` runs a `breacan` on the PATH first, such as an older install. `bunx breacan@latest` always asks the registry.
 - `scripts/local-registry.mjs` is the way to try the packages before they are on npm: it runs Verdaccio, publishes every workspace package to it from its packed tarball, and proxies the rest to npm. It runs bun with a temporary HOME, no inherited registry, scope or token, and a `@breacan` scope set to its own URL, and it refuses to publish unless `bun publish --dry-run` names localhost or 127.0.0.1. Until a package has an entry point it is published as an addon with no parts, so `init` and `add` wire it and it builds nothing. A package with an entry point is published as it is. Now the stub is `@breacan/design-md` (no `DESIGN.md`).
 - An input cannot make roles by itself: it gives palette names and primitives, and a theme (or a later seed-reading base) points roles at them. The 0.x sources grew every role from their seeds through a colour engine.
 - An input reads text through `read`. A binary file such as an image goes through `read` only to record it as a build input, then through `Bun.file`.

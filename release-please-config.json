@@ -2,11 +2,6 @@
   "bump-minor-pre-major": true,
   "separate-pull-requests": true,
   "packages": {
-    ".": {
-      "release-type": "node",
-      "package-name": "breacan",
-      "include-component-in-tag": false
-    },
     "packages/agent-plugin": {
       "release-type": "node",
       "component": "agent-plugin",

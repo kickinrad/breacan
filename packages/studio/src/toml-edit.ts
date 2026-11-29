@@ -7,7 +7,7 @@
 // `palette.sea`, `roles.color.accent.default` or `modes.night.palette.sea`. A key already set keeps its line, its
 // spelling and its comment. A new key joins its table, in the spelling the table's keys already use, or a new table
 // after the tables it sits beside. The result is parsed back, and an edit that does not land fails.
-// Ported from the 0.x editor's src/toml-edit.mjs, which stays until the old CLI goes (task 19).
+// Ported from the 0.x editor's toml-edit.
 // Each line keeps its own ending, and a new line takes the file's: CRLF when the file has any, else LF.
 // shortcut: no edit of a value in an inline table or across lines, until a theme.toml writes one that way.
 

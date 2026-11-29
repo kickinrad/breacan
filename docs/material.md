@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 
 ## The `--md-sys-*` demo
 
-`packages/material/test/md-sys.test.ts` builds the Tokyo Material kit two ways: the old CLI on the kit's `design/` (held to its golden digest first), and the new core on `packages/material/test/fixtures/tokyo-material`, the same palettes and roles in the new shape on the `material` base. It compares names and values in both modes.
+`packages/material/test/md-sys.test.ts` compares two builds of the Tokyo Material kit: the 0.33 binary's, kept in `packages/material/test/fixtures/0.33` (held to its golden digest first), and the core's on `packages/material/test/fixtures/tokyo-material`, the same palettes and roles in the new shape on the `material` base. It compares names and values in both modes.
 
 The same 309 `--md-sys-*` names come out of both: the colours and the type scale parts no role carries from the css output, the rest from `md-sys`, which writes the type scale parts too. 255 of them have the same value in Night and Day, and every type scale, shape, motion, state and elevation value agrees except the faces. The old dtcg output's `md.sys` type scale, shape, motion, state and elevation tokens also match name for name and value for value, except the faces. `md-sys-differences.json` lists the 54 that differ, each with one of three reasons:
 
