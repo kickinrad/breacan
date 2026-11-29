@@ -1,0 +1,399 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// `breacan/web`: the web renderer, which draws the component spec (components.json) in plain CSS and HTML. Its
+// stylesheet has four layers. The first sets each resolved component token as a custom property, such as
+// `--comp-button-root-background`, so a theme's [components] reach it. The second applies each token
+// to its part by the property table. The third is each component's structure: layout that no token names. The
+// fourth is the interaction states, drawn the same for every component from the `state.*` roles and `color.focus`.
+// The `web` output writes the stylesheet and a static page that shows every component in every state and the
+// spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
+// platform's own, and draw each component with the platform's real controls.
+import { join } from "node:path";
+import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
+import { axes, children, combos, componentTokens, INTERACTION, marks, propProblems, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
+import { cssValue, cssVar } from "./css.ts";
+
+const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
+const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
+
+// A part's selectors when it is not an element of its own class: a pseudo-element, one per engine, or (after `=`)
+// an element outside the component's root, as the backdrop holds the dialog.
+const PARTS: Record<string, Record<string, string[]>> = {
+  "text-field": { placeholder: [".bc-text-field__input::placeholder"] },
+  select: {
+    "picker-icon": [".bc-select__picker-icon", ".bc-select__field::picker-icon"],
+    picker: [".bc-select__field::picker(select)"],
+    option: [".bc-select__field option"],
+  },
+  checkbox: { indicator: [".bc-checkbox__control::after"] },
+  radio: { indicator: [".bc-radio__control::before"] },
+  switch: { thumb: [".bc-switch__track::before"] },
+  slider: {
+    track: [".bc-slider__input::-webkit-slider-runnable-track", ".bc-slider__input::-moz-range-track"],
+    fill: [".bc-slider__input::-moz-range-progress"],
+    thumb: [".bc-slider__input::-webkit-slider-thumb", ".bc-slider__input::-moz-range-thumb"],
+  },
+  progress: {
+    track: [".bc-progress__track", ".bc-progress__track::-webkit-progress-bar"],
+    fill: [".bc-progress__track::-webkit-progress-value", ".bc-progress__track::-moz-progress-bar"],
+  },
+  tabs: { "active-indicator": [".bc-tabs__tab::after"] },
+  dialog: { backdrop: ["=.bc-dialog__backdrop", "=.bc-dialog::backdrop"] },
+};
+// Where a component's own state shows in the markup: the part that carries it, and the condition on that part.
+const STATE: Record<string, Record<string, { on: string; when: string }>> = {
+  checkbox: { selected: { on: "root", when: ":has(:checked)" } },
+  radio: { selected: { on: "root", when: ":has(:checked)" } },
+  switch: { selected: { on: "root", when: ":has(:checked)" } },
+  chip: { selected: { on: "root", when: "[aria-pressed=\"true\"]" } },
+  "list-item": { selected: { on: "root", when: "[aria-current=\"true\"]" } },
+  tabs: { selected: { on: "tab", when: "[aria-selected=\"true\"]" } },
+  "text-field": { invalid: { on: "root", when: ":has([aria-invalid=\"true\"])" } },
+};
+// The real element the interaction states act on.
+const FOCUSABLE: Record<string, string> = {
+  button: ".bc-button", "icon-button": ".bc-icon-button", "text-field": ".bc-text-field__input", select: ".bc-select__field",
+  checkbox: ".bc-checkbox__control", radio: ".bc-radio__control", switch: ".bc-switch__track", slider: ".bc-slider__input",
+  chip: ".bc-chip", tabs: ".bc-tabs__tab", "list-item": ".bc-list-item",
+};
+// A component whose root holds one control dims whole, label and all, when the control is disabled.
+const HOLDS_ONE = new Set(["text-field", "select", "checkbox", "radio", "switch", "slider"]);
+
+const own = (component: string, part: string) => PARTS[component]?.[part] ?? [part === "root" ? `.bc-${component}` : `.bc-${component}__${part}`];
+// A combination's classes: the component's, and one for each axis value that is not the default.
+const scopeOf = (name: string, component: ComponentSpec, combo: Record<string, string>) =>
+  `.bc-${name}${marks(component, combo).map((value) => `.bc-${name}--${value}`).join("")}`;
+// A selector under a scope: the root's own selector takes the scope in place, any other sits inside it.
+const under = (scope: string, name: string, selector: string) =>
+  new RegExp(`^\\.bc-${name}(?![\\w-])`).test(selector) ? `${scope}${selector.slice(`.bc-${name}`.length)}` : `${scope} ${selector}`;
+
+const selectors = (spec: Spec, { component: name, combo, part, states }: ComponentToken): string[] => {
+  const component = spec.components[name]!;
+  const scope = scopeOf(name, component, combo);
+  return own(name, part).map((each) => {
+    if (each.startsWith("=")) return each.slice(1);
+    let selector = each;
+    let root = scope;
+    for (const state of states) {
+      const at = STATE[name]?.[state];
+      if (!at) throw new Error(`web: no markup shows ${name}'s state ${state}`);
+      if (at.on === "root") { root += at.when; continue; }
+      const carrier = `.bc-${name}__${at.on}`;
+      selector = selector.startsWith(carrier) ? `${carrier}${at.when}${selector.slice(carrier.length)}` : `${carrier}${at.when} ${selector}`;
+    }
+    return under(root, name, selector);
+  });
+};
+
+// Each token's declarations. `target` keeps the hit area: as spacing around a part with a visual height or size,
+// which WCAG 2.2's 2.5.8 counts, or as the minimum height of a part with none.
+const declare = (spec: Spec, token: ComponentToken): string => {
+  const value = variable(token.path);
+  const part = spec.components[token.component]!.parts[token.part]!;
+  const sibling = (property: string) => (!token.states.length && part[property] !== undefined ? variable(token.path.replace(/[^.]+$/, property)) : undefined);
+  switch (`${token.component}.${token.part}.${token.property}`) {
+    case "checkbox.indicator.border-width": return `border-style: solid; border-width: 0 ${value} ${value} 0`;
+    case "tabs.tablist.border-color": return `border-block-end-color: ${value}`;
+    case "tabs.tablist.border-width": return `border-block-end-style: solid; border-block-end-width: ${value}`;
+    case "slider.track.target": return "";
+  }
+  switch (token.property) {
+    case "background": return `background-color: ${value}`;
+    case "color": return `color: ${value}`;
+    case "border-color": return `border-color: ${value}`;
+    case "border-width": return `border-style: solid; border-width: ${value}`;
+    case "corner": return `border-radius: ${value}`;
+    case "padding-block": return `padding-block: ${value}`;
+    case "padding-inline": return `padding-inline: ${value}`;
+    case "gap": return `gap: ${value}`;
+    case "width": return `inline-size: ${value}`;
+    case "height": return `${part.type !== undefined ? "min-block-size" : "block-size"}: ${value}`;
+    case "size": return `inline-size: ${value}; block-size: ${value}`;
+    case "icon-size": return `--bc-icon-size: ${value}`;
+    case "type": return `font: ${value}`;
+    case "elevation": return `box-shadow: 0 ${value} calc(${value} * 3) color-mix(in srgb, var(--color-scrim) 50%, transparent)`;
+    case "target": {
+      const square = sibling("size");
+      const tall = square ?? sibling("height");
+      if (!tall) return `min-block-size: ${value}`;
+      const gap = `max(0px, calc((${value} - ${tall}) / 2))`;
+      return square ? `margin: ${gap}` : `margin-block: ${gap}`;
+    }
+  }
+  throw new Error(`web: no CSS for the property ${token.property}`);
+};
+
+// Each component's structure: layout and drawing that no token names.
+const STRUCTURE: Record<string, string> = {
+  button: `.bc-button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; text-decoration: none; }`,
+  "icon-button": `.bc-icon-button { display: inline-grid; place-items: center; padding: 0; border: 0; cursor: pointer; }
+.bc-icon { inline-size: var(--bc-icon-size); block-size: var(--bc-icon-size); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`,
+  "text-field": `.bc-text-field { display: grid; }
+.bc-text-field__input { box-sizing: border-box; inline-size: 100%; }`,
+  select: `.bc-select { display: grid; }
+.bc-select__control { position: relative; display: grid; }
+.bc-select__field { appearance: none; box-sizing: border-box; inline-size: 100%; }
+.bc-select__picker-icon { position: absolute; inset-block: 0; inset-inline-end: var(--comp-select-field-padding-inline); display: grid; place-items: center; pointer-events: none; }
+@supports (appearance: base-select) {
+.bc-select__field, .bc-select__field::picker(select) { appearance: base-select; }
+.bc-select__picker-icon { display: none; }
+}`,
+  checkbox: `.bc-checkbox { display: flex; align-items: center; cursor: pointer; }
+.bc-checkbox__control { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; margin: 0; flex: none; cursor: pointer; }
+.bc-checkbox__control::after { content: ""; inline-size: calc(var(--comp-checkbox-control-size) * 0.3); block-size: calc(var(--comp-checkbox-control-size) * 0.55); border-color: currentColor; transform: translateY(-10%) rotate(45deg); }`,
+  radio: `.bc-radio { display: flex; align-items: center; cursor: pointer; }
+.bc-radio__control { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; margin: 0; flex: none; cursor: pointer; }
+.bc-radio__control::before { content: ""; transition: background-color var(--motion-duration-short) var(--motion-easing-standard); }
+.bc-radio-group { display: grid; border: 0; margin: 0; padding: 0; }
+.bc-radio-group legend { padding: 0; font: var(--comp-radio-root-type); }`,
+  switch: `.bc-switch { display: flex; align-items: center; cursor: pointer; }
+.bc-switch__track { appearance: none; position: relative; box-sizing: border-box; margin: 0; flex: none; cursor: pointer; }
+.bc-switch__track::before { content: ""; position: absolute; inset-block-start: 50%; inset-inline-start: calc((var(--comp-switch-track-height) - var(--comp-switch-track-border-width) * 2 - var(--comp-switch-thumb-size)) / 2); translate: 0 -50%; transition: inset-inline-start var(--motion-duration-short) var(--motion-easing-standard), inline-size var(--motion-duration-short) var(--motion-easing-standard), block-size var(--motion-duration-short) var(--motion-easing-standard); }
+.bc-switch__track:checked::before { inset-inline-start: calc(var(--comp-switch-track-width) - var(--comp-switch-track-border-width) * 2 - var(--comp-switch-thumb-selected-size) - (var(--comp-switch-track-height) - var(--comp-switch-track-border-width) * 2 - var(--comp-switch-thumb-selected-size)) / 2); }`,
+  slider: `.bc-slider { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.bc-slider__input { grid-column: 1 / -1; appearance: none; inline-size: 100%; margin: 0; min-block-size: var(--comp-slider-track-target); background: none; cursor: pointer; }
+.bc-slider__input::-webkit-slider-runnable-track { background-image: linear-gradient(to right, var(--comp-slider-fill-background) var(--value, 50%), transparent 0); }
+.bc-slider__input::-moz-range-progress { block-size: var(--comp-slider-track-height); border-radius: var(--comp-slider-track-corner); }
+.bc-slider__input::-webkit-slider-thumb { appearance: none; border: 0; margin-block-start: calc((var(--comp-slider-track-height) - var(--comp-slider-thumb-size)) / 2); }
+.bc-slider__input::-moz-range-thumb { border: 0; }`,
+  chip: `.bc-chip { display: inline-flex; align-items: center; box-sizing: border-box; cursor: pointer; }`,
+  tabs: `.bc-tabs__tablist { display: flex; }
+.bc-tabs__tab { position: relative; border: 0; cursor: pointer; }
+.bc-tabs__tab::after { content: none; position: absolute; inset: auto var(--comp-tabs-tab-padding-inline) 0; }
+.bc-tabs__tab[aria-selected="true"]::after { content: ""; }`,
+  card: `.bc-card { display: flex; flex-direction: column; box-sizing: border-box; min-inline-size: 0; }
+.bc-card__headline, .bc-card__supporting { margin: 0; }`,
+  "list-item": `.bc-list { list-style: none; margin: 0; padding: 0; }
+.bc-list-item { display: flex; align-items: center; box-sizing: border-box; inline-size: 100%; text-align: start; text-decoration: none; cursor: pointer; }
+.bc-list-item__leading { display: inline-grid; place-items: center; flex: none; }
+.bc-list-item__text { display: grid; flex: 1; min-inline-size: 0; }`,
+  dialog: `.bc-dialog { display: flex; flex-direction: column; position: relative; inset: auto; max-inline-size: 28rem; margin: 0; border: 0; }
+.bc-dialog:not([open]) { display: none; }
+.bc-dialog__headline, .bc-dialog__supporting { margin: 0; }
+.bc-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.bc-dialog__backdrop { display: grid; place-items: center; padding: var(--comp-dialog-root-padding-block); }`,
+  banner: `.bc-banner { display: grid; }
+.bc-banner__headline, .bc-banner__supporting { margin: 0; }`,
+  progress: `.bc-progress { display: grid; }
+.bc-progress__track { appearance: none; inline-size: 100%; border: 0; overflow: hidden; }
+.bc-progress__track::-webkit-progress-value { border-radius: var(--comp-progress-fill-corner); }`,
+};
+
+// The interaction states: a state layer of the content colour for hover and pressed, the focus ring, and the
+// disabled opacity. `.is-hover`, `.is-pressed` and `.is-focus` show a state on a static page.
+const layer = (role: string) => `background-image: linear-gradient(color-mix(in srgb, currentColor calc(${variable(role)} * 100%), transparent) 0 0)`;
+const interaction = (name: string, focusable: string) => {
+  const layered = name === "slider" ? "" : `${focusable}:hover:not(:disabled), ${focusable}.is-hover { ${layer("state.hover")}; }
+${focusable}:active:not(:disabled), ${focusable}.is-pressed { ${layer("state.pressed")}; }
+`;
+  return `${focusable} { transition: background-color var(--motion-duration-short) var(--motion-easing-standard); }
+${layered}${focusable}:focus-visible, ${focusable}.is-focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+${HOLDS_ONE.has(name) ? `.bc-${name}:has(:disabled), ` : ""}${focusable}:is(:disabled, [aria-disabled="true"]) { opacity: var(--state-disabled); cursor: not-allowed; }`;
+};
+
+/** The renderer's stylesheet: the resolved component tokens (a permutation's `components`) as variables, then the
+ * rules that draw the spec. */
+export const componentCss = (components: Token[], spec: Spec = SPEC): string => {
+  const variables = `:root {\n${components.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}\n}`;
+  const rules = componentTokens(spec).flatMap((token) => {
+    const body = declare(spec, token);
+    return body ? selectors(spec, token).map((selector) => `${selector} { ${body}; }`) : [];
+  });
+  const structure = Object.keys(spec.components).map((name) => STRUCTURE[name]).filter(Boolean);
+  const states = Object.entries(spec.components).filter(([, each]) => each.interactive).map(([name]) => interaction(name, FOCUSABLE[name]!));
+  return `${[variables, rules.join("\n"), structure.join("\n"), states.join("\n")].join("\n\n")}\n`;
+};
+
+// The HTML: each component drawn with real elements and labels, from a node's props and, in the gallery, the state
+// to show (`show`).
+type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
+let serial = 0;
+const id = (stem: string) => `bc-${stem}-${++serial}`;
+const showing = (content: Content) => (["hover", "pressed", "focus"].includes(content.show ?? "") ? ` is-${content.show}` : "");
+const disabled = (content: Content) => (content.disabled ? " disabled" : "");
+const checked = (content: Content) => (content.selected ? " checked" : "");
+const classes = (name: string, content: Content, extra = "") => {
+  const component = SPEC.components[name]!;
+  const combo = Object.fromEntries(axes(component).map((axis) => [axis.name, (content[axis.name] as string | undefined) ?? axis.values[0]!]));
+  return `bc-${name}${marks(component, combo).map((value) => ` bc-${name}--${value}`).join("")}${extra}`;
+};
+
+const ICONS: Record<string, string> = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',
+  delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+};
+const icon = (name: string) => `<svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+
+// The web's emphasis and tone for each dialog action role.
+const ACTION: Record<string, Content> = { cancel: { emphasis: "text" }, confirm: {}, destructive: { tone: "danger" } };
+
+const RENDER: Record<string, (content: Content) => string> = {
+  button: (content) => `<button type="button" class="${classes("button", content, showing(content))}"${disabled(content)}>${esc(content.label)}</button>`,
+  "icon-button": (content) => `<button type="button" class="${classes("icon-button", content, showing(content))}" aria-label="${esc(content.label)}"${disabled(content)}>${icon(content.icon)}</button>`,
+  "text-field": (content) => {
+    const at = id("field");
+    const error = content.invalid && content.error ? content.error : "";
+    const described = [content.supporting && `${at}-supporting`, error && `${at}-error`].filter(Boolean).join(" ");
+    return `<div class="${classes("text-field", content)}"><label class="bc-text-field__label" for="${at}">${esc(content.label)}</label>`
+      + `<input class="bc-text-field__input${showing(content)}" id="${at}" type="${esc(content.kind ?? "text")}"${content.value ? ` value="${esc(content.value)}"` : ""}${content.placeholder ? ` placeholder="${esc(content.placeholder)}"` : ""}${content.invalid ? ' aria-invalid="true"' : ""}${described ? ` aria-describedby="${described}"` : ""}${disabled(content)}>`
+      + `${content.supporting ? `<span class="bc-text-field__supporting" id="${at}-supporting">${esc(content.supporting)}</span>` : ""}`
+      + `${error ? `<span class="bc-text-field__error" id="${at}-error">${esc(error)}</span>` : ""}</div>`;
+  },
+  select: (content) => {
+    const at = id("select");
+    return `<div class="${classes("select", content)}"><label class="bc-select__label" for="${at}">${esc(content.label)}</label><div class="bc-select__control">`
+      + `<select class="bc-select__field${showing(content)}" id="${at}"${disabled(content)}>${(content.options as string[]).map((option) => `<option${option === content.value ? " selected" : ""}>${esc(option)}</option>`).join("")}</select>`
+      + `<span class="bc-select__picker-icon">${icon("chevron")}</span></div></div>`;
+  },
+  checkbox: (content) => `<label class="${classes("checkbox", content)}"><input type="checkbox" class="bc-checkbox__control${showing(content)}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
+  radio: (content) => {
+    const selected = content.group ? content.group.value === content.value : content.selected;
+    return `<label class="${classes("radio", content)}"><input type="radio" class="bc-radio__control${showing(content)}" name="${esc(content.group?.name ?? id("radio"))}"${content.value ? ` value="${esc(content.value)}"` : ""}${selected ? " checked" : ""}${disabled(content)}><span>${esc(content.label)}</span></label>`;
+  },
+  switch: (content) => `<label class="${classes("switch", content)}"><input type="checkbox" role="switch" class="bc-switch__track${showing(content)}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
+  slider: (content) => {
+    const at = id("slider");
+    return `<div class="${classes("slider", content)}"><label class="bc-slider__label" for="${at}">${esc(content.label)}</label><output class="bc-slider__value" for="${at}">${esc(content.value)}</output>`
+      + `<input type="range" class="bc-slider__input${showing(content)}" id="${at}" min="0" max="100" value="${esc(content.value)}" style="--value: ${Number(content.value)}%"${disabled(content)}></div>`;
+  },
+  chip: (content) => `<button type="button" class="${classes("chip", content, showing(content))}" aria-pressed="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
+  tabs: (content) => {
+    const at = id("tabs");
+    const tabs = content.tabs as string[];
+    // The gallery shows a state on the second tab, and `selected` moves the selection to it.
+    const current = content.show === "selected" ? 1 : Math.max(0, tabs.indexOf(content.value));
+    const marked = (index: number) => index === 1 && current !== 1;
+    return `<div class="${classes("tabs", content)}"><div class="bc-tabs__tablist" role="tablist">${tabs.map((tab, index) =>
+      `<button type="button" role="tab" class="bc-tabs__tab${marked(index) ? showing(content) : ""}" id="${at}-${index}" aria-controls="${at}-panel" aria-selected="${index === current}" tabindex="${index === current ? 0 : -1}"${marked(index) ? disabled(content) : ""}>${esc(tab)}</button>`).join("")}</div>`
+      + `<div class="bc-tabs__tabpanel" role="tabpanel" id="${at}-panel" aria-labelledby="${at}-${current}" tabindex="0">${esc(content.panel)}</div></div>`;
+  },
+  card: (content) => `<article class="${classes("card", content)}"><h3 class="bc-card__headline">${esc(content.headline)}</h3>${content.supporting ? `<p class="bc-card__supporting">${esc(content.supporting)}</p>` : ""}`
+    + `${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
+  "list-item": (content) => `<a${content.disabled ? ' aria-disabled="true"' : ' href="#"'} class="${classes("list-item", content, showing(content))}"${content.selected ? ' aria-current="true"' : ""}>`
+    + `${content.leading ? `<span class="bc-list-item__leading" aria-hidden="true">${esc(content.leading)}</span>` : ""}<span class="bc-list-item__text"><span class="bc-list-item__headline">${esc(content.headline)}</span>`
+    + `${content.supporting ? `<span class="bc-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="bc-list-item__trailing">${esc(content.trailing)}</span>` : ""}</a>`,
+  dialog: (content) => {
+    const at = id("dialog");
+    const actions = (content.actions as { label: string; role: string }[]).map(({ label, role }) => RENDER.button!({ ...ACTION[role], label })).join("");
+    return `<dialog open class="${classes("dialog", content)}" aria-labelledby="${at}-headline"${content.supporting ? ` aria-describedby="${at}-supporting"` : ""}><h2 class="bc-dialog__headline" id="${at}-headline">${esc(content.headline)}</h2>`
+      + `${content.supporting ? `<p class="bc-dialog__supporting" id="${at}-supporting">${esc(content.supporting)}</p>` : ""}<div class="bc-dialog__actions">${actions}</div></dialog>`;
+  },
+  banner: (content) => `<div class="${classes("banner", content)}" role="${content.tone === "danger" ? "alert" : "status"}"><p class="bc-banner__headline">${esc(content.headline)}</p>${content.supporting ? `<p class="bc-banner__supporting">${esc(content.supporting)}</p>` : ""}</div>`,
+  progress: (content) => {
+    const at = id("progress");
+    return `<div class="${classes("progress", content)}"><label class="bc-progress__label" for="${at}">${esc(content.label)}</label><progress class="bc-progress__track" id="${at}" max="100" value="${esc(content.value)}">${esc(content.value)}%</progress></div>`;
+  },
+};
+
+const LAYOUT: Record<string, string> = { stack: "bc-stack", row: "bc-row", grid: "bc-grid", split: "bc-split", center: "bc-center" };
+const node = (each: ScreenNode): string => {
+  if ("component" in each) {
+    const render = RENDER[each.component];
+    if (!render) throw new Error(`web: no renderer for the component ${each.component}`);
+    return render(each as Content);
+  }
+  if ("radio-group" in each) {
+    const group = { name: id("group"), value: each.value };
+    return `<fieldset class="bc-radio-group"><legend>${esc(each["radio-group"])}</legend>${each.children.map((child) => node({ ...child, group } as ScreenNode)).join("")}</fieldset>`;
+  }
+  if ("list" in each) return `<ul class="bc-list">${each.list.map((item) => `<li>${node(item)}</li>`).join("")}</ul>`;
+  const [kind] = Object.keys(each);
+  return `<div class="${LAYOUT[kind!]}">${children(each).map(node).join("")}</div>`;
+};
+const backdrop = (html: string) => `<div class="bc-dialog__backdrop">${html}</div>`;
+
+/** One component as HTML, from its props and the state to show. */
+export const renderComponent = (name: string, content: Record<string, unknown>, show?: string): string => {
+  const component = SPEC.components[name];
+  const wrong = propProblems(name, content);
+  if (!component || wrong.length) throw new Error(`web: ${wrong.join("; ")}`);
+  const prop = Object.entries(component.props).find(([, each]) => each.state !== undefined && each.state === show)?.[0];
+  return node({ component: name, ...content, ...(show && { show }), ...(prop && { [prop]: true }) } as ScreenNode);
+};
+/** One screen as HTML: its layout, and its overlay over a scrim. */
+export const renderScreen = ({ layout, overlay }: { layout: ScreenNode; overlay?: ScreenNode }): string =>
+  `<div class="bc-stage${overlay ? " bc-stage--overlaid" : ""}">${node(layout)}${overlay ? `<div class="bc-overlay">${backdrop(node(overlay))}</div>` : ""}</div>`;
+
+// The gallery: each component by default, in each other combination of its axes, in each of its own states and in
+// each interaction state.
+const gallery = (spec: Spec) => Object.entries(spec.components).map(([name, component]) => {
+  const draw = (html: string) => (name === "dialog" ? backdrop(html) : html);
+  const cases: [string, string][] = [["default", draw(renderComponent(name, component.example))]];
+  for (const combo of combos(component).slice(1)) {
+    const label = axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" ");
+    cases.push([label, draw(renderComponent(name, { ...component.example, ...combo }))]);
+  }
+  for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
+  if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
+  return `<section class="bc-specimen" id="component-${name}" data-component="${name}"><h2>${esc(name)}</h2><p>${esc(component.job)}</p>`
+    + `<div class="bc-cases">${cases.map(([label, html]) => `<figure class="bc-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
+}).join("\n");
+
+// The page's own frame, outside the spec: a column, the gallery's cases and the screens' layouts.
+const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); font: var(--type-body); }
+main { display: grid; gap: var(--space-2xl); max-inline-size: 72rem; margin: 0 auto; padding: var(--space-xl) var(--space-md); }
+h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margin: 0; }
+.bc-specimen, .bc-screen { display: grid; gap: var(--space-md); }
+.bc-specimen > p, .bc-screen > p { margin: 0; color: var(--color-text-muted); }
+.bc-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-md); }
+.bc-case { display: grid; gap: var(--space-xs); align-content: start; justify-items: start; margin: 0; }
+.bc-case > div, .bc-case > article, .bc-case > label { justify-self: stretch; }
+.bc-case figcaption { font: var(--type-caption); color: var(--color-text-muted); }
+.bc-stage { position: relative; padding: var(--space-lg); border: 1px solid var(--color-border-default); border-radius: var(--corner-container); background: var(--color-surface-sunken); overflow: hidden; }
+.bc-stage--overlaid { min-block-size: 28rem; }
+.bc-overlay { position: absolute; inset: 0; display: grid; }
+.bc-stack { display: grid; gap: var(--space-md); }
+.bc-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.bc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-md); }
+.bc-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--space-lg); align-items: start; }
+.bc-center { display: grid; justify-items: center; } .bc-center > * { inline-size: min(100%, 26rem); }`;
+
+/** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
+export const page = ({ name, variables, components }: { name: string; variables: string; components: Token[] }): string => {
+  const spec = SPEC;
+  serial = 0;
+  const screens = Object.entries(spec.screens).map(([screen, each]) =>
+    `<section class="bc-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2><p>${esc(each.job)}</p>${renderScreen(each)}</section>`).join("\n");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(name)} components</title>
+<style>
+${variables}
+${componentCss(components)}
+${FRAME}
+</style>
+</head>
+<body>
+<main>
+<h1>${esc(name)}</h1>
+${gallery(spec)}
+${screens}
+</main>
+</body>
+</html>
+`;
+};
+
+const options = {
+  path: { type: "string", description: "The folder the web renderer's files go in, from the project root.", default: "ports/web" },
+} as const;
+
+// The page inlines the css output's stylesheet, so it opens from disk with nothing beside it.
+const write = async ({ theme: { name }, permutations: [{ components }], options, output }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
+  const variables = (await output("css")).map((file) => file.content).join("\n");
+  return [
+    { path: join(options.path, "components.css"), content: componentCss(components) },
+    { path: join(options.path, "index.html"), content: page({ name, variables, components }) },
+  ];
+};
+
+/** The web addon: `addons: [web]` in breacan.config.ts. */
+export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", options, write })] });

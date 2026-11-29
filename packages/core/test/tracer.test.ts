@@ -138,7 +138,8 @@ test("the resolver document is one Terrazzo's DTCG 2025.10 parser reads to the s
   const url = pathToFileURL(file);
   const { resolver } = await parse([{ filename: url, src: readFileSync(file, "utf8") }], { config: terrazzoConfig({}, { cwd: new URL("./", url) }) });
   const theirs = resolver.apply(resolver.inputDefault);
-  const [{ input, tokens }] = apply(document);
+  const [{ input, tokens: own, components }] = apply(document);
+  const tokens = [...own, ...components];
   expect(input).toEqual({});
   expect(Object.keys(theirs).sort()).toEqual(tokens.map((token) => token.path).sort());
   for (const token of tokens) if (token.type === "color") expect(theirs[token.path].$value.components).toEqual(token.value.components);
