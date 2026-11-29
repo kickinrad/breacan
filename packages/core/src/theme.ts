@@ -410,6 +410,8 @@ export interface LoadedBases {
   byMode: Record<string, { name: string; tree: TokenTree }[]>;
   /** The bases whose tokens differ between modes, so the document holds a set of theirs for each mode. */
   split: Set<string>;
+  /** Each base's mapping table, by base name, as it returned it for the default mode. */
+  mappings: Record<string, Mapping>;
 }
 
 // Each base in the theme's chain, root first, with the tree it returns for each mode. Together they give every core role a value.
@@ -422,6 +424,7 @@ export const loadBases = async (
   // The theme's modes, whatever the platform: a platform base is asked for each by its scheme only.
   const modes = modesOf(theme, chain(theme.base, bases), optionsOf);
   const byMode: LoadedBases["byMode"] = {};
+  const mappings: LoadedBases["mappings"] = {};
   for (const mode of modes) {
     const loaded: { name: string; tree: TokenTree }[] = [];
     for (const base of chained) {
@@ -429,6 +432,7 @@ export const loadBases = async (
       const result = await tokensOf(base, mode);
       if (!isTable(result) || !isTable(result.tokens)) throw new Error(`base ${base.name}: tokens() must return { tokens }`);
       checkBase(base.name, result.tokens, result.mapping);
+      if (result.mapping && mode === modes[0]) mappings[base.name] = result.mapping;
       loaded.push({ name: base.name, tree: result.tokens });
     }
     const missing = ROLES.filter((role) => !loaded.some(({ tree }) => lookup(tree, role.path))).map((role) => role.path);
@@ -440,7 +444,7 @@ export const loadBases = async (
     const trees = modes.map((mode) => JSON.stringify(byMode[mode.name][at].tree));
     return trees.every((tree) => tree === trees[0]) ? [] : [name];
   }));
-  return { modes, byMode, split };
+  return { modes, byMode, split, mappings };
 };
 
 // The theme over its loaded base chain. A [roles] path must be a core role, and a [platform.<name>.roles] path one
@@ -656,8 +660,17 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
 };
 
 /** The theme's resolutions: its document applied to its modes. */
-export const permutationsOf = (theme: Theme, loaded: LoadedBases, inputs: { name: string; result: InputResult }[] = [], platform?: string): Permutation[] =>
-  apply(compile(theme, loaded, inputs), loaded.modes, platform).map((each) => (platform ? { ...each, platform } : each));
+export const permutationsOf = (theme: Theme, loaded: LoadedBases, inputs: { name: string; result: InputResult }[] = [], platform?: string): Permutation[] => {
+  try { return apply(compile(theme, loaded, inputs), loaded.modes, platform).map((each) => (platform ? { ...each, platform } : each)); }
+  catch (error) { throw inPlatform(error, platform); }
+};
+
+// An error inside a platform's family says which platform, unless it already does.
+const inPlatform = (error: unknown, platform: string | undefined) => {
+  const message = (error as Error).message;
+  if (platform === undefined || message.includes(`the platform ${platform}`)) return error;
+  return new Error(`in the platform ${platform}: ${message}`, { cause: error });
+};
 
 /** What a build resolves: the theme's own resolutions, and one family for each platform it declares or an output needs. */
 export interface Resolved {
@@ -692,13 +705,13 @@ export const resolveAll = async (
   const own = await loadBases(theme, bases, tokensOf, optionsOf);
   const resolved: Resolved = { modes: own.modes, permutations: permutationsOf(theme, own, inputs), platforms: {} };
   for (const name of platforms) {
-    const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name);
+    const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
     const held = loaded.modes.map((mode) => loaded.byMode[mode.name].find((each) => each.name === name)).filter((each) => each !== undefined);
     for (const [table, path] of tokenPaths(theme)) {
       if (held.some((each) => lookup(each!.tree, path))) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
     }
-    resolved.platforms[name] = { permutations: permutationsOf(theme, loaded, inputs, name) };
+    resolved.platforms[name] = { permutations: permutationsOf(theme, loaded, inputs, name), mapping: loaded.mappings[name] ?? {} };
   }
   return resolved;
 };

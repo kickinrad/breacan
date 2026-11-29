@@ -19,7 +19,8 @@ const ADDON = `import { defineAddon, defineBase, defineInput, defineOutput } fro
 const colour = (hex) => ({ colorSpace: "srgb", components: [1, 2, 3].map((at) => parseInt(hex.slice(at * 2 - 1, at * 2 + 1), 16) / 255), hex });
 const platform = (name, light, dark) => defineBase({
   name, base: "neutral", platform: true, modes: { light: "light", dark: "dark" },
-  tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: colour(scheme === "dark" ? dark : light) } }, color: { surface: { raised: { $type: "color", $value: colour(scheme === "dark" ? "#202020" : "#f5f5f5") } } } } }),
+  tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: colour(scheme === "dark" ? dark : light) } }, color: { surface: { raised: { $type: "color", $value: colour(scheme === "dark" ? "#202020" : "#f5f5f5") } } } },
+    mapping: { "color.surface.raised": { source: "published", resolved: true, note: name + " resolves its raised surface at runtime", symbols: { swift: name + ".raised" } } } }),
 });
 export default defineAddon({ name: "stand-ins", parts: [
   platform("fruit", "#aa0000", "#ff5555"), platform("mint", "#00aa00", "#55ff55"),
@@ -33,7 +34,7 @@ export default defineAddon({ name: "stand-ins", parts: [
     path: options.path, content: JSON.stringify({
       modes: theme.modes,
       own: permutations.map((each) => ({ mode: each.mode.name, platform: each.platform ?? null, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])), sets: Object.fromEntries([...each.tokens, ...each.components].map((token) => [token.path, token.set])), components: Object.fromEntries(each.components.map((token) => [token.path, token.setBy])) })),
-      platforms: Object.fromEntries(Object.entries(platforms).map(([name, family]) => [name, { modes: family.permutations.map((each) => each.mode.name), permutations: family.permutations.map((each) => ({ mode: each.mode.name, platform: each.platform, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])) })) }])),
+      platforms: Object.fromEntries(Object.entries(platforms).map(([name, family]) => [name, { mapping: family.mapping, modes: family.permutations.map((each) => each.mode.name), permutations: family.permutations.map((each) => ({ mode: each.mode.name, platform: each.platform, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])) })) }])),
     }),
   }] }),
 ] });
@@ -117,6 +118,22 @@ test("a platform's base is under the theme's chain, so what the theme or a kit b
   expect(out.platforms.mint.permutations[1].tokens["color.surface.raised"]).toEqual(["theme", "#202830"]);
   // And where the theme says nothing, the platform's value stands, as the base chain's.
   expect(out.platforms.fruit.permutations[0].tokens["color.surface.overlay"][0]).toBe("base");
+});
+
+test("each platform family carries its base's mapping, resolved rows and symbols included", () => {
+  const out = dump(project(BOTH));
+  expect(out.platforms.fruit.mapping["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
+  expect(out.platforms.mint.mapping["color.surface.raised"].note).toBe("mint resolves its raised surface at runtime");
+  // A platform whose base returns no mapping has an empty one.
+  expect(dump(project('name = "b"\n\n[platform.late]\n')).platforms.late.mapping).toEqual({});
+});
+
+test("an error inside a platform's family names the platform, whatever the error", () => {
+  const dir = project('name = "m"\nbase = "fruit"\n\n[tokens]\n"kit.brand" = "{fruit.tint}"\n');
+  const needy = `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 1, parts: [{ kind: "output", name: "needy", platform: "mint", write: () => [] }] }] });\n`;
+  writeFileSync(join(dir, "breacan.config.ts"), needy);
+  // The theme's own family has fruit's tint, so the build gets through it; mint's family has no such token.
+  expect(breacan(dir, "build").stderr).toContain("in the platform mint: Missing token alias fruit.tint");
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {

@@ -85,6 +85,13 @@ export interface Permutation {
 /** The resolutions of one platform a theme declares: the theme's own modes, each resolved over the platform's base. */
 export interface PlatformResolution {
   permutations: Permutation[];
+  /**
+   * The platform base's own mapping table, as it returned it for the theme's default mode: for each core role the source of
+   * the platform's value, the platform's token for it, a `resolved` row's note and the `symbols` by API. A row's `modes` holds
+   * the other modes' values. Empty when the base returns none. A renderer or an output that writes a platform's own code
+   * (Apple's `Color.accentColor`) reads the symbols here.
+   */
+  mapping: Mapping;
 }
 
 /** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
@@ -129,7 +136,8 @@ export interface MappingRow {
   /**
    * The platform names the value but does not publish it numerically: Apple's semantic colours (`systemBackground`)
    * are resolved by the OS at runtime. A `published` row only, with its `note` saying what the value stands for. The
-   * row's `value` is then our reading of the colour, which a renderer may use and an output should not freeze. Apple's
+   * row's `value` is then our reading of the colour, which a renderer may use and an output should not freeze; an
+   * output reads the row, with its `symbols`, in `context.platforms[name].mapping`. Apple's
    * colours are the example: its Human Interface Guidelines name them and say the system adapts them to appearance
    * and accessibility settings (https://developer.apple.com/design/human-interface-guidelines/color).
    */

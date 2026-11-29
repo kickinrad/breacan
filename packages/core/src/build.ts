@@ -152,6 +152,8 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     const found = parts.find((each) => each.name === name);
     if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
     if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
-    return found.render(contextFor(found));
+    const page = await found.render(contextFor(found));
+    if (typeof page?.html !== "string") throw new Error(`the renderer of the output "${name}" must return { html, files? }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
+    return page;
   },
 });
