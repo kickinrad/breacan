@@ -10,6 +10,7 @@ import template from "@breacan/template";
 
 export default defineConfig({
   addons: [template, obsidian, mealie],
+  paths: { version: "VERSION" },
   options: {
     "@breacan/template": { from: "templates", to: "." },
     "@breacan/obsidian": {

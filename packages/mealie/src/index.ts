@@ -57,6 +57,11 @@ const options = {
   "on-surface-variant": colour("the quieter text"),
 } as const;
 
+const modeName = (option: string, value: string) => {
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(value)) throw new Error(`mealie: ${option} must be a mode name such as "night", not ${JSON.stringify(value)}`);
+  return value;
+};
+
 type Palette = Record<string, string>;
 interface Config {
   path: string;
@@ -250,7 +255,8 @@ export default defineAddon({
     name: "mealie",
     options,
     write({ theme, permutations: [{ tokens }], options }) {
-      const { dark, light } = options;
+      const [dark, light] = [modeName("dark", options.dark), modeName("light", options.light)];
+      if (dark === light) throw new Error(`mealie: dark and light must name different modes, not both ${JSON.stringify(dark)}`);
       const colours = (mode: string): Palette => Object.fromEntries(tokens
         .filter((token) => token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2 && token.segments[1].startsWith(`${mode}-`))
         .map((token) => [token.segments[1].slice(mode.length + 1), (token.value as { hex: string }).hex]));

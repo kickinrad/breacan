@@ -1,0 +1,5 @@
+name: "@breacan/template"
+type: official
+description: "Template output: fill your own files from tokens."
+repository: https://github.com/kickinrad/breacan
+parts: []

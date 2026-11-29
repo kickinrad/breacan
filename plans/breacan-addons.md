@@ -95,7 +95,7 @@ Each check fails at dc20337 and runs from outside the repo:
 - [ ] `breacan add tailwind` installs `@breacan/tailwind`, adds it to `breacan.config.ts` and builds its file. A misspelled option fails with a message that lists the known options.
 - [ ] A Playwright test opens `breacan studio` in `tokyo-mono/material`. It finds web, material and apple frames, each with every shared component and no unresolved role. A palette edit in studio writes `theme.toml`, rebuilds, and `breacan check` passes.
 - [ ] The same studio test passes in `boombox-design`, on a branch that waits for the owner's approval.
-- [ ] A coverage test gives every core role a value for the `material` and `apple` bases, and records published, derived or kept for each. Material publishes at least 70% of the colour roles, and Apple publishes at least half.
+- [ ] A coverage test gives every core role a value for the `material` and `apple` bases, and records published, derived or kept for each. Material publishes at least 70% of the colour roles it has a counterpart for (all but success, warning and info, which are judged), and Apple publishes at least half.
 - [ ] Built by the npm package, tokyo-mono's `ports/` files stay byte-identical to dc20337's. The PR lists every other moved digest with its reason.
 - [ ] `bun add breacan` in an empty folder installs under 15 MB. `bunx breacan --help` exits 0 on Linux and macOS in CI.
 - [ ] In a folder with no package.json, `mise use npm:breacan bun` installs a `breacan` that runs `breacan lint`.
@@ -152,7 +152,8 @@ Each task ports its own tests from `tests/`.
 Lane: here. This session orchestrates while the owner watches, and it merges in wave order.
 
 - **Workers:** each task runs as a child session through `dispatch run <route> --provider claude`, in its own worktree under the repo's `.worktrees/`. One writer owns each worktree. Test-writing inside a task may route to `test-writing`.
-- **Review:** each PR gets `delivery:reviewer` from another model family. Tasks 5a, 5b, 5e and 15 also get a Fable challenge before merge, because the contract and studio are hard to reverse.
+- **Core owner:** only a core task changes `packages/core`'s contract, theme.toml format or build. An addon task that finds a core gap reports it, a core task lands it first, and a Fable challenge reviews it when it touches the contract or theme.toml. Contract pieces (5e, then 13, 14 and 15) do not run in parallel with a contract change in review.
+- **Review:** each worker runs the checklist in AGENTS.md and reviews its own diff before it reports. Each PR then gets `delivery:reviewer` from another model family. Tasks 5a, 5b, 5e and 15 also get a Fable challenge before merge, because the contract and studio are hard to reverse.
 - **Integration:** wait for green checks, then merge. Merge release-please's PR after each feat or fix, and wait for the npm release before a dependent task relies on it.
 - **Worker brief:**
   - Never `rm` with a glob, and use `mktemp -d`.
@@ -166,6 +167,7 @@ Log:
 - 2026-11-27: build started; the Plan was committed to the repo and claimed (#155).
 - 2026-11-27, task 1 (here, Demo first try): Curator wrote ADR-027, marked ADR-026 superseded in part (roles and module shape), and added it to the hub's Decisions table.
 - 2026-11-27, task 2 (here, Demo passed after one fix): every consumer pins 0.33 with an Issue to unpin: tokyo-mono #127 (#126), tokyo-mono-site #18 (#17), skylight #46 (#45), porchlight #29 (#28), dotfiles #256 (#255), stacks #36 (#31), boombox-design #16 (#15, merged on Wils's approval). Porchlight's main already used `breacan lint`, so it was pinned, not dropped. Stacks first needed #32: the emdash creator now ships a `.claude/skills` link that Biome followed.
+- 2026-11-28: every first review failed, mostly on core gaps that addon workers patched on their own branches. Wils adopted a core owner, CI guards for the repeat mistakes, the AGENTS.md checklist, and no parallel work on contract pieces.
 - 2026-11-28: Wils lowered Material's colour bar from 90% to 70%, since Material 3 has no success, warning or info colours (5b measured 72%). After the Fable challenge of 5b he added `color.fill.*`, `color.text.accent` and `.danger`, emphasis on status, and a divider-first `color.border.{default,strong}`.
 - 2026-11-27, task 3 (implementation-light, Demo first try): #156 (closes #117), core #132, stacks #34 and boombox-design #17 leave no old-name match outside CHANGELOG and plans. The folder is now `~/projects/personal/breacan`; dotfiles #257 moved the marketplace path and landed the unpushed local commit, and the vault hub was updated. The Plan's own old-name mentions go in task 21.
 

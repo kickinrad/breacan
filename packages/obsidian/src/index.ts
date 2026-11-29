@@ -42,6 +42,10 @@ const SLOTS = { red: "error", orange: "orange", yellow: "yellow", green: "green"
 const HIGHLIGHT = 0.24;
 
 type Options = Record<string, string | undefined>;
+const modeName = (option: string, value: string) => {
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(value)) throw new Error(`obsidian: ${option} must be a mode name such as "night", not ${JSON.stringify(value)}`);
+  return value;
+};
 const label = (mode: string) => mode[0].toUpperCase() + mode.slice(1);
 
 const snippet = (palette: Map<string, string>, options: Options, { scope, mode, title, extra }: { scope: string; mode: string; title: string; extra: (surface: (role: string) => string) => string[] }) => {
@@ -127,7 +131,8 @@ export default defineAddon({
       const palette = new Map<string, string>();
       for (const token of tokens) if (token.type === "color" && token.segments[0] === "palette" && token.segments.length === 2) palette.set(token.segments[1], token.value.hex!);
       const title = options.title ?? theme.name;
-      const [dark, light] = [options.dark, options.light];
+      const [dark, light] = [modeName("dark", options.dark), modeName("light", options.light)];
+      if (dark === light) throw new Error(`obsidian: dark and light must name different modes, not both ${JSON.stringify(dark)}`);
       return [
         { path: `${options.path}-${dark}.css`, content: snippet(palette, options, { title, mode: dark, scope: "body.theme-dark",
           extra: (surface) => ["/* Dark-black subvariant fallback — don't fight Minimal's ui1 override */", "body.theme-dark.minimal-dark-black {", `  --ui1: ${surface("surface-container-low")};`, "}"] }) },

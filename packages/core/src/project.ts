@@ -10,10 +10,11 @@ import { pathToFileURL } from "node:url";
 import { CONTRACT, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
 import { builtins } from "./builtins.ts";
 import { THEME } from "./theme.ts";
+import { CONFIG } from "./wire.ts";
 
-export const CONFIG = "breacan.config.ts";
+export { CONFIG };
 const CONFIG_KEYS = ["addons", "paths", "options"];
-const PATH_KEYS = ["theme"];
+const PATH_KEYS = ["theme", "version"];
 const KINDS = ["input", "base", "output", "command"];
 // The core's verbs, and the one addon each may come from.
 const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, lint: builtins.name, studio: "@breacan/studio" };
@@ -32,10 +33,13 @@ export interface Project {
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
+/** No project here or above: the one failure that `--help` may answer without one. */
+export class NoProject extends Error {}
+
 export const findRoot = (from: string): string => {
   for (let dir = resolve(from); ; dir = dirname(dir)) {
     if (existsSync(join(dir, CONFIG)) || existsSync(join(dir, THEME))) return dir;
-    if (dirname(dir) === dir) throw new Error(`no ${THEME} or ${CONFIG} here or in any folder above ${resolve(from)}`);
+    if (dirname(dir) === dir) throw new NoProject(`no ${THEME} or ${CONFIG} here or in any folder above ${resolve(from)}; run breacan init to start one`);
   }
 };
 
@@ -66,6 +70,7 @@ const checkAddons = (addons: Addon[]) => {
     if (contract !== CONTRACT) throw new Error(`${addon.name} is written for addon contract ${contract}; this core reads contract ${CONTRACT}`);
     for (const part of addon.parts) {
       if (!KINDS.includes(part?.kind)) throw new Error(`${addon.name}: a part has kind "${part?.kind}"; the kinds are ${KINDS.join(", ")}`);
+      if (typeof part.name !== "string" || part.name.includes(".")) throw new Error(`${addon.name}: a part's name cannot hold a "." (${JSON.stringify(part.name)}), since a set made for it is named \`<part>.<mode>\``);
       if (owners.has(part.name)) throw new Error(`${addon.name} and ${owners.get(part.name)} both provide a part named "${part.name}"`);
       owners.set(part.name, addon.name);
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
@@ -115,6 +120,12 @@ export const loadProject = async (cwd: string): Promise<Project> => {
   const options = new Map(addons.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
   const owner = new Map(addons.flatMap((addon) => addon.parts.map((part) => [part, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (part) => options.get(owner.get(part)!)! };
+};
+
+/** A folder that is not a project yet: the core's built-ins alone, for `breacan init`. */
+export const emptyProject = (root: string): Project => {
+  const options = optionsOf(builtins);
+  return { root, config: {}, addons: [builtins], optionsFor: () => options };
 };
 
 /** The project's parts of one kind, in addon order. */

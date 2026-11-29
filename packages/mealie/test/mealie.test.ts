@@ -45,3 +45,9 @@ test("a mode that lacks a named colour fails, naming the palette entry", () => {
   expect(result.exitCode).toBe(1);
   expect(result.stderr.toString()).toContain('the light palette has no colour "day-green"');
 });
+
+test("an empty or equal dark and light mode fails, naming the option", () => {
+  const theme = `${palette("night")}\n${palette("day")}`;
+  expect(build(project(theme, options.replace("}", ', dark: "" }'))).stderr.toString()).toContain("mealie: dark must be a mode name");
+  expect(build(project(theme, options.replace("}", ', light: "night" }'))).stderr.toString()).toContain("mealie: dark and light must name different modes");
+});

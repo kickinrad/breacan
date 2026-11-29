@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name = "harbour"
+base = "neutral"
+
+[palette]
+paper = "#f7f9fb"
+ink = "#1b2430"
+teal = "#0f6e74"
+
+[roles]
+color.surface.default = "paper"
+color.text.default = "ink"
+color.accent.default = "teal"
+color.text.accent = "teal"
+color.focus = "teal"
+corner.control = "6px"

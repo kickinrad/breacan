@@ -41,3 +41,10 @@ test("a mode that lacks a named colour fails, naming the palette entry", () => {
   expect(result.exitCode).toBe(1);
   expect(result.stderr.toString()).toContain('the palette has no colour "day-teal"');
 });
+
+test("an empty or equal dark and light mode fails, naming the option", () => {
+  const theme = `${palette("night")}\n${palette("day")}`;
+  const given = (extra: string) => { const dir = project(theme); writeFileSync(join(dir, "breacan.config.ts"), `import obsidian from "@breacan/obsidian";\nexport default { addons: [obsidian], options: { "@breacan/obsidian": ${options.replace("}", `, ${extra} }`)} } };\n`); return build(dir); };
+  expect(given('dark: ""').stderr.toString()).toContain("obsidian: dark must be a mode name");
+  expect(given('light: "night"').stderr.toString()).toContain("obsidian: dark and light must name different modes");
+});

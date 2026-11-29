@@ -89,9 +89,11 @@ export const prepare = (cli: Cli, kit: Kit, dir: string) => {
     }
     mkdirSync(join(dir, "node_modules"), { recursive: true });
     symlinkSync(join(root, "packages/core"), join(dir, "node_modules/breacan"));
-    // The addons the old CLI's outputs became, linked as npm would install them.
+    // Every addon package, linked as npm would install it.
     mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
-    for (const addon of ["template", "obsidian", "mealie"]) symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
+    for (const addon of readdirSync(join(root, "packages")).filter((name) => name !== "core" && existsSync(join(root, "packages", name, "src/index.ts")))) {
+      symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
+    }
   }
 };
 

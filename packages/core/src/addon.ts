@@ -60,10 +60,14 @@ interface TokenShape {
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
 
-/** One resolution of the theme's resolver document: its input (the modifier contexts chosen) and the tokens. */
+/** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
+ * tokens, and the component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
 export interface Permutation {
   input: Record<string, string>;
+  /** The mode this resolution is. A theme with one mode has one resolution, with an empty `input` and that mode. */
+  mode: ThemeMode;
   tokens: Token[];
+  components: Token[];
 }
 
 /** A file an output writes, its path from the project root. */
@@ -105,25 +109,32 @@ export interface InputResult {
   tokens?: TokenTree;
 }
 
+/** What a mode looks like: the colour scheme a platform reads it as. */
+export type Scheme = "light" | "dark";
+
+/** One mode of a theme, as an output reads it. */
+export interface ThemeMode {
+  name: string;
+  scheme: Scheme;
+  /** The media query that selects the mode. theme.toml states one for every mode but the default, which has none. */
+  media?: string;
+}
+
 export interface BaseContext<O> extends Talk {
   options: O;
-  /** The mode being built. */
-  mode: string;
-  /** The platform being built, when an output asks for one. */
-  platform?: string;
+  /** The scheme of the mode being built. A base reads this, never the mode's name. */
+  scheme: Scheme;
 }
 export interface BaseResult {
   tokens: TokenTree;
-  /** Token trees for other modes, by mode name. */
-  modes?: Record<string, TokenTree>;
   /** The source of each role value, by role path. */
   mapping?: Mapping;
 }
 
 export interface OutputContext<O> extends Talk {
-  /** The theme's name, and the kit's version when the project has a VERSION file. */
-  theme: { name: string; version?: string };
-  /** Every resolution of the theme; an output writes each one it supports. */
+  /** The theme's name, the version `paths.version` names (when set), and its modes, the default first. */
+  theme: { name: string; version?: string; modes: ThemeMode[] };
+  /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
   /**
@@ -176,6 +187,11 @@ export interface InputPart<S extends OptionsSchema = OptionsSchema> extends Part
 export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
   kind: "base";
   base?: string;
+  /**
+   * The modes this base builds, each with its scheme, the default first, such as Material's `{ light: "light", dark: "dark" }`.
+   * A theme with no `[modes]` has these. A theme's own mode names its scheme, or takes one of these names.
+   */
+  modes?: Record<string, Scheme> | ((options: OptionsOf<S>) => Record<string, Scheme>);
   tokens(context: BaseContext<OptionsOf<S>>): BaseResult | Promise<BaseResult>;
 }
 /** Writes files from the resolved tokens. */
@@ -188,6 +204,8 @@ export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends Pa
   kind: "command";
   /** One line for `breacan --help`. */
   summary: string;
+  /** More for `breacan <command> --help`: its usage and options. */
+  help?: string;
   run(context: CommandContext<OptionsOf<S>>): void | Promise<void>;
 }
 
@@ -206,7 +224,7 @@ export interface Config {
   /** Addons beyond the core's built-ins, in order. */
   addons?: Addon[];
   /** Where the project keeps its files, from the root. */
-  paths?: { theme?: string };
+  paths?: { theme?: string; version?: string };
   /** Each addon's options, by addon name; the core's built-ins are `breacan`. */
   options?: Record<string, Record<string, unknown>>;
 }
