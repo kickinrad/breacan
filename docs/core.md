@@ -364,3 +364,7 @@ Before it writes anything, the build checks every output path. It fails, naming 
 - The corner scale (10, 12, 14 pt) is judged: Apple publishes no corner radii. Spacing, motion, elevation and the state opacities are kept from `neutral` for the same reason.
 - Apple's `success`, `warning` and `info` colours are HIG Color's green, orange and cyan, our pairing of them with those jobs.
 - The core ships its TypeScript source and runs on Bun only. Its sources use the `Bun` global, so a typecheck needs Bun's type definitions.
+- The `template`, `obsidian` and `mealie` addons read a mode's colours as palette entries named `<mode>-<colour>`, since the core has no modes. Modes bring the real lookup, and the fixtures' palettes then lose the prefix.
+- `obsidian` and `mealie` take each colour they use as an option, since the core has only the neutral roles. The full role set brings them back to roles, and `[mealie]` and the Minimal slots then read the role table.
+- `template` lists `from` once per build. A template added after the last build is not an input until it is built, and `breacan check` then fails for the file it would write.
+- The version in each generated header comes from a `VERSION` file at the project root, as in the 0.x CLI, and a project with none leaves it out. `theme.toml` has no version key.

@@ -1,7 +1,7 @@
 {
   "name": "@breacan/mealie",
   "version": "0.0.0",
-  "description": "The Breac\u00e1n mealie addon.",
+  "description": "The Breacán mealie addon.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",
@@ -18,5 +18,11 @@
   "peerDependencies": {
     "breacan": "*"
   },
-  "private": true
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ]
 }
