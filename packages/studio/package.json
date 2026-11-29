@@ -1,7 +1,7 @@
 {
   "name": "@breacan/studio",
   "version": "0.0.0",
-  "description": "The Breac\u00e1n studio addon.",
+  "description": "Breacán studio: preview every platform and edit the theme.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",
@@ -18,5 +18,12 @@
   "peerDependencies": {
     "breacan": "*"
   },
-  "private": true
+  "exports": "./src/index.ts",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "devDependencies": {
+    "playwright-core": "latest"
+  }
 }

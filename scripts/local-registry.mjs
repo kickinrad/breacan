@@ -18,7 +18,6 @@ const root = resolve(import.meta.dir, "..");
 
 // What each stub can't build until its task lands.
 export const STUBS = {
-  "@breacan/studio": "the studio command and its page",
   "@breacan/design-md": "DESIGN.md",
 };
 
