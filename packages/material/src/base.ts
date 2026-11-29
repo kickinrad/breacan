@@ -13,7 +13,7 @@ import { argbFromHex, customColor, hexFromArgb } from "@material/material-color-
 import { defineBase, roleAt, type Mapping, type MappingRow, type TokenTree } from "breacan";
 import { srgb, textSafe } from "breacan/color";
 import table from "../mapping.json" with { type: "json" };
-import { colors, follow, tokenAt } from "./colors.ts";
+import { colors, follow, tokenAt, vendored } from "./colors.ts";
 import { publishedComponents } from "./components.ts";
 
 /** A row of mapping.json: the core's mapping row, and for a judged status colour its seed and its part of the group. */
@@ -26,6 +26,8 @@ export const rows = table.roles as Record<string, MaterialRow>;
 type Scheme = Record<string, string>;
 const COLOR = "md.sys.color.";
 const ROLES_PAGE = "https://m3.material.io/styles/color/roles";
+const TYPESCALE = "md.sys.typescale.";
+const TYPE_PAGE = "https://m3.material.io/styles/typography/type-scale-tokens";
 
 const colour = (hex: string, alpha?: number) => {
   const { hex: plain, ...value } = srgb(hex);
@@ -117,6 +119,23 @@ export const materialTokens = (dark: boolean) => {
     const role = taken.get(`${COLOR}${name}`);
     put(tokens, `${COLOR}${name}`, { $type: "color", $value: role ? `{${role}}` : colour(hex) });
     if (!role) mapping[`${COLOR}${name}`] = { source: "published", value: colour(hex), cite: ROLES_PAGE };
+  }
+  // The parts of each md.sys.typescale style no core role carries, for [platform.material.roles]: Material's values, the
+  // face as an alias of the core's font role. A style a role carries (body-large is type.body) is the role's to set.
+  const carried = new Set(Object.values(rows).flatMap((row) => (row.token?.startsWith(TYPESCALE) ? [row.token] : [])));
+  for (const style of Object.keys((vendored.md.sys as Record<string, object>).typescale)) {
+    const path = `${TYPESCALE}${style}`;
+    if (carried.has(path)) continue;
+    const part = (name: string) => tokenAt(`${path}.${name}`).$value;
+    const parts: Record<string, [string, unknown]> = {
+      font: ["fontFamily", part("font") === "{md.ref.typeface.brand}" ? "{font.display}" : "{font.body}"],
+      size: ["dimension", part("size")], weight: ["fontWeight", follow(part("weight"))],
+      "line-height": ["dimension", part("line-height")], tracking: ["dimension", part("tracking")],
+    };
+    for (const [name, [type, value]] of Object.entries(parts)) {
+      put(tokens, `${path}.${name}`, { $type: type, $value: value });
+      mapping[`${path}.${name}`] = { source: "published", value, cite: TYPE_PAGE };
+    }
   }
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };

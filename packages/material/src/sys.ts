@@ -34,7 +34,11 @@ const roleOf = new Map(Object.entries(mapping.roles).flatMap(([role, row]) => ("
 const leaves = (node: Record<string, any>, path: string[]): string[][] =>
   "$value" in node ? [path] : Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => leaves(child, [...path, key]));
 
-const px = (value: number, unit: string) => ({ value: Math.round(value * 100) / 100, unit });
+// A line height from a style's ratio: px to two places, rem to four (1.0625rem stays 1.0625rem).
+const px = (value: number, unit: string) => {
+  const places = unit === "rem" ? 10000 : 100;
+  return { value: Math.round(value * places) / places, unit };
+};
 
 // The focus ring's width and its gap from the control: Material's md.sys.state.focus-indicator.*, which the vendored
 // androidx files lack (material-web's tokens, Apache-2.0; https://m3.material.io/foundations/interaction/states).
@@ -71,13 +75,30 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
       const token = role(carried);
       return { path, type: token.type, value: token.value, ref: { token }, css: `var(${cssVar(token)})` };
     }
-    // A part of a type style a role carries: the font is the font role's, the rest come from the style's typography.
     const [, , , style, part] = segments;
-    if (group === "typescale" && part === "font") {
-      const token = role(own.$value === "{md.ref.typeface.brand}" ? "font.display" : "font.body");
-      return { path, type: token.type, value: token.value, ref: { token }, css: `var(${cssVar(token)})` };
-    }
     const styleRole = group === "typescale" ? roleOf.get(`md.sys.typescale.${style}`) : undefined;
+    // A face follows the font role it names: a style a role carries reads the role's family, preferring Material's own
+    // face for it when two font roles share a family; any other style's face is the base's token, or the theme's.
+    if (group === "typescale" && part === "font") {
+      const fontRole = (name: string) => byPath.get(name);
+      const materialFace = own.$value === "{md.ref.typeface.brand}" ? "font.display" : "font.body";
+      if (styleRole) {
+        const family = JSON.stringify((role(styleRole).value as Record<string, unknown>).fontFamily);
+        const face = [materialFace, "font.display", "font.body", "font.mono"].map(fontRole).find((token) => token && JSON.stringify(token.value) === family);
+        if (face) return { path, type: face.type, value: face.value, ref: { token: face }, css: `var(${cssVar(face)})` };
+        const value = JSON.parse(family);
+        return { path, type: "fontFamily", value, css: cssValue({ type: "fontFamily", value } as Token) };
+      }
+      const token = role(path);
+      const face = token.alias?.startsWith("font.") ? fontRole(token.alias) : undefined;
+      if (face) return { path, type: face.type, value: face.value, ref: { token: face }, css: `var(${cssVar(face)})` };
+      return { path, type: token.type, value: token.value, css: cssValue(token) };
+    }
+    // A part of a style no role carries: the base's token, which [platform.material.roles] sets.
+    if (group === "typescale" && !styleRole) {
+      const token = role(path);
+      return { path, type: token.type, value: token.value, css: cssValue(token) };
+    }
     if (styleRole) {
       const typography = role(styleRole).value as Record<string, any>;
       const size = typography.fontSize as { value: number; unit: string };
@@ -93,14 +114,33 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
   })), ...focus, ...springs()];
 };
 
-/** The same names in every mode, or the build fails: the file holds one set of values. */
-export const sysEntriesOf = (permutations: Permutation[]): SysEntry[] => {
-  const [first, ...rest] = permutations.map((each) => sysEntries(each.tokens));
-  for (const [index, other] of rest.entries()) {
-    const differ = first!.find((entry, at) => JSON.stringify(entry.value) !== JSON.stringify(other[at]!.value));
-    if (differ) throw new Error(`material: ${differ.path} differs in the mode ${permutations[index + 1]!.mode.name}; the md.sys files hold one value per name`);
-  }
-  return first!;
+/** Each mode's md.sys names, the default first, with the paths whose values differ between modes (the DTCG files' per-mode names). */
+export interface SysModes { modes: { mode: Permutation["mode"]; entries: SysEntry[] }[]; varying: Set<string> }
+export const sysModesOf = (permutations: Permutation[]): SysModes => {
+  const modes = permutations.map((each) => ({ mode: each.mode, entries: sysEntries(each.tokens) }));
+  const varying = new Set(modes.slice(1).flatMap(({ entries }) => entries.filter((entry, at) => entry.css !== modes[0]!.entries[at]!.css || JSON.stringify(entry.value) !== JSON.stringify(modes[0]!.entries[at]!.value)).map((entry) => entry.path)));
+  return { modes, varying };
+};
+
+/**
+ * The md.sys stylesheet: every name on :root in the default mode, then each name that differs between modes as each
+ * other mode's @media block on `:root:not([data-theme])` and each mode's [data-theme] pin, as the core's css output
+ * writes its modes. A theme whose names agree in every mode gets :root alone.
+ */
+export const sysCssByMode = ({ modes }: SysModes): string => {
+  const block = (selector: string, entries: SysEntry[], indent = "") => `${indent}${selector} {\n${entries.map(({ path, css }) => `${indent}  --${path.replaceAll(".", "-")}: ${css};`).join("\n")}\n${indent}}\n`;
+  // A name whose declaration is the same in every mode, such as var(--corner-control), follows the mode through the variable it names.
+  const varying = new Set(modes.slice(1).flatMap(({ entries }) => entries.filter((entry, at) => entry.css !== modes[0]!.entries[at]!.css).map((entry) => entry.path)));
+  if (!varying.size) return sysCss(modes[0]!.entries);
+  const only = (entries: SysEntry[]) => entries.filter((entry) => varying.has(entry.path));
+  return [
+    sysCss(modes[0]!.entries),
+    ...modes.slice(1).map(({ mode, entries }) => {
+      if (!mode.media) throw new Error(`material: the mode ${mode.name} has no media query`);
+      return `@media ${mode.media} {\n${block(":root:not([data-theme])", only(entries), "  ")}}\n`;
+    }),
+    ...modes.map(({ mode, entries }) => block(`[data-theme="${mode.name}"]`, only(entries))),
+  ].join("");
 };
 
 export const sysCss = (entries: SysEntry[]): string =>

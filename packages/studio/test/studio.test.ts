@@ -234,6 +234,9 @@ test("a length typed another way, such as .5rem, saves as the value it is", asyn
   const response = await post(url, { mode: "day", table: "roles", key: "corner.control", value: ".5rem" });
   expect(await response.json()).toEqual({ saved: "roles.corner.control" });
   expect(read(dir, "theme.toml")).toContain('corner.control = ".5rem"');
+  // A whole-number px length is also a valid palette name, and still saves as the length it is.
+  expect(await (await post(url, { mode: "day", table: "roles", key: "corner.control", value: "10px" })).json()).toEqual({ saved: "roles.corner.control" });
+  expect(read(dir, "theme.toml")).toContain('corner.control = "10px"');
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 

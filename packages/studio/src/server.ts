@@ -166,6 +166,8 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     const value = edit.value!;
     if (typeof value === "number") return String(value);
     if (HEX.test(value)) return value.toLowerCase();
+    // A length role's value is itself; a colour role's names a palette colour (`10px` would read as a name too).
+    if (EDITABLE.find((role) => role.path === edit.key)?.type === "dimension") return value;
     return edit.table === "roles" && NAME.test(value) ? resolved(edit.mode, `palette.${value}`) : value;
   };
 
