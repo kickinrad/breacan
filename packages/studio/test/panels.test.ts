@@ -36,7 +36,8 @@ beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome
 const MEALIE = `{ path: "ports/harbour", primary: "sea", accent: "sea", secondary: "sea", success: "sea", info: "sea", warning: "sea", error: "sea", stars: "sea",
   surface: "shade", "surface-container-low": "shade", "surface-container": "shade", "surface-container-high": "shade", "surface-container-highest": "ink", "on-surface": "ink", "on-surface-variant": "ink" }`;
 // Three panels of a made-up addon: one throws, one never answers, one holds a script that asks studio to write.
-const config = (more = "") => `import { defineAddon, defineConfig, defineOutput } from "breacan";
+const config = (more = "") => `import { appendFileSync } from "node:fs";
+import { defineAddon, defineConfig, defineOutput } from "breacan";
 import web from "breacan/web";
 import designMd from "@breacan/design-md";
 import mealie from "@breacan/mealie";
@@ -103,11 +104,16 @@ test("the panels list by title, and design-md and mealie draw the mode the heade
 
   const design = await choose(page, "DESIGN.md");
   expect(await design.textContent("h1")).toBe("DESIGN.md");
-  const day = await design.textContent("pre");
+  // Rendered: the body's Markdown as headings, the front matter as tables, and no raw text of the file.
+  expect(await design.textContent("h2:not(summary)")).toBe("Overview");
+  expect(await design.$$eval("table", (tables) => tables.length)).toBe(3);
+  expect(await design.$("pre")).toBeNull();
+  expect(await design.textContent("body")).not.toContain("---");
+  const day = await design.textContent("table");
   await mode(page, "night");
   await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>("#panel-frame")!.src.includes("mode=night"));
-  const night = await (await panelFrame(page)).textContent("pre");
-  expect(day).toContain("name: harbour");
+  const night = await (await panelFrame(page)).textContent("table");
+  expect(day).toContain("primary");
   expect(night).not.toBe(day);
 
   await mode(page, "day");
@@ -159,6 +165,8 @@ const FILES = (name: string, paths: string[]) => `defineOutput({ name: "${name}"
 const MORE = [
   FILES("escapes", ["../escape.css"]), FILES("absolute", ["/absolute.css"]), FILES("backslash", ["a\\b.css"]), FILES("dots", ["a/../b.css"]), FILES("current", ["a/./b.css"]),
   FILES("fine", ["./style.css", "sub/ok.css"]),
+  `defineOutput({ name: "quits", write: none, panel: { title: "Quits", page: () => { process.exit(0); } } }),`,
+  `defineOutput({ name: "counted", write: none, panel: { title: "Counted", page: ({ mode }) => { appendFileSync(import.meta.dir + "/draws.log", mode.name + "\\n"); return { html: "<!doctype html><body><p>counted</p></body>", files: [{ path: "style.css", content: "body{}" }] }; } } }),`,
   `defineOutput({ name: "busy", write: none, panel: { title: "Busy", page: () => { const end = Date.now() + 60_000; while (Date.now() < end); return { html: "late" }; } } }),`,
 ].join("\n  ");
 
@@ -187,4 +195,34 @@ test("a panel that blocks the thread times out by name while another panel still
   expect(Date.now() - fast).toBeLessThan(3_000);
   expect(await slow).toContain("the busy panel took longer than 10 s to draw");
   expect(Date.now() - started).toBeLessThan(20_000);
+}, 60_000);
+
+test("a panel that quits says so at once, not after the timeout", async () => {
+  const url = await studio(project(MORE));
+  const started = Date.now();
+  expect(await (await fetch(`${url}panel/quits/`)).text()).toContain("the quits panel stopped without drawing");
+  expect(Date.now() - started).toBeLessThan(8_000);
+}, 60_000);
+
+test("a malformed escape in a panel's address is a 404, never a 500", async () => {
+  const url = await studio(project(MORE));
+  for (const path of ["fine/%", "fine/%E0%A4%A", "fine/%zz", "fine/style.css%", "%/", "%E0%A4%A/", "%zz/style.css"]) expect([path, (await fetch(`${url}panel/${path}`)).status]).toEqual([path, 404]);
+  expect((await fetch(`${url}panel/fine/`)).status).toBe(200);
+}, 60_000);
+
+test("a drawn panel is kept per mode until theme.toml changes, and its files come from the same draw", async () => {
+  const dir = project(MORE);
+  const url = await studio(dir);
+  const draws = () => (existsSync(join(dir, "draws.log")) ? readFileSync(join(dir, "draws.log"), "utf8").trim().split("\n") : []);
+  await Promise.all(Array.from({ length: 6 }, () => fetch(`${url}panel/counted/?mode=day`)));
+  for (const path of ["", "style.css", "style.css"]) expect((await fetch(`${url}panel/counted/${path}?mode=day`)).status).toBe(200);
+  expect(draws()).toEqual(["day"]);
+  expect((await fetch(`${url}panel/counted/?mode=night`)).status).toBe(200);
+  expect((await fetch(`${url}panel/counted/?mode=night`)).status).toBe(200);
+  expect(draws()).toEqual(["day", "night"]);
+  // The same text with a new modified time: the theme's file changed on disk, so the panel draws again.
+  await Bun.sleep(1_100);
+  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8"));
+  expect((await fetch(`${url}panel/counted/?mode=day`)).status).toBe(200);
+  expect(draws()).toEqual(["day", "night", "day"]);
 }, 60_000);

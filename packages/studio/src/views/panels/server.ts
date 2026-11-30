@@ -10,6 +10,8 @@
 // and lets it connect to nothing, and the page frames it with `sandbox` and no `allow-same-origin`. A request it
 // still made would carry `Origin: null`, which the edit API refuses. A panel that throws, or takes longer than
 // TIMEOUT (it draws in a worker, which ends then), shows its reason in its own frame, and the others still draw.
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "breacan";
 import { NO_STORE, esc, type Studio, type View } from "../../respond.ts";
 
@@ -25,6 +27,8 @@ const draw = (root: string, name: string, mode: string | undefined) => new Promi
   const timer = setTimeout(() => done(() => reject(new Error(`the ${name} panel took longer than ${TIMEOUT / 1000} s to draw`))), TIMEOUT);
   worker.onmessage = ({ data }) => done(() => (data.error === undefined ? resolve(data.page) : reject(new Error(data.error))));
   worker.onerror = (event) => done(() => reject(new Error(event.message)));
+  // A worker that ends without answering (a panel that exits) is no reason to wait out the timeout.
+  worker.addEventListener("close", () => done(() => reject(new Error(`the ${name} panel stopped without drawing`))));
   worker.postMessage({ root, name, mode });
 });
 
@@ -51,25 +55,51 @@ const failed = (name: string, message: string) => `<!doctype html>
 </html>
 `;
 
-export default ({ context }: Studio): View => ({
-  // Each panel's output name and title, read without running any panel.
-  state: () => ({ panels: context.panels() }),
-  async route(_, url) {
-    const found = url.pathname.match(/^\/panel\/([^/]+)\/(.*)$/);
-    if (!found) return undefined;
-    const name = decodeURIComponent(found[1]!);
-    if (!context.panels().some((each) => each.name === name)) return new Response("Not found", { status: 404 });
-    const page = (text: string) => new Response(text, { headers: { ...HEADERS, "Content-Type": "text/html; charset=utf-8" } });
-    let drawn;
-    try { drawn = checked(name, await draw(context.root, name, url.searchParams.get("mode") ?? undefined)); }
-    catch (error) { return found[2] ? new Response("Not found", { status: 404 }) : page(failed(name, (error as Error).message)); }
-    if (!found[2]) return page(drawn.html);
-    // The path decoded once: a request that hides a separator or a dot segment in an escape asks for no file.
-    if (/%(2f|5c|2e)/i.test(found[2])) return new Response("Not found", { status: 404 });
-    const wanted = decodeURIComponent(found[2]);
-    const file = drawn.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);
-    if (!file) return new Response("Not found", { status: 404 });
-    // A font loads into an opaque origin only with CORS, so a file (never the page) allows any origin to read it.
-    return new Response(file.content, { headers: { ...HEADERS, "Access-Control-Allow-Origin": "*", "Content-Type": Bun.file(wanted).type } });
-  },
-});
+const notFound = () => new Response("Not found", { status: 404 });
+// A path piece decoded once, or undefined when its escapes are malformed.
+const decoded = (piece: string) => { try { return decodeURIComponent(piece); } catch { return undefined; } };
+const stamp = (path: string) => { try { return statSync(path).mtimeMs; } catch { return 0; } };
+
+export default ({ context, live }: Studio): View => {
+  // Each drawn page by panel and mode, kept while nothing it reads has changed: a page and each of its files come from
+  // one draw, and a burst of requests starts one worker. It holds the build it was drawn from (a build, here or on disk,
+  // replaces it), and the modified times of theme.toml, its kits and the config. A failed draw is dropped, so the next
+  // request draws again.
+  // shortcut: a file a panel reads on its own (design-md's `body`) does not change the key, so its change shows after
+  // the next build; upgrade when a part can name the files it reads.
+  const drawn = new Map<string, { build: unknown; stamps: string; page: Promise<Page> }>();
+  const pageOf = async (name: string, mode: string | undefined) => {
+    const { file, kits } = await context.theme();
+    const stamps = [file, ...kits, "breacan.config.ts"].map((path) => stamp(join(context.root, path))).join();
+    const key = `${name}\0${mode ?? ""}`;
+    const kept = drawn.get(key);
+    if (kept && kept.build === live.current() && kept.stamps === stamps) return kept.page;
+    const page = draw(context.root, name, mode).then((each) => checked(name, each));
+    drawn.set(key, { build: live.current(), stamps, page });
+    page.catch(() => { if (drawn.get(key)?.page === page) drawn.delete(key); });
+    return page;
+  };
+  return {
+    // Each panel's output name and title, read without running any panel.
+    state: () => ({ panels: context.panels() }),
+    async route(_, url) {
+      const found = url.pathname.match(/^\/panel\/([^/]+)\/(.*)$/);
+      if (!found) return undefined;
+      const name = decoded(found[1]!);
+      if (name === undefined || !context.panels().some((each) => each.name === name)) return notFound();
+      const page = (text: string) => new Response(text, { headers: { ...HEADERS, "Content-Type": "text/html; charset=utf-8" } });
+      // The file asked for, decoded once. A request that hides a separator or a dot segment in an escape, or has a
+      // malformed one, asks for no file.
+      const wanted = found[2] ? (/%(2f|5c|2e)/i.test(found[2]) ? undefined : decoded(found[2])) : "";
+      if (wanted === undefined) return notFound();
+      let drawnPage;
+      try { drawnPage = await pageOf(name, url.searchParams.get("mode") ?? undefined); }
+      catch (error) { return wanted ? notFound() : page(failed(name, (error as Error).message)); }
+      if (!wanted) return page(drawnPage.html);
+      const file = drawnPage.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);
+      if (!file) return notFound();
+      // A font loads into an opaque origin only with CORS, so a file (never the page) allows any origin to read it.
+      return new Response(file.content, { headers: { ...HEADERS, "Access-Control-Allow-Origin": "*", "Content-Type": Bun.file(wanted).type } });
+    },
+  };
+};
