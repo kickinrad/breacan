@@ -59,7 +59,16 @@ export const readPart = (path: string) => {
 
 export default ({ context, live }: Studio): View => {
   // shortcut: each renderer's anatomy table is read once, since the spec and the renderers are fixed while studio runs; read it again per build if a renderer's table ever follows the theme.
-  const anatomies = new Map<string, unknown>();
+  const anatomies = new Map<string, Promise<unknown>>();
+  const anatomyOf = (name: string) => {
+    if (!anatomies.has(name)) {
+      const read = context.render(name).then((page) => page.anatomy);
+      anatomies.set(name, read);
+      // A read that fails is tried again on the next request.
+      read.catch(() => { if (anatomies.get(name) === read) anatomies.delete(name); });
+    }
+    return anatomies.get(name)!;
+  };
 
   // Where a role's value in a mode was set: theme.toml itself, a kit it starts from, a base, an input. A value the
   // theme's tables hold is theme.toml's when the file states the role, or the palette colour the role leads to.
@@ -78,8 +87,7 @@ export default ({ context, live }: Studio): View => {
 
   // The theme's [contrast.exceptions], as the build merges them: each kit's from the farthest, then theme.toml's own,
   // a later one replacing an earlier one of its name, and `drop = true` removing it.
-  const exceptionsOf = async () => {
-    const { kits } = await context.theme();
+  const exceptionsOf = async (kits: string[]) => {
     const tables = await Promise.all([...kits].reverse().map(async (kit) => Bun.TOML.parse(await readFile(join(context.root, kit), "utf8")) as Record<string, unknown>));
     const merged = new Map<string, { name: string; fg: string; bg: string; min: number }>();
     for (const toml of [...tables, live.current().toml]) {
@@ -92,12 +100,15 @@ export default ({ context, live }: Studio): View => {
     return [...merged.values()];
   };
 
-  // The build's platform resolutions, base mapping tables and chains, read once per build.
-  let read: { at: unknown; reads: Promise<{ platforms: Awaited<ReturnType<typeof context.platforms>>; mappings: Awaited<ReturnType<typeof context.mappings>>; theme: Awaited<ReturnType<typeof context.theme>> }> } | undefined;
+  // The build's platform resolutions, base mapping tables, chains and contrast exceptions, read once per build, as studio's state is read
+  // after it.
+  type Reads = { platforms: Awaited<ReturnType<typeof context.platforms>>; mappings: Awaited<ReturnType<typeof context.mappings>>; theme: Awaited<ReturnType<typeof context.theme>>; exceptions: Awaited<ReturnType<typeof exceptionsOf>> };
+  let read: { at: unknown; reads: Promise<Reads> } | undefined;
   const reads = () => {
     const at = live.current();
     if (read?.at !== at) {
-      const reads = Promise.all([context.platforms(), context.mappings(), context.theme()]).then(([platforms, mappings, theme]) => ({ platforms, mappings, theme }));
+      const reads = Promise.all([context.platforms(), context.mappings(), context.theme()])
+        .then(async ([platforms, mappings, theme]) => ({ platforms, mappings, theme, exceptions: await exceptionsOf(theme.kits) }));
       read = { at, reads };
       // A read that fails is tried again on the next request.
       reads.catch(() => { if (read?.reads === reads) read = undefined; });
@@ -106,12 +117,11 @@ export default ({ context, live }: Studio): View => {
   };
 
   const inspect = async (path: string, modeName: string, renderer: string) => {
-    const exceptions = await exceptionsOf();
     const { name, component, combo, part, states } = readPart(path);
     if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
     // A platform's frame draws from that platform's resolution, over its own base chain; any other from the theme's.
     const platform = context.parts("output").find((each) => each.name === renderer)?.platform;
-    const { platforms, mappings, theme } = await reads();
+    const { platforms, mappings, theme, exceptions } = await reads();
     const permutations = platform ? platforms[platform]?.permutations : live.current().permutations;
     if (!permutations) throw new Error(`the ${renderer} frame's platform ${platform} has no resolution (platforms: ${Object.keys(platforms).join(", ") || "none"})`);
     const chain = platform ? theme.platformBases[platform] ?? [] : theme.bases;
@@ -200,17 +210,20 @@ export default ({ context, live }: Studio): View => {
     }]));
 
   return {
-    state: () => ({ inspector: { components } }),
+    state: () => {
+      // Read the build's platforms, mappings and anatomy tables now, while theme.toml builds, so a part in a frame kept
+      // from this build can still be inspected after theme.toml stops building.
+      reads();
+      for (const name of context.renderers()) anatomyOf(name);
+      return { inspector: { components } };
+    },
     async route(request, url) {
       if (request.method !== "GET") return undefined;
       if (url.pathname === "/api/anatomy") {
         const name = url.searchParams.get("renderer") ?? "";
         if (!context.renderers().includes(name)) return json({ error: `no renderer "${name}" (renderers: ${context.renderers().join(", ") || "none"})` }, 404);
-        if (!anatomies.has(name)) {
-          try { anatomies.set(name, (await context.render(name)).anatomy); }
-          catch (error) { return json({ error: (error as Error).message }, 500); }
-        }
-        return json(anatomies.get(name));
+        try { return json(await anatomyOf(name)); }
+        catch (error) { return json({ error: (error as Error).message }, 500); }
       }
       if (url.pathname === "/api/inspect") {
         try { return json(await inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "", url.searchParams.get("frame") ?? "")); }

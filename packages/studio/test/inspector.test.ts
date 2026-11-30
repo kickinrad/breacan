@@ -99,6 +99,24 @@ test("each frame's part shows that frame's own value and its base's source", asy
   await page.close();
 }, 60_000);
 
+test("a part in a frame kept from the last good build can still be inspected after theme.toml stops building", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  const material = await frameOf(page, "material");
+  const filled = '[data-component="button"][data-variant="emphasis=filled tone=neutral"]';
+  await material.waitForSelector(filled);
+  writeFileSync(join(dir, "theme.toml"), before.replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
+  await page.waitForSelector('#check[data-count="build"]');
+  await material.click(filled);
+  await page.waitForSelector("#inspect-heading");
+  expect(await text(page, '#inspector [data-property="background"] .source')).toBe("published by the material base, as md.sys.color.primary");
+  expect(await text(page, '#inspector [data-property="background"] .value')).toBe("#0b5cad");
+  await page.close();
+}, 60_000);
+
 test("a click on another variant names its own token; a spot with several parts lists them to pick from", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
