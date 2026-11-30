@@ -2,11 +2,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The editor: the chosen mode's palette colours and roles, each sent to /api/edit as it changes. It sits beside the
-// compare row and the platform tabs, and not beside the Theme page or the panels.
+// The Palette page: the chosen mode's palette colours, grouped by what they colour and each with the roles that use
+// it, then the roles, each sent to /api/edit as it changes. The inspector beside the compare row edits a part's roles
+// through `edit` here, so studio has one way to write theme.toml.
 import { $, make, region, status } from "/client/dom.js";
 
-export const order = 90;
+export const order = 15;
+export const pages = () => [{ view: "palette", label: "Palette" }];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 let state;
@@ -16,7 +18,7 @@ let refresh;
 
 // A redraw replaces the editor's controls, so it keeps what the person was doing: the focused control (by id, with
 // its caret) and which role groups are open.
-const keeping = (draw) => {
+export const keeping = (draw) => {
   const focused = document.activeElement?.id;
   const caret = typeof document.activeElement?.selectionStart === "number" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : undefined;
   const open = new Map([...document.querySelectorAll("#editor details")].map((each) => [each.dataset.group, each.open]));
@@ -31,8 +33,8 @@ const keeping = (draw) => {
 const EDIT_TIMEOUT = 30_000;
 
 // Every edit ends in a status: saved, refused with the server's reason, not sent, or unknown after the wait, so
-// "Saving" never stays.
-const edit = async (table, key, value) => {
+// "Saving" never stays. It returns the reason when the edit was not saved, and nothing when it was.
+export const edit = async (mode, table, key, value) => {
   status(`Saving ${table}.${key}…`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), EDIT_TIMEOUT);
@@ -47,12 +49,17 @@ const edit = async (table, key, value) => {
       status(`Studio did not answer ${table}.${key} within ${EDIT_TIMEOUT / 1000} s, so whether it was saved is unknown; the editor shows theme.toml as studio has it now.`, true);
       const shown = $("status").textContent;
       if (await refresh()) status(shown, true);
-      return;
+      return shown;
     }
     status(`Not saved: studio did not answer (${error.message}). Is breacan studio still running?`, true);
-    return;
+    return $("status").textContent;
   } finally { clearTimeout(timer); }
-  if (!response.ok) { status(body.error ?? `Not saved: studio answered ${response.status}`, true); await refresh(); return; }
+  if (!response.ok) {
+    const reason = body.error ?? `Not saved: studio answered ${response.status}`;
+    status(reason, true);
+    await refresh();
+    return reason;
+  }
   status(`Saved ${body.saved} and rebuilt`);
 };
 
@@ -65,18 +72,34 @@ const colourPair = (id, label, value, send) => {
   return [picker, text];
 };
 
+// The palette's groups, by what a colour's roles colour: a colour some accent role uses is an accent, whatever else
+// uses it. Judgment: accents and status colours read first, since a designer looks for the brand colours.
+const GROUPS = [["accents", "Accents"], ["status", "Status colours"], ["neutrals", "Neutrals"], ["on", "On colours"], ["unused", "Not used by a role"]];
+const familyOf = (role) => {
+  const head = role.split(".")[1];
+  if (head.startsWith("on-")) return "on";
+  if (head === "accent" || head.startsWith("accent-")) return "accents";
+  return head === "status" ? "status" : "neutrals";
+};
+const groupFor = (uses = []) => GROUPS.map(([key]) => key).find((key) => uses.some((role) => familyOf(role) === key)) ?? "unused";
+
 const paletteSection = (current) => {
-  const rows = Object.entries(current.palette).map(([name, value]) => make("div", { class: "row", "data-palette": name },
-    make("label", { for: `palette-${name}`, text: name }), ...colourPair(`palette-${name}`, name, value, (hex) => edit("palette", name, hex))));
+  const row = (name, value) => make("div", { class: "row", "data-palette": name },
+    make("label", { for: `palette-${name}`, text: name }), ...colourPair(`palette-${name}`, name, value, (hex) => edit(mode, "palette", name, hex)),
+    make("p", { class: "uses", text: current.uses[name] ? `Used by ${current.uses[name].join(", ")}` : "No role uses it." }));
+  const groups = GROUPS.map(([key, heading]) => [key, heading, Object.entries(current.palette).filter(([name]) => groupFor(current.uses[name]) === key)])
+    .filter(([, , rows]) => rows.length)
+    .map(([key, heading, rows]) => make("section", { class: "group", "data-group": key, "aria-labelledby": `palette-${key}` },
+      make("h3", { id: `palette-${key}`, text: heading }), ...rows.map(([name, value]) => row(name, value))));
   const name = make("input", { type: "text", id: "palette-new-name", placeholder: "name", "aria-label": "New colour's name", size: 10 });
   const [picker, text] = colourPair("palette-new", "New colour", undefined, () => {});
   const add = make("form", { class: "row add", onsubmit: (event) => {
     event.preventDefault();
     const hex = HEX.test(text.value) ? text.value : picker.value;
     if (!name.value) return status("A new colour needs a name", true);
-    edit("palette", name.value, hex.toLowerCase());
+    edit(mode, "palette", name.value, hex.toLowerCase());
   } }, name, picker, text, make("button", { type: "submit", text: "Add" }));
-  return make("section", { "aria-labelledby": "palette-heading" }, make("h2", { id: "palette-heading", text: "Palette" }), ...rows, add);
+  return make("section", { "aria-labelledby": "palette-heading" }, make("h2", { id: "palette-heading", text: "Palette" }), ...groups, add);
 };
 
 // One role's control: a colour role picks a palette colour, a hex of its own or the base's value; a length or a
@@ -96,16 +119,16 @@ const roleRow = (role, current) => {
       make("option", { value: "", text: "From the base", selected: set === undefined }),
       ...Object.keys(current.palette).map((name) => make("option", { value: name, text: name, selected: set === name })),
       make("option", { value: "#", text: "A hex of its own", selected: custom }));
-    const [picker, text] = colourPair(`${id}-hex`, role.path, custom ? set : resolved, (hex) => edit("roles", role.path, hex));
+    const [picker, text] = colourPair(`${id}-hex`, role.path, custom ? set : resolved, (hex) => edit(mode, "roles", role.path, hex));
     picker.hidden = text.hidden = !custom;
     select.addEventListener("change", () => {
       if (select.value === "#") { picker.hidden = text.hidden = false; return; }
-      edit("roles", role.path, select.value || null);
+      edit(mode, "roles", role.path, select.value || null);
     });
     return make("div", { class: "row", "data-role": role.path }, swatch, label, select, picker, text);
   }
   const input = make("input", { id, "aria-label": role.path, type: role.type === "number" ? "number" : "text", step: "any", size: 8, value: set ?? "", placeholder: resolved ?? "" });
-  input.addEventListener("change", () => edit("roles", role.path, input.value === "" ? null : role.type === "number" ? Number(input.value) : input.value));
+  input.addEventListener("change", () => edit(mode, "roles", role.path, input.value === "" ? null : role.type === "number" ? Number(input.value) : input.value));
   return make("div", { class: "row", "data-role": role.path }, make("span", { class: "swatch swatch--none", "aria-hidden": "true" }), label, input);
 };
 
@@ -126,18 +149,17 @@ const drawEditor = (open = new Map()) => {
   $("editor").replaceChildren(make("p", { class: "scope", text: scope }), paletteSection(current), rolesSection(current, open));
 };
 
-
 /** Draws the editor from the state, in the route's mode, keeping the focused control and the open role groups. */
 export const draw = (next, again) => {
   state = next;
   refresh = again;
-  region("editor", "side", { "aria-label": "Theme editor" });
+  region("editor", "main", { "aria-label": "Palette" });
   // A mode the theme no longer has is redrawn by update, in the mode the route settles on.
   if (!state.editor.modes.some((each) => each.name === mode)) mode = undefined;
   if (mode) keeping(drawEditor);
 };
 export const update = (route) => {
-  $("editor").hidden = !route.tab;
+  $("editor").hidden = route.view !== "palette";
   if (route.mode === mode) return;
   mode = route.mode;
   keeping(drawEditor);

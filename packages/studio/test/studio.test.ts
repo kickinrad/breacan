@@ -4,95 +4,15 @@
 
 // `breacan studio` on a fixture project, run by the real CLI and driven in Chrome through playwright-core. The fixture
 // lists the real renderers: the core's web, and the workspace's @breacan/material and @breacan/apple.
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { expect, test } from "bun:test";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
-import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type Browser, type Frame, type Page } from "playwright-core";
-import { ROLES } from "breacan";
+import type { Frame } from "playwright-core";
 import { SPEC } from "breacan/components";
-import { cssVar } from "breacan/css";
+import { breacan, browser, changed, frameOf, here, open, post, project, read, route, setup, shown, studio, unresolved } from "./harness.ts";
 
-const here = import.meta.dir;
-const core = join(here, "../../core");
-const dirs: string[] = [];
-const servers: ReturnType<typeof Bun.spawn>[] = [];
-let browser: Browser;
-afterAll(async () => {
-  await browser?.close();
-  for (const server of servers) server.kill();
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-});
-
-// Chrome: $CHROME, else one on the PATH, else Playwright's download, as @breacan/website finds it.
-const chrome = () => {
-  const found = [process.env.CHROME, ...["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"].map((name) => Bun.which(name))].find(Boolean);
-  if (found) return found;
-  const cache = join(homedir(), ".cache/ms-playwright");
-  const [downloaded] = existsSync(cache) ? [...new Bun.Glob("chromium-*/chrome-linux*/chrome").scanSync({ cwd: cache, absolute: true, onlyFiles: true })].sort().reverse() : [];
-  if (downloaded) return downloaded;
-  throw new Error("Chrome not found: set CHROME, or put google-chrome or chromium on the PATH");
-};
-// A cold CI runner takes about 10 s to start Chromium, past bun's 5 s default; each browser test has its own limit
-// for the same reason.
-beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); }, 60_000);
-
-// A copy of the fixture as a project that ran `bun add` for breacan, studio, material and apple; `config` replaces
-// its breacan.config.ts.
-const project = (config?: string) => {
-  const dir = mkdtempSync(join(tmpdir(), "breacan-studio-"));
-  dirs.push(dir);
-  cpSync(join(here, "fixture"), dir, { recursive: true });
-  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
-  symlinkSync(core, join(dir, "node_modules/breacan"));
-  symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
-  for (const addon of ["material", "apple"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
-  if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
-  return dir;
-};
-const breacan = (dir: string, ...args: string[]) => {
-  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
-  return { exitCode, out: `${stdout}${stderr}` };
-};
-// Starts `breacan studio` on a free port and returns its address once it listens.
-const studio = async (dir: string, ...args: string[]) => {
-  const server = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "studio", "--port", "0", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
-  servers.push(server);
-  const reader = server.stdout.getReader();
-  let text = "";
-  for (let chunk; !(chunk = await reader.read()).done; ) {
-    text += new TextDecoder().decode(chunk.value);
-    const url = text.match(/studio: (http:\/\/127\.0\.0\.1:(\d+)\/)/);
-    if (url) { reader.releaseLock(); return { url: url[1]!, port: Number(url[2]), server }; }
-  }
-  throw new Error(`studio did not start: ${text}${await new Response(server.stderr).text()}`);
-};
-const read = (dir: string, path: string) => readFileSync(join(dir, path), "utf8");
-const changed = (before: string, after: string) => after.split("\n").filter((line, i) => line !== before.split("\n")[i]);
-const post = (url: string, body: unknown, origin = url.slice(0, -1)) =>
-  fetch(`${url}api/edit`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
-// The custom properties a frame's stylesheets read that name a role or a component token, and each one's value on
-// the frame's root: an empty value is a role or token no stylesheet sets, which the renderer would draw as nothing.
-const unresolved = (frame: Frame) => frame.evaluate((roles: string[]) => {
-  const read = new Set(roles);
-  for (const sheet of document.styleSheets) for (const rule of sheet.cssRules) for (const match of rule.cssText.matchAll(/var\((--[a-z0-9-]+)/g)) read.add(match[1]!);
-  const style = getComputedStyle(document.documentElement);
-  return [...read].filter((name) => !/^--(bc-|value$)/.test(name) && style.getPropertyValue(name).trim() === "");
-}, ROLES.map((role) => cssVar({ segments: role.path.split(".") })));
-
-const open = async (url: string) => {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-  await page.goto(url);
-  await page.waitForSelector("body[data-ready]");
-  return page;
-};
-const frameOf = async (page: Page, renderer: string) => {
-  const frame = (await page.$(`iframe[data-renderer="${renderer}"]`))!.contentFrame();
-  await (await frame)!.waitForLoadState("load");
-  return (await frame)!;
-};
+setup();
 
 test("studio shows web, material and apple frames, each with every component and no unresolved role, in every mode", async () => {
   const dir = project();
@@ -123,12 +43,6 @@ test("studio shows web, material and apple frames, each with every component and
 // What a frame shows: the screens and the component sections (not the instances inside them) that are visible.
 const visibleSections = (frame: Frame) => frame.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-screen], [data-component]:not([data-variant])")]
   .filter((each) => each.checkVisibility()).map((each) => each.dataset.screen ?? each.dataset.component));
-const shown = (frame: Frame, names: string[]) => frame.waitForFunction((names) => {
-  const visible = [...document.querySelectorAll<HTMLElement>("[data-screen], [data-component]:not([data-variant])")].filter((each) => each.checkVisibility());
-  return JSON.stringify(visible.map((each) => each.dataset.screen ?? each.dataset.component)) === JSON.stringify(names);
-}, names);
-const route = (page: Page) => Object.fromEntries(new URLSearchParams(new URL(page.url()).hash.slice(1)));
-
 test("studio opens on the first screen in every frame; a component shows alone at the top of each; the frames scroll together", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -247,21 +161,21 @@ test("a link's note on what studio lacks clears on the next view; a panel link n
   for (const each of [page, panel, theme]) await each.close();
 }, 60_000);
 
-test("the editor shows beside the compare row and the platform tabs, not beside the Theme or Panels page", async () => {
+test("the inspector shows beside the compare row and the platform tabs, not beside the Theme, Palette or Panels page", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(url);
-  // Theme and Panels sit apart from the components, in a list of their own.
-  expect(await page.$$eval("#navigator > ul.pages a", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Panels"]);
-  const visible = () => page.isVisible("#editor");
+  // Theme, Palette and Panels sit apart from the components, in a list of their own.
+  expect(await page.$$eval("#navigator > ul.pages a", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Palette", "Panels"]);
+  const visible = () => page.isVisible("#inspector");
   expect(await visible()).toBe(true);
   await page.click('#tabs a[data-tab="apple"]');
   await page.waitForSelector('#tabs a[data-tab="apple"][aria-current]');
   expect(await visible()).toBe(true);
-  for (const view of ["theme", "panels"]) {
+  for (const view of ["theme", "palette", "panels"]) {
     await page.click(`#navigator a[data-view="${view}"]`);
-    await page.waitForSelector(`#${view}:not([hidden])`);
+    await page.waitForSelector(`#${view === "palette" ? "editor" : view}:not([hidden])`);
     expect(await visible(), view).toBe(false);
   }
   await page.close();
@@ -310,7 +224,7 @@ test("a mode removed from theme.toml while it is shown gives way to the first mo
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=component&name=button&mode=night`);
+  const page = await open(`${url}#view=palette&mode=night`);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(() => { document.getElementById("editor")!.dataset.old = ""; });
@@ -385,7 +299,7 @@ test("a narrow screen opens on one platform's tab, and every control stays on sc
   await page.close();
 }, 60_000);
 
-test("the keyboard drives the mode switch, the platform tabs, the check badge, the navigator and the editor, and the focus stays put", async () => {
+test("the keyboard drives the mode switch, the platform tabs, the check badge, the navigator and the Palette page, and the focus stays put", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
@@ -393,7 +307,7 @@ test("the keyboard drives the mode switch, the platform tabs, the check badge, t
   const page = await open(url);
   const focused = () => page.evaluate(() => {
     const element = document.activeElement as HTMLElement | null;
-    return element?.id || (element?.dataset.tab && `tab:${element.dataset.tab}`) || (element?.dataset.name && `nav:${element.dataset.name}`) || element?.tagName;
+    return element?.id || (element?.dataset.tab && `tab:${element.dataset.tab}`) || (element?.dataset.name && `nav:${element.dataset.name}`) || (element?.dataset.view && `view:${element.dataset.view}`) || element?.tagName;
   });
   // Tab forward until `target` has the focus.
   const tabTo = async (target: string) => {
@@ -420,7 +334,10 @@ test("the keyboard drives the mode switch, the platform tabs, the check badge, t
   await page.keyboard.press("Enter");
   await page.waitForSelector('#tabs a[data-tab="material"][aria-current]');
   expect([route(page).tab, await focused()]).toEqual(["material", "tab:material"]);
-  // The editor: night's palette colour, typed and sent with Enter.
+  // The Palette page: night's palette colour, typed and sent with Enter.
+  await tabTo("view:palette");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#editor:not([hidden])");
   await tabTo("palette-sea-text");
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("#5ba4ef");
@@ -436,7 +353,7 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
   const { url } = await studio(dir);
-  const page = await open(url);
+  const page = await open(`${url}#view=palette`);
   await page.check('input[name="mode"][value="day"]');
   const hex = page.locator('[data-palette="sea"] input[type="text"]');
   await hex.fill("#0a4f96");
@@ -456,7 +373,7 @@ test("an edit keeps the focused control and the open role groups across the redr
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(url);
+  const page = await open(`${url}#view=palette`);
   await page.click('details[data-group="corner"] > summary');
   // Mark the controls drawn now, so the test knows when the redraw after the edit has replaced them.
   await page.evaluate(() => { for (const each of document.querySelectorAll("#editor input")) each.setAttribute("data-old", ""); });
@@ -473,7 +390,7 @@ test("an edit studio cannot send says so, and the page says when it lost studio"
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url, server } = await studio(dir);
-  const page = await open(url);
+  const page = await open(`${url}#view=palette`);
   server.kill();
   await server.exited;
   const hex = page.locator("#palette-sea-text");
@@ -492,7 +409,7 @@ test("an edit the server accepts and never answers ends, after the wait, saying 
   const page = await browser.newPage();
   // The page's timers run on a clock the test moves, so the 30 s wait passes at once.
   await page.clock.install();
-  await page.goto(url);
+  await page.goto(`${url}#view=palette`);
   await page.waitForSelector("body[data-ready]");
   // The edit reaches a handler that accepts it and never answers.
   await page.route("**/api/edit", () => {});
@@ -588,6 +505,7 @@ test("a bad edit fails naming what is wrong, and writes nothing", async () => {
 
 // A config with the web renderer and an addon of its own, whose output `own` renders as `render` says.
 const own = (render: string) => `import { defineAddon, defineConfig, defineOutput } from "breacan";
+import type { Frame } from "playwright-core";
 import { SPEC } from "breacan/components";
 import web, { anatomyTable, renderComponent } from "breacan/web";
 import studio from "@breacan/studio";
