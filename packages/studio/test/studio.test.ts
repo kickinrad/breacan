@@ -299,6 +299,30 @@ test("a narrow screen opens on one platform's tab, and every control stays on sc
   await page.close();
 }, 60_000);
 
+test("crossing the compare breakpoint in either direction rebuilds the tabs and settles the route again", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(`${url}#view=component&name=button&tab=compare&mode=night`);
+  await page.waitForSelector("body[data-ready]");
+  expect(route(page)).toEqual({ view: "component", name: "button", tab: "web", mode: "night" });
+  expect(await page.isHidden('#tabs a[data-tab="compare"]')).toBe(true);
+  // Widening shows the Compare tab at once, and a link that asks for it is honoured, with no reload.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForSelector('#tabs a[data-tab="compare"]', { state: "visible" });
+  await page.evaluate(() => { location.hash = "view=component&name=button&tab=compare&mode=night"; });
+  await page.waitForFunction(() => document.querySelector('#tabs a[data-tab="compare"][aria-current]'));
+  expect(route(page)).toEqual({ view: "component", name: "button", tab: "compare", mode: "night" });
+  expect(await page.textContent("#status")).toBe("");
+  // Narrowing hides it and moves to the first platform.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForSelector('#tabs a[data-tab="compare"]', { state: "hidden" });
+  expect(route(page)).toEqual({ view: "component", name: "button", tab: "web", mode: "night" });
+  expect(await page.$$eval("#frames figure", (figures) => figures.filter((each) => !each.hidden).map((each) => each.dataset.frame))).toEqual(["web"]);
+  await page.close();
+}, 60_000);
+
 test("the keyboard drives the mode switch, the platform tabs, the check badge, the navigator and the Palette page, and the focus stays put", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);

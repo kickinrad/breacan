@@ -7,7 +7,8 @@
 // It redraws when the server says the theme changed, and reloads the frames after a build.
 //
 // A view's module exports `order` (its place in the navigator), `pages(state)` (the pages it shows, as route.js
-// describes them), `draw(state, refresh)` and `update(route, page)`. It makes its own element with `region`.
+// describes them), `draw(state, refresh)` and `update(route, page)`, and optionally `watchPages(changed)`, which calls
+// `changed` when something outside the state, such as the window's width, changes its pages. It makes its own element with `region`.
 import { $, status } from "./dom.js";
 import * as header from "./header.js";
 import * as navigator from "./navigator.js";
@@ -46,24 +47,33 @@ const show = ({ route, page, missed } = settled()) => {
   for (const view of views) view.update(route, page);
 };
 
+// Asks each view for its pages again and settles the route on them, so no view draws for a page or a mode the state
+// lacks. The navigator stays while its pages do, so a redraw never takes the focus from a link.
+const repage = () => {
+  pages = views.flatMap((view) => view.pages?.(state) ?? []);
+  const route = settled();
+  const signature = JSON.stringify(pages.map(({ view, names, label, heading }) => [view, names, label, heading]));
+  if (signature !== drawnPages) { drawnPages = signature; navigator.draw(pages); }
+  return route;
+};
+
 // Reads the theme's state and redraws every view; false, with the reason in the status line, when it cannot.
 const refresh = async () => {
   try {
     const response = await fetch("/api/state");
     if (!response.ok) throw new Error(`studio answered ${response.status}`);
     state = await response.json();
-    if (!views.length) views = (await Promise.all(state.views.map((name) => import(`/views/${name}/client.js`)))).sort((a, b) => a.order - b.order);
+    if (!views.length) {
+      views = (await Promise.all(state.views.map((name) => import(`/views/${name}/client.js`)))).sort((a, b) => a.order - b.order);
+      // A view whose pages depend on the window tells main when they change, and the tabs and route follow.
+      for (const view of views) view.watchPages?.(() => show(repage()));
+    }
   } catch (error) {
     status(`Cannot read the theme from studio (${error.message}). Is breacan studio still running?`, true);
     return false;
   }
-  pages = views.flatMap((view) => view.pages?.(state) ?? []);
-  // The route first, so no view draws for a page or a mode the new state lacks.
-  const route = settled();
+  const route = repage();
   header.draw(state);
-  // The navigator stays while its pages do, so a redraw never takes the focus from a link.
-  const signature = JSON.stringify(pages.map(({ view, names, label, heading }) => [view, names, label, heading]));
-  if (signature !== drawnPages) { drawnPages = signature; navigator.draw(pages); }
   for (const view of views) view.draw(state, refresh);
   show(route);
   // In short: the Theme page shows the whole message, and the compare row's note says what the frames show. The line
