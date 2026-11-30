@@ -7,7 +7,7 @@
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
 import { watch } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
 import { NO_STORE } from "./respond.ts";
@@ -108,8 +108,28 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }), { headers: { ...NO_STORE, "Content-Type": "text/event-stream" } });
   };
 
+  // What the check reads, as it stands: theme.toml, the config, the receipt, and each input and output the receipt lists,
+  // by modification time and size. The check's answer holds while none of it changes, so a read of the state need not run it.
+  // shortcut: a change that keeps a file's size and modification time (a touch back) is missed, as `make` misses it;
+  // upgrade when the check can say what it read.
+  const stamps = async () => {
+    const receipt = join(root, "breacan.receipt.json");
+    const held = await readFile(receipt, "utf8").then((text) => JSON.parse(text) as { inputs?: { path: string }[]; outputs?: { path: string }[] }, () => undefined);
+    const paths = new Set([themeFile, join(root, "breacan.config.ts"), receipt, ...[...(held?.inputs ?? []), ...(held?.outputs ?? [])].map((each) => join(root, each.path))]);
+    return (await Promise.all([...paths].map(async (path) => {
+      const found = await stat(path).catch(() => undefined);
+      return found ? `${path}:${found.mtimeMs}:${found.size}:${found.ino}` : `${path}:gone`;
+    }))).join("|");
+  };
+  let checked: { key: string; problems: Promise<Problem[]> } | undefined;
   // The problems `breacan check` finds now, not as the last build left them: a file edited by hand since shows too.
-  const fresh = () => context.problems() as Promise<Problem[]>;
+  const fresh = async () => {
+    const key = await stamps();
+    if (checked?.key === key) return checked.problems;
+    const problems = context.problems() as Promise<Problem[]>;
+    checked = { key, problems };
+    return problems;
+  };
 
   return { context, themeFile, file, current: () => current, problem: () => problem, fresh, serial, built, write, events };
 };

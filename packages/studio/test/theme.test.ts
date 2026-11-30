@@ -408,3 +408,30 @@ test("/file never holds a request open on a pipe the receipt lists, and refuses 
   expect(css.files).toEqual([]);
   expect(css.error).toContain("styles/tokens.css for the output \"css\", which is not a regular file");
 }, 60_000);
+
+test("the check is read afresh only when something it reads has changed, so a read of the state stays quick", async () => {
+  const dir = project(`import { appendFileSync } from "node:fs";
+import { defineAddon, defineConfig, defineOutput } from "breacan";
+import web from "breacan/web";
+import studio from "@breacan/studio";
+// Each run of this output's writer is a line in runs.log, so the test counts the checks studio runs.
+const count = defineAddon({ name: "count", parts: [defineOutput({ name: "count", write: () => { appendFileSync("runs.log", "x\\n"); return []; } })] });
+export default defineConfig({ addons: [web, count, studio], options: { breacan: { path: "styles/tokens.css" } } });
+`);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const runs = () => read(dir, "runs.log").split("\n").filter(Boolean).length;
+  const state = async () => (await (await fetch(new URL("/api/state", url))).json()) as { problems: { message: string }[] };
+  await state();
+  const first = runs();
+  for (let at = 0; at < 5; at++) expect((await state()).problems).toEqual([]);
+  // Five reads of the same tree ran no more checks.
+  expect(runs()).toBe(first);
+  // A file edited by hand changes the tree: the next read runs the check again and shows it.
+  writeFileSync(join(dir, "styles/tokens.css"), `${read(dir, "styles/tokens.css")}\n`);
+  expect((await state()).problems.map((each) => each.message)).toEqual(["styles/tokens.css was edited by hand; change the kit's inputs and run breacan build"]);
+  expect(runs()).toBeGreaterThan(first);
+  // And a rebuild changes the receipt: the next read is clean again.
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect((await state()).problems).toEqual([]);
+}, 60_000);
