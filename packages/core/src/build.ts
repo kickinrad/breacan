@@ -210,13 +210,12 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       checkMarks(name, page.html);
       return page;
     },
-    panels: () => partsOf(project, "output").flatMap((output) => (output.panel === undefined ? [] : [{ name: output.name, title: titleOf(output) }])),
+    panels: () => partsOf(project, "output").flatMap((output) => (output.panel === undefined ? [] : [{ name: output.name, title: output.panel.title }])),
     panel: async (name, mode) => {
       const { parts, contextFor, theme } = await machine(project);
       const found = parts.find((each) => each.name === name);
       if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
       if (found.panel === undefined) throw new Error(`the output "${name}" has no panel (panels: ${parts.filter((each) => each.panel !== undefined).map((each) => each.name).join(", ") || "none"})`);
-      titleOf(found);
       const drawn = mode === undefined ? theme.modes[0]! : theme.modes.find((each) => each.name === mode);
       if (!drawn) throw new Error(`the panel of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
       const page = await Promise.resolve().then(() => found.panel!.page({ ...contextFor(found), mode: drawn })).catch((error) => {
@@ -226,13 +225,6 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       return page;
     },
   };
-};
-
-// A panel's title is the label of its entry, so it is read from the part and must be there before the panel runs.
-const titleOf = (output: OutputPart): string => {
-  const { title, page } = output.panel ?? {};
-  if (typeof title !== "string" || title === "" || typeof page !== "function") throw new Error(`the panel of the output "${output.name}" must be { title, page }: title names its entry in studio, and page(context) draws it`);
-  return title;
 };
 
 // A renderer's anatomy table must find every part of every component in the spec, each with at least one selector.

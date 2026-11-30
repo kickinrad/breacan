@@ -251,7 +251,9 @@ test("a panel is listed by title without running, draws each mode, and a missing
   // The throwing panel is still listed.
   expect(listed).toEqual([["notes", "Notes"], ["throws", "Throws"], ["untitled", "Untitled"], ["bare-panel", "Bare"], ["self", "Self"]].map(([name, title]) => ({ name, title })));
   const untitled = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "panels"], { cwd: dir, env: { ...process.env, UNTITLED: "1" } });
-  expect(last(untitled.stdout.toString()).listed).toBe('the panel of the output "untitled" must be { title, page }: title names its entry in studio, and page(context) draws it');
+  // A malformed panel fails when the project loads, naming its addon and output, so no call reaches a sibling.
+  expect(untitled.exitCode).not.toBe(0);
+  expect(untitled.stderr.toString()).toContain('probe: the panel of the output "untitled" must be { title, page }: title names its entry in studio, and page(context) draws it');
   expect(day.html).toBe('<p data-mode="day:light">harbour</p>');
   expect(night.html).toBe('<p data-mode="night:dark">harbour</p>');
   // The files are the same in every mode.

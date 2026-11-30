@@ -280,7 +280,7 @@ export interface CommandContext<O> {
   renderers(): string[];
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
-  /** The output parts that have a panel, each with the panel's title. It runs no panel, and fails for a panel with no title, naming the output. */
+  /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
   panels(): PanelEntry[];
   /**
    * The page the panel of output `name` draws in the mode named `mode` (the theme's default mode when omitted), from

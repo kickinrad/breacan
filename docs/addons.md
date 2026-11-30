@@ -87,7 +87,7 @@ A panel reads and draws. It never writes files, and it never edits theme.toml. I
 
 Studio serves a panel in a sandboxed frame with an opaque origin. The page runs no script, as a renderer's page does not. It takes fonts and images from `files` or inline, and it cannot call studio's own address, so it cannot call the edit API.
 
-A command reaches panels through its context. `panels()` lists `{ name, title }` for each output with a panel and runs none. It fails for a panel with no `title` or `page`, naming the output.
+A command reaches panels through its context. `panels()` lists `{ name, title }` for each output with a panel and runs none. A panel with no `title` or `page` fails when the project loads, naming the addon and the output, so one bad panel never hides its siblings.
 
 `panel(name, mode?)` returns that output's page for the mode named, the theme's default mode when omitted. It fails for an unknown output, and for one with no panel, naming the ones that have. It fails for a mode the theme lacks, naming its modes. It fails for a panel that throws, naming the output and giving its message.
 
