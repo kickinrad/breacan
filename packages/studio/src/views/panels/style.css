@@ -4,5 +4,7 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* The Panels page. */
-.panels { padding: 0.5rem 1.5rem 2rem; }
+/* The Panels page: the one panel's frame, filling the column. */
+.panels { display: grid; grid-template-rows: 1fr; }
+.panels > p { margin: 0; padding: 1rem 1.5rem; }
+.panels iframe { inline-size: 100%; block-size: 100%; min-block-size: 30rem; border: 0; }

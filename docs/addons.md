@@ -85,7 +85,7 @@ The context is the one `write` gets, and `mode` besides: the theme's `ThemeMode`
 
 A panel reads and draws. It never writes files, and it never edits theme.toml. It calls its own writer code directly, since `output(name)` for the panel's own output fails with "a panel cannot ask for its own output".
 
-Studio's rule for panels is a sandboxed frame with an opaque origin, which studio builds in a later task. The page runs no script, as a renderer's page does not. It takes fonts and images from `files` or inline, and it cannot call studio's own address, so it cannot call the edit API.
+Studio draws a panel in a frame with `sandbox` and no `allow-same-origin` or `allow-scripts`, so the frame has an opaque origin, and sends it a CSP that allows no connection. The page runs no script, as a renderer's page does not. It takes fonts and images from `files` or inline, and it cannot call studio's own address, so it cannot call the edit API.
 
 A command reaches panels through its context. `panels()` lists `{ name, title }` for each output with a panel and runs none. A panel with no `title` or `page` fails when the project loads, naming the addon and the output, so one bad panel never hides its siblings.
 

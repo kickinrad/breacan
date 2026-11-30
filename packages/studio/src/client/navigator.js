@@ -12,7 +12,7 @@ const link = (view, name, text) => make("a", { "data-view": view, "data-name": n
 
 export const draw = (pages) => {
   const groups = pages.filter((page) => page.names?.length).map((page) =>
-    make("section", {}, make("h2", { text: page.heading }), make("ul", {}, ...page.names.map((name) => make("li", {}, link(page.view, name, name))))));
+    make("section", {}, make("h2", { text: page.heading }), make("ul", {}, ...page.names.map((name) => make("li", {}, link(page.view, name, page.titles?.[name] ?? name))))));
   // The pages without a name (the Theme page, Panels) sit apart, below a rule, so they do not read as one more item.
   const single = pages.filter((page) => page.label).map((page) => make("li", {}, link(page.view, undefined, page.label)));
   $("navigator").replaceChildren(...groups, ...(single.length ? [make("ul", { class: "pages" }, ...single)] : []));
