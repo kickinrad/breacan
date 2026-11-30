@@ -211,11 +211,16 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   // The files of a marked receipt are the last build's, which a build may be rewriting: they are not compared.
   const differing = read === undefined && !marked ? await drift(held) : [];
   const listed = (output: OutputPart) => entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
+  // A receipt that lists a path outside the project (edited by hand, or from another tree) gives no consumer that path.
+  const outside = (path: string) => { const at = relative(project.root, resolve(project.root, path)); return at === "" || at.startsWith("..") || isAbsolute(at); };
   const results = parts.map((output): OutputSummary => {
     if (read !== undefined) return { ...summary(output), error: read };
     if (!Array.isArray(held.writers)) return { ...summary(output), error: marked ? BUILDING : `${RECEIPT} is from an older engine and names no outputs; run breacan build` };
     if (!held.writers.includes(output.name)) return { ...summary(output), error: marked ? BUILDING : `the output "${output.name}" is not in ${RECEIPT}; run breacan build` };
-    const files = listed(output);
+    const all = listed(output);
+    const files = all.filter((path) => !outside(path));
+    const strayed = all.filter(outside);
+    if (strayed.length) return { ...summary(output), files, error: `${RECEIPT} lists ${strayed.join(", ")} for the output "${output.name}", which ${strayed.length === 1 ? "is" : "are"} outside the project; run breacan build` };
     if (marked) return { ...summary(output), files, error: BUILDING };
     const differs = [...differing.filter((each) => each.file in held.inputs), ...differing.filter((each) => files.includes(each.file))].map((each) => each.message);
     return { ...summary(output), files, ...(differs.length && { error: `${RECEIPT} is out of date: ${differs.join("; ")}` }) };

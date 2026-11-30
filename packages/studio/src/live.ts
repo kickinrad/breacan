@@ -8,7 +8,7 @@
 import { watch } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import type { CommandContext, Permutation, Problem } from "breacan";
+import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
 import { NO_STORE } from "./respond.ts";
 
 export type Live = Awaited<ReturnType<typeof openLive>>;
@@ -18,18 +18,40 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   const themeFile = join(root, (await context.theme()).file);
   const file = relative(root, themeFile);
 
-  const snapshot = async () => {
+  // The modes theme.toml itself states, for a theme that does not resolve yet: no tokens, but the modes the person sees.
+  const modesOf = (toml: Record<string, unknown>): Permutation[] => {
+    const table = (value: unknown): Record<string, unknown> => (value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
+    const { default: first, scheme, ...others } = table(toml.modes);
+    const modes: ThemeMode[] = [
+      { name: typeof first === "string" ? first : "default", scheme: scheme === "dark" ? "dark" : "light" },
+      ...Object.entries(others).filter(([, value]) => value !== null && typeof value === "object" && !Array.isArray(value)).map(([name, value]) => {
+        const mode = table(value);
+        return { name, scheme: mode.scheme === "dark" ? "dark" as const : "light" as const, ...(typeof mode.media === "string" && { media: mode.media }) };
+      }),
+    ];
+    return modes.map((mode) => ({ input: {}, mode, tokens: [], components: [] }));
+  };
+
+  // `tolerant`: a theme that does not resolve (a contrast floor missed) still opens, with no tokens and the reason.
+  const snapshot = async (tolerant = false) => {
     const text = await readFile(themeFile, "utf8");
     const toml = Bun.TOML.parse(text) as Record<string, unknown>;
-    const permutations: Permutation[] = await context.tokens();
+    let permutations: Permutation[];
+    let unbuilt: string | undefined;
+    try { permutations = await context.tokens(); }
+    catch (error) {
+      if (!tolerant) throw error;
+      unbuilt = error instanceof Error ? error.message : String(error);
+      permutations = modesOf(toml);
+    }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
     const { statesModes, bases } = await context.theme();
     const problems: Problem[] = await context.problems();
-    return { text, toml, permutations, statesModes, bases, problems, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, permutations, statesModes, bases, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
-  let current = await snapshot();
+  let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
-  let problem: string | undefined;
+  let problem: string | undefined = current.unbuilt === undefined ? undefined : `${file} does not build, and no build has drawn yet: ${current.unbuilt}`;
 
   const clients = new Set<ReadableStreamDefaultController>();
   // A page that went away without closing its stream is dropped, so it cannot fail an edit that has already landed.
@@ -75,5 +97,8 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }), { headers: { ...NO_STORE, "Content-Type": "text/event-stream" } });
   };
 
-  return { context, themeFile, file, current: () => current, problem: () => problem, serial, built, write, events };
+  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand since shows too.
+  const fresh = () => context.problems() as Promise<Problem[]>;
+
+  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, serial, built, write, events };
 };

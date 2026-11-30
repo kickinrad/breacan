@@ -308,7 +308,7 @@ export interface CommandContext<O> {
    * wrote, as paths from the root. It reads the receipt and the tree and runs no output, and it runs on the same queue
    * as `build()`. An output the receipt cannot speak for has an `error` and no `files`. One whose inputs or files differ
    * now has its `files` and an `error`, and so does every output while the receipt is marked `building`, which a build
-   * does before it writes and clears when it finishes. A build that stops partway leaves the mark.
+   * does before it writes and clears when it finishes. A build that stops partway leaves the mark. A path outside the project in the receipt is never a file: the output's `error` names it.
    */
   outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];

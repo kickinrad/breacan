@@ -39,7 +39,7 @@ export default ({ context, live, dev }: Studio): View => {
       if (!renderers.includes(name)) return new Response("Not found", { status: 404 });
       let drawn;
       try { drawn = await page(name); }
-      catch (error) { return framed[2] ? new Response("Not found", { status: 404 }) : html(failed(name, (error as Error).message)); }
+      catch (error) { return framed[2] ? new Response("Not found", { status: 404 }) : html(failed(name, (error as Error).message, live.problem() !== undefined)); }
       if (!framed[2]) return html(drawn.html);
       const wanted = decodeURIComponent(framed[2]);
       const found = drawn.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);
@@ -50,13 +50,13 @@ export default ({ context, live, dev }: Studio): View => {
 };
 
 // A frame whose renderer failed: the reason, where the page would be, so the other frames still show.
-const failed = (name: string, message: string) => `<!doctype html>
+const failed = (name: string, message: string, noBuild = false) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>${esc(name)}: not drawn</title>
 <style>:root { color-scheme: light dark; } body { margin: 0; padding: 1rem; font: 0.875rem/1.5 system-ui, sans-serif; color: CanvasText; background: Canvas; } pre { white-space: pre-wrap; }</style>
 </head>
-<body data-error="${esc(name)}"><p>The ${esc(name)} renderer could not draw the theme:</p><pre>${esc(message)}</pre></body>
+<body data-error="${esc(name)}"><p>The ${esc(name)} renderer could not draw the theme:</p><pre>${esc(message)}</pre>${noBuild ? "<p>No build has drawn yet, so there is no earlier page to show. Fix theme.toml, and this frame draws.</p>" : ""}</body>
 </html>
 `;

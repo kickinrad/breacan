@@ -555,3 +555,21 @@ test("a receipt that cannot be read stops the build, naming it, and a build leav
   expect(failed.stderr).toContain("breacan.receipt.json");
   expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
 });
+
+test("outputs() gives no consumer a path outside the project: the output's error names it, and it is not a file", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  for (const marked of [false, true]) {
+    receipt(dir, (held) => {
+      held.outputs = held.outputs.filter((each: any) => !each.path.startsWith("../") && !each.path.startsWith("/"));
+      held.outputs.push({ path: "../secret.txt", sha256: "0", output: "tint" }, { path: "/etc/hostname", sha256: "0", output: "tint" });
+      if (marked) held.building = true; else delete held.building;
+    });
+    const out = facts(dir, {}, "outputs").out.outputs;
+    const tint = out.find((each: any) => each.name === "tint");
+    expect(tint.files).toEqual(["out/tint.json", "tint.txt"]);
+    expect(tint.error).toContain("lists ../secret.txt, /etc/hostname for the output \"tint\", which are outside the project");
+    // The other outputs are as they were.
+    expect(out.filter((each: any) => each.name !== "tint").every((each: any) => each.error === (marked ? BUILDING : undefined))).toBe(true);
+  }
+});

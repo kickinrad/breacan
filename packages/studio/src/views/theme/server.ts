@@ -5,10 +5,12 @@
 // The Theme page's server part: GET /api/theme, the theme's facts that the shell's state lacks, and GET /file/<path>,
 // which opens a file an output wrote. Each fact is read from the command context on its own, so one that fails says so
 // and the others still show.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { ROLES } from "breacan";
+import { readFile, realpath } from "node:fs/promises";
+import { isAbsolute, join, relative } from "node:path";
+import { ROLES, type Problem } from "breacan";
+import { SPEC } from "breacan/components";
 import { cssValue } from "breacan/css";
+import { flatten, tableFor } from "../editor/server.ts";
 import { json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** The roles a platform base's mapping table is held to, as the coverage tests count them. */
@@ -16,23 +18,86 @@ const COLOURS = ROLES.filter((role) => role.type === "color" && !role.optional);
 const SOURCES = ["published", "derived", "judged", "kept"] as const;
 /** The apple output's options that say how much of the theme's look it keeps. */
 const DIAL = ["dial", "keep", "take"];
+/** The tables of theme.toml whose values the theme sets over its base, in a scope and under each platform. */
+const TABLES = ["roles", "components", "tokens", "fonts"];
+const PLATFORM_TABLES = ["roles", "components", "tokens"];
+/** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
+const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
 
-const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: string }> => {
-  try { return await work(); } catch (error) { return { error: (error as Error).message }; }
+const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: string }> => {
+  try { return await work(); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
+};
+
+/** Where a part of a component is in studio: the component's page and the part the inspector opens. */
+const partLink = (token: string, mode: string) => {
+  const [, component, ...rest] = token.split(".");
+  const spec = SPEC.components[component as keyof typeof SPEC.components] as { parts: Record<string, unknown> } | undefined;
+  const part = spec && rest.find((segment) => segment in spec.parts);
+  return part ? { view: "component", name: component!, part, mode } : undefined;
+};
+
+/** The contrast problems as one row per role pair, with the places each fails and the component parts it reaches. */
+export const grouped = (problems: Problem[]) => {
+  const roles = new Map<string, { role: string; pairs: Map<string, { on: string; floor: number; reads: number; where: Set<string> }>; parts: Map<string, { token: string; on: string; reads: number; link?: ReturnType<typeof partLink> }> }>();
+  const others: Problem[] = [];
+  for (const problem of problems) {
+    const found = problem.kind === "contrast" ? PAIR.exec(problem.message) : null;
+    if (!found) { others.push(problem); continue; }
+    const [, fg, , reads, on, , floor, tail] = found;
+    const role = /^that (\S+) needs$/.exec(tail!)?.[1] ?? fg!;
+    const group = roles.get(role) ?? roles.set(role, { role, pairs: new Map(), parts: new Map() }).get(role)!;
+    const where = `${problem.mode ?? "default"}${problem.platform ? ` (${problem.platform})` : ""}`;
+    if (role === fg) {
+      const pair = group.pairs.get(on!) ?? group.pairs.set(on!, { on: on!, floor: Number(floor), reads: Number(reads), where: new Set() }).get(on!)!;
+      pair.reads = Math.min(pair.reads, Number(reads));
+      pair.where.add(where);
+    } else if (!group.parts.has(`${fg}\0${on}`)) {
+      group.parts.set(`${fg}\0${on}`, { token: fg!, on: on!, reads: Number(reads), link: partLink(fg!, problem.mode ?? "") });
+    }
+  }
+  return {
+    others,
+    roles: [...roles.values()].map(({ role, pairs, parts }) => ({ role, pairs: [...pairs.values()].map((each) => ({ ...each, where: [...each.where] })), parts: [...parts.values()] })),
+  };
 };
 
 export default ({ context, live }: Studio): View => {
   const outputs = () => context.outputs();
 
-  // What the theme sets itself, mode by mode: a literal value, or a palette colour a role names. A role that merely
-  // follows one the theme set (color.focus, which aliases the accent) is the base's, so it is left out, as are the
-  // palette's own entries.
-  const overrides = () => live.current().permutations.map(({ mode, tokens }) => ({
-    mode: mode.name,
-    values: tokens
-      .filter((token) => token.setBy === "theme" && !token.path.startsWith("palette.") && (token.alias === undefined || token.alias.startsWith("palette.")))
-      .map((token) => ({ path: token.path, value: cssValue(token), set: token.set, ...(token.alias && { palette: token.alias.slice("palette.".length) }) })),
-  }));
+  // Every value the theme's own file sets, mode by mode, with the table it sits in: the plain tables hold for the default
+  // mode, and a mode's own tables add to them. A value reads as the build resolved it when the build has a token for it.
+  const overrides = () => {
+    const { toml, permutations, statesModes } = live.current();
+    const first = permutations[0]?.mode.name;
+    const scopes = (mode: string): [string, Record<string, unknown>][] => {
+      const own = isTable(toml.modes) && isTable(toml.modes[mode]) ? toml.modes[mode] as Record<string, unknown> : undefined;
+      const at = (scope: Record<string, unknown>, prefix: (table: string) => string): [string, Record<string, unknown>][] => [
+        ...TABLES.map((table): [string, Record<string, unknown>] => [prefix(table), flatten(scope[table])]),
+        ...Object.entries(isTable(scope.platform) ? scope.platform : {}).flatMap(([name, value]) => PLATFORM_TABLES.map((table): [string, Record<string, unknown>] => [prefix(`platform.${name}.${table}`), flatten(isTable(value) ? value[table] : undefined)])),
+      ];
+      return [...at(toml, (table) => table), ...(statesModes && mode !== first && own ? at(own, (table) => tableFor(live, mode, table as "roles")) : [])];
+    };
+    return permutations.map(({ mode, tokens, components }) => {
+      const palette = { ...(isTable(toml.palette) ? toml.palette : {}), ...(isTable(toml.modes) && isTable(toml.modes[mode.name]) && isTable((toml.modes[mode.name] as Record<string, unknown>).palette) ? (toml.modes[mode.name] as Record<string, Record<string, unknown>>).palette : {}) };
+      const resolved = new Map([...tokens, ...components].map((token) => [token.path, token]));
+      // A mode's own value replaces the default mode's for the same path in the same kind of table.
+      const rows = new Map<string, { table: string; path: string; value: string; palette?: string; link?: { view: string; name?: string; part?: string; mode: string } }>();
+      for (const [table, values] of scopes(mode.name)) {
+        for (const [path, written] of Object.entries(values)) {
+          const token = table.endsWith("roles") || table.endsWith("components") || table.endsWith("tokens") ? resolved.get(path) : undefined;
+          let value = Array.isArray(written) ? written.join(", ") : String(written);
+          if (token) { try { value = cssValue(token); } catch { /* a composite shows as written */ } }
+          const kind = table.replace(/^modes\.[^.]+\./, "");
+          rows.set(`${kind}\0${path}`, {
+            table, path, value, ...(typeof written === "string" && kind === "roles" && written in palette && { palette: written }),
+            ...(kind === "roles" ? { link: { view: "palette", mode: mode.name } } : kind === "components" ? ((link) => (link ? { link } : {}))(partLink(path, mode.name)) : {}),
+          });
+        }
+      }
+      return { mode: mode.name, values: [...rows.values()] };
+    });
+  };
 
   const coverage = async () => {
     const theme = await context.theme();
@@ -57,20 +122,28 @@ export default ({ context, live }: Studio): View => {
     return { exceptions: held.contrast ?? [], lowered: held.lowered ?? [] };
   };
 
+  // The real path of a file inside the project, or undefined: a path that leads out of it, by `..` or by a link, opens nothing.
+  const inside = async (path: string) => {
+    const [root, real] = await Promise.all([realpath(context.root), realpath(join(context.root, path)).catch(() => undefined)]);
+    const at = real === undefined ? undefined : relative(root, real);
+    return at && !at.startsWith("..") && !isAbsolute(at) ? real : undefined;
+  };
+
   return {
     async route(_, url) {
       if (url.pathname === "/api/theme") {
-        const [theme, found, platforms, exceptions] = await Promise.all([attempt(() => context.theme()), attempt(outputs), attempt(coverage), attempt(contrast)]);
-        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides() });
+        const [theme, found, platforms, exceptions, problems] = await Promise.all([attempt(() => context.theme()), attempt(outputs), attempt(coverage), attempt(contrast), live.fresh()]);
+        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), check: grouped(problems) });
       }
       const opened = url.pathname.match(/^\/file\/(.+)$/);
       if (!opened) return undefined;
-      // Only a file an output wrote, as the receipt lists it: the route opens no other file of the project.
+      // Only a file an output wrote, as the receipt lists it, and only one inside the project: the route opens no other file.
       let path: string;
       try { path = decodeURIComponent(opened[1]!); } catch { return new Response("Not found", { status: 404 }); }
       const listed = await attempt(outputs);
       if (!Array.isArray(listed) || !listed.some((each) => each.files?.includes(path))) return new Response("Not found", { status: 404 });
-      const text = await readFile(join(context.root, path), "utf8").catch(() => undefined);
+      const real = await inside(path);
+      const text = real === undefined ? undefined : await readFile(real, "utf8").catch(() => undefined);
       if (text === undefined) return new Response("Not found", { status: 404 });
       // Plain text, never run as a page, whatever the file is.
       return new Response(text, { headers: { ...NO_STORE, "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" } });
