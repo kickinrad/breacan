@@ -19,22 +19,24 @@ import pkg from "../package.json" with { type: "json" };
 // semver.org's own expression for Semantic Versioning 2.0.0.
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
-// Where a build's lines go: stdout, or nowhere for a build run only for what it finds.
-type Say = (line: string) => void;
-const quiet: Say = () => {};
+// Where a build's lines go: its log lines to stdout and its warnings to stderr, or both nowhere for a build run only
+// for what it finds.
+interface Say { log(line: string): void; warn(line: string): void }
+const LOUD: Say = { log: (line) => console.log(line), warn: (line) => console.warn(line) };
+const QUIET: Say = { log: () => {}, warn: () => {} };
 
 // What a part gets besides its result: reading a project file, and telling the person running the build.
 const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
   read,
-  log: (message) => say(`${part.name}: ${message}`),
-  warn: (message) => console.warn(`warning: ${part.name}: ${message}`),
+  log: (message) => say.log(`${part.name}: ${message}`),
+  warn: (message) => say.warn(`warning: ${part.name}: ${message}`),
 });
 
 // The platforms the project's outputs need, each with the output that needs it.
 const neededPlatforms = (project: Project) => partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : []));
 
 // The theme resolved, and the files every part read on the way.
-const resolveTheme = async (project: Project, say: Say = console.log) => {
+const resolveTheme = async (project: Project, say: Say = LOUD) => {
   const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
@@ -59,7 +61,7 @@ const resolveTheme = async (project: Project, say: Say = console.log) => {
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
-const machine = async (project: Project, say: Say = console.log) => {
+const machine = async (project: Project, say: Say = LOUD) => {
   const { theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say);
   const parts = partsOf(project, "output");
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
@@ -125,9 +127,9 @@ const run = async (project: Project, say: Say) => {
   for (const [at, { name, path }] of writers) {
     if (reserved.has(at)) throw new Error(`output ${name} writes ${path}, which is ${at === RECEIPT ? "the receipt" : "an input of the build"}`);
   }
-  for (const each of contrast) say(exceptionLine(each));
+  for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
-  for (const { fg, bg, min, from, kit, why } of lowered) say(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
+  for (const { fg, bg, min, from, kit, why } of lowered) say.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
   return { inputs, outputs, permutations, contrast, lowered };
 };
 
@@ -136,7 +138,7 @@ const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }:
   `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
 
 export const build = async (project: Project) => {
-  const { inputs, outputs, contrast, lowered } = await run(project, console.log);
+  const { inputs, outputs, contrast, lowered } = await run(project, LOUD);
   // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
@@ -154,7 +156,7 @@ export const build = async (project: Project) => {
   return outputs;
 };
 
-export const check = async (project: Project, say: Say = console.log) => {
+export const check = async (project: Project, say: Say = LOUD) => {
   const { inputs, outputs } = await run(project, say);
   const held = await readReceipt();
   if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
@@ -166,7 +168,7 @@ export const check = async (project: Project, say: Say = console.log) => {
 const problemsOf = (error: unknown): Problem[] => {
   if (error instanceof Unheld) return error.problems;
   if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", file, message }));
-  return [{ kind: "build", message: (error as Error).message }];
+  return [{ kind: "build", message: error instanceof Error ? error.message : String(error) }];
 };
 
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
@@ -183,9 +185,10 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     root: project.root,
     args,
     options: project.optionsFor(part),
-    build: () => serial(() => { found = undefined; return build(project); }),
+    // Asking for a build drops the kept problems at once, so a problems() asked after it waits for the build.
+    build: () => { found = undefined; return serial(() => build(project)); },
     check: () => serial(() => check(project)),
-    problems: () => (found ??= serial(() => check(project, quiet).then(() => [], problemsOf))),
+    problems: () => (found ??= serial(() => check(project, QUIET).then(() => [], problemsOf))),
     tokens: async () => (await resolveTheme(project)).permutations,
     theme: async () => {
       const bases = partsOf(project, "base");
@@ -204,6 +207,7 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       const page = await found.render(contextFor(found));
       if (typeof page?.html !== "string") throw new Error(`the renderer of the output "${name}" must return { html, files?, anatomy }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
       checkAnatomy(name, page.anatomy);
+      checkMarks(name, page.html);
       return page;
     },
   };
@@ -213,13 +217,29 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
 const checkAnatomy = (output: string, anatomy: unknown) => {
   const where = `the renderer of the output "${output}"`;
   if (!isTable(anatomy)) throw new Error(`${where} returns no anatomy table: give { anatomy } a selector for every part of every component (docs/addons.md#renderers)`);
-  const isSelector = (each: unknown) => isTable(each) && typeof each.selector === "string" && each.selector !== "" && (each.pseudo === undefined || (typeof each.pseudo === "string" && each.pseudo.startsWith("::")));
+  const isSelector = (each: unknown) => isTable(each) && typeof each.selector === "string" && each.selector !== "" && !each.selector.includes("::") && (each.pseudo === undefined || (typeof each.pseudo === "string" && each.pseudo.startsWith("::")));
   for (const [component, { parts }] of Object.entries(SPEC.components)) {
     const own = anatomy[component];
     for (const part of Object.keys(parts)) {
       const selectors = isTable(own) ? own[part] : undefined;
       if (!Array.isArray(selectors) || !selectors.length) throw new Error(`${where} gives no selector for ${component}'s ${part} in its anatomy table`);
-      if (!selectors.every(isSelector)) throw new Error(`${where} gives ${component}'s ${part} a selector that is not { selector, pseudo? }, pseudo starting with "::"`);
+      if (!selectors.every(isSelector)) throw new Error(`${where} gives ${component}'s ${part} a selector that is not { selector, pseudo? }: selector finds the element, and pseudo carries the "::" part`);
     }
   }
+};
+
+// Every component of the spec has an instance in the page with the contract's marks, and no instance lacks one. A
+// section carries data-component alone; an instance carries data-variant and data-state beside it.
+const checkMarks = (output: string, html: string) => {
+  const where = `the renderer of the output "${output}"`;
+  const marked = new Set<string>();
+  for (const [tag] of html.matchAll(/<[a-z][^>]*\sdata-component="[^"]*"[^>]*>/gi)) {
+    const attribute = (name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+    const [component, variant, state] = ["data-component", "data-variant", "data-state"].map(attribute);
+    if (variant === undefined && state === undefined) continue;
+    if (variant === undefined || state === undefined) throw new Error(`${where} marks an instance of ${component} with no ${variant === undefined ? "data-variant" : "data-state"}`);
+    marked.add(component!);
+  }
+  const missing = Object.keys(SPEC.components).filter((component) => !marked.has(component));
+  if (missing.length) throw new Error(`${where} marks no instance of ${missing.join(", ")} with data-variant and data-state (docs/addons.md#renderers)`);
 };

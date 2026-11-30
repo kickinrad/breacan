@@ -40,6 +40,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | --- | --- | --- |
 | component token | A part of a component and the role it uses, such as `comp.button.root.corner`. See [Components](components.md). | specimen |
 | screen | Components composed into a view. | page, example |
+| anatomy | A component's parts, such as a slider's track, fill and thumb. A renderer's anatomy table says where each part is in its page. See [Renderers](addons.md#renderers). | parts table |
 
 ## Outputs and checks
 

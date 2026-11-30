@@ -346,7 +346,9 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * axis order, the default included, space-separated (empty for a component with none), and `data-state`, the
    * states it shows in the spec's order (`STATES`), space-separated (empty for none). A state that one part carries,
    * such as the selected tab, is marked by `data-state` on that part's element instead. So a click finds its
-   * component token path: `comp.<name>`, each axis value that is not the default, then the part and the states.
+   * component token path: `comp.<name>`, each axis value that is not the default, then the part and the states. A
+   * section and its instances both carry `data-component`; an instance is the one with `data-variant`, so a section is
+   * `[data-component]:not([data-variant])`. `render()` fails a page with a component no instance marks.
    */
   render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
 }

@@ -63,13 +63,19 @@ An output may also carry `render(context)`, which returns `{ html, files?, anato
 | `data-variant` | Each axis as `axis=value`, in the spec's axis order, the default included, space-separated; empty for a component with no axes | `emphasis=tonal tone=neutral` |
 | `data-state` | The states the instance shows, in the order of `STATES`, space-separated; empty for none | `selected disabled` |
 
-A state that one part carries, such as the selected tab, goes in `data-state` on that part's element, and the instance's own stays empty. From the marks, the token path is `comp.<name>`, then each axis value that is not the default, then the part and the states: `comp.button.tonal.root.background`.
+A state that one part carries, such as the selected tab, goes in `data-state` on that part's element, and the instance's own stays empty. A section and its instances both carry `data-component`, and an instance is the one with `data-variant`, so a section is `[data-component]:not([data-variant])`. From the marks, the token path is `comp.<name>`, then each axis value that is not the default, then the part and the states: `comp.button.tonal.root.background`.
 
-`anatomy.<component>.<part>` is a list of `{ selector, pseudo? }`. `selector` finds the element, for `matches()`. A part drawn as a pseudo-element, such as `::placeholder` or a slider's thumb, gives it as `pseudo`, for `getComputedStyle(element, pseudo)`, and a click on it reaches the element. A part has one entry per browser engine when each draws its own pseudo-element (`::-webkit-slider-thumb`, `::-moz-range-thumb`).
+`anatomy.<component>.<part>` is a list of `{ selector, pseudo? }`. `selector` finds the element, for `matches()`. A part drawn as a pseudo-element, such as `::placeholder` or a slider's thumb, gives it as `pseudo`, for `getComputedStyle(element, pseudo)`, and a click on it reaches the element.
+
+A part has one entry per browser engine when each draws its own pseudo-element (`::-webkit-slider-thumb`, `::-moz-range-thumb`). Every part has an entry that Chromium can show. Chromium paints the slider's fill in the track's gradient, so the fill is found on the input itself.
 
 `anatomySelector(selector)` in `breacan/css` splits a selector at its `::`. `anatomyTable()` in `breacan/web` is the web renderer's table, which Material reuses.
 
-A command reaches renderers through its context: `renderers()` lists the names of the outputs that have one (`parts("output")` carries each part's `render`, so a part's own check is `typeof part.render === "function"`), and `render(name)` returns that output's page. It fails for an unknown output, and for one with no renderer, naming the ones that have. It fails for a renderer that returns a bare string, naming the output. It fails for an anatomy table with no selector for a part, naming the output, the component and the part. `web` is the core's own renderer (see [Components](components.md)); the platform addons add theirs.
+A command reaches renderers through its context: `renderers()` lists the names of the outputs that have one (`parts("output")` carries each part's `render`, so a part's own check is `typeof part.render === "function"`), and `render(name)` returns that output's page. It fails for an unknown output, and for one with no renderer, naming the ones that have.
+
+`render(name)` fails for a renderer that returns a bare string, naming the output. It fails for an anatomy table with no selector for a part, or with `::` in a selector, naming the output, the component and the part. It fails for a page with a component that no instance marks, or with an instance that lacks `data-variant` or `data-state`, naming the output and the component.
+
+`web` is the core's own renderer (see [Components](components.md)); the platform addons add theirs.
 
 ### Helpers
 

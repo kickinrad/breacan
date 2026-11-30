@@ -62,9 +62,12 @@ const FOCUSABLE: Record<string, string> = {
 const HOLDS_ONE = new Set(["text-field", "select", "checkbox", "radio", "switch", "slider"]);
 
 const own = (component: string, part: string) => PARTS[component]?.[part] ?? [part === "root" ? `.bc-${component}` : `.bc-${component}__${part}`];
+// A part the anatomy finds on an element its rules do not style: Chromium paints the slider's fill in the track's
+// gradient, with no pseudo-element of its own, so the fill is found on the input.
+const PAINTED: Record<string, Record<string, string[]>> = { slider: { fill: [".bc-slider__input"] } };
 /** The page's anatomy table: each part's own selectors, before any variant or state scopes them. */
 export const anatomyTable = (spec: Spec = SPEC): AnatomyTable => Object.fromEntries(Object.entries(spec.components).map(([name, component]) =>
-  [name, Object.fromEntries(Object.keys(component.parts).map((part) => [part, own(name, part).map((each) => anatomySelector(each.replace(/^=/, "")))]))]));
+  [name, Object.fromEntries(Object.keys(component.parts).map((part) => [part, [...own(name, part), ...(PAINTED[name]?.[part] ?? [])].map((each) => anatomySelector(each.replace(/^=/, "")))]))]));
 // A combination's classes: the component's, and one for each axis value that is not the default.
 const scopeOf = (name: string, component: ComponentSpec, combo: Record<string, string>) =>
   `.bc-${name}${marks(component, combo).map((value) => `.bc-${name}--${value}`).join("")}`;

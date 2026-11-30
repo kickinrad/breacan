@@ -64,7 +64,8 @@ const ANATOMY: Record<string, Record<string, string[]>> = {
   slider: {
     root: [".ios-slider"], label: [".ios-slider > label"], value: [".ios-slider > output"],
     track: [".ios-slider__input::-webkit-slider-runnable-track", ".ios-slider__input::-moz-range-track"],
-    fill: [".ios-slider__input::-moz-range-progress"],
+    // Chromium paints the fill in the track's gradient, with no pseudo-element of its own, so it is found on the input.
+    fill: [".ios-slider__input::-moz-range-progress", ".ios-slider__input"],
     thumb: [".ios-slider__input::-webkit-slider-thumb", ".ios-slider__input::-moz-range-thumb"],
   },
   chip: { root: [".ios-chip"] },
