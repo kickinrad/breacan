@@ -15,6 +15,15 @@ let state;
 let mode;
 // Reads the state again after a refused or unanswered edit, so the editor shows theme.toml as studio has it.
 let refresh;
+// The Palette page's last refused edit, { value, reason }, shown once below the scope line until the next edit.
+let refused;
+// An edit from the Palette page: its refusal shows on the page.
+const send = async (table, key, value) => {
+  refused = undefined;
+  const reason = await edit(mode, table, key, value);
+  refused = reason && { value: `${table}.${key} = ${value ?? "the base's"}`, reason };
+  keeping(drawEditor);
+};
 
 // A redraw replaces the editor's controls, so it keeps what the person was doing: the focused control (by id, with
 // its caret) and which role groups are open.
@@ -32,8 +41,9 @@ export const keeping = (draw) => {
 // How long an edit waits for its answer: well past a normal build, which takes a second or two.
 const EDIT_TIMEOUT = 30_000;
 
-// Every edit ends in a status: saved, refused with the server's reason, not sent, or unknown after the wait, so
-// "Saving" never stays. It returns the reason when the edit was not saved, and nothing when it was.
+// Every edit ends in a status: saved, refused, not sent, or unknown after the wait, so "Saving" never stays. It returns
+// the reason when the edit was not saved, and nothing when it was. A refusal's reason shows by its field
+// or on its page (`refusal`), so the status line names only what was refused.
 export const edit = async (mode, table, key, value) => {
   status(`Saving ${table}.${key}…`);
   const controller = new AbortController();
@@ -56,11 +66,43 @@ export const edit = async (mode, table, key, value) => {
   } finally { clearTimeout(timer); }
   if (!response.ok) {
     const reason = body.error ?? `Not saved: studio answered ${response.status}`;
-    status(reason, true);
+    status(`Not saved: ${table}.${key}. The page says why.`, true);
     await refresh();
     return reason;
   }
   status(`Saved ${body.saved} and rebuilt`);
+};
+
+const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * The modes an edit of `table`'s `key` in the mode `modeName` reaches: a mode's own table only that mode; the theme's
+ * plain table the default mode and each mode whose own table does not set the key; with no [modes], every mode.
+ */
+export const reachOf = (table, key, modeName) => {
+  const { modes, ownModes } = state.editor;
+  if (!ownModes) return modes.map((each) => each.name);
+  if (modeName !== modes[0].name) return [modeName];
+  return modes.filter((each, at) => at === 0 || each.set[table][key] === undefined).map((each) => each.name);
+};
+export const reachText = (names) => `${list(names)} ${names.length === 1 ? "reads" : "read"}`;
+
+/**
+ * A refused edit's reason, once, by its field: what was refused, then the problem `first` picks from the build's lines
+ * (the first when it picks none), and the rest behind "and N more".
+ */
+export const refusal = (id, value, reason, first = () => false) => {
+  const [head, ...lines] = reason.split("\n").filter(Boolean);
+  const problems = lines.length ? lines : [];
+  const main = problems.find(first) ?? problems[0];
+  const rest = problems.filter((each) => each !== main);
+  const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  const kept = head.match(/^not saved, (\S+) is as it was: ?(.*)$/);
+  const told = kept ? `${kept[1]} is as it was. ${cap(kept[2])}` : cap(head.replace(/^not saved: /, ""));
+  return make("div", { class: "refusal", role: "alert", id },
+    make("p", {}, make("strong", { text: `Not saved: ${value}. ` }), told),
+    main && make("p", { class: "problem", text: main }),
+    rest.length && make("details", {}, make("summary", { text: `and ${rest.length} more` }), make("ul", {}, ...rest.map((each) => make("li", { text: each })))));
 };
 
 // A colour picker beside a hex field, kept in step; either one's change sends the edit.
@@ -83,11 +125,16 @@ const familyOf = (role) => {
 };
 const groupFor = (uses = []) => GROUPS.map(([key]) => key).find((key) => uses.some((role) => familyOf(role) === key)) ?? "unused";
 
+// A colour's uses in each mode, and the modes an edit of it here reaches.
+const usesText = (name) => state.editor.modes.map((each) => `${each.name}: ${each.uses[name]?.join(", ") ?? "no role"}.`).join(" ");
 const paletteSection = (current) => {
   const row = (name, value) => make("div", { class: "row", "data-palette": name },
-    make("label", { for: `palette-${name}`, text: name }), ...colourPair(`palette-${name}`, name, value, (hex) => edit(mode, "palette", name, hex)),
-    make("p", { class: "uses", text: current.uses[name] ? `Used by ${current.uses[name].join(", ")}` : "No role uses it." }));
-  const groups = GROUPS.map(([key, heading]) => [key, heading, Object.entries(current.palette).filter(([name]) => groupFor(current.uses[name]) === key)])
+    make("label", { for: `palette-${name}`, text: name }), ...colourPair(`palette-${name}`, name, value, (hex) => send("palette", name, hex)),
+    make("p", { class: "uses", text: `Used in ${usesText(name)}` }),
+    make("p", { class: "reach", text: `An edit here writes [${current === state.editor.modes[0] || !state.editor.ownModes ? "palette" : `modes.${mode}.palette`}], which ${reachText(reachOf("palette", name, mode))}.` }));
+  // A colour's group is by its uses in every mode, so a colour only one mode uses keeps one place.
+  const all = (name) => state.editor.modes.flatMap((each) => each.uses[name] ?? []);
+  const groups = GROUPS.map(([key, heading]) => [key, heading, Object.entries(current.palette).filter(([name]) => groupFor(all(name)) === key)])
     .filter(([, , rows]) => rows.length)
     .map(([key, heading, rows]) => make("section", { class: "group", "data-group": key, "aria-labelledby": `palette-${key}` },
       make("h3", { id: `palette-${key}`, text: heading }), ...rows.map(([name, value]) => row(name, value))));
@@ -97,7 +144,7 @@ const paletteSection = (current) => {
     event.preventDefault();
     const hex = HEX.test(text.value) ? text.value : picker.value;
     if (!name.value) return status("A new colour needs a name", true);
-    edit(mode, "palette", name.value, hex.toLowerCase());
+    send("palette", name.value, hex.toLowerCase());
   } }, name, picker, text, make("button", { type: "submit", text: "Add" }));
   return make("section", { "aria-labelledby": "palette-heading" }, make("h2", { id: "palette-heading", text: "Palette" }), ...groups, add);
 };
@@ -119,16 +166,16 @@ const roleRow = (role, current) => {
       make("option", { value: "", text: "From the base", selected: set === undefined }),
       ...Object.keys(current.palette).map((name) => make("option", { value: name, text: name, selected: set === name })),
       make("option", { value: "#", text: "A hex of its own", selected: custom }));
-    const [picker, text] = colourPair(`${id}-hex`, role.path, custom ? set : resolved, (hex) => edit(mode, "roles", role.path, hex));
+    const [picker, text] = colourPair(`${id}-hex`, role.path, custom ? set : resolved, (hex) => send("roles", role.path, hex));
     picker.hidden = text.hidden = !custom;
     select.addEventListener("change", () => {
       if (select.value === "#") { picker.hidden = text.hidden = false; return; }
-      edit(mode, "roles", role.path, select.value || null);
+      send("roles", role.path, select.value || null);
     });
     return make("div", { class: "row", "data-role": role.path }, swatch, label, select, picker, text);
   }
   const input = make("input", { id, "aria-label": role.path, type: role.type === "number" ? "number" : "text", step: "any", size: 8, value: set ?? "", placeholder: resolved ?? "" });
-  input.addEventListener("change", () => edit(mode, "roles", role.path, input.value === "" ? null : role.type === "number" ? Number(input.value) : input.value));
+  input.addEventListener("change", () => send("roles", role.path, input.value === "" ? null : role.type === "number" ? Number(input.value) : input.value));
   return make("div", { class: "row", "data-role": role.path }, make("span", { class: "swatch swatch--none", "aria-hidden": "true" }), label, input);
 };
 
@@ -146,7 +193,8 @@ const drawEditor = (open = new Map()) => {
   const current = state.editor.modes.find((each) => each.name === mode);
   const scope = state.editor.ownModes ? (current === state.editor.modes[0] ? "Edits go to the theme's own tables, which every mode starts from." : `Edits go to [modes.${mode}], which only this mode reads.`)
     : "theme.toml has no [modes], so an edit holds in every mode.";
-  $("editor").replaceChildren(make("p", { class: "scope", text: scope }), paletteSection(current), rolesSection(current, open));
+  $("editor").replaceChildren(make("p", { class: "scope", text: scope }), ...(refused ? [refusal("palette-refusal", refused.value, refused.reason)] : []),
+    paletteSection(current), rolesSection(current, open));
 };
 
 /** Draws the editor from the state, in the route's mode, keeping the focused control and the open role groups. */

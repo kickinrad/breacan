@@ -7,7 +7,7 @@
 // not build, and reset.
 import { expect, test } from "bun:test";
 import { componentTokens } from "breacan/components";
-import { breacan, frameOf, open, project, read, route, setup, studio } from "./harness.ts";
+import { breacan, browser, frameOf, open, project, read, route, setup, studio } from "./harness.ts";
 
 setup();
 
@@ -36,7 +36,15 @@ test("a click on the button's root in the Material frame opens the inspector wit
   expect(await text(page, '#inspector [data-property="height"] dd.role')).toBe("None: the spec sets the value");
   expect(await text(page, '#inspector [data-property="height"] [data-origin]')).toBe("the component spec");
   // The part's contrast pair: its text on its fill, with the ratio its role needs.
-  expect(await text(page, "#inspector .contrast")).toMatch(/^color\.on-accent\.default on color\.accent\.default reads \d+(\.\d+)?:1, and needs 4\.5:1\.$/);
+  expect(await text(page, "#inspector .contrast")).toMatch(/^Passes: color\.on-accent\.default on color\.accent\.default reads \d+(\.\d+)?:1, and needs 4\.5:1\.$/);
+  // In day an edit writes the theme's own table, which night reads too, since night's own table sets no accent.
+  expect(await text(page, `${background} .writes`)).toBe(`Saving writes color.accent.default in [roles], which day and night read. ${partsUsing("color.accent.default")} parts use this role.`);
+  // The frames mark the part, and outline the other parts that use the role being edited.
+  await material.waitForSelector("[data-studio-part]", { state: "attached" });
+  expect(await material.$$eval('[data-component="button"][data-variant="emphasis=filled tone=neutral"][data-studio-part]', (each) => each.length)).toBeGreaterThan(0);
+  expect(await material.$$eval("[data-studio-use]", (each) => each.length)).toBeGreaterThan(0);
+  // Studio's focus moves to the part's heading.
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("inspect-heading");
   // A frame's own button does not act on a click while the inspector reads it.
   expect(page.url()).toContain("part=root");
   await page.close();
@@ -53,6 +61,8 @@ test("a click on another variant names its own token; a spot with several parts 
   expect(await text(page, "#inspector .where")).toBe("outlined, danger. In the day mode.");
   expect(await text(page, '#inspector [data-property="border-color"] dd code')).toBe("comp.button.outlined.danger.root.border-color");
   expect(await text(page, '#inspector [data-property="border-color"] dd.role')).toBe("color.status.danger.default");
+  // The parts list marks the variant's part as the one shown.
+  expect(await page.getAttribute("#inspect-part-root", "aria-pressed")).toBe("true");
   // The slider's input draws its track, fill and thumb: a click there asks which.
   await page.click('#navigator a[data-name="slider"]');
   await page.waitForFunction(() => location.hash.includes("name=slider") && !location.hash.includes("part="));
@@ -87,14 +97,23 @@ test("with the keyboard alone, a user picks a component, opens the inspector on 
   await tabTo("nav:slider");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => location.hash.includes("name=slider"));
+  // Past the navigator, a skip link leads to the inspector's parts, before any frame's controls.
+  const presses = await (async () => { for (let count = 0; count < 300; count++) { if (await focused() === "inspector-skip") return count; await page.keyboard.press("Tab"); } return -1; })();
+  expect(presses).toBeGreaterThan(0);
+  await page.keyboard.press("Enter");
+  expect(await focused()).toMatch(/^inspect-part-/);
   // The inspector lists the slider's parts; Enter on the thumb opens it.
   await tabTo("inspect-part-thumb");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#inspect-heading");
   expect([route(page).part, await text(page, "#inspect-heading"), await focused()]).toEqual(["thumb", "slider thumb", "inspect-part-thumb"]);
   expect(await page.getAttribute("#inspect-part-thumb", "aria-pressed")).toBe("true");
-  // Its edit field takes the focus in turn, and Esc closes the inspector from there.
+  // Its edit field takes the focus in turn. In it, the first Esc puts back a typed value, and the next closes.
   await tabTo("inspect-background");
+  const kept = await page.inputValue("#inspect-background");
+  await page.keyboard.type("zz");
+  await page.keyboard.press("Escape");
+  expect([await page.inputValue("#inspect-background"), route(page).part]).toEqual([kept, "thumb"]);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !location.hash.includes("part="));
   expect(await page.$("#inspect-heading")).toBeNull();
@@ -110,7 +129,7 @@ test("an edit says the table and mode it writes and how many parts use the role;
   const page = await open(`${url}#view=component&name=button&mode=night&part=root`);
   const background = '#inspector [data-property="background"]';
   await page.waitForSelector(`${background} .writes`);
-  expect(await text(page, `${background} .writes`)).toBe(`Saving writes color.accent.default in [modes.night.roles]. ${partsUsing("color.accent.default")} parts use this role.`);
+  expect(await text(page, `${background} .writes`)).toBe(`Saving writes color.accent.default in [modes.night.roles], which night reads. ${partsUsing("color.accent.default")} parts use this role.`);
   // theme.toml sets no accent in night's own table, so there is nothing to reset.
   expect(await page.$("#inspect-background-reset")).toBeNull();
 
@@ -131,9 +150,15 @@ test("an edit says the table and mode it writes and how many parts use the role;
   // shows by the field.
   await page.fill("#inspect-background", "ink");
   await page.click("#inspect-background-save");
-  await page.waitForSelector(`${background} .reason:not(:empty)`);
-  expect(await text(page, `${background} .reason`)).toStartWith("not saved, theme.toml is as it was:");
-  expect(await text(page, `${background} .reason`)).toContain("color.on-accent.default");
+  // The reason shows once, by the field: what was refused, this part's own failing pair, and the rest folded away.
+  await page.waitForSelector("#inspect-background-reason.refusal");
+  expect(await text(page, "#inspect-background-reason > p")).toBe('Not saved: ink. theme.toml is as it was. The mode "night" does not hold:');
+  expect(await text(page, "#inspect-background-reason .problem")).toStartWith("comp.button.root.color (#1b2430) reads 1.00:1 on comp.button.root.background (#1b2430)");
+  expect(await text(page, "#inspect-background-reason summary")).toMatch(/^and \d+ more$/);
+  expect(await text(page, "#status")).toBe("Not saved: roles.color.accent.default. The page says why.");
+  expect((await page.evaluate(() => document.body.innerText)).split("comp.button.root.color (#1b2430)").length - 1).toBe(1);
+  // The refused value stays in the field, marked invalid.
+  expect([await page.inputValue("#inspect-background"), await page.getAttribute("#inspect-background", "aria-invalid")]).toEqual(["ink", "true"]);
   expect(read(dir, "theme.toml")).toBe(saved);
 
   // Reset removes the theme's value, so the inherited one returns.
@@ -141,6 +166,68 @@ test("an edit says the table and mode it writes and how many parts use the role;
   await page.waitForSelector("#status:text('Saved modes.night.roles.color.accent.default and rebuilt')");
   expect(read(dir, "theme.toml")).toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(0);
+  await page.close();
+}, 60_000);
+
+test("an answer that comes late never shows for a part or mode the inspector no longer shows", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button&mode=night`);
+  await page.waitForSelector("#inspector .hint");
+  // A part's answer held until the inspector has closed: its error must not replace the hint.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/inspect**", async (request) => { await held; await request.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "a late answer" }) }); });
+  await page.click("#inspect-part-root");
+  await page.waitForFunction(() => location.hash.includes("part=root"));
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !location.hash.includes("part="));
+  const answered = page.waitForResponse("**/api/inspect**");
+  release();
+  await answered;
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(await page.isVisible("#inspector .hint")).toBe(true);
+  expect(await page.textContent("#inspector")).not.toContain("a late answer");
+  await page.unroute("**/api/inspect**");
+
+  // An edit's refusal that comes after the mode changed shows by no field of the other mode.
+  await page.click("#inspect-part-root");
+  await page.waitForSelector("#inspect-background");
+  let refuse!: () => void;
+  const refused = new Promise<void>((resolve) => { refuse = resolve; });
+  await page.route("**/api/edit", async (request) => { await refused; await request.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "not saved: a late refusal" }) }); });
+  await page.fill("#inspect-background", "#5ba4ef");
+  await page.click("#inspect-background-save");
+  await page.check('input[name="mode"][value="day"]');
+  await page.waitForSelector('#inspector .where:text("In the day mode.")');
+  const done = page.waitForResponse("**/api/edit");
+  refuse();
+  await done;
+  await page.waitForSelector("#status.problem:text('Not saved: roles.color.accent.default')");
+  expect(await page.textContent("#inspect-background-reason")).toBe("");
+  // Back in night, the refusal shows by the field it was for.
+  await page.check('input[name="mode"][value="night"]');
+  await page.waitForSelector('#inspector .where:text("In the night mode.")');
+  expect(await text(page, "#inspect-background-reason")).toBe("Not saved: #5ba4ef. A late refusal");
+  expect(read(dir, "theme.toml")).toBe(before);
+  await page.close();
+}, 60_000);
+
+test("on a narrow screen a click on a part scrolls the inspector into view, with the focus on its heading", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(`${url}#view=component&name=button`);
+  await page.waitForSelector("body[data-ready]");
+  await (await frameOf(page, "web")).click('[data-component="button"][data-variant="emphasis=filled tone=neutral"]');
+  await page.waitForSelector("#inspect-heading");
+  await page.waitForFunction(() => document.activeElement?.id === "inspect-heading");
+  const box = await page.$eval("#inspect-heading", (each) => { const { top, bottom } = each.getBoundingClientRect(); return { top, bottom, height: innerHeight }; });
+  expect(box.top).toBeGreaterThanOrEqual(0);
+  expect(box.bottom).toBeLessThanOrEqual(box.height);
   await page.close();
 }, 60_000);
 
@@ -173,10 +260,20 @@ test("the Palette page groups the colours by what they colour, and names each on
   const page = await open(`${url}#view=palette&mode=day`);
   await page.waitForSelector("#editor:not([hidden])");
   expect(await page.$eval('[data-palette="sea"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("accents");
-  expect(await text(page, '[data-palette="sea"] .uses')).toBe("Used by color.text.accent, color.accent.default, color.focus, color.accent-2.default, color.accent-3.default");
+  const sea = "color.text.accent, color.accent.default, color.focus, color.accent-2.default, color.accent-3.default";
+  expect(await text(page, '[data-palette="sea"] .uses')).toBe(`Used in day: ${sea}. night: ${sea}.`);
   expect(await page.$eval('[data-palette="paper"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("on");
-  // In night, ink is the text on the accent.
-  await page.check('input[name="mode"][value="night"]');
-  await page.waitForSelector('[data-palette="ink"] .uses:text("color.on-accent.default")');
+  // Uses are per mode: only night uses ink, as the text on its accent, and ink keeps that group in day too.
+  expect(await text(page, '[data-palette="ink"] .uses')).toBe("Used in day: no role. night: color.on-accent.default, color.on-accent-2.default, color.on-accent-3.default.");
+  expect(await page.$eval('[data-palette="ink"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("on");
+  // An edit names the modes it reaches: night sets its own sea, so a day edit of sea reaches day alone.
+  expect(await text(page, '[data-palette="sea"] .reach')).toBe("An edit here writes [palette], which day reads.");
+  expect(await text(page, '[data-palette="paper"] .reach')).toBe("An edit here writes [palette], which day and night read.");
+  // A refused edit says why once, below the scope line, and the status line only names it.
+  await page.fill("#palette-sea-text", "#ffffff");
+  await page.press("#palette-sea-text", "Enter");
+  await page.waitForSelector("#palette-refusal");
+  expect(await text(page, "#palette-refusal > p")).toStartWith("Not saved: palette.sea = #ffffff. theme.toml is as it was.");
+  expect(await text(page, "#status")).toBe("Not saved: palette.sea. The page says why.");
   await page.close();
 }, 60_000);

@@ -84,7 +84,8 @@ export default ({ context, live }: Studio): View => {
       return {
         property,
         token,
-        ...(role && { role, uses: users.get(role)?.size ?? 0 }),
+        // The parts that use the role, as `<component> <part>`, which the page outlines in the frames.
+        ...(role && { role, uses: users.get(role)?.size ?? 0, users: [...users.get(role) ?? []] }),
         // The spec's `transparent` reads as itself, not as the rgba() a stylesheet writes for it.
         value: drawn?.type === "color" && drawn.value.alpha === 0 ? TRANSPARENT : drawn && ["color", "dimension", "number"].includes(drawn.type) ? cssValue(drawn) : undefined,
         origin: role ? origin(role, modeName, byPath) : "spec",
