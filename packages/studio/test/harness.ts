@@ -21,12 +21,16 @@ export let browser: Browser;
 // for the same reason.
 /** Starts Chrome before the file's tests, and stops it, every studio and every project after them. */
 export const setup = () => {
-  beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); }, 60_000);
-  afterAll(async () => {
-    await browser?.close();
-    for (const server of servers) server.kill();
-    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-  });
+  beforeAll(launch, 60_000);
+  afterAll(stop);
+};
+/** Starts Chrome for `browser`. */
+export const launch = async () => { browser = await chromium.launch({ executablePath: chrome() }); };
+/** Stops Chrome, every studio and every project. */
+export const stop = async () => {
+  await browser?.close();
+  for (const server of servers) server.kill();
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 };
 
 // Chrome: $CHROME, else one on the PATH, else Playwright's download, as @breacan/website finds it.

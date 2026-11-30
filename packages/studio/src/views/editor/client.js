@@ -59,7 +59,7 @@ export const edit = async (mode, table, key, value, where = "See the note at the
   } catch (error) {
     if (controller.signal.aborted) {
       // The server may still save it: say so, and show the theme as it is now.
-      status(`Studio did not answer ${table}.${key} within ${EDIT_TIMEOUT / 1000} s, so whether it was saved is unknown; the editor shows theme.toml as studio has it now.`, true);
+      status(`Studio did not answer ${table}.${key} within ${EDIT_TIMEOUT / 1000} s, so whether it was saved is unknown. The editor shows theme.toml as studio has it now.`, true);
       const shown = $("status").textContent;
       if (await refresh()) status(shown, true);
       return { kind: "unknown", reason: `Studio did not answer within ${EDIT_TIMEOUT / 1000} s.` };
@@ -139,11 +139,12 @@ const familyOf = (role) => {
 const groupFor = (uses = []) => GROUPS.map(([key]) => key).find((key) => uses.some((role) => familyOf(role) === key)) ?? "unused";
 
 // A colour's uses in each mode, and the modes an edit of it here reaches.
-const usesText = (name) => state.editor.modes.map((each) => `${each.name}: ${each.uses[name]?.join(", ") ?? "no role"}.`).join(" ");
+// One block per mode, so a long list of roles stays its own line.
+const usesList = (name) => state.editor.modes.flatMap((each, i) => [...(i ? [" "] : []), make("span", { text: `${each.name}: ${each.uses[name]?.join(", ") ?? "no role"}.` })]);
 const paletteSection = (current) => {
   const row = (name, value) => make("div", { class: "row", "data-palette": name },
     make("label", { for: `palette-${name}`, text: name }), ...colourPair(`palette-${name}`, name, value, (hex) => send("palette", name, hex)),
-    make("p", { class: "uses", text: `Used in ${usesText(name)}` }),
+    make("p", { class: "uses" }, "Used in ", ...usesList(name)),
     make("p", { class: "reach", text: `An edit here writes [${current === state.editor.modes[0] || !state.editor.ownModes ? "palette" : `modes.${mode}.palette`}], which ${reachText(reachOf("palette", name, mode))}.` }));
   // A colour's group is by its uses in every mode, so a colour only one mode uses keeps one place.
   const all = (name) => state.editor.modes.flatMap((each) => each.uses[name] ?? []);

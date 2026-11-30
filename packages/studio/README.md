@@ -6,7 +6,17 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/studio
 
-The preview and editor. `breacan studio` serves a page on 127.0.0.1. It shows the chosen screen or component on every platform side by side: web, and Material and Apple when the project has them. A click on a part opens the inspector, which names its token, role, value and origin. The inspector and the Palette page set roles and palette colours back into `theme.toml`, one line each, then rebuild and reload. `--dev <url>` adds a frame of the project's own pages from its dev server.
+The preview and editor. `breacan studio` serves a page on 127.0.0.1. It shows the chosen screen or component on every platform side by side: web, and Material and Apple when the project has them. A click on a part opens the inspector, which names its token, role, value and origin.
+
+## Install
+
+```sh
+bunx breacan add studio
+```
+
+## Usage
+
+The inspector and the Palette page set roles and palette colours back into `theme.toml`, one line each, then rebuild and reload. `--dev <url>` adds a frame of the project's own pages from its dev server.
 
 `breacan init` installs it. In a project made before, add it with `breacan add studio`:
 
@@ -18,3 +28,11 @@ export default defineConfig({ addons: [studio] });
 ```
 
 See [the core page](../../docs/studio.md).
+
+## Contributing
+
+See [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+## License
+
+Apache-2.0, copyright William Tierney. See [LICENSE](../../LICENSE).
