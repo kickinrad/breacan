@@ -16,3 +16,5 @@ The Breacán design-md addon, a default addon `breacan init` installs. Its outpu
 | `body` | A Markdown file whose text replaces the generated body. The build reads it, so a change to it fails `breacan check` until you rebuild. |
 
 The file is generated whole, so a hand-written body lives in the `body` file, not in `DESIGN.md`. The generated header is a YAML comment inside the front matter, since a DESIGN.md reader needs the front matter on line 1. The fill of `color.accent.default` is named `primary`, the colour the format asks for.
+
+Its panel shows the generated `DESIGN.md` in studio, rendered, in the mode the header shows.

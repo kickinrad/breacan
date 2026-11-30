@@ -22,7 +22,7 @@
 // Material's surface, surface-container-low, -container, -container-high and -container-highest, the text
 // on-surface's and the quieter text on-surface-variant's.
 import { basename } from "node:path";
-import { defineAddon, defineOutput, paletteOf } from "breacan";
+import { defineAddon, defineOutput, paletteOf, type OutputContext, type ThemeMode } from "breacan";
 import { contrast, linear, rgb } from "breacan/color";
 
 const SLOT_KEYS = ["primary", "accent", "secondary", "success", "info", "warning", "error"] as const;
@@ -248,34 +248,90 @@ const cssFile = (c: Config, palette: Record<"dark" | "light", Palette>) => {
   }
   return `${lines.join('\n')}\n`;
 };
+type Context = Pick<OutputContext<Record<string, string>>, "theme" | "permutations" | "options">;
+
+// The config and the palette of each Mealie theme, from the project: what the files and the panel draw.
+const resolve = ({ theme, permutations, options }: Context) => {
+  const [dark, light] = [modeName("dark", options.dark!), modeName("light", options.light!)];
+  if (dark === light) throw new Error(`mealie: dark and light must name different modes, not both ${JSON.stringify(dark)}`);
+  const colours = (mode: string): Palette => Object.fromEntries(paletteOf(permutations, mode));
+  const label = (mode: string) => mode[0]!.toUpperCase() + mode.slice(1);
+  const slots = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, options[slot]!]));
+  const given = {
+    slots, overlay: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, (options[`overlay-${slot}`] ?? options[slot])!])),
+    stars: options.stars!, layers: LAYERS.map((layer) => options[layer]!), text: options["on-surface"]!, muted: options["on-surface-variant"]!,
+  };
+  const palette = { dark: colours(dark), light: colours(light) };
+  for (const [variant, set] of Object.entries(palette)) {
+    for (const key of [...Object.values(given.slots), ...Object.values(given.overlay), ...given.layers, given.text, given.muted, given.stars]) {
+      const mode = variant === "dark" ? dark : light;
+      if (!set[key]) throw new Error(`mealie: the mode ${mode} has no palette colour "${key}" (neither a mode ${mode} nor a palette entry "${mode}-${key}")`);
+    }
+  }
+  const c: Config = { path: options.path!, title: options.title ?? theme.name, modes: { dark: label(dark), light: label(light) }, palette: given };
+  return { c, palette, names: { dark, light } };
+};
+
+const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
+
+// A sample recipe page in Mealie's look for the mode: the app bar, a recipe card with the rating stars and a
+// chip of each slot, on the mode's layers. The fill of a chip takes the text colour Vuetify would pick for it.
+const sample = ({ c, palette: both, names }: ReturnType<typeof resolve>, mode: ThemeMode) => {
+  const variant = mode.name === names.dark ? "dark" : mode.name === names.light ? "light" : mode.scheme === "dark" ? "dark" : "light";
+  const p = both[variant];
+  const { layers, text, muted, stars, overlay } = c.palette;
+  const [darkest, bar, base, raised, border] = layers.map((layer) => p[layer]!);
+  const chips = SLOT_KEYS.map((slot) => {
+    const fill = p[overlay[slot]!]!;
+    return `<li style="background:${fill};color:${vuetifyForeground(fill)}">${slot}</li>`;
+  }).join("");
+  return `<!doctype html>
+<html lang="en" data-theme="${esc(mode.name)}" style="color-scheme:${variant}">
+<head>
+<meta charset="utf-8">
+<title>${esc(c.title)} for Mealie</title>
+<style>
+body { margin: 0; font: 0.875rem/1.5 system-ui, sans-serif; color: ${p[text]}; background: ${darkest}; }
+header { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1.5rem; background: ${bar}; border-block-end: 1px solid ${border}; }
+header strong { font-size: 1.125rem; color: ${p[c.palette.slots.primary!]}; }
+main { max-inline-size: 40rem; margin: 1.5rem auto; padding: 1.5rem; background: ${base}; border: 1px solid ${border}; border-radius: 0.5rem; }
+h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+.stars { color: ${p[stars]}; letter-spacing: 0.125rem; }
+.muted { color: ${p[muted]}; }
+ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; padding: 0; list-style: none; }
+ul li { padding: 0.125rem 0.75rem; border-radius: 1rem; }
+.step { margin: 1rem 0 0; padding: 0.75rem 1rem; background: ${raised}; border-radius: 0.25rem; }
+</style>
+</head>
+<body>
+<header><strong>${esc(c.title)}</strong><span class="muted">Recipes</span></header>
+<main>
+<h1>Lemon ricotta pancakes</h1>
+<p class="stars" aria-label="4 of 5 stars">★★★★☆</p>
+<p class="muted">Serves 4. Ready in 25 minutes.</p>
+<ul aria-label="Theme slots">${chips}</ul>
+<p>Whisk the ricotta, eggs and lemon zest, fold in the flour, and cook in butter until golden.</p>
+<p class="step">Step 1: Whisk the ricotta with the eggs and the zest.</p>
+</main>
+</body>
+</html>
+`;
+};
+
 /** The mealie addon: `addons: [mealie]` in breacan.config.ts. */
 export default defineAddon({
   name: "@breacan/mealie",
   parts: [defineOutput({
     name: "mealie",
     options,
-    write({ theme, permutations, options }) {
-      const [dark, light] = [modeName("dark", options.dark), modeName("light", options.light)];
-      if (dark === light) throw new Error(`mealie: dark and light must name different modes, not both ${JSON.stringify(dark)}`);
-      const colours = (mode: string): Palette => Object.fromEntries(paletteOf(permutations, mode));
-      const label = (mode: string) => mode[0].toUpperCase() + mode.slice(1);
-      const slots = Object.fromEntries(SLOT_KEYS.map((slot) => [slot, options[slot]]));
-      const given = {
-        slots, overlay: Object.fromEntries(SLOT_KEYS.map((slot) => [slot, options[`overlay-${slot}`] ?? options[slot]])),
-        stars: options.stars, layers: LAYERS.map((layer) => options[layer]), text: options["on-surface"], muted: options["on-surface-variant"],
-      };
-      const palette = { dark: colours(dark), light: colours(light) };
-      for (const [variant, set] of Object.entries(palette)) {
-        for (const key of [...Object.values(given.slots), ...Object.values(given.overlay), ...given.layers, given.text, given.muted, given.stars]) {
-          const mode = variant === "dark" ? dark : light;
-          if (!set[key]) throw new Error(`mealie: the mode ${mode} has no palette colour "${key}" (neither a mode ${mode} nor a palette entry "${mode}-${key}")`);
-        }
-      }
-      const c: Config = { path: options.path, title: options.title ?? theme.name, modes: { dark: label(dark), light: label(light) }, palette: given };
+    write(context) {
+      const { c, palette } = resolve(context);
       return [
-        { path: `${options.path}.env`, content: envFile(c, palette) },
-        { path: `${options.path}.css`, content: cssFile(c, palette) },
+        { path: `${context.options.path}.env`, content: envFile(c, palette) },
+        { path: `${context.options.path}.css`, content: cssFile(c, palette) },
       ];
     },
+    // What studio shows: Mealie's theme on a sample recipe page, in the mode the header shows.
+    panel: { title: "Mealie", page: (context) => ({ html: sample(resolve(context), context.mode) }) },
   })],
 });
