@@ -16,7 +16,10 @@ export type Live = Awaited<ReturnType<typeof openLive>>;
 
 export const openLive = async (context: CommandContext<Record<string, never>>) => {
   const { root } = context;
-  const themeFile = join(root, (await context.theme()).file);
+  // theme() reads theme.toml and the bases, so it fails with the very problem the person has to see: the default file stands in.
+  // shortcut: a project with `paths.theme` and a theme that does not parse opens on theme.toml, which then is not found;
+  // upgrade when a command can read the config's paths without reading the theme.
+  const themeFile = join(root, await context.theme().then((each) => each.file, () => "theme.toml"));
   const file = relative(root, themeFile);
 
   // The modes theme.toml itself states, for a theme that does not resolve yet: no tokens, but the modes the person sees.
@@ -33,20 +36,23 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     return modes.map((mode) => ({ input: {}, mode, tokens: [], components: [] }));
   };
 
-  // `tolerant`: a theme that does not resolve (a contrast floor missed) still opens, with no tokens and the reason.
+  // `tolerant`: a theme that does not parse, names a base that is missing, or does not resolve (a contrast floor missed)
+  // still opens, with no tokens and the first reason.
   const snapshot = async (tolerant = false) => {
     const text = await readFile(themeFile, "utf8");
-    const toml = Bun.TOML.parse(text) as Record<string, unknown>;
-    let permutations: Permutation[];
     let unbuilt: string | undefined;
-    try { permutations = await context.tokens(); }
-    catch (error) {
+    const fail = (error: unknown) => {
       if (!tolerant) throw error;
-      unbuilt = error instanceof Error ? error.message : String(error);
-      permutations = modesOf(toml);
-    }
+      unbuilt ??= error instanceof Error ? error.message : String(error);
+    };
+    let toml: Record<string, unknown> = {};
+    try { toml = Bun.TOML.parse(text) as Record<string, unknown>; } catch (error) { fail(error); }
+    let permutations: Permutation[] = [];
+    try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    const { statesModes, bases, platformBases, kits } = await context.theme();
+    let chains: Awaited<ReturnType<typeof context.theme>> = { file, statesModes: false, bases: [], platformBases: {}, kits: [] };
+    try { chains = await context.theme(); } catch (error) { fail(error); }
+    const { statesModes, bases, platformBases, kits } = chains;
     const problems: Problem[] = await context.problems();
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.

@@ -5,7 +5,7 @@
 // The Theme page, on the fixture, through the real CLI and Chrome: the bases, the modes, each platform's chain, dial
 // and coverage, every output with the files its build wrote, and every value the theme sets over its base.
 import { expect, test } from "bun:test";
-import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROLES } from "breacan";
 import { rows as appleRows } from "../../apple/src/index.ts";
@@ -28,6 +28,24 @@ export default defineConfig({
 });
 `;
 const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));
+// A derived colour, in the default mode and in night, so the page has a table of each kind to list.
+const DERIVED = '\n[derived]\nsea-wash = { tint = "sea", over = "paper", amount = 0.16 }\n\n[modes.night.derived]\nsea-wash = { tint = "sea", over = "ink", amount = 0.3 }\n';
+type Toml = Record<string, any>;
+const flat = (table: Toml, at: string[] = []): string[] => Object.entries(table).flatMap(([key, value]) =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? flat(value, [...at, key]) : [[...at, key].join(".")]);
+// What the theme's own file sets in a mode, derived from every table in it: the plain tables hold for every mode, and a mode's own
+// tables replace the same path. Each row is its path and the table that holds it.
+const expectedRows = (toml: Toml, mode: string, first: string) => {
+  const tables = (scope: Toml, prefix: string) => [
+    ...["palette", "roles", "components", "tokens", "fonts"].map((name): [string, string[]] => [`${prefix}${name}`, flat(scope[name] ?? {})]),
+    ["derived", Object.keys(scope.derived ?? {})] as [string, string[]],
+    ...Object.entries<Toml>(scope.platform ?? {}).flatMap(([platform, value]) => ["roles", "components", "tokens"].map((name): [string, string[]] => [`platform.${platform}.${name}`, flat(value[name] ?? {})])),
+  ].map(([name, paths]): [string, string[]] => [prefix && name === "derived" ? `${prefix}derived` : name.startsWith("platform.") && prefix ? `${prefix}${name}` : name, paths]);
+  const rows = new Map<string, [string, string]>();
+  for (const [table, paths] of tables(toml, "")) for (const path of paths) rows.set(`${table}\0${path}`, [path, `[${table}]`]);
+  if (mode !== first) for (const [table, paths] of tables(toml.modes[mode] ?? {}, `modes.${mode}.`)) for (const path of paths) rows.set(`${table.replace(`modes.${mode}.`, "")}\0${path}`, [path, `[${table}]`]);
+  return [...rows.values()].sort((a, b) => a.join().localeCompare(b.join()));
+};
 // What studio shows of a line `breacan check` prints: studio rebuilds, so it does not tell the reader to run the build.
 const plain = (line: string) => line.replace(/^breacan: /, "").replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
 const COLOURS = ROLES.filter((role) => role.type === "color" && !role.optional);
@@ -38,7 +56,9 @@ const tableOf = (page: import("playwright-core").Page, id: string) => page.$$eva
 test("the Theme page lists the bases, modes, each platform's chain, dial and coverage, every output with its files, and the values the theme sets", async () => {
   const dir = project(CONFIG);
   onMaterial(dir);
-  expect(breacan(dir, "build").exitCode).toBe(0);
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}${DERIVED}`);
+  const built = breacan(dir, "build");
+  expect(built.exitCode, built.out).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-overrides");
@@ -56,7 +76,8 @@ test("the Theme page lists the bases, modes, each platform's chain, dial and cov
 
   // Every output of the config with the files its build wrote, as the receipt names them, and each file opens.
   const receipt = JSON.parse(read(dir, "breacan.receipt.json")) as { writers: string[]; outputs: { path: string; output: string }[] };
-  const shown = await page.$$eval("#theme-outputs li[data-output]", (items) => items.map((item) => [item.getAttribute("data-output"), [...item.querySelectorAll("a")].map((link) => link.textContent)]));
+  const shown = await page.$$eval("#theme-outputs li[data-output]", (items) => items.map((item) => [item.getAttribute("data-output"), [...item.querySelectorAll("a")].map((link) => [...link.childNodes].filter((node) => !(node instanceof Element && node.classList.contains("hint"))).map((node) => node.textContent).join(""))]));
+  expect(await page.textContent("#theme-outputs a .hint")).toBe(" (opens in a new tab)");
   expect(shown).toEqual(receipt.writers.map((name) => [name, receipt.outputs.filter((each) => each.output === name).map((each) => each.path)]));
   expect(shown.map(([name]) => name)).toEqual(["css", "web", "md-sys", "material", "apple"]);
   for (const href of await page.$$eval("#theme-outputs a", (links) => links.map((link) => link.getAttribute("href")!))) {
@@ -66,13 +87,18 @@ test("the Theme page lists the bases, modes, each platform's chain, dial and cov
   // A file the outputs did not write does not open.
   for (const path of ["theme.toml", "breacan.receipt.json", "..%2Ftheme.toml", "%E0%A4%A"]) expect([path, (await fetch(new URL(`/file/${path}`, url))).status]).toEqual([path, 404]);
 
-  // Every value the theme sets over its base, mode by mode: its [roles] and the mode's own, and none that a base gives.
-  const toml = Bun.TOML.parse(read(dir, "theme.toml")) as { roles: Record<string, string>; modes: { night: { roles: Record<string, string> } } };
-  const flat = (table: Record<string, unknown>, at: string[] = []): string[] => Object.entries(table).flatMap(([key, value]) =>
-    typeof value === "object" && value !== null ? flat(value as Record<string, unknown>, [...at, key]) : [[...at, key].join(".")]);
-  const paths = async (mode: string) => page.$$eval(`#theme-overrides [data-mode="${mode}"] tbody tr`, (list) => list.map((row) => row.querySelector("td")!.textContent));
-  expect((await paths("day")).sort()).toEqual(flat(toml.roles).sort());
-  expect((await paths("night")).sort()).toEqual([...new Set([...flat(toml.roles), ...flat(toml.modes.night.roles)])].sort());
+  // Every value the theme sets over its base, mode by mode, derived from every table in theme.toml: none left out, none a base gives.
+  const toml = Bun.TOML.parse(read(dir, "theme.toml")) as Toml;
+  const listed = (mode: string) => page.$$eval(`#theme-overrides [data-mode="${mode}"] tbody tr`, (list) => list.map((row) => { const cells = [...row.querySelectorAll("td")]; return [cells[0]!.textContent!, cells[2]!.textContent!]; }));
+  for (const mode of ["day", "night"]) expect((await listed(mode)).sort((a, b) => a.join().localeCompare(b.join())), mode).toEqual(expectedRows(toml, mode, "day"));
+  expect(await page.$$eval("#theme-overrides caption", (list) => list.map((each) => each.textContent))).toEqual(["Values set for the mode day.", "Values set for the mode night."]);
+  const cell = (mode: string, path: string) => page.$$eval(`#theme-overrides [data-mode="${mode}"] tbody tr`, (list, wanted) => list.map((row) => [...row.querySelectorAll("td")].map((each) => each.textContent)).find(([name]) => name === wanted), path);
+  expect(await cell("day", "palette.sea")).toBeUndefined();
+  expect(await cell("day", "sea")).toEqual(["sea", "#0b5cad", "[palette]"]);
+  expect(await cell("night", "sea")).toEqual(["sea", "#6cb6ff", "[modes.night.palette]"]);
+  expect((await cell("day", "sea-wash"))![2]).toBe("[derived]");
+  expect((await cell("night", "sea-wash"))![2]).toBe("[modes.night.derived]");
+  expect((await cell("night", "sea-wash"))![1]).toMatch(/^#[0-9a-f]{6}$/);
   // The night rows come from the night table: its own value for a role it sets, and the table that holds each value.
   const night = await page.$$eval('#theme-overrides [data-mode="night"] tbody tr', (list) => list.map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent)));
   expect(night.find(([path]) => path === "color.accent.default")).toEqual(["color.accent.default", "#6cb6ff (sea)", "[roles]"]);
@@ -278,12 +304,17 @@ test("a role link opens the Palette page on that role's field, and Rebuild write
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-overrides");
-  const role = (await page.textContent('#theme-overrides [data-mode="day"] tbody tr td'))!;
-  await page.click('#theme-overrides [data-mode="day"] a[href="#view=palette&mode=day"]');
+  const day = (name: string) => page.locator('#theme-overrides [data-mode="day"] a', { hasText: new RegExp(`^${name.replaceAll(".", "\\.")}$`) });
+  await day("color.accent.default").click();
   await page.waitForSelector("#editor:not([hidden])");
   // The field of the role in that row has the focus, not the top of the page.
-  await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, role);
+  await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, "color.accent.default");
   expect(await page.evaluate(() => document.activeElement!.tagName)).toBe("SELECT");
+  // A palette colour's link focuses its own field.
+  await page.goto(`${url}#view=theme`);
+  await page.waitForSelector("#theme-overrides");
+  await day("sea").click();
+  await page.waitForFunction(() => document.activeElement?.id === "palette-sea");
   // A hand edit to an output: Check says it once, and Rebuild puts the file back.
   writeFileSync(join(dir, "styles/tokens.css"), `${read(dir, "styles/tokens.css")}\n`);
   await page.goto(`${url}#view=theme`);
@@ -307,3 +338,58 @@ test("a rebuild comes only from the studio page", async () => {
   expect((await post({ "Content-Type": "application/json", Origin: "http://evil.example" })).status).toBe(403);
   expect((await post({ "Content-Type": "application/json", Origin: url.slice(0, -1) })).status).toBe(200);
 });
+
+test("studio opens on a theme.toml that does not parse, or names a base that is missing, and the Theme page says why", async () => {
+  for (const [broken, reason] of [["[roles\n", /theme\.toml does not build, and no build has drawn yet: .+/], ['name = "harbour"\nbase = "nowhere"\n', /no build has drawn yet: .*nowhere/]] as const) {
+    const dir = project(CONFIG);
+    writeFileSync(join(dir, "theme.toml"), broken);
+    const { url } = await studio(dir);
+    const page = await open(`${url}#view=theme`);
+    await page.waitForSelector("#theme-modes");
+    expect(await page.getAttribute("#check", "data-count")).toBe("build");
+    expect(await page.textContent("#theme-check pre.build")).toMatch(reason);
+    expect(await page.textContent("#status")).toContain("does not build");
+    // Fixed on disk, studio builds it, and the page has facts again.
+    writeFileSync(join(dir, "theme.toml"), read(project(CONFIG), "theme.toml"));
+    await page.waitForSelector('#check[data-count="0"]', { timeout: 30_000 });
+    await page.close();
+  }
+}, 90_000);
+
+test("before the first build, each output says there is no receipt once, and Check names it once", async () => {
+  const dir = project(CONFIG);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme`);
+  await page.waitForSelector("#theme-overrides");
+  expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(["breacan.receipt.json is missing"]);
+  // Each output has no files to list, and the line above is not said again under each of them.
+  expect(await page.$$eval("#theme-outputs .build", (items) => items.length)).toBe(0);
+  expect(await page.$$eval("#theme-outputs li[data-output] a", (items) => items.length)).toBe(0);
+  await page.close();
+}, 60_000);
+
+test("a failure in night only links its summary to night's Palette page", async () => {
+  const dir = project(CONFIG);
+  // Dark grey muted text on night's dark surfaces misses its floor in night alone.
+  const theme = read(dir, "theme.toml").replace('[modes.night.roles]', '[modes.night.roles]\ncolor.text.muted = "dim"').replace('[modes.night.palette]', '[modes.night.palette]\ndim = "#333333"');
+  writeFileSync(join(dir, "theme.toml"), theme);
+  expect(breacan(dir, "check").out).not.toContain('the mode "day"');
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme`);
+  await page.waitForSelector("#theme-check details.contrast");
+  expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=palette&mode=night");
+  await page.close();
+}, 60_000);
+
+test("/file never holds a request open on a pipe the receipt lists, and refuses it", async () => {
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  rmSync(join(dir, "styles/tokens.css"));
+  expect(Bun.spawnSync(["mkfifo", join(dir, "styles/tokens.css")]).exitCode).toBe(0);
+  const { url } = await studio(dir);
+  expect((await fetch(new URL("/file/styles/tokens.css", url), { signal: AbortSignal.timeout(10_000) })).status).toBe(404);
+  const outputs = await (await fetch(new URL("/api/theme", url), { signal: AbortSignal.timeout(10_000) })).json() as { outputs: { name: string; files?: string[]; error?: string }[] };
+  const css = outputs.outputs.find((each) => each.name === "css")!;
+  expect(css.files).toEqual([]);
+  expect(css.error).toContain("styles/tokens.css for the output \"css\", which is not a regular file");
+}, 60_000);

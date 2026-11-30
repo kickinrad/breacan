@@ -5,7 +5,7 @@
 // The Theme page's server part: GET /api/theme, the theme's facts that the shell's state lacks, and GET /file/<path>,
 // which opens a file an output wrote. Each fact is read from the command context on its own, so one that fails says so
 // and the others still show.
-import { readFile, realpath } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { ROLES, type Problem } from "breacan";
 import { SPEC } from "breacan/components";
@@ -19,7 +19,7 @@ const SOURCES = ["published", "derived", "judged", "kept"] as const;
 /** The apple output's options that say how much of the theme's look it keeps. */
 const DIAL = ["dial", "keep", "take"];
 /** The tables of theme.toml whose values the theme sets over its base, in a scope and under each platform. */
-const TABLES = ["roles", "components", "tokens", "fonts"];
+const TABLES = ["palette", "roles", "components", "tokens", "fonts", "derived"];
 const PLATFORM_TABLES = ["roles", "components", "tokens"];
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
@@ -38,17 +38,20 @@ const partLink = (token: string, mode: string) => {
 };
 
 /** The contrast problems as one row per role pair, with the places each fails and the component parts it reaches. */
+// A path as `path.relative` gives it that leaves the project: the folder above, under it, or absolute; `..x.txt` is inside.
+const leaves = (at: string) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
+
 export const grouped = (problems: Problem[]) => {
   // Each place a pair fails in (a mode, a platform's mode) has its own ratio.
   type Place = { at: string; reads: number };
-  const roles = new Map<string, { role: string; pairs: Map<string, { on: string; floor: number; where: Place[] }>; parts: Map<string, { token: string; on: string; where: Place[]; link?: ReturnType<typeof partLink> }> }>();
+  const roles = new Map<string, { role: string; mode: string; pairs: Map<string, { on: string; floor: number; where: Place[] }>; parts: Map<string, { token: string; on: string; where: Place[]; link?: ReturnType<typeof partLink> }> }>();
   const others: Problem[] = [];
   for (const problem of problems) {
     const found = problem.kind === "contrast" ? PAIR.exec(problem.message) : null;
     if (!found) { others.push(problem); continue; }
     const [, fg, , reads, on, , floor, tail] = found;
     const role = /^that (\S+) needs$/.exec(tail!)?.[1] ?? fg!;
-    const group = roles.get(role) ?? roles.set(role, { role, pairs: new Map(), parts: new Map() }).get(role)!;
+    const group = roles.get(role) ?? roles.set(role, { role, mode: problem.mode ?? "", pairs: new Map(), parts: new Map() }).get(role)!;
     const where = `${problem.mode ?? "default"}${problem.platform ? ` (${problem.platform})` : ""}`;
     const entry = role === fg
       ? group.pairs.get(on!) ?? group.pairs.set(on!, { on: on!, floor: Number(floor), where: [] }).get(on!)!
@@ -58,7 +61,7 @@ export const grouped = (problems: Problem[]) => {
   }
   return {
     others,
-    roles: [...roles.values()].map(({ role, pairs, parts }) => ({ role, pairs: [...pairs.values()], parts: [...parts.values()] })),
+    roles: [...roles.values()].map(({ role, mode, pairs, parts }) => ({ role, mode, pairs: [...pairs.values()], parts: [...parts.values()] })),
   };
 };
 
@@ -73,7 +76,7 @@ export default ({ context, live }: Studio): View => {
     const scopes = (mode: string): [string, Record<string, unknown>][] => {
       const own = isTable(toml.modes) && isTable(toml.modes[mode]) ? toml.modes[mode] as Record<string, unknown> : undefined;
       const at = (scope: Record<string, unknown>, prefix: (table: string) => string): [string, Record<string, unknown>][] => [
-        ...TABLES.map((table): [string, Record<string, unknown>] => [prefix(table), flatten(scope[table])]),
+        ...TABLES.map((table): [string, Record<string, unknown>] => [prefix(table), table === "derived" && isTable(scope.derived) ? scope.derived : flatten(scope[table])]),
         ...Object.entries(isTable(scope.platform) ? scope.platform : {}).flatMap(([name, value]) => PLATFORM_TABLES.map((table): [string, Record<string, unknown>] => [prefix(`platform.${name}.${table}`), flatten(isTable(value) ? value[table] : undefined)])),
       ];
       return [...at(toml, (table) => table), ...(statesModes && mode !== first && own ? at(own, (table) => tableFor(live, mode, table as "roles")) : [])];
@@ -82,16 +85,19 @@ export default ({ context, live }: Studio): View => {
       const palette = { ...(isTable(toml.palette) ? toml.palette : {}), ...(isTable(toml.modes) && isTable(toml.modes[mode.name]) && isTable((toml.modes[mode.name] as Record<string, unknown>).palette) ? (toml.modes[mode.name] as Record<string, Record<string, unknown>>).palette : {}) };
       const resolved = new Map([...tokens, ...components].map((token) => [token.path, token]));
       // A mode's own value replaces the default mode's for the same path in the same kind of table.
-      const rows = new Map<string, { table: string; path: string; value: string; palette?: string; link?: { view: string; name?: string; part?: string; mode: string } }>();
+      const rows = new Map<string, { table: string; path: string; value: string; palette?: string; link?: { view: string; name?: string; part?: string; mode: string }; focus?: { role?: string; id?: string } }>();
       for (const [table, values] of scopes(mode.name)) {
+        const kind = table.replace(/^modes\.[^.]+\./, "");
         for (const [path, written] of Object.entries(values)) {
-          const token = table.endsWith("roles") || table.endsWith("components") || table.endsWith("tokens") ? resolved.get(path) : undefined;
-          let value = Array.isArray(written) ? written.join(", ") : String(written);
+          // A palette colour and a derived one are tokens of the palette; the rest are tokens by their own path.
+          const token = resolved.get(kind === "palette" || kind === "derived" ? `palette.${path}` : path);
+          let value = typeof written === "string" ? written : Array.isArray(written) ? written.join(", ") : isTable(written) ? JSON.stringify(written) : String(written);
           if (token) { try { value = cssValue(token); } catch { /* a composite shows as written */ } }
-          const kind = table.replace(/^modes\.[^.]+\./, "");
           rows.set(`${kind}\0${path}`, {
             table, path, value, ...(typeof written === "string" && kind === "roles" && written in palette && { palette: written }),
-            ...(kind === "roles" ? { link: { view: "palette", mode: mode.name } } : kind === "components" ? ((link) => (link ? { link } : {}))(partLink(path, mode.name)) : {}),
+            ...(kind === "roles" ? { link: { view: "palette", mode: mode.name }, focus: { role: path } }
+              : kind === "palette" ? { link: { view: "palette", mode: mode.name }, focus: { id: `palette-${path}` } }
+                : kind === "components" ? ((link) => (link ? { link } : {}))(partLink(path, mode.name)) : {}),
           });
         }
       }
@@ -125,8 +131,10 @@ export default ({ context, live }: Studio): View => {
   // The real path of a file inside the project, or undefined: a path that leads out of it, by `..` or by a link, opens nothing.
   const inside = async (path: string) => {
     const [root, real] = await Promise.all([realpath(context.root), realpath(join(context.root, path)).catch(() => undefined)]);
-    const at = real === undefined ? undefined : relative(root, real);
-    return at && !at.startsWith("..") && !isAbsolute(at) ? real : undefined;
+    if (real === undefined) return undefined;
+    const at = relative(root, real);
+    // A file inside the project, and a regular one: a pipe would hold the request open.
+    return at && !leaves(at) && (await stat(real).then((each) => each.isFile(), () => false)) ? real : undefined;
   };
 
   // A write from this page only, as the edit route holds it: the browser sends Origin on a cross-site POST, and a JSON body

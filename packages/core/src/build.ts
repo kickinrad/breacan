@@ -7,11 +7,13 @@
 // Both run with the cwd at the project root, the receipt's paths being relative to it.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { realpath, stat } from "node:fs/promises";
+import { dirname, relative, resolve } from "node:path";
 import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Problem, Talk, ThemeMode } from "./addon.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
+import { leaves } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
@@ -119,7 +121,7 @@ const run = async (project: Project, say: Say) => {
     const own = await files(output);
     for (const { path } of own) {
       const at = relative(project.root, resolve(project.root, path));
-      if (at === "" || at.startsWith("..") || isAbsolute(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
+      if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
       writers.set(at, { name: output.name, path });
     }
@@ -211,16 +213,25 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   // The files of a marked receipt are the last build's, which a build may be rewriting: they are not compared.
   const differing = read === undefined && !marked ? await drift(held) : [];
   const listed = (output: OutputPart) => entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
-  // A receipt that lists a path outside the project (edited by hand, or from another tree) gives no consumer that path.
-  const outside = (path: string) => { const at = relative(project.root, resolve(project.root, path)); return at === "" || at.startsWith("..") || isAbsolute(at); };
+  // A receipt that lists a path that leaves the project (edited by hand, or from another tree), by its name or by a link
+  // on the way, or one that is not a regular file, gives no consumer that path: the output's error names it and why.
+  const root = await realpath(project.root);
+  const reasonFor = async (path: string): Promise<string | undefined> => {
+    if (leaves(relative(project.root, resolve(project.root, path)))) return "is outside the project";
+    const real = await realpath(resolve(project.root, path)).catch(() => undefined);
+    if (real === undefined) return undefined;
+    if (leaves(relative(root, real))) return "leads outside the project";
+    return (await stat(real)).isFile() ? undefined : "is not a regular file";
+  };
+  const reasons = new Map(await Promise.all(entries.map(async ([path]) => [path, await reasonFor(path)] as const)));
   const results = parts.map((output): OutputSummary => {
     if (read !== undefined) return { ...summary(output), error: read };
     if (!Array.isArray(held.writers)) return { ...summary(output), error: marked ? BUILDING : `${RECEIPT} is from an older engine and names no outputs; run breacan build` };
     if (!held.writers.includes(output.name)) return { ...summary(output), error: marked ? BUILDING : `the output "${output.name}" is not in ${RECEIPT}; run breacan build` };
     const all = listed(output);
-    const files = all.filter((path) => !outside(path));
-    const strayed = all.filter(outside);
-    if (strayed.length) return { ...summary(output), files, error: `${RECEIPT} lists ${strayed.join(", ")} for the output "${output.name}", which ${strayed.length === 1 ? "is" : "are"} outside the project; run breacan build` };
+    const files = all.filter((path) => !reasons.get(path));
+    const strayed = all.filter((path) => reasons.get(path));
+    if (strayed.length) return { ...summary(output), files, error: `${RECEIPT} lists ${strayed.map((path) => `${path} for the output "${output.name}", which ${reasons.get(path)}`).join("; ")}; run breacan build` };
     if (marked) return { ...summary(output), files, error: BUILDING };
     const differs = [...differing.filter((each) => each.file in held.inputs), ...differing.filter((each) => files.includes(each.file))].map((each) => each.message);
     return { ...summary(output), files, ...(differs.length && { error: `${RECEIPT} is out of date: ${differs.join("; ")}` }) };

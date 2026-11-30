@@ -7,8 +7,9 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
+import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { relative, resolve } from "node:path";
+import { leaves } from "./paths.mjs";
 import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
@@ -24,9 +25,12 @@ const one = (file, message) => new Stale([{ file, message }]);
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 const rel = (path) => relative(".", resolve(path)).split("\\").join("/");
 const sorted = (entries) => Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)));
+// A file's bytes, or undefined when it is not there. Only a regular file is read: a pipe or a device would wait forever.
 const readOrUndefined = async (path) => {
-  try { return await readFile(path); }
-  catch (error) { if (error.code === "ENOENT") return undefined; throw error; }
+  try {
+    if (!(await stat(path)).isFile()) throw Object.assign(new Error("not a regular file"), { code: "ENOTFILE" });
+    return await readFile(path);
+  } catch (error) { if (error.code === "ENOENT") return undefined; throw error; }
 };
 
 // The receipt's text for a build: `inputs` are paths, `outputs` the files as written, `header` says which carry the
@@ -74,7 +78,7 @@ export const staleOutputs = async (held, written) => {
   for (const [path, entry] of Object.entries(held.outputs)) {
     // Only a file inside the project, as the path resolves: `src/../../x` is outside it.
     const at = rel(path);
-    if (now.has(at) || at === "" || at.startsWith("..") || isAbsolute(at)) continue;
+    if (now.has(at) || at === "" || leaves(at)) continue;
     const text = await readOrUndefined(at);
     if (text !== undefined) stale.push({ path: at, edited: !isMap(entry) || sha(text) !== entry.sha256 });
   }

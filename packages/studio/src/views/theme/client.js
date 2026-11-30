@@ -19,32 +19,34 @@ let fetched = -1;
 let visible = false;
 let facts;
 
-const table = (head, rows, attributes = {}) => make("table", attributes,
+const table = (head, rows, attributes = {}, caption) => make("table", attributes,
+  caption ? make("caption", { text: caption }) : undefined,
   make("thead", {}, make("tr", {}, ...head.map((each) => make("th", { scope: "col", text: each })))),
   make("tbody", {}, ...rows.map((cells) => make("tr", {}, ...cells.map((cell) => make("td", {}, cell))))));
 // A fact that could not be read says why. While theme.toml does not build, the Check section holds the reason, once.
 const failure = (each) => make("p", { class: "build", text: state.problem ? "Not read while theme.toml does not build." : each.error });
 const section = (id, title, ...children) => make("section", { id: `theme-${id}`, "aria-labelledby": `theme-${id}-heading` }, make("h3", { id: `theme-${id}-heading`, text: title }), ...children);
-// A link to a place in studio: a role on the Palette page, or a part in the inspector.
-const link = (target, text, role) => (target ? make("a", { href: `#${new URLSearchParams(target)}`, onclick: role ? openRole(role) : undefined }, ...(typeof text === "string" ? breakable(text) : [text])) : text);
-
 // Where a long path may break: after a dot or a slash, or before a bracket, never inside a name.
 const breakable = (text) => text.split(/(?<=[./\]])|(?=\[)/).flatMap((piece, at) => (at ? [document.createElement("wbr"), piece] : [piece]));
 // studio rebuilds when theme.toml changes, so a message that tells the reader to run `breacan build` says what happened only.
 const plain = (message) => message.replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
-// A role on the Palette page takes the focus, so a link from here lands on the role, not the top of the page.
-const focusRole = (role) => {
-  const row = [...document.querySelectorAll("#editor [data-role]")].find((each) => each.dataset.role === role);
-  const control = row?.querySelector("select, input");
+// A field on the Palette page takes the focus, so a link from here lands on it, not on the top of the page: a role's
+// row by its path, or a colour by the id of its field.
+const focusField = (field) => {
+  const control = field.role !== undefined
+    ? [...document.querySelectorAll("#editor [data-role]")].find((each) => each.dataset.role === field.role)?.querySelector("select, input")
+    : document.getElementById(field.id);
   if (!control) return;
   control.focus();
   control.scrollIntoView({ block: "center" });
 };
-const openRole = (role) => () => {
-  const wait = () => setTimeout(() => focusRole(role), 50);
+const openField = (field) => () => {
+  const wait = () => setTimeout(() => focusField(field), 50);
   window.addEventListener("hashchange", wait, { once: true });
-  setTimeout(() => { window.removeEventListener("hashchange", wait); focusRole(role); }, 300);
+  setTimeout(() => { window.removeEventListener("hashchange", wait); focusField(field); }, 300);
 };
+// A link to a place in studio: a role or a colour on the Palette page, or a part in the inspector.
+const link = (target, text, field) => (target ? make("a", { href: `#${new URLSearchParams(target)}`, onclick: field ? openField(field) : undefined }, ...(typeof text === "string" ? breakable(text) : [text])) : text);
 
 // The build's own message, less the wall of pairs that the groups below hold.
 const lead = (message, grouped) => (grouped ? message.split("\n")[0].replace(/: the mode "[^"]*"( of the platform \S+)? does not hold:$/, ".") : message);
@@ -53,7 +55,7 @@ const lead = (message, grouped) => (grouped ? message.split("\n")[0].replace(/: 
 const places = (where) => where.map((each) => `${each.at} ${each.reads}:1`).join(", ");
 const contrastRows = (roles) => make("div", { "data-kind": "contrast" }, make("h4", { text: "Contrast" }),
   ...roles.map((each) => make("details", { class: "contrast", "data-role": each.role },
-    make("summary", {}, link({ view: "palette", mode: state.modes[0]?.name ?? "" }, each.role, each.role), ` is below its floor on ${each.pairs.length || each.parts.length} ${(each.pairs.length || each.parts.length) === 1 ? "pair" : "pairs"}`),
+    make("summary", {}, link({ view: "palette", mode: each.mode || state.modes[0]?.name || "" }, each.role, { role: each.role }), ` is below its floor on ${each.pairs.length || each.parts.length} ${(each.pairs.length || each.parts.length) === 1 ? "pair" : "pairs"}`),
     make("ul", { class: "pairs" },
       ...each.pairs.map((pair) => make("li", { text: `On ${pair.on}, needs ${pair.floor}:1: ${places(pair.where)}.` })),
       ...each.parts.map((part) => make("li", {}, "Reaches ", link(part.link, part.token), ` on ${part.on}: ${places(part.where)}.`))))));
@@ -117,16 +119,16 @@ const outputs = () => {
   if (facts.outputs.error) return section("outputs", "Outputs", failure(facts.outputs));
   // The Check section already says a file differs from the receipt, so an output says it only when Check does not.
   const said = (facts.check.others.some((one) => one.kind === "receipt"));
-  const worth = (error) => error && !(said && /^breacan\.receipt\.json is out of date|^a build is running/.test(error));
+  const worth = (error) => error && !(said && /^breacan\.receipt\.json (is out of date|is missing|is not a receipt|is from an older engine)|^a build is running/.test(error));
   // An error that most outputs share is said once above the list.
   const counts = new Map();
   for (const each of facts.outputs) if (worth(each.error)) counts.set(each.error, (counts.get(each.error) ?? 0) + 1);
   const shared = [...counts].filter(([, count]) => count > 1).map(([error]) => error);
-  return section("outputs", "Outputs", ...shared.map((error) => make("p", { class: "build", text: plain(error) })),
+  return section("outputs", "Outputs", make("p", { text: "Each file opens in a new tab, as plain text." }), ...shared.map((error) => make("p", { class: "build", text: plain(error) })),
     make("ul", { class: "outputs" }, ...facts.outputs.map((each) => make("li", { "data-output": each.name },
       make("strong", { text: each.name }), each.platform ? make("span", { text: ` (platform: ${each.platform})` }) : undefined,
       worth(each.error) && !shared.includes(each.error) ? make("p", { class: "build", text: plain(each.error) }) : undefined,
-      each.files?.length ? make("ul", {}, ...each.files.map((file) => make("li", {}, make("a", { href: `/file/${file.split("/").map(encodeURIComponent).join("/")}`, target: "_blank", rel: "noopener" }, ...breakable(file))))) : each.files ? make("p", { text: "No files." }) : undefined))));
+      each.files?.length ? make("ul", {}, ...each.files.map((file) => make("li", {}, make("a", { href: `/file/${file.split("/").map(encodeURIComponent).join("/")}`, target: "_blank", rel: "noopener" }, ...breakable(file), make("span", { class: "hint", text: " (opens in a new tab)" }))))) : each.files ? make("p", { text: "No files." }) : undefined))));
 };
 
 const exceptions = () => {
@@ -141,7 +143,7 @@ const exceptions = () => {
 
 const overrides = () => section("overrides", "Values the theme sets", ...facts.overrides.map(({ mode, values }) => make("div", { "data-mode": mode },
   make("h4", { text: mode }),
-  values.length ? table(["Role", "Value", "Set in"], values.map((each) => [each.link ? link(each.link, each.path, each.link.view === "palette" ? each.path : undefined) : make("span", {}, ...breakable(each.path)), each.palette ? `${each.value} (${each.palette})` : each.value, make("span", {}, ...breakable(`[${each.table}]`))]), { class: "overrides" }) : make("p", { text: "The theme sets none." }))));
+  values.length ? table(["Role", "Value", "Set in"], values.map((each) => [each.link ? link(each.link, each.path, each.focus) : make("span", {}, ...breakable(each.path)), each.palette ? `${each.value} (${each.palette})` : each.value, make("span", {}, ...breakable(`[${each.table}]`))]), { class: "overrides" }, `Values set for the mode ${mode}.`) : make("p", { text: "The theme sets none." }))));
 
 const show = () => {
   const root = region("theme", "main", { "aria-labelledby": "theme-heading" });

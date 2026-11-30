@@ -455,7 +455,7 @@ test("mappings() and platforms() resolve the theme on each call, so they follow 
   expect(out.calls[1]).toBeGreaterThan(out.calls[0]);
 });
 
-test("a file that cannot be read is named in its output's error, and the other outputs still list their files", () => {
+test("a path that is not a regular file is named in its output's error, never listed or read, and the other outputs still list their files", () => {
   const dir = factsProject();
   expect(breacan(dir, "build").exitCode).toBe(0);
   rmSync(join(dir, "kept/dump.json"));
@@ -463,10 +463,50 @@ test("a file that cannot be read is named in its output's error, and the other o
   const { out, exitCode } = facts(dir, {}, "outputs");
   expect(exitCode).toBe(0);
   expect(out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual([
-    ["css", ["src/styles/tokens.css"], undefined], ["dump", ["kept/dump.json"], expect.stringContaining("kept/dump.json cannot be read")],
+    ["css", ["src/styles/tokens.css"], undefined], ["dump", [], expect.stringContaining('lists kept/dump.json for the output "dump", which is not a regular file')],
     ["tint", ["out/tint.json", "tint.txt"], undefined], ["other", [], undefined],
   ]);
-  expect(breacan(dir, "check").stderr).toContain("kept/dump.json cannot be read");
+  expect(breacan(dir, "check").stderr).toContain("kept/dump.json cannot be read (not a regular file)");
+});
+
+test("a named pipe where an output file was never hangs a read: outputs() and check() answer, naming it", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  rmSync(join(dir, "out/tint.json"));
+  expect(Bun.spawnSync(["mkfifo", join(dir, "out/tint.json")]).exitCode).toBe(0);
+  const said = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "facts", "outputs"], { cwd: dir, timeout: 20_000 });
+  expect(said.exitCode).toBe(0);
+  const tint = JSON.parse(said.stdout.toString().split("\n").find((line) => line.startsWith("FACTS "))!.slice(6)).outputs.find((each: any) => each.name === "tint");
+  expect(tint.files).toEqual(["tint.txt"]);
+  expect(tint.error).toContain("out/tint.json for the output \"tint\", which is not a regular file");
+  const check = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: dir, timeout: 20_000 });
+  expect(check.exitCode).toBe(1);
+  expect(check.stderr.toString()).toContain("out/tint.json cannot be read (not a regular file)");
+});
+
+test("a folder that is a link out of the project is reported as the output's error, not listed, and a name that starts with two dots is inside", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  writeFileSync(join(outside, "secret.txt"), "the secret");
+  symlinkSync(outside, join(dir, "link"));
+  receipt(dir, (held) => { held.outputs.push({ path: "link/secret.txt", sha256: "0", output: "tint" }, { path: "..x.txt", sha256: "0", output: "other" }); });
+  const out = facts(dir, {}, "outputs").out.outputs;
+  const tint = out.find((each: any) => each.name === "tint");
+  expect(tint.files).toEqual(["out/tint.json", "tint.txt"]);
+  expect(tint.error).toContain('link/secret.txt for the output "tint", which leads outside the project');
+  // `..x.txt` is a name in the project's own folder, so the receipt may list it.
+  expect(out.find((each: any) => each.name === "other").files).toEqual(["..x.txt"]);
+});
+
+test("an output may write a file whose name starts with two dots: it is inside the project", () => {
+  const dir = factsProject();
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('"./out/../tint.txt"', '"..x.txt"'));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(readFileSync(join(dir, "..x.txt"), "utf8")).toBe("x");
+  expect(facts(dir, {}, "outputs").out.outputs.find((each: any) => each.name === "tint").files).toEqual(["..x.txt", "out/tint.json"]);
+  expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
 // A build marks the receipt `building` before it writes any output, and clears the mark with its last write. A reader
@@ -568,7 +608,7 @@ test("outputs() gives no consumer a path outside the project: the output's error
     const out = facts(dir, {}, "outputs").out.outputs;
     const tint = out.find((each: any) => each.name === "tint");
     expect(tint.files).toEqual(["out/tint.json", "tint.txt"]);
-    expect(tint.error).toContain("lists ../secret.txt, /etc/hostname for the output \"tint\", which are outside the project");
+    expect(tint.error).toContain('lists ../secret.txt for the output "tint", which is outside the project; /etc/hostname for the output "tint", which is outside the project');
     // The other outputs are as they were.
     expect(out.filter((each: any) => each.name !== "tint").every((each: any) => each.error === (marked ? BUILDING : undefined))).toBe(true);
   }
