@@ -205,12 +205,37 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
       if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
       const page = await found.render(contextFor(found));
-      if (typeof page?.html !== "string") throw new Error(`the renderer of the output "${name}" must return { html, files?, anatomy }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
+      checkPage(`the renderer of the output "${name}"`, "{ html, files?, anatomy }", page);
       checkAnatomy(name, page.anatomy);
       checkMarks(name, page.html);
       return page;
     },
+    panels: () => partsOf(project, "output").flatMap((output) => (output.panel === undefined ? [] : [{ name: output.name, title: output.panel.title }])),
+    panel: async (name, mode) => {
+      const { parts, contextFor, theme } = await machine(project);
+      const found = parts.find((each) => each.name === name);
+      if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
+      if (found.panel === undefined) throw new Error(`the output "${name}" has no panel (panels: ${parts.filter((each) => each.panel !== undefined).map((each) => each.name).join(", ") || "none"})`);
+      const drawn = mode === undefined ? theme.modes[0]! : theme.modes.find((each) => each.name === mode);
+      if (!drawn) throw new Error(`the panel of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
+      // A panel calls its own writer code; output() would make it wait on itself.
+      const own = contextFor(found);
+      const context = { ...own, mode: drawn, output: (asked: string) => asked === name ? Promise.reject(new Error(`a panel cannot ask for its own output ("${name}"): call its writer code directly`)) : own.output(asked) };
+      const page = await Promise.resolve().then(() => found.panel!.page(context)).catch((error) => {
+        throw new Error(`the panel of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      });
+      checkPage(`the panel of the output "${name}"`, "{ html, files? }", page);
+      return page;
+    },
   };
+};
+
+// A page, from a renderer or a panel, is an object with a string html and files that are absent or a list of
+// { path, content }; the type is named only when the page is not an object.
+const checkPage = (where: string, shape: string, page: unknown): void => {
+  if (!isTable(page) || typeof page.html !== "string") throw new Error(`${where} must return an object with a string html, ${shape}${isTable(page) ? "" : `, not ${typeof page === "string" ? "a bare string" : page === null ? "null" : typeof page}`}`);
+  const { files } = page;
+  if (files !== undefined && !(Array.isArray(files) && files.every((file) => isTable(file) && typeof file.path === "string" && (typeof file.content === "string" || file.content instanceof Uint8Array)))) throw new Error(`${where} returns files that are not a list of { path, content }: path is a string, and content is a string or bytes`);
 };
 
 // A renderer's anatomy table must find every part of every component in the spec, each with at least one selector.

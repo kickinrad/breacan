@@ -18,8 +18,8 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
+| `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page, and `panel` a panel's page |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
@@ -76,6 +76,20 @@ A command reaches renderers through its context: `renderers()` lists the names o
 `render(name)` fails for a renderer that returns a bare string, naming the output. It fails for an anatomy table with no selector for a part, or with `::` in a selector, naming the output, the component and the part. It fails for a page with a component that no instance marks, or with an instance that lacks `data-variant` or `data-state`, naming the output and the component.
 
 `web` is the core's own renderer (see [Components](components.md)); the platform addons add theirs.
+
+### Panels
+
+An output may carry `panel: { title, page(context) }`: a page of its own in studio, under Panels. `title` names its entry in the navigator. It is a field of the part, so studio lists panels without running them, and a panel that throws still has its entry. `page` returns `{ html, files? }`, a renderer's page without the anatomy table, since a panel has no components to click. A command has no panel.
+
+The context is the one `write` gets, and `mode` besides: the theme's `ThemeMode`, with its `name` and `scheme`. Studio takes it from `?mode=<name>` on the panel's address, so a panel draws that mode itself, whatever it does with `data-theme`. Keep `files` the same in every mode: this is the author's rule, which the core does not check. Studio requests a file by a relative path, which carries no mode, so only `html` can vary by mode.
+
+A panel reads and draws. It never writes files, and it never edits theme.toml. It calls its own writer code directly, since `output(name)` for the panel's own output fails with "a panel cannot ask for its own output".
+
+Studio's rule for panels is a sandboxed frame with an opaque origin, which studio builds in a later task. The page runs no script, as a renderer's page does not. It takes fonts and images from `files` or inline, and it cannot call studio's own address, so it cannot call the edit API.
+
+A command reaches panels through its context. `panels()` lists `{ name, title }` for each output with a panel and runs none. A panel with no `title` or `page` fails when the project loads, naming the addon and the output, so one bad panel never hides its siblings.
+
+`panel(name, mode?)` returns that output's page for the mode named, the theme's default mode when omitted. It fails for an unknown output, and for one with no panel, naming the ones that have. It fails for a mode the theme lacks, naming its modes. It fails for a panel that throws, naming the output and giving its message. `render` and `panel` fail for a page that is not an object with a string `html`, naming the output, and for `files` that are not a list of `{ path, content }`.
 
 ### Helpers
 

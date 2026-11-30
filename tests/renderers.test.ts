@@ -27,6 +27,22 @@ const probe = defineAddon({ name: "probe", parts: [
   defineOutput({ name: "pseudo", write: () => [], render: async () => ({ html: "<p>x</p>", anatomy: { ...anatomyTable(), button: { root: [{ selector: ".x::after" }] } } }) }),
   defineOutput({ name: "unmarked", write: () => [], render: async () => ({ html: '<section data-component="button"><button data-component="button" data-variant="">x</button></section>', anatomy: anatomyTable() }) }),
   defineOutput({ name: "bare", write: () => [], render: async () => ({ html: '<section data-component="button"><button>x</button></section>', anatomy: anatomyTable() }) }),
+  defineOutput({ name: "notes", write: () => [], panel: { title: "Notes", page: async ({ mode, theme }) => ({ html: "<p data-mode=" + JSON.stringify(mode.name + ":" + mode.scheme) + ">" + theme.name + "</p>", files: [{ path: "notes.css", content: "p{margin:0}" }] }) } }),
+  defineOutput({ name: "throws", write: () => [], panel: { title: "Throws", page: () => { throw new Error("no data"); } } }),
+  defineOutput({ name: "untitled", write: () => [], panel: process.env.UNTITLED ? { page: () => ({ html: "<p>x</p>" }) } : { title: "Untitled", page: () => ({ html: "<p>x</p>" }) } }),
+  defineOutput({ name: "bare-panel", write: () => [], panel: { title: "Bare", page: () => "<p>x</p>" } }),
+  defineOutput({ name: "null-panel", write: () => [], panel: { title: "Null", page: () => null } }),
+  defineOutput({ name: "no-html", write: () => [], panel: { title: "No html", page: () => ({ files: [] }) } }),
+  defineOutput({ name: "files-panel", write: () => [], panel: { title: "Files", page: () => ({ html: "<p>x</p>", files: "a.css" }) } }),
+  defineOutput({ name: "files-render", write: () => [], render: () => ({ html: "<p>x</p>", anatomy: {}, files: [{ path: "a.css", content: 1 }] }) }),
+  defineOutput({ name: "self", write: () => [{ path: "self.txt", content: "x" }], panel: { title: "Self", page: async ({ output }) => ({ html: "<p>" + (await output("self")).length + "</p>" }) } }),
+  defineCommand({ name: "panels", summary: "s", run: async ({ panels, panel, render }) => {
+    const said = { listed: (() => { try { return panels(); } catch (error) { return error.message; } })(), day: await panel("notes"), night: await panel("notes", "night") };
+    const failed = {};
+    for (const [key, name, mode] of [["throws", "throws"], ["bare", "bare-panel"], ["null", "null-panel"], ["nohtml", "no-html"], ["filespanel", "files-panel"], ["self", "self"], ["none", "web"], ["unknown", "nope"], ["mode", "notes", "dusk"]]) failed[key] = await panel(name, mode).catch((error) => error.message);
+    failed.filesrender = await render("files-render").catch((error) => error.message);
+    console.log(JSON.stringify({ ...said, failed }));
+  } }),
   defineCommand({ name: "pages", summary: "s", run: async ({ render }) => {
     const pages = {};
     for (const name of ${JSON.stringify(RENDERERS)}) pages[name] = await render(name);
@@ -229,4 +245,38 @@ test("the facts call waits for a build asked for before it, and keeps its answer
   const { cached, during, kept } = last(said.stdout);
   expect(cached).toEqual([{ kind: "receipt", file: "styles/tokens.css", message: expect.stringContaining("styles/tokens.css") }]);
   expect([during, kept]).toEqual([[], []]);
+});
+
+test("a panel is listed by title without running, draws each mode, and a missing panel, bad mode, bad title or throwing panel fails naming the output", () => {
+  const dir = built();
+  const said = breacan(dir, "panels");
+  expect(said.stderr).toBe("");
+  expect(said.exitCode).toBe(0);
+  const { listed, day, night, failed } = last(said.stdout);
+  // The throwing panel is still listed.
+  expect(listed).toEqual([["notes", "Notes"], ["throws", "Throws"], ["untitled", "Untitled"], ["bare-panel", "Bare"], ["null-panel", "Null"], ["no-html", "No html"], ["files-panel", "Files"], ["self", "Self"]].map(([name, title]) => ({ name, title })));
+  const untitled = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "panels"], { cwd: dir, env: { ...process.env, UNTITLED: "1" } });
+  // A malformed panel fails when the project loads, naming its addon and output, so no call reaches a sibling.
+  expect(untitled.exitCode).not.toBe(0);
+  // It fails a build too, before anything is written.
+  const build = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir, env: { ...process.env, UNTITLED: "1" } });
+  expect(build.exitCode).not.toBe(0);
+  expect(build.stderr.toString()).toContain('the panel of the output "untitled" must be { title, page }');
+  expect(untitled.stderr.toString()).toContain('probe: the panel of the output "untitled" must be { title, page }: title names its entry in studio, and page(context) draws it');
+  expect(day.html).toBe('<p data-mode="day:light">harbour</p>');
+  expect(night.html).toBe('<p data-mode="night:dark">harbour</p>');
+  // The files are the same in every mode.
+  expect(day.files).toEqual(night.files);
+  expect(failed).toEqual({
+    throws: 'the panel of the output "throws" failed: no data',
+    bare: 'the panel of the output "bare-panel" must return an object with a string html, { html, files? }, not a bare string',
+    null: 'the panel of the output "null-panel" must return an object with a string html, { html, files? }, not null',
+    nohtml: 'the panel of the output "no-html" must return an object with a string html, { html, files? }',
+    filespanel: 'the panel of the output "files-panel" returns files that are not a list of { path, content }: path is a string, and content is a string or bytes',
+    filesrender: 'the renderer of the output "files-render" returns files that are not a list of { path, content }: path is a string, and content is a string or bytes',
+    self: 'the panel of the output "self" failed: a panel cannot ask for its own output ("self"): call its writer code directly',
+    none: 'the output "web" has no panel (panels: notes, throws, untitled, bare-panel, null-panel, no-html, files-panel, self)',
+    unknown: expect.stringContaining('there is no output "nope"'),
+    mode: 'the panel of the output "notes" was asked for the mode "dusk", which the theme lacks (modes: day, night)',
+  });
 });

@@ -116,11 +116,27 @@ export interface AnatomySelector {
  */
 export type AnatomyTable = Record<string, Record<string, AnatomySelector[]>>;
 
-/** A page a renderer draws: the HTML, any files it needs beside it, which the page names by their path, and its anatomy table. */
-export interface RenderedPage {
+/** What every page an output draws holds: the HTML, and any files it needs beside it, which the page names by their path. */
+export interface Page {
   html: string;
   files?: PageFile[];
+}
+
+/** A page a renderer draws: a page and its anatomy table. */
+export interface RenderedPage extends Page {
   anatomy: AnatomyTable;
+}
+
+/** An output's panel: its `title` in studio's navigator, known without running it, and `page`, which draws it. */
+export interface Panel<O> {
+  title: string;
+  page(context: PanelContext<O>): Page | Promise<Page>;
+}
+
+/** A panel as `panels()` lists it: its output's name and its title. */
+export interface PanelEntry {
+  name: string;
+  title: string;
 }
 
 /** A file an output writes, its path from the project root. */
@@ -233,6 +249,11 @@ export interface OutputContext<O> extends Talk {
   output(name: string): Promise<OutputFile[]>;
 }
 
+/** What a panel gets: the output's own context, and the `mode` it draws, one of `theme.modes`, with its `scheme`. */
+export interface PanelContext<O> extends OutputContext<O> {
+  mode: ThemeMode;
+}
+
 export interface CommandContext<O> {
   /** The project root; the command runs with it as the cwd. */
   root: string;
@@ -259,6 +280,14 @@ export interface CommandContext<O> {
   renderers(): string[];
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
+  /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
+  panels(): PanelEntry[];
+  /**
+   * The page the panel of output `name` draws in the mode named `mode` (the theme's default mode when omitted), from
+   * the project as `build` would give it. It fails for an output with no panel, naming the ones that have, for a mode
+   * the theme lacks, naming its modes, and for a panel that throws or returns no `html`, naming the output.
+   */
+  panel(name: string, mode?: string): Promise<Page>;
 }
 
 /**
@@ -351,6 +380,20 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * `[data-component]:not([data-variant])`. `render()` fails a page with a component no instance marks.
    */
   render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
+  /**
+   * A page of its own in studio, under Panels: `{ title, page(context) }`. `title` names its entry in the navigator, so
+   * studio lists panels without running them, and a panel that throws still has its entry. `page` returns
+   * `{ html, files? }`, the page of a renderer without the anatomy table, since a panel has no components to click.
+   * The context is the one `write` gets, and `mode` besides: the theme's `ThemeMode` (name, `scheme`) to draw, which
+   * studio takes from `?mode=<name>`. The panel draws that mode itself, whatever the page does with `data-theme`.
+   * Keep `files` the same in every mode: that is the author's rule, which the core does not check, since studio
+   * requests a file by relative path and the request carries no mode. Studio's rule for panels, built in a later task,
+   * is a sandboxed frame with an opaque origin: it runs no script (a panel is static, like a renderer's page), it takes
+   * fonts and images from `files` or inline, and it cannot call studio's edit API. A panel reads and draws: it never writes files and never edits theme.toml. It
+   * calls its own writer code directly, since `output(name)` of the panel's own output fails. Only an output has
+   * one; a command's panel is out of scope.
+   */
+  panel?: Panel<OptionsOf<S>>;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
