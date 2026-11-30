@@ -1,0 +1,36 @@
+/*
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+/* The studio's own chrome, in the browser's system colours, so it reads the same whatever the theme does. The frames
+   are the theme's. Each view's own styles sit in its own file beside this one. */
+:root { color-scheme: light dark; font: 0.875rem/1.4 system-ui, sans-serif; --muted: color-mix(in srgb, CanvasText 75%, Canvas); }
+/* Secondary text is --muted, which reads above 4.5:1 on Canvas in either scheme; GrayText does not. GrayText draws only lines. */
+body { margin: 0; display: grid; grid-template-rows: auto 1fr; block-size: 100vh; background: Canvas; color: CanvasText; }
+[hidden] { display: none !important; }
+a { color: LinkText; }
+:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.5rem 1rem; border-block-end: 1px solid GrayText; }
+.bar h1 { margin: 0; font-size: 1rem; }
+.bar h1 span { font-weight: 400; color: var(--muted); }
+.chain { margin: 0; }
+.chain span { color: var(--muted); }
+.modes { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
+.modes legend { float: left; margin-inline-end: 0.5rem; color: var(--muted); }
+.modes label { display: inline-flex; align-items: center; gap: 0.25rem; cursor: pointer; }
+.check { padding: 0.125rem 0.5rem; border: 1px solid GrayText; border-radius: 1rem; text-decoration: none; color: CanvasText; }
+.check.problem { color: MarkText; background: Mark; border-color: Mark; }
+.status { margin: 0 0 0 auto; color: var(--muted); }
+.status.problem { color: MarkText; background: Mark; padding: 0.125rem 0.5rem; border-radius: 0.25rem; }
+.studio { display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr) auto; min-block-size: 0; }
+/* The side column holds whatever a view puts beside the others, and takes no room when that is hidden. */
+.side { display: grid; min-block-size: 0; }
+.views { display: grid; min-block-size: 0; min-inline-size: 0; }
+.views > section { min-block-size: 0; overflow: auto; }
+@media (max-width: 64rem) {
+  body { block-size: auto; }
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .side { display: block; }
+}
