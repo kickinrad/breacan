@@ -153,6 +153,13 @@ test("a link with a part opens the inspector on it; a screen's part names its co
   expect(await text(page, "#inspect-heading")).toBe("text-field input");
   // The screen's part list is the inspected component's.
   expect(await page.isVisible("#inspect-part-label")).toBe(true);
+  // A selected, disabled checkbox draws the selected state's fill: the spec keys it by `selected` alone.
+  const both = await open(`${url}#view=component&name=checkbox&part=control.selected.disabled`);
+  await both.waitForSelector("#inspect-heading");
+  expect(await text(both, '#inspector [data-property="background"] dd code')).toBe("comp.checkbox.control.selected.background");
+  expect(await text(both, '#inspector [data-property="background"] dd.role')).toBe("color.accent.default");
+  expect(await text(both, '#inspector [data-property="corner"] dd code')).toBe("comp.checkbox.control.corner");
+  await both.close();
   const unknown = await open(`${url}#view=component&name=button&part=nowhere`);
   await unknown.waitForSelector("#inspector .reason");
   expect(await text(unknown, "#inspector .reason")).toBe('button has no part or variant "nowhere" (parts: root)');

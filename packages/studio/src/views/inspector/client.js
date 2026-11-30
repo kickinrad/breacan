@@ -24,7 +24,8 @@ let choices;
 // The last answer from /api/inspect, and the number of the request that gets to draw.
 let details;
 let asked = 0;
-// Each property's reason its last edit was not saved, kept across the redraw the edit's refresh brings.
+// Each property's reason its last edit was not saved, by part, mode and property, kept across the redraw the edit's
+// refresh brings.
 const reasons = new Map();
 
 const components = () => state.inspector.components;
@@ -138,15 +139,17 @@ const editor = (row) => {
   const colour = row.type === "color";
   const field = make("input", { id, type: row.type === "number" ? "number" : "text", step: row.type === "number" ? "any" : undefined, list: colour ? `${id}-palette` : undefined,
     value: own ?? (colour ? row.value : "") ?? "", placeholder: colour ? undefined : row.value, spellcheck: "false", "aria-describedby": `${id}-writes` });
-  const reason = make("p", { class: "reason", role: "alert", id: `${id}-reason`, text: reasons.get(row.property) ?? "" });
+  const key = `${details.path} ${details.mode} ${row.property}`;
+  const reason = make("p", { class: "reason", role: "alert", id: `${id}-reason`, text: reasons.get(key) ?? "" });
   const send = async (value) => {
-    reasons.delete(row.property);
+    const { mode: sent } = details;
+    reasons.delete(key);
     reason.textContent = "";
-    const refused = await edit(details.mode, "roles", row.role, value);
+    const refused = await edit(sent, "roles", row.role, value);
     if (!refused) return;
-    reasons.set(row.property, refused);
-    // The refusal's refresh may have drawn the form again.
-    const shownReason = document.getElementById(`${id}-reason`);
+    reasons.set(key, refused);
+    // The refusal's refresh may have drawn the form again, or another part may show now.
+    const shownReason = `${details.path} ${details.mode} ${row.property}` === key && document.getElementById(`${id}-reason`);
     if (shownReason) shownReason.textContent = refused;
   };
   const typed = (given) => (row.type === "number" ? Number(given) : colour && HEX.test(given) ? given.toLowerCase() : given);
@@ -211,8 +214,9 @@ const paint = () => {
 // Reads the part in the hash from the server, in the route's mode, and draws it; an answer to an older request is dropped.
 const load = async () => {
   const path = fullPath();
-  if (!path) { details = route.part ? { error: `No part "${route.part}" here: a screen's part names its component, such as button.root.` } : undefined; return keeping(paint); }
+  // Any request still out is for a part no longer asked for.
   const number = ++asked;
+  if (!path) { details = route.part ? { error: `No part "${route.part}" here: a screen's part names its component, such as button.root.` } : undefined; return keeping(paint); }
   let next;
   try {
     const response = await fetch(`/api/inspect?part=${encodeURIComponent(path)}&mode=${encodeURIComponent(route.mode)}`);

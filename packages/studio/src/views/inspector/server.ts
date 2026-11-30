@@ -67,11 +67,14 @@ export default ({ context, live }: Studio): View => {
     if (!permutation) throw new Error(`no mode "${modeName}" (modes: ${live.current().permutations.map((each) => each.mode.name).join(", ")})`);
     const byPath = new Map([...permutation.tokens, ...permutation.components].map((token) => [token.path, token]));
     const marks = axes(component).filter(({ name: axis, values }) => combo[axis] !== values[0]).map(({ name: axis }) => combo[axis]!);
-    // The states key the spec overrides, from the ones the instance shows: all of them, else none.
-    const stateKey = states.join(".");
-    const own = component.states?.[stateKey]?.[part];
+    // The spec's state keys the instance shows: each key's states are all among the instance's, so a selected,
+    // disabled checkbox shows the `selected` key. Judgment: the key with the most states wins, then the later key.
+    const keys = Object.keys(component.states ?? {}).filter((key) => key.split(".").every((state) => states.includes(state)))
+      .sort((a, b) => a.split(".").length - b.split(".").length);
+    const keyFor = (property: string) => keys.findLast((key) => component.states![key]![part]?.[property] !== undefined);
     const properties = Object.keys(component.parts[part]!).filter((key) => key !== "in").map((property) => {
-      const token = `comp.${[name, ...marks, part, ...(own?.[property] !== undefined ? states : []), property].join(".")}`;
+      const key = keyFor(property);
+      const token = `comp.${[name, ...marks, part, ...(key ? key.split(".") : []), property].join(".")}`;
       // The role: the first token down the component token's aliases that is not a component token.
       let at = byPath.get(token);
       for (const seen = new Set<string>(); at?.alias && at.segments[0] === "comp" && !seen.has(at.path); at = byPath.get(at.alias)) seen.add(at.path);
@@ -89,7 +92,8 @@ export default ({ context, live }: Studio): View => {
         ...(editable && { type: editable.type, writes: `[${tableFor(live, modeName, "roles")}]` }),
       };
     });
-    const at = [name, ...marks, ...(component.states?.[stateKey] ? states : []), part].join(" ");
+    const shownKey = keys.at(-1);
+    const at = [name, ...marks, ...(shownKey ? shownKey.split(".") : []), part].join(" ");
     const pair = pairs.find((each) => each.at === at && each.text) ?? pairs.find((each) => each.at === `${at} border`);
     const hex = (key: string) => hexOf(byPath.get(key));
     const fg = pair && hex(pair.color.path);

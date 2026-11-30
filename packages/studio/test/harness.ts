@@ -100,4 +100,3 @@ export const shown = (frame: Frame, names: string[]) => frame.waitForFunction((n
   return JSON.stringify(visible.map((each) => each.dataset.screen ?? each.dataset.component)) === JSON.stringify(names);
 }, names);
 export const route = (page: Page) => Object.fromEntries(new URLSearchParams(new URL(page.url()).hash.slice(1)));
-
