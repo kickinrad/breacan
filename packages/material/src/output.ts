@@ -50,7 +50,7 @@ const html = (context: OutputContext<{ webPath: string }>): RenderedPage => {
 };
 
 export const materialWebOutput = defineOutput({
-  name: "material-web",
+  name: "material",
   platform: "material",
   options: webOptions,
   render: html,
