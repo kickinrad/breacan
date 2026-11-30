@@ -6,3 +6,12 @@ SPDX-License-Identifier: Apache-2.0
 
 /* The Theme page. */
 .theme { padding: 0.5rem 1.5rem 2rem; }
+.theme section { margin-block: 1.5rem; }
+.theme table { border-collapse: collapse; max-inline-size: 100%; }
+.theme th, .theme td { padding: 0.25rem 0.75rem 0.25rem 0; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.theme th { font-weight: 600; }
+.theme ul { padding-inline-start: 1.25rem; }
+.theme .outputs { list-style: none; padding: 0; }
+.theme .outputs > li { margin-block-end: 0.75rem; }
+.theme .build { white-space: pre-wrap; }
+@media (max-width: 40rem) { .theme { padding-inline: 1rem; } .theme section { overflow-x: auto; } }
