@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # theme.toml
 
-A project's decisions live in `theme.toml`. This page covers its files and tables, the roles it fills and the contrast it holds.
+A project's decisions live in `theme.toml`. They sit in its files and tables, the roles it fills and the contrast it holds.
 
 ## Project files
 
@@ -28,9 +28,11 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `[platform.<name>.roles]` | Role paths that platform base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[platform.<name>]` table, even an empty one, declares the platform: see [Platforms](platforms.md#platforms). |
 | `[components]` and `[platform.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see [Components](components.md)). |
 
-The default mode has one home: the plain `[palette]`, `[roles]`, `[components]` and `[platform.<name>.*]` tables. A mode's tables add to them, so it states only what differs: `[modes.day.palette]` gives day's `ground`, and `[modes.day.roles]` sets the roles that change. A role value `day.ground` is the colour `ground` has in the mode `day`, in every mode (a document cannot alias across its modes), so a snackbar can take the other mode's surface. A `[components]` value with a dot is a known token path first, else another mode's palette colour in the same form.
+The default mode has one home: the plain `[palette]`, `[roles]`, `[components]` and `[platform.<name>.*]` tables. A mode's tables add to them, so it states only what differs: `[modes.day.palette]` gives day's `ground`, and `[modes.day.roles]` sets the roles that change. A role value `day.ground` is the colour `ground` has in the mode `day`, in every mode (a document cannot alias across its modes). So a snackbar can take the other mode's surface. A `[components]` value with a dot is a known token path first, else another mode's palette colour in the same form.
 
-Every mode has a scheme: the one it states, else the one the base chain declares for a mode of that name (Material declares `light` and `dark`). A mode with neither fails and names the theme's modes and the chain's. The build also checks a mode's scheme against its colours: a light mode whose `color.surface.default` is darker than its `color.text.default` (or a dark one lighter) fails, naming the mode and the `scheme` line to add. A theme with no `[modes]` has the chain's modes, each with the query of its scheme, so a theme on `material` builds light and dark, and one on `neutral` builds one mode, `default`, which is light.
+Every mode has a scheme: the one it states, else the one the base chain declares for a mode of that name (Material declares `light` and `dark`). A mode with neither fails and names the theme's modes and the chain's. The build also checks a mode's scheme against its colours. A light mode whose `color.surface.default` is darker than its `color.text.default` (or a dark one lighter) fails, naming the mode and the `scheme` line to add.
+
+A theme with no `[modes]` has the chain's modes, each with the query of its scheme. So a theme on `material` builds light and dark, and one on `neutral` builds one mode, `default`, which is light.
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
@@ -40,7 +42,9 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 
 A kit is a theme published for other projects to use as a base. `base` names one by its theme.toml's path from the theme's own file (`base = "../../design/theme.toml"`), or by an installed package that exports `./theme.toml` (`base = "acme-kit"`). A value that starts with `./` or `../`, or ends in `.toml`, is a path, and an absolute path fails. Any other name is a base part when the project has one of that name, and a package otherwise. A name that is neither fails, listing the project's bases.
 
-A kit named by path must lie, by its real path, inside the project or the git repository that holds it, so `material/` may start from `../design/theme.toml`; a symlink that leads elsewhere fails. A kit from elsewhere is an installed package. A package resolves from the folder of the file that names it, as an import does, so a package kit's own `base` is that package's dependency. A path kit named from inside a package must lie inside that package. The receipt holds each kit's file by its path from the project root.
+A kit named by path must lie, by its real path, inside the project or the git repository that holds it, so `material/` may start from `../design/theme.toml`. A symlink that leads elsewhere fails. A kit from elsewhere is an installed package. A package resolves from the folder of the file that names it, as an import does. So a package kit's own `base` is that package's dependency.
+
+A path kit named from inside a package must lie inside that package. The receipt holds each kit's file by its path from the project root.
 
 `base` may list several, applied in order, later over earlier: `base = ["material", "../../design/theme.toml"]` starts from Material, then takes the root kit's decisions. Each entry's chain joins in turn, and a base two entries share appears once, at its first place, so `neutral` stays the one root. A later kit's tables lie over an earlier one's, and it keeps the earlier kit's default mode. A kit's tables lie over every base part, so a base part listed after a kit fails, naming both.
 
@@ -119,7 +123,9 @@ bg = "color.surface.default"
 min = 4.5
 ```
 
-The build holds it in every mode and family that has both tokens, as it holds the roles' pairs, so a pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely. Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`, and the `apple` output's check after the dial holds them too.
+The build holds it in every mode and family that has both tokens, as it holds the roles' pairs. A pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely.
+
+Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The `apple` output's check after the dial holds them too.
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 
