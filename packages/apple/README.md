@@ -38,7 +38,7 @@ The `apple` output writes `ports/apple/index.html` and renders the same page for
 - `published` and `derived` components draw Apple's control. A derived one says which, such as "Derived from Apple's Segmented control".
 - `kept` and `none` components (the chip and the banner) draw the spec's design, under a "No native control" marker.
 
-iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
+iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
 
 ## The dial
 

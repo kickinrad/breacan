@@ -35,7 +35,7 @@ test("the page draws every component and screen, each component marked with its 
   const window = new Window();
   window.document.write(read("ports/material/index.html"));
   const { document } = window;
-  expect([...document.querySelectorAll("[data-component]")].map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
+  expect([...document.querySelectorAll("section[data-component]")].map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
   expect(document.querySelectorAll("[data-screen]").length).toBe(Object.keys(SPEC.screens).length);
   for (const [name, { platforms: { material } }] of Object.entries(SPEC.components)) {
     const line = document.querySelector(`#component-${name} .bc-coverage`)!;

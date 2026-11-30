@@ -16,7 +16,7 @@
 // The tokens are a full matrix: every part's every property for every combination of axis values. A combination's
 // token that no variant sets aliases the token of the combination that does, and finally the default combination
 // (each axis's first value), so a kit that changes the default moves every variant that does not set its own.
-import type { Token, TokenTree } from "./addon.ts";
+import type { Problem, Token, TokenTree } from "./addon.ts";
 import { contrast } from "./color.mjs";
 import spec from "./components.json" with { type: "json" };
 import { roleAt, type Role } from "./roles.ts";
@@ -126,6 +126,24 @@ export interface ComponentToken {
 /** A component's variant axes, in path order, each with its values, the default first. */
 export const axes = (component: ComponentSpec) =>
   Object.entries(component.props).filter(([, prop]) => prop.axis).map(([name, prop]) => ({ name, values: prop.values ?? [] }));
+
+/**
+ * The marks on an instance's root element that the renderer contract asks for: `data-component`, `data-variant` (each
+ * axis as `axis=value`, in axis order, the default included) and `data-state` (the states it shows, in `STATES` order).
+ * `content` is the instance's props, and `show` the state a gallery case shows; `states` replaces the states read from
+ * them, for a component whose state one part carries, such as tabs.
+ */
+export const instanceMarks = (name: string, content: Record<string, unknown>, states?: string[]): string => {
+  const component = SPEC.components[name];
+  if (!component) throw new Error(`components: no component ${name}`);
+  const variant = axes(component).map((axis) => `${axis.name}=${(content[axis.name] as string | undefined) ?? axis.values[0]}`).join(" ");
+  const shown = states ?? STATES.filter((state) => content.show === state || Object.entries(component.props).some(([prop, spec]) => spec.state === state && content[prop]));
+  return ` data-component="${name}" data-variant="${variant}" data-state="${shown.join(" ")}"`;
+};
+
+/** A tab's own (the tabs' state is a tab's, not the instance's) `data-state`: selected when it is the current tab, and the gallery's shown state on the marked tab. */
+export const tabStates = (current: boolean, marked: boolean, content: Record<string, unknown>) =>
+  STATES.filter((state) => (state === "selected" && current) || (marked && (content.show === state || (state === "disabled" && content.disabled)))).join(" ");
 
 /** Every combination of a component's axis values, the default first. */
 export const combos = (component: ComponentSpec): Record<string, string>[] =>
@@ -388,9 +406,9 @@ export const hexOf = (token: Token | undefined): string | undefined => {
 };
 /** Each drawn pair that reads below its role's ratio, whether the component token or the roles under it are to blame:
  * what a component draws must be readable in every mode. */
-export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC, floor: (fg: string, bg: string, ratio: number) => number = (_fg, _bg, ratio) => ratio): string[] => {
+export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC, floor: (fg: string, bg: string, ratio: number) => number = (_fg, _bg, ratio) => ratio): Problem[] => {
   const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
-  return drawnPairs(each).flatMap(({ color, background }) => {
+  return drawnPairs(each).flatMap(({ color, background }): Problem[] => {
     const own = roleAt(color.role)?.contrast?.ratio;
     const [fg, bg] = [hexOf(byPath.get(color.path)), hexOf(byPath.get(background.path ?? background.role))];
     if (!own) return [];
@@ -398,10 +416,10 @@ export const contrastProblems = (tokens: Token[], components: Token[], each: Spe
     const theRoles = fg === hexOf(byPath.get(color.role)) && bg === hexOf(byPath.get(background.role));
     const ratio = theRoles ? floor(color.role, background.role, own) : own;
     // A colour with alpha, or one in a shape with no hex, cannot be held to a ratio, so the pair fails.
-    if (!fg || !bg) return [`${color.path} on ${background.path ?? background.role} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)`];
+    if (!fg || !bg) return [{ kind: "opaque", token: color.path, message: `${color.path} on ${background.path ?? background.role} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)` }];
     const reads = contrast(fg, bg);
     const note = !theRoles && floor(color.role, background.role, own) < own ? `; the theme's exception for ${color.role} on ${background.role} covers the roles' own colours, and this pair draws others` : "";
-    return reads < ratio ? [`${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs${note}`] : [];
+    return reads < ratio ? [{ kind: "contrast", token: color.path, message: `${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${background.path ?? background.role} (${bg}), below the ${ratio}:1 that ${color.role} needs${note}` }] : [];
   });
 };
 

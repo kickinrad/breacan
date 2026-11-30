@@ -31,7 +31,7 @@ export interface Project {
   optionsFor(part: Part): Record<string, any>;
 }
 
-const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+export const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** No project here or above: the one failure that `--help` may answer without one. */
 export class NoProject extends Error {}

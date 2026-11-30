@@ -213,7 +213,7 @@ test("an output with a renderer is listed, and the core draws its page from the 
   // The contract: each component's section says which component it is, and the stylesheet pins each mode by data-theme.
   expect(out.web).toMatch(/<section[^>]* data-component="tabs"/);
   expect(out.plain).toBe('the output "plain" has no renderer (renderers: web, bare)');
-  expect(out.bare).toBe('the renderer of the output "bare" must return { html, files? }, not a bare string');
+  expect(out.bare).toBe('the renderer of the output "bare" must return { html, files?, anatomy }, not a bare string');
   expect(out.nope).toBe('there is no output "nope" (outputs: css, web, plain, bare)');
 });
 
@@ -286,7 +286,7 @@ test("a bad [components] or [platform.<name>.components] entry fails, naming it"
 
 test("the page shows every component in every combination and state, and every screen", () => {
   const page = document();
-  expect([...page.querySelectorAll("[data-component]")].map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
+  expect([...page.querySelectorAll("section[data-component]")].map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
   for (const [name, component] of Object.entries(SPEC.components)) {
     const cases = [...page.querySelectorAll(`[data-component="${name}"] [data-case]`)].map((each) => each.getAttribute("data-case"));
     const named = combos(component).slice(1).map((combo) => axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" "));

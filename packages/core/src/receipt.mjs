@@ -9,9 +9,18 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
-import { checkHeader } from "./header.mjs";
+import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
+
+/** The tree no longer matches the receipt: `stale` lists each file that differs, or the receipt itself, as `{ file, message }`. */
+export class Stale extends Error {
+  constructor(stale) {
+    super(stale.map((each) => each.message).join("\n"));
+    this.stale = stale;
+  }
+}
+const one = (file, message) => new Stale([{ file, message }]);
 
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 const rel = (path) => relative(".", resolve(path)).split("\\").join("/");
@@ -50,7 +59,7 @@ export const readReceipt = async () => {
   if (text === undefined) return undefined;
   let held;
   try { held = JSON.parse(text); }
-  catch (error) { throw new Error(`${RECEIPT} is not valid JSON (${error.message}); run breacan build`); }
+  catch (error) { throw one(RECEIPT, `${RECEIPT} is not valid JSON (${error.message}); run breacan build`); }
   if (!isMap(held)) return held;
   return { ...held, inputs: asMap(held.inputs, (entry) => entry.sha256), outputs: asMap(held.outputs, ({ path, ...entry }) => entry) };
 };
@@ -75,24 +84,30 @@ export const staleOutputs = async (held, written) => {
 // `written` are the paths this build writes, which must be exactly the receipt's outputs.
 export const checkReceipt = async (held, candidates, written) => {
   if (!isMap(held) || !isMap(held.inputs) || !isMap(held.outputs) || Object.values(held.outputs).some((entry) => !isMap(entry) || typeof entry.sha256 !== "string")) {
-    throw new Error(`${RECEIPT} is not a receipt this engine reads; run breacan build`);
+    throw one(RECEIPT, `${RECEIPT} is not a receipt this engine reads; run breacan build`);
   }
+  // Every file is checked before any fails, so the error lists each one that differs, once.
+  const stale = [];
+  const differs = (file, message) => stale.push({ file, message });
   const outputs = new Set(Object.keys(held.outputs));
   const now = new Set(written.map(rel));
-  for (const path of [...now].sort()) if (!outputs.has(path)) throw new Error(`${path} is not in the receipt; run breacan build`);
-  for (const path of [...outputs].sort()) if (!now.has(path)) throw new Error(`${path} is in the receipt, but the build no longer writes it; run breacan build`);
+  for (const path of [...now].sort()) if (!outputs.has(path)) differs(path, `${path} is not in the receipt; run breacan build`);
+  for (const path of [...outputs].sort()) if (!now.has(path)) differs(path, `${path} is in the receipt, but the build no longer writes it; run breacan build`);
   for (const path of [...new Set(candidates.map(rel))].filter((each) => !outputs.has(each) && each !== RECEIPT).sort()) {
-    if (!(path in held.inputs)) throw new Error(`${path} is new since the last build; run breacan build`);
+    if (!(path in held.inputs)) differs(path, `${path} is new since the last build; run breacan build`);
   }
   for (const [path, hash] of Object.entries(held.inputs)) {
     const text = await readOrUndefined(path);
-    if (text === undefined) throw new Error(`${path} is gone since the last build; run breacan build`);
-    if (sha(text) !== hash) throw new Error(`${path} changed since the last build; run breacan build`);
+    if (text === undefined) differs(path, `${path} is gone since the last build; run breacan build`);
+    else if (sha(text) !== hash) differs(path, `${path} changed since the last build; run breacan build`);
   }
   for (const [path, { sha256, header }] of Object.entries(held.outputs)) {
+    if (!now.has(path)) continue;
     const text = await readOrUndefined(path);
-    if (text === undefined) throw new Error(`${path} is missing; run breacan build`);
-    if (header) checkHeader(path, text.toString());
-    if (sha(text) !== sha256) throw new Error(`${path} was edited by hand; change the kit's inputs and run breacan build`);
+    const unheaded = text !== undefined && header && headerProblem(path, text.toString());
+    if (text === undefined) differs(path, `${path} is missing; run breacan build`);
+    else if (unheaded) differs(path, unheaded);
+    else if (sha(text) !== sha256) differs(path, `${path} was edited by hand; change the kit's inputs and run breacan build`);
   }
+  if (stale.length) throw new Stale(stale);
 };

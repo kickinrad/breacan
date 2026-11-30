@@ -161,7 +161,7 @@ function agentMoves(): Record<string, string> {
   };
   const components = ["Button", "Card", "Checkbox", "Chip", "Dialog", "IconButton", "Progress", "Radio", "Select", "Slider", "Switch", "Tabs", "TextField"];
   for (const name of components) {
-    moves[`${design}/components/${name}/preview.html`] = "drawn by the web renderer from the spec's example and each combination of its variant axes, where the old one was Beer's markup";
+    moves[`${design}/components/${name}/preview.html`] = "drawn by the web renderer from the spec's example and each combination of its variant axes, each instance marked with its component, variant and state, where the old one was Beer's markup";
     moves[`${design}/components/${name}/README.md`] = "links the spec's Material and Apple pages, where the old one linked Beer's markup docs";
   }
   return moves;

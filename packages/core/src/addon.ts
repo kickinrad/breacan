@@ -100,10 +100,27 @@ export interface PageFile {
   content: string | Uint8Array;
 }
 
-/** A page a renderer draws: the HTML, and any files it needs beside it, which the page names by their path. */
+/**
+ * Where one part of a component is drawn in a page: `selector`, a CSS selector of the element, for `matches()`, and,
+ * when the part is a pseudo-element of that element (`::placeholder`, `::after`, a slider's thumb, a progress bar's
+ * value, `::picker(select)`), `pseudo`, for `getComputedStyle(element, pseudo)`. A click on such a part lands on the element.
+ */
+export interface AnatomySelector {
+  selector: string;
+  pseudo?: string;
+}
+/**
+ * A renderer's anatomy table: for each component of the spec, by name, each of its parts (the spec's anatomy, not an
+ * addon's parts), by name, with its selectors in the page. A part has more than one selector when it is drawn more
+ * than one way, such as a slider's thumb, which each browser engine draws as its own pseudo-element.
+ */
+export type AnatomyTable = Record<string, Record<string, AnatomySelector[]>>;
+
+/** A page a renderer draws: the HTML, any files it needs beside it, which the page names by their path, and its anatomy table. */
 export interface RenderedPage {
   html: string;
   files?: PageFile[];
+  anatomy: AnatomyTable;
 }
 
 /** A file an output writes, its path from the project root. */
@@ -224,14 +241,43 @@ export interface CommandContext<O> {
   options: O;
   build(): Promise<OutputFile[]>;
   check(): Promise<void>;
+  /**
+   * Every problem `check` finds, as data: empty when it passes. It runs `check` itself, so the two never disagree, and
+   * prints nothing. It waits for a `build()` of this context in progress, and returns the same list until the next one.
+   */
+  problems(): Promise<Problem[]>;
   tokens(): Promise<Permutation[]>;
-  /** theme.toml as the build reads it: its path from the root, the kits it starts from, and whether it (or a kit) states its modes in [modes]. */
-  theme(): Promise<{ file: string; kits: string[]; statesModes: boolean }>;
+  /**
+   * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
+   * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
+   * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
+   * whether it (or a kit) states its modes in [modes].
+   */
+  theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
   /** The names of the output parts that have a renderer. */
   renderers(): string[];
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
+}
+
+/**
+ * One problem `breacan check` reports. Its `message` is the line the CLI prints for it. Its `kind` is one of:
+ * - `contrast`: a colour pair reads below its floor;
+ * - `opaque`: a colour the contrast checks read has alpha, or no hex, so no ratio can be measured;
+ * - `scheme`: a mode's colours contradict the scheme it states;
+ * - `receipt`: the tree no longer matches `breacan.receipt.json`;
+ * - `build`: the build itself fails, such as on a theme.toml error.
+ * A token problem names its `token` (a pair's foreground), the `mode` it is in, and the `platform` when it is in a
+ * platform's family. A receipt problem names its `file`.
+ */
+export interface Problem {
+  kind: "contrast" | "opaque" | "scheme" | "receipt" | "build";
+  message: string;
+  token?: string;
+  file?: string;
+  mode?: string;
+  platform?: string;
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */
@@ -292,8 +338,17 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * what the output would write (an Apple output's dial applies in the page as it does in its files). The contract:
    * the page opens by itself, its styles inline, and any files it needs come back in `files`; it draws static specimens,
    * never script-driven widgets; it honours `data-theme="<mode>"` on its root element for every mode of the theme
-   * (`context.theme.modes`), so studio can show a mode by setting the attribute; and it marks each
-   * component's section with `data-component="<name>"`, so studio can find one.
+   * (`context.theme.modes`), so studio can show a mode by setting the attribute; it marks each component's section
+   * with `data-component="<name>"`, so studio can find one; it marks each instance of a component (`instanceMarks` in
+   * `breacan/components` gives the attributes); and it returns the page's `anatomy` table, with a selector for every
+   * part of every component in the spec, so studio can tell which part a click is on. An instance's root element
+   * carries `data-component="<name>"`, `data-variant`, each of the component's axes as `axis=value` in the spec's
+   * axis order, the default included, space-separated (empty for a component with none), and `data-state`, the
+   * states it shows in the spec's order (`STATES`), space-separated (empty for none). A state that one part carries,
+   * such as the selected tab, is marked by `data-state` on that part's element instead. So a click finds its
+   * component token path: `comp.<name>`, each axis value that is not the default, then the part and the states. A
+   * section and its instances both carry `data-component`; an instance is the one with `data-variant`, so a section is
+   * `[data-component]:not([data-variant])`. `render()` fails a page with a component no instance marks.
    */
   render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
 }

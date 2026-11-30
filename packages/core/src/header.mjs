@@ -51,9 +51,6 @@ export const stamp = (outputs, kit, target) => outputs.map(({ lead = 0, ...outpu
   return { ...output, content };
 });
 
-// Under --check: the file on disk must carry the header, whatever else differs.
-export const checkHeader = (path, existing) => {
-  if (wantsHeader(path) && existing !== undefined && !hasHeader(existing)) {
-    throw new Error(`${path} has no generated header in its first ${WINDOW} lines; run breacan build`);
-  }
-};
+// Under --check: the file on disk must carry the header, whatever else differs. The problem, or undefined when it does.
+export const headerProblem = (path, existing) =>
+  (wantsHeader(path) && existing !== undefined && !hasHeader(existing) ? `${path} has no generated header in its first ${WINDOW} lines; run breacan build` : undefined);

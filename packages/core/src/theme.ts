@@ -15,7 +15,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
-import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
+import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Problem, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
 import { componentTokens, componentTree, contrastProblems, hexOf, isComponentToken, PROPERTIES } from "./components.ts";
 import { resolve } from "./resolve.mjs";
@@ -571,6 +571,16 @@ const platformBase = (name: string, bases: BasePart[], where: string) => {
   const found = bases.find((base) => base.name === name);
   if (!found) fail(`${where} names no base this project has (bases: ${bases.map((base) => base.name).join(", ")})`);
   if (!found!.platform) fail(`${where} names a base that is not a platform base (platform bases: ${bases.filter((base) => base.platform).map((base) => base.name).join(", ") || "none"})`);
+};
+
+/** The platforms a build resolves: the theme's own, then each one an output needs (`needed`) that the theme does not declare. */
+export const platformsFor = (theme: Theme, bases: BasePart[], needed: { output: string; platform: string }[] = []): string[] => {
+  const platforms = platformsOf(theme, bases);
+  for (const { output, platform } of needed) {
+    platformBase(platform, bases, `the output ${output} needs the platform ${platform}, which`);
+    if (!platforms.includes(platform)) platforms.push(platform);
+  }
+  return platforms;
 };
 
 /** The platforms a theme declares, in the order its tables first name them, each a base the project has. */
@@ -1149,22 +1159,29 @@ const checkExceptions = (theme: Theme) => {
   }
 };
 
+/** Modes that do not hold: the build's error, with each of their problems as data. */
+export class Unheld extends Error {
+  constructor(message: string, readonly problems: Problem[]) { super(message); }
+}
+// Every failure of a set of modes as one error, each mode's block in turn.
+const unheld = (errors: Unheld[]) => new Unheld(errors.map((each) => each.message).join("\n"), errors.flatMap((each) => each.problems));
+
 // What a mode's resolved tokens must be: a scheme that matches the colours, and every contrast pair the roles and the
 // drawn components need. A mode that breaks either fails, naming it, the pair and the ratio.
-const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): string[] => {
+const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): Problem[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
-  const problems: string[] = [];
+  const problems: Problem[] = [];
   // A colour the checks read must be opaque and in a shape with a hex; one that is not cannot be held to a ratio, so it fails.
   const measured = (path: string) => {
     const hex = hexOf(byPath.get(path));
-    if (!hex) problems.push(`${path} is not an opaque colour, so no ratio can be measured for it`);
+    if (!hex) problems.push({ kind: "opaque", token: path, message: `${path} is not an opaque colour, so no ratio can be measured for it` });
     return hex;
   };
   const [surface, text] = [measured("color.surface.default"), measured("color.text.default")];
   if (surface && text) {
     const actual: Scheme = luminance(surface) < luminance(text) ? "dark" : "light";
     if (actual !== mode.scheme) {
-      problems.push(`its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: under [modes] beside default = "<name>" for the default mode, or in [modes.${mode.name}] for another`);
+      problems.push({ kind: "scheme", token: "color.surface.default", message: `its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: under [modes] beside default = "<name>" for the default mode, or in [modes.${mode.name}] for another` });
     }
   }
   const seen = new Set(["color.surface.default", "color.text.default"]);
@@ -1175,7 +1192,7 @@ const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { flo
       const bg = seen.has(on) ? hexOf(byPath.get(on)) : (seen.add(on), measured(on));
       const reads = fg && bg ? contrast(fg, bg) : undefined;
       const [needs, excepted] = floor(role.path, on, role.contrast.ratio);
-      if (reads !== undefined && reads < needs) problems.push(`${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}`);
+      if (reads !== undefined && reads < needs) problems.push({ kind: "contrast", token: role.path, message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}` });
     }
   }
   // The theme's required pairs, where this resolution has both tokens: a platform's own token is in its family alone.
@@ -1183,9 +1200,9 @@ const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { flo
   for (const { fg, bg, min } of pairs) {
     if (!every.has(fg) || !every.has(bg)) continue;
     const [fore, back] = [fg, bg].map((path) => hexOf(every.get(path)));
-    if (!fore || !back) { problems.push(`[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it`); continue; }
+    if (!fore || !back) { problems.push({ kind: "opaque", token: fg, message: `[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it` }); continue; }
     const reads = contrast(fore, back);
-    if (reads < min) problems.push(`${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires`);
+    if (reads < min) problems.push({ kind: "contrast", token: fg, message: `${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires` });
   }
   return [...problems, ...contrastProblems(tokens, components, undefined, (fg, bg, ratio) => floor(fg, bg, ratio)[0])];
 };
@@ -1207,15 +1224,21 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
     const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions, setBy, set }) =>
       ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }), setBy, set }) as Token);
     const permutation = { input, mode, tokens: tokens.filter((token) => !isComponentToken(token)), components: tokens.filter(isComponentToken) };
-    const broken = problemsIn(mode, permutation.tokens, permutation.components, checks);
-    if (broken.length) throw new Error(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.join("\n")}`);
+    const broken = problemsIn(mode, permutation.tokens, permutation.components, checks).map((each) => ({ ...each, mode: mode.name, ...(platform && { platform }) }));
+    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, broken));
     return permutation;
   };
+  // Every mode is checked before any fails, so the error lists each mode's problems.
+  const failing: Unheld[] = [];
+  const held = (permutations: Permutation[]) => {
+    if (failing.length) throw unheld(failing);
+    return permutations;
+  };
   const modifier = document.resolutionOrder.length === 1 ? document.resolutionOrder[0].$ref.match(/^#\/modifiers\/([^/]+)$/)?.[1] : undefined;
-  if (modifier === undefined) return [permutationOf({}, modes[0], layersOf(document.resolutionOrder))];
+  if (modifier === undefined) return held([permutationOf({}, modes[0], layersOf(document.resolutionOrder))]);
   const contexts = document.modifiers && Object.hasOwn(document.modifiers, modifier) ? document.modifiers[modifier].contexts : undefined;
   if (!contexts) throw new Error(`resolver: ${document.resolutionOrder[0].$ref} is not one of this document's modifiers`);
-  return Object.entries(contexts).map(([context, refs]) => permutationOf({ [modifier]: context }, modes.find((each) => each.name === context), layersOf(refs)));
+  return held(Object.entries(contexts).map(([context, refs]) => permutationOf({ [modifier]: context }, modes.find((each) => each.name === context), layersOf(refs))));
 };
 
 /** The theme's resolutions: its document applied to its modes. */
@@ -1269,13 +1292,15 @@ export const resolveAll = async (
   optionsOf: (base: BasePart) => Record<string, unknown>, inputs: { name: string; result: InputResult }[], needed: { output: string; platform: string }[] = [],
 ): Promise<Resolved> => {
   checkExceptions(theme);
-  const platforms = platformsOf(theme, bases);
-  for (const { output, platform } of needed) {
-    platformBase(platform, bases, `the output ${output} needs the platform ${platform}, which`);
-    if (!platforms.includes(platform)) platforms.push(platform);
-  }
+  const platforms = platformsFor(theme, bases, needed);
   const own = await loadBases(theme, bases, tokensOf, optionsOf);
-  const resolved: Resolved = { modes: own.modes, permutations: permutationsOf(theme, own, inputs), platforms: {}, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
+  // Every family is checked before any fails, so the error lists every mode that does not hold, in every family.
+  const failing: Unheld[] = [];
+  const holding = (resolve: () => Permutation[]) => {
+    try { return resolve(); }
+    catch (error) { if (!(error instanceof Unheld)) throw error; failing.push(error); return []; }
+  };
+  const resolved: Resolved = { modes: own.modes, permutations: holding(() => permutationsOf(theme, own, inputs)), platforms: {}, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
@@ -1283,8 +1308,9 @@ export const resolveAll = async (
     for (const [table, path] of tokenPaths(theme)) {
       if (held.some((each) => lookup(each!.tree, path))) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
     }
-    resolved.platforms[name] = { permutations: permutationsOf(theme, loaded, inputs, name), mapping: loaded.mappings[name] ?? {} };
+    resolved.platforms[name] = { permutations: holding(() => permutationsOf(theme, loaded, inputs, name)), mapping: loaded.mappings[name] ?? {} };
   }
+  if (failing.length) throw unheld(failing);
   const families: [string | undefined, Permutation[]][] = [[undefined, resolved.permutations], ...Object.entries(resolved.platforms).map(([name, { permutations }]): [string, Permutation[]] => [name, permutations])];
   resolved.contrast = Object.values(theme.contrast ?? {}).map((exception) => {
     let worst: { reads: number; mode: string; platform?: string } | undefined;
