@@ -52,6 +52,9 @@ test("a click on the button's root in the Material frame opens the inspector wit
   for (const variant of ["emphasis=outlined tone=neutral", "emphasis=text tone=neutral", "emphasis=filled tone=danger", "emphasis=tonal tone=neutral"]) {
     expect(await material.$$eval(`[data-component="button"][data-variant="${variant}"] [data-studio-use], [data-component="button"][data-variant="${variant}"][data-studio-use]`, (each) => each.length), variant).toBe(0);
   }
+  // A tab's indicator is its ::after, which only the selected tab draws: only that tab is dashed.
+  expect(await material.$$eval('[data-component="tabs"][data-variant] [data-selected="true"][data-studio-use]', (each) => each.length)).toBeGreaterThan(0);
+  expect(await material.$$eval('[data-component="tabs"][data-variant] [data-selected="false"][data-studio-use]', (each) => each.length)).toBe(0);
   // A selected checkbox's control draws the accent; an unselected one does not.
   expect(await material.$$eval('[data-component="checkbox"][data-variant][data-state~="selected"] [data-studio-use]', (each) => each.length)).toBeGreaterThan(0);
   expect(await material.$$eval('[data-component="checkbox"][data-variant]:not([data-state~="selected"]) [data-studio-use]', (each) => each.length)).toBe(0);
@@ -278,6 +281,11 @@ test("an edit studio never answers, or cannot reach, says its outcome is unknown
   expect(await page.textContent("#inspector")).not.toContain("Not saved");
   expect(await page.textContent("#status")).not.toContain("Not saved");
   expect(read(dir, "theme.toml")).toBe(before);
+  // Reloading the theme settles it: the box goes, and the field shows theme.toml's value.
+  await page.unroute("**/api/edit");
+  await page.click("#inspect-background-reason-reload");
+  await page.waitForFunction(() => !document.querySelector("#inspect-background-reason.unknown"));
+  expect(await page.inputValue("#inspect-background")).toBe("#6cb6ff");
   await page.close();
 }, 60_000);
 
@@ -321,6 +329,19 @@ test("when a frame's parts cannot be read, the inspector says its outlines are u
   await page.waitForSelector('#inspect-legend:text("Outlines unavailable")');
   expect(await text(page, "#inspect-legend")).toStartWith("Outlines unavailable: the ");
   expect(await text(page, "#inspect-legend")).toContain("frame's parts cannot be read (no table)");
+  // A build reloads the frames: the legend still says so, and nothing throws, with the inspector shown or hidden.
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const theme = read(dir, "theme.toml");
+  writeFileSync(join(dir, "theme.toml"), theme.replace('corner.control = "6px"', 'corner.control = "8px"'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector<HTMLIFrameElement>('iframe[data-renderer="web"]')!.contentDocument!.documentElement).getPropertyValue("--corner-control").trim() === "8px");
+  await page.waitForSelector('#inspect-legend:text("Outlines unavailable")');
+  await page.click('#navigator a[data-view="theme"]');
+  await page.waitForSelector("#theme:not([hidden])");
+  writeFileSync(join(dir, "theme.toml"), theme);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector<HTMLIFrameElement>('iframe[data-renderer="web"]')!.contentDocument!.documentElement).getPropertyValue("--corner-control").trim() === "6px");
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+  expect(errors).toEqual([]);
   await page.close();
 }, 60_000);
 

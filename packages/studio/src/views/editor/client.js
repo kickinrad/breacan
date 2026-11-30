@@ -210,6 +210,8 @@ const drawEditor = (open = new Map()) => {
 export const draw = (next, again) => {
   state = next;
   refresh = again;
+  // A fresh read of the theme settles an edit whose outcome was unknown.
+  if (refused?.outcome.kind === "unknown") refused = undefined;
   region("editor", "main", { "aria-label": "Palette" });
   // A mode the theme no longer has is redrawn by update, in the mode the route settles on.
   if (!state.editor.modes.some((each) => each.name === mode)) mode = undefined;

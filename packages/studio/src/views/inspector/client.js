@@ -74,7 +74,7 @@ const partsAt = (target, anatomy) => {
     const instance = element.closest("[data-component][data-variant]");
     const names = instance ? [instance.dataset.component] : Object.keys(anatomy);
     const found = names.flatMap((component) => Object.entries(anatomy[component] ?? {})
-      .filter(([, selectors]) => selectors.some((each) => element.matches(each.selector)))
+      .filter(([, selectors]) => selectors.some((each) => element.matches(each.selector) && draws(element, each)))
       .map(([part]) => ({ component, part, instance: instance ?? doc.querySelector(`[data-component="${CSS.escape(component)}"][data-variant]`) })));
     if (!found.length) continue;
     return found.map(({ component, part, instance: at }) => {
@@ -93,7 +93,10 @@ const docs = new Map();
 let activeRole;
 const MARKS = `[data-studio-part] { outline: 3px solid Highlight !important; outline-offset: 2px; }
 [data-studio-use] { outline: 2px dashed Highlight !important; outline-offset: 2px; }`;
-const elementsOf = (root, selectors) => selectors.flatMap((each) => [...(root.matches(each.selector) ? [root] : []), ...root.querySelectorAll(each.selector)]);
+// A part's elements in an instance. A part drawn as a pseudo-element counts only where the element draws it: a tab's
+// ::after indicator has content only on the selected tab.
+const draws = (element, each) => !each.pseudo || element.ownerDocument.defaultView.getComputedStyle(element, each.pseudo).content !== "none";
+const elementsOf = (root, selectors) => selectors.flatMap((each) => [...(root.matches(each.selector) ? [root] : []), ...root.querySelectorAll(each.selector)].filter((element) => draws(element, each)));
 // The spec's state key an element draws a property with: the largest key whose states it all shows (its own
 // data-state, a tab's, else its instance's), as the server picks it.
 const keyAt = (use, instance, element) => {
@@ -128,7 +131,7 @@ const mark = async () => {
     }
   }
   const problem = failed.length ? failed.join("; ") : undefined;
-  if (problem !== outlinesProblem) { outlinesProblem = problem; $("inspect-legend")?.replaceWith(legend()); }
+  if (problem !== outlinesProblem) { outlinesProblem = problem; if (shown) $("inspect-legend")?.replaceWith(legend()); }
 };
 
 // A part opened from a frame takes the focus to its heading, scrolled into view: on a narrow screen the inspector
@@ -283,7 +286,8 @@ const contrastText = (pair) => {
 
 // What the frames' outlines mean, for the role they outline now.
 const legend = () => {
-  const row = (activeRole && details.properties.find((each) => each.role === activeRole)) || details.properties.find((each) => each.writes);
+  const properties = details?.properties ?? [];
+  const row = (activeRole && properties.find((each) => each.role === activeRole)) || properties.find((each) => each.writes);
   if (outlinesProblem) return make("p", { class: "legend", id: "inspect-legend", text: `Outlines unavailable: ${outlinesProblem}.` });
   return make("p", { class: "legend", id: "inspect-legend", text: row
     ? `In the frames, a solid outline marks this part, and a dashed one each other part that uses ${row.role}.`
@@ -361,6 +365,8 @@ const load = async () => {
 /** Keeps the state; a redraw after a build reads the part again, so it shows the new build's values. */
 export const draw = (next) => {
   state = next;
+  // A fresh read of the theme settles an edit whose outcome was unknown; a refusal stays by its field.
+  for (const [key, last] of reasons) if (last.outcome.kind === "unknown") reasons.delete(key);
   if (route && shown) load();
 };
 
