@@ -39,7 +39,9 @@ const partLink = (token: string, mode: string) => {
 
 /** The contrast problems as one row per role pair, with the places each fails and the component parts it reaches. */
 export const grouped = (problems: Problem[]) => {
-  const roles = new Map<string, { role: string; pairs: Map<string, { on: string; floor: number; reads: number; where: Set<string> }>; parts: Map<string, { token: string; on: string; reads: number; link?: ReturnType<typeof partLink> }> }>();
+  // Each place a pair fails in (a mode, a platform's mode) has its own ratio.
+  type Place = { at: string; reads: number };
+  const roles = new Map<string, { role: string; pairs: Map<string, { on: string; floor: number; where: Place[] }>; parts: Map<string, { token: string; on: string; where: Place[]; link?: ReturnType<typeof partLink> }> }>();
   const others: Problem[] = [];
   for (const problem of problems) {
     const found = problem.kind === "contrast" ? PAIR.exec(problem.message) : null;
@@ -48,17 +50,15 @@ export const grouped = (problems: Problem[]) => {
     const role = /^that (\S+) needs$/.exec(tail!)?.[1] ?? fg!;
     const group = roles.get(role) ?? roles.set(role, { role, pairs: new Map(), parts: new Map() }).get(role)!;
     const where = `${problem.mode ?? "default"}${problem.platform ? ` (${problem.platform})` : ""}`;
-    if (role === fg) {
-      const pair = group.pairs.get(on!) ?? group.pairs.set(on!, { on: on!, floor: Number(floor), reads: Number(reads), where: new Set() }).get(on!)!;
-      pair.reads = Math.min(pair.reads, Number(reads));
-      pair.where.add(where);
-    } else if (!group.parts.has(`${fg}\0${on}`)) {
-      group.parts.set(`${fg}\0${on}`, { token: fg!, on: on!, reads: Number(reads), link: partLink(fg!, problem.mode ?? "") });
-    }
+    const entry = role === fg
+      ? group.pairs.get(on!) ?? group.pairs.set(on!, { on: on!, floor: Number(floor), where: [] }).get(on!)!
+      : group.parts.get(`${fg}\0${on}`) ?? group.parts.set(`${fg}\0${on}`, { token: fg!, on: on!, where: [], link: partLink(fg!, problem.mode ?? "") }).get(`${fg}\0${on}`)!;
+    // A part that two of a role's surfaces reach, or one that sits in two variants, is listed once for a place.
+    if (!entry.where.some((each) => each.at === where)) entry.where.push({ at: where, reads: Number(reads) });
   }
   return {
     others,
-    roles: [...roles.values()].map(({ role, pairs, parts }) => ({ role, pairs: [...pairs.values()].map((each) => ({ ...each, where: [...each.where] })), parts: [...parts.values()] })),
+    roles: [...roles.values()].map(({ role, pairs, parts }) => ({ role, pairs: [...pairs.values()], parts: [...parts.values()] })),
   };
 };
 
@@ -129,8 +129,18 @@ export default ({ context, live }: Studio): View => {
     return at && !at.startsWith("..") && !isAbsolute(at) ? real : undefined;
   };
 
+  // A write from this page only, as the edit route holds it: the browser sends Origin on a cross-site POST, and a JSON body
+  // needs a preflight this server never grants.
+  const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
+
   return {
-    async route(_, url) {
+    async route(request, url) {
+      // Builds again, as `breacan build` does, so outputs edited by hand, or out of date, match the theme again.
+      if (url.pathname === "/api/rebuild" && request.method === "POST") {
+        if (!ours(request)) return json({ error: "A rebuild comes from a page this server serves" }, 403);
+        try { await live.serial(() => live.built()); return json({ rebuilt: true }); }
+        catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
+      }
       if (url.pathname === "/api/theme") {
         const [theme, found, platforms, exceptions, problems] = await Promise.all([attempt(() => context.theme()), attempt(outputs), attempt(coverage), attempt(contrast), live.fresh()]);
         return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), check: grouped(problems) });

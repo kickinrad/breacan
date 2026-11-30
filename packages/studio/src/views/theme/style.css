@@ -9,7 +9,7 @@ SPDX-License-Identifier: Apache-2.0
 .theme section { margin-block: 1.5rem; }
 .theme table { border-collapse: collapse; max-inline-size: 100%; }
 .theme th, .theme td { padding: 0.25rem 0.75rem 0.25rem 0; text-align: start; vertical-align: top; }
-.theme td { overflow-wrap: anywhere; }
+.theme td, .theme li, .theme summary { overflow-wrap: break-word; }
 .theme th { font-weight: 600; white-space: nowrap; }
 .theme h3, .theme h4 { overflow-wrap: normal; word-break: normal; }
 .theme .legend { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }

@@ -28,6 +28,8 @@ export default defineConfig({
 });
 `;
 const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));
+// What studio shows of a line `breacan check` prints: studio rebuilds, so it does not tell the reader to run the build.
+const plain = (line: string) => line.replace(/^breacan: /, "").replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
 const COLOURS = ROLES.filter((role) => role.type === "color" && !role.optional);
 // A platform base's own table, as the coverage tests count it: a role by source, a published one resolved or not.
 const covered = (table: Record<string, { source: string }>) => ["published", "derived", "judged", "kept"].map((source) => COLOURS.filter((role) => table[role.path]?.source === source).length);
@@ -100,7 +102,7 @@ test("the Theme page shows the contrast exceptions the build measured, and what 
   expect(await page.$$eval("#theme-contrast li", (items) => items.map((each) => each.textContent))).toEqual(misses.map((bg, at) =>
     expect.stringMatching(new RegExp(`^quiet-${at}: color\\.text\\.muted on ${bg.replaceAll(".", "\\.")} may read 2:1, below its [\\d.]+:1 floor\\. It reads [\\d.]+:1 in \\w+\\. Muted text on ${bg.replaceAll(".", "\\.")}\\.$`))));
   // Each problem the check prints, once, under its kind.
-  expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(printed.map((line) => line.replace(/^breacan: /, "")));
+  expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(printed.map(plain));
   expect(await page.$$eval("#theme-check h4", (items) => items.map((each) => each.textContent))).toEqual(["Files"]);
   await page.close();
 }, 60_000);
@@ -180,11 +182,12 @@ test("the badge and the Theme page read the check afresh, so a file edited by ha
   const printed = breacan(dir, "check").out.trim().split("\n").map((line) => line.replace(/^breacan: /, ""));
   const after = await (await fetch(new URL("/api/state", url))).json() as { problems: { message: string }[] };
   expect(after.problems.map((each) => each.message)).toEqual(printed);
+  // The page says it without telling the reader to run the build.
   const page = await open(url);
   expect(await page.getAttribute("#check", "data-count")).toBe("1");
   await page.click("#check");
   await page.waitForSelector("#theme-overrides");
-  expect(await page.$$eval("#theme-check .problems li", (items) => items.map((each) => each.textContent))).toEqual(printed);
+  expect(await page.$$eval("#theme-check .problems li", (items) => items.map((each) => each.textContent))).toEqual(printed.map(plain));
   await page.close();
 }, 60_000);
 
@@ -212,8 +215,17 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
   expect(await page.$$eval("#theme-check details.contrast", (list) => list.map((each) => [each.getAttribute("data-role"), (each as HTMLDetailsElement).open]))).toEqual([["color.text.muted", false]]);
   const lines = await page.$$eval("#theme-check details.contrast .pairs > li", (items) => items.map((each) => each.textContent!));
   expect(lines.length).toBeLessThan(raw.length / 2);
-  expect(lines.filter((line) => line.startsWith("On ")).every((line) => /^On color\.[\w.-]+: [\d.]+:1, needs 4\.5:1 \(.+\)\.$/.test(line))).toBe(true);
-  expect(lines.some((line) => line.includes("(material)") && line.includes("(apple)"))).toBe(true);
+  expect(lines.filter((line) => line.startsWith("On ")).every((line) => /^On color\.[\w.-]+, needs 4\.5:1: .+\.$/.test(line))).toBe(true);
+  // Each place has its own ratio, as the check prints it: apple reads the same colours differently from material.
+  const printedRatio = (place: string, surface: string) => {
+    const block = failed.out.replaceAll("breacan: ", "").split(/\n(?=the mode )/).find((each) => each.startsWith(`the mode ${place} does not hold:`));
+    return block!.match(new RegExp(`^color\\.text\\.muted \\(#\\w+\\) reads ([\\d.]+):1 on color\\.surface\\.${surface} `, "m"))?.[1];
+  };
+  const surfaceLine = lines.find((line) => line.startsWith("On color.surface.default"))!;
+  for (const [place, label] of [['"day"', "day"], ['"day" of the platform material', "day (material)"], ['"day" of the platform apple', "day (apple)"]]) {
+    expect(surfaceLine, label).toContain(`${label} ${printedRatio(place!, "default")}:1`);
+  }
+  expect(new Set(["day", "day (material)", "day (apple)"].map((label) => surfaceLine.match(new RegExp(`${label.replace(/[()]/g, "\\$&")} ([\\d.]+):1`))![1])).size).toBeGreaterThan(1);
   // The role links to the Palette page, and a component part it reaches to the inspector.
   expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=palette&mode=day");
   expect(await page.$$eval('#theme-check .pairs a[href*="view=component"]', (links) => links.map((each) => each.getAttribute("href")))).toEqual(expect.arrayContaining(["#view=component&name=text-field&part=placeholder&mode=day"]));
@@ -232,16 +244,66 @@ test("an error the outputs share is said once above the list, and a narrow page 
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-overrides");
-  expect(await page.$$eval("#theme-outputs .build", (items) => items.map((each) => each.textContent))).toEqual([expect.stringContaining("theme.toml changed since the last build")]);
-  expect(await page.$$eval("#theme-outputs li[data-output] > .build", (items) => items.length)).toBe(0);
+  // The Check section says the edit once; the outputs say nothing more about it, and nothing tells the reader to run the build.
+  expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(["theme.toml changed since the last build"]);
+  expect(await page.$$eval("#theme-outputs .build", (items) => items.length)).toBe(0);
+  expect(await page.innerText("#theme")).not.toContain("run breacan build");
   await page.setViewportSize({ width: 390, height: 800 });
-  // Every header cell and heading sits on one line, whole words only.
-  const broken = await page.$$eval("#theme th, #theme h2, #theme h3, #theme h4", (cells) => cells.filter((cell) => {
-    const range = document.createRange();
-    range.selectNodeContents(cell);
-    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1;
-  }).map((cell) => cell.textContent));
-  expect(broken).toEqual([]);
+  // No line breaks inside a name: a break falls at a space, a dot, a slash or a bracket.
+  const midword = await page.evaluate(() => {
+    const found: string[] = [];
+    const walker = document.createTreeWalker(document.getElementById("theme")!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      const range = document.createRange();
+      let top: number | undefined;
+      for (let at = 0; at < node.data.length; at++) {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const rect = range.getClientRects()[0];
+        if (!rect || rect.width === 0) continue;
+        if (top !== undefined && rect.top > top + 2 && at > 0 && /[A-Za-z0-9-]/.test(node.data[at - 1]!) && /[A-Za-z0-9-]/.test(node.data[at]!)) found.push(node.data.slice(Math.max(0, at - 8), at + 8));
+        top = rect.top;
+      }
+    }
+    return found;
+  });
+  expect(midword).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await page.close();
 }, 60_000);
+
+test("a role link opens the Palette page on that role's field, and Rebuild writes an output edited by hand again", async () => {
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme`);
+  await page.waitForSelector("#theme-overrides");
+  const role = (await page.textContent('#theme-overrides [data-mode="day"] tbody tr td'))!;
+  await page.click('#theme-overrides [data-mode="day"] a[href="#view=palette&mode=day"]');
+  await page.waitForSelector("#editor:not([hidden])");
+  // The field of the role in that row has the focus, not the top of the page.
+  await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, role);
+  expect(await page.evaluate(() => document.activeElement!.tagName)).toBe("SELECT");
+  // A hand edit to an output: Check says it once, and Rebuild puts the file back.
+  writeFileSync(join(dir, "styles/tokens.css"), `${read(dir, "styles/tokens.css")}\n`);
+  await page.goto(`${url}#view=theme`);
+  await page.reload();
+  await page.waitForSelector("#theme-rebuild");
+  expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(["styles/tokens.css was edited by hand"]);
+  await page.click("#theme-rebuild");
+  // The build reloads the page's facts, and Check now passes.
+  await page.waitForFunction(() => document.getElementById("theme-check")?.textContent?.includes("Check passes"));
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  await page.waitForSelector('#check[data-count="0"]');
+  await page.close();
+}, 60_000);
+
+test("a rebuild comes only from the studio page", async () => {
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const post = (headers: Record<string, string>) => fetch(new URL("/api/rebuild", url), { method: "POST", headers, body: "{}" });
+  expect((await post({ "Content-Type": "application/json" })).status).toBe(403);
+  expect((await post({ "Content-Type": "application/json", Origin: "http://evil.example" })).status).toBe(403);
+  expect((await post({ "Content-Type": "application/json", Origin: url.slice(0, -1) })).status).toBe(200);
+});
