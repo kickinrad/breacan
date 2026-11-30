@@ -254,6 +254,14 @@ export interface PanelContext<O> extends OutputContext<O> {
   mode: ThemeMode;
 }
 
+/** An output as `outputs()` lists it: its `name`, the `platform` it needs, its `options` and the `files` it writes. */
+export interface OutputSummary {
+  name: string;
+  platform?: string;
+  options: Record<string, unknown>;
+  files: string[];
+}
+
 export interface CommandContext<O> {
   /** The project root; the command runs with it as the cwd. */
   root: string;
@@ -271,10 +279,22 @@ export interface CommandContext<O> {
   /**
    * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
    * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
-   * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
-   * whether it (or a kit) states its modes in [modes].
+   * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), the mapping
+   * table of each base in the theme's own chain that returns one, by base name (`mappings.material`), for the default
+   * mode, and whether it (or a kit) states its modes in [modes].
    */
-  theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
+  theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; mappings: Record<string, Mapping>; statesModes: boolean }>;
+  /**
+   * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
+   * gets them in `OutputContext.platforms`: each platform's permutations and its base's mapping table.
+   */
+  platforms(): Promise<Record<string, PlatformResolution>>;
+  /**
+   * Each output part, in order, with its `platform` when it needs one, the `options` it runs with (the project's block
+   * over the defaults) and the files its `write` returns, as paths from the root, as the receipt lists them. It runs
+   * every output's `write` and writes nothing.
+   */
+  outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
   /** The names of the output parts that have a renderer. */
   renderers(): string[];

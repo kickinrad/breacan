@@ -13,7 +13,7 @@ import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
 import { checkReceipt, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
+import { chain, chainFor, type ContrastRead, loadBases, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -195,7 +195,20 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
       const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
       const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
-      return { file: theme.file, kits: theme.kits ?? [], bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
+      // The bases alone, not the resolution: a theme that fails its contrast floors still has its chains and tables.
+      const read = (path: string) => readFile(resolve(project.root, path), "utf8");
+      const { mappings } = await loadBases(theme, bases, (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) }), (base) => project.optionsFor(base));
+      return { file: theme.file, kits: theme.kits ?? [], bases: names(chain(theme.base, bases)), platformBases, mappings, statesModes: theme.modes !== undefined };
+    },
+    platforms: async () => (await resolveTheme(project, QUIET)).platforms,
+    outputs: async () => {
+      const { parts, files } = await machine(project, QUIET);
+      return Promise.all(parts.map(async (output) => ({
+        name: output.name,
+        ...(output.platform && { platform: output.platform }),
+        options: project.optionsFor(output),
+        files: (await files(output)).map(({ path }) => relative(project.root, resolve(project.root, path))),
+      })));
     },
     parts: (kind) => partsOf(project, kind),
     renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),

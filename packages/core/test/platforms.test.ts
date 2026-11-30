@@ -319,3 +319,39 @@ test("a theme token keeps the type of a token a base sets, and a typed table may
   expect(css).toContain("--kit-face: 'Acme Sans';");
   expect(css).toContain("--kit-label: Station;");
 });
+
+// A command asks what the theme and the outputs are: the platforms' resolutions with their mapping tables, and each output with its options and files.
+const FACTS_CONFIG = `import { defineAddon, defineCommand, defineConfig, defineOutput } from "breacan";
+import standIns from "./stand-ins.ts";
+const probe = defineAddon({ name: "probe", parts: [
+  defineOutput({ name: "tint", platform: "mint", write: () => [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }] }),
+  defineCommand({ name: "facts", summary: "s", run: async ({ theme, platforms, outputs }) => {
+    const resolved = await platforms();
+    console.log(JSON.stringify({ own: (await theme()).mappings, platforms: Object.fromEntries(Object.entries(resolved).map(([name, each]) => [name, { mapping: each.mapping, modes: each.permutations.map((p) => p.platform + ":" + p.mode.name) }])), outputs: await outputs() }));
+  } }),
+] });
+export default defineConfig({ addons: [standIns, probe], options: { "stand-ins": { path: "kept/dump.json" } } });
+`;
+
+test("a command gets each platform's resolution and mapping table, and each output with its platform, options and files", () => {
+  const dir = project(BOTH);
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
+  const said = breacan(dir, "facts");
+  expect(said.stderr).toBe("");
+  const out = JSON.parse(said.stdout.trim().split("\n").at(-1)!);
+  // The platform bases' own tables, as an output sees them in context.platforms, for the platforms the theme declares or an output needs.
+  expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
+  expect(out.platforms.fruit.mapping["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
+  expect(out.platforms.mint.mapping["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
+  expect(out.platforms.mint.modes).toEqual(["mint:light", "mint:dark"]);
+  // The theme's own chain is neutral alone, with its table: a row for every core role.
+  expect(Object.keys(out.own)).toEqual(["neutral"]);
+  expect(out.own.neutral["color.surface.default"].source).toBeString();
+  // Every output, in order, with the options it runs with and the paths it writes from the root, as the receipt lists them.
+  expect(out.outputs.map((each: any) => each.name)).toEqual(["css", "dump", "tint"]);
+  const [, dumped, tinted] = out.outputs;
+  expect(dumped).toEqual({ name: "dump", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] });
+  expect(tinted).toEqual({ name: "tint", platform: "mint", options: {}, files: ["tint.txt", "out/tint.json"] });
+  // It runs the outputs and writes nothing.
+  expect(breacan(dir, "check").exitCode).not.toBe(0);
+});
