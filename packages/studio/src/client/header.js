@@ -11,7 +11,7 @@ let route;
 let drawnModes;
 
 export const draw = (state) => {
-  $("chain").replaceChildren(make("span", { text: "Base " }), make("strong", { text: state.bases.join(" ← ") }));
+  $("chain").replaceChildren(make("span", { text: "Starts from " }), make("strong", { text: state.bases.join(" ← ") }));
   // The radios stay while the modes do, so a redraw never takes the focus from one.
   const modes = state.modes.map((each) => `${each.name} ${each.scheme}`).join();
   if (modes !== drawnModes) {

@@ -141,6 +141,12 @@ export default ({ context, live }: Studio): View => {
   // needs a preflight this server never grants.
   const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
 
+  // How many roles the theme's base chain gives: each core role the default mode resolves to a token.
+  const chainRoles = () => {
+    const paths = new Set((live.current().permutations[0]?.tokens ?? []).map((token) => token.path));
+    return ROLES.filter((role) => paths.has(role.path)).length;
+  };
+
   return {
     // Whether theme.toml parses: the modes and values the page lists come from its text, so they are not read when it does not.
     state: () => ({ themeParsed: live.current().parsed }),
@@ -153,7 +159,7 @@ export default ({ context, live }: Studio): View => {
       }
       if (url.pathname === "/api/theme") {
         const [theme, found, platforms, exceptions, problems] = await Promise.all([attempt(() => context.theme()), attempt(outputs), attempt(coverage), attempt(contrast), live.fresh()]);
-        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), check: grouped(problems) });
+        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), chainRoles: chainRoles(), check: grouped(problems) });
       }
       const opened = url.pathname.match(/^\/file\/(.+)$/);
       if (!opened) return undefined;

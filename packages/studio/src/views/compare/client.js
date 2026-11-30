@@ -7,7 +7,7 @@
 // the row opens on the first platform's tab, since frames side by side do not fit. The frames share studio's origin,
 // so studio pins each to the mode (data-theme on its root) and hides the rest of its page. The dev frame is another
 // origin, so it shows only on its own tab, as it is.
-import { $, make, region } from "/client/dom.js";
+import { $, layerName, make, region } from "/client/dom.js";
 import { href } from "/client/route.js";
 
 export const order = 0;
@@ -15,7 +15,12 @@ const NARROW = "(max-width: 48rem)";
 const HIDDEN = "data-studio-hidden";
 let route;
 let state;
-const title = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+// What a renderer's column and tab are called: its platform, or "Your theme" with the renderer's own name beside it for
+// the one that draws the theme with no platform applied.
+const labelOf = (name) => {
+  const platform = state.platformOf[name];
+  return platform ? [layerName(platform)] : [layerName(), make("small", { class: "note", text: ` ${name}` })];
+};
 
 export const pages = (current) => {
   const knownTabs = ["compare", ...current.renderers, ...(current.dev ? ["dev"] : [])];
@@ -106,16 +111,16 @@ export const draw = (next) => {
     if (kept) section.querySelector("#tabs").after(kept);
     return;
   }
-  const tabs = [["compare", "Compare"], ...state.renderers.map((name) => [name, title(name)]), ...(state.dev ? [["dev", "Project"]] : [])];
+  const tabs = [["compare", ["Compare"]], ...state.renderers.map((name) => [name, labelOf(name)]), ...(state.dev ? [["dev", ["Project"]]] : [])];
   const frames = state.renderers.map((name) => make("figure", { class: "frame", "data-frame": name },
-    make("figcaption", {}, make("strong", { text: title(name) }), make("span", { class: "missing", hidden: true })),
+    make("figcaption", {}, make("strong", {}, ...labelOf(name)), make("span", { class: "missing", hidden: true })),
     make("iframe", { src: `/frame/${encodeURIComponent(name)}/`, title: `The ${name} rendering`, "data-renderer": name, onload: (event) => loaded(event.target) })));
   if (!frames.length) frames.push(make("p", { class: "none", text: "This project has no output with a renderer. Add one, such as breacan/web, to see the theme here." }));
   if (state.dev) frames.push(make("figure", { class: "frame frame--dev", "data-frame": "dev" },
     make("figcaption", {}, make("strong", { text: "Project" }), make("span", { text: state.dev })),
     make("iframe", { src: state.dev, title: "The project's own pages" })));
   section.replaceChildren(
-    make("nav", { class: "tabs", id: "tabs", "aria-label": "Platforms" }, make("ul", {}, ...tabs.map(([tab, text]) => make("li", {}, make("a", { "data-tab": tab, text }))))),
+    make("nav", { class: "tabs", id: "tabs", "aria-label": "Platforms" }, make("ul", {}, ...tabs.map(([tab, text]) => make("li", {}, make("a", { "data-tab": tab }, ...text))))),
     ...(kept ? [kept] : []),
     make("div", { class: "frames", id: "frames" }, ...frames));
 };

@@ -18,6 +18,12 @@ export const make = (tag, attributes = {}, ...children) => {
   return element;
 };
 
+/**
+ * What a column, a tab or a group is called for a platform: the platform's own name, or "Your theme" for what no platform
+ * is applied to. A base is never called a platform.
+ */
+export const layerName = (platform) => (platform ? `${platform.charAt(0).toUpperCase()}${platform.slice(1)} platform` : "Your theme");
+
 /** The header's status line: what happened last, marked when it is a problem. */
 export const status = (message, problem = false) => {
   const line = $("status");

@@ -8,11 +8,11 @@ SPDX-License-Identifier: Apache-2.0
 
 `@breacan/studio`, a default addon `init` installs, adds the command `breacan studio [--port <n>] [--dev <url>]`. It serves a page on 127.0.0.1 (port 4400 by default; `0` picks a free one) and prints its address.
 
-The page has a header, a navigator and the views. The header shows the theme's name, its base chain as `theme().bases` gives it (`material ← neutral` for a theme on Material), the mode switch, and a check badge. The badge counts the problems `breacan check` finds, or says the build fails, and opens the Theme page. The navigator lists the screens and components of the spec, the Theme page, the Palette page and the Panels page.
+The page has a header, a navigator and the views. The header shows the theme's name, the base chain it starts from as `theme().bases` gives it (`material ← neutral` for a theme on Material), the mode switch, and a check badge. The badge counts the problems `breacan check` finds, or says the build fails, and opens the Theme page. The navigator lists the screens and components of the spec, the Theme page, the Palette page and the Panels page.
 
 A screen or a component opens in the compare row. It holds a frame for each output that has a renderer (see [Renderers](addons.md#renderers)), side by side, in the config's order. The frames are `web` from `breacan/web`, `material` from `@breacan/material` and `apple` from `@breacan/apple` when the project lists those addons.
 
-Each frame shows only the chosen screen's section (`data-screen`) or component's section (`data-component` with no `data-variant`), at its top, and the frames scroll together. A frame whose page has no such section says so in its caption. A tab above the row switches to one platform's whole page, scrolled to the choice. Below 48rem wide, the row opens on the first platform's tab, since frames side by side do not fit.
+Each frame shows only the chosen screen's section (`data-screen`) or component's section (`data-component` with no `data-variant`), at its top, and the frames scroll together. A frame whose page has no such section says so in its caption. The column of an output that serves no platform reads "Your theme", with the output's name (`web`) small beside it, since it draws the theme with no platform applied. Each other column reads "<Name> platform", such as "Material platform". A tab above the row has the same labels and switches to one platform's whole page, scrolled to the choice. Below 48rem wide, the row opens on the first platform's tab, since frames side by side do not fit.
 
 Each frame is the page the core's `render(name)` returns, drawn from theme.toml as it is now. It is served at `/frame/<output>/`, with the page's own files beside it at `/frame/<output>/<path>`.
 
@@ -30,6 +30,8 @@ A panel file's path must be relative. It may start with one `./` but has no othe
 
 The Theme page holds the theme's facts, from `GET /api/theme`. A fact that cannot be read says why beside the others.
 
+The page opens on three layers joined by arrows, each titled with a link to the section below that holds its detail. Starts from gives the base chain and how many core roles it gives. Your theme gives how many values `theme.toml` sets in each mode and how many contrast exceptions it holds. Platforms gives one row per platform with its dial and the number of files its outputs write, and a row for each renderer that serves no platform, which reads "as is".
+
 Check lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the floor, and each mode and platform it fails in, with that place's own ratio.
 
 A row also names the component parts the role reaches, each linking to the inspector. The role links to the Palette page, with its field focused. The build's own message shows once, as one line.
@@ -44,7 +46,7 @@ Bases gives the base chain and the kits. Modes gives each mode's scheme and medi
 
 Platforms counts, for each platform, the colour roles its base's mapping table gets as published, derived, judged or kept. The dial of its output (Apple's `dial`, `keep` and `take`) and the platform's chain follow. A legend says what each term means. The counts match the coverage tests, and a published role counts whether the platform resolves its value or not.
 
-Outputs lists each output of `breacan.config.ts` with the files the last build wrote, from the receipt. An error that most outputs share shows once above the list. A file Check already names is not named again. Each file opens in a new tab as plain text. Only a file the receipt lists opens, and only a regular file inside the project, by its real path.
+Outputs lists each output of `breacan.config.ts` with the files the last build wrote, from the receipt. An output sits under the platform it serves, as "<Name> platform"; one with no platform sits under "Your theme". An error that most outputs share shows once above the list. A file Check already names is not named again. Each file opens in a new tab as plain text. Only a file the receipt lists opens, and only a regular file inside the project, by its real path.
 
 A link that leads out of the project opens nothing.
 

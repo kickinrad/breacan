@@ -21,3 +21,5 @@ SPDX-License-Identifier: Apache-2.0
   .frames { grid-auto-flow: row; grid-auto-columns: auto; overflow-x: visible; }
   .frame iframe { block-size: 70vh; min-block-size: 20rem; }
 }
+.tabs .note, .frame .note { font-size: 0.75rem; font-weight: normal; }
+.tabs a:not([aria-current]) .note, .frame .note { color: var(--muted); }

@@ -16,6 +16,8 @@ const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascr
 export default ({ context, live, dev }: Studio): View => {
   // Every output of the project with a renderer, in the config's order. A project without one gets none.
   const renderers = context.renderers();
+  // The platform each renderer's output serves, or null for one that draws the theme with no platform applied.
+  const platformOf = Object.fromEntries(context.parts("output").filter((output) => renderers.includes(output.name)).map((output) => [output.name, output.platform ?? null]));
   const lastGood = new Map<string, RenderedPage>();
   const page = async (name: string) => {
     try {
@@ -31,7 +33,7 @@ export default ({ context, live, dev }: Studio): View => {
   };
   return {
     // `kept`: the renderers whose frame shows the last page that drew, while theme.toml does not build.
-    state: () => ({ screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), renderers, dev, kept: live.problem() === undefined ? [] : [...lastGood.keys()] }),
+    state: () => ({ screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), renderers, platformOf, dev, kept: live.problem() === undefined ? [] : [...lastGood.keys()] }),
     async route(_, url) {
       const framed = url.pathname.match(/^\/frame\/([^/]+)\/(.*)$/);
       if (!framed) return undefined;

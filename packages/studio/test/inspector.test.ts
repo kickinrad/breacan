@@ -320,7 +320,8 @@ test("on a narrow screen a click on a part scrolls the inspector into view, with
   await page.waitForFunction(() => document.activeElement?.id === "inspect-heading");
   const box = await page.$eval("#inspect-heading", (each) => { const { top, bottom } = each.getBoundingClientRect(); return { top, bottom, height: innerHeight }; });
   expect(box.top).toBeGreaterThanOrEqual(0);
-  expect(box.bottom).toBeLessThanOrEqual(box.height);
+  // A layout height is fractional (844.0625), so a pixel of tolerance holds "in view" without hiding a real miss.
+  expect(box.bottom).toBeLessThanOrEqual(box.height + 1);
   // A refused edit's reason scrolls into view too: a paper accent under paper text reads 1:1.
   await page.fill("#inspect-background", "paper");
   await page.click("#inspect-background-save");
