@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The project as studio holds it: theme.toml's text and tables, each mode's resolution, the base chain and what
+// The project as studio holds it: theme.toml's text and tables, each mode's resolution, the base chains, each
+// platform's resolution, the bases' mapping tables and what
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
 import { watch } from "node:fs";
@@ -23,9 +24,12 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     const toml = Bun.TOML.parse(text) as Record<string, unknown>;
     const permutations: Permutation[] = await context.tokens();
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    const { statesModes, bases } = await context.theme();
+    const { statesModes, bases, platformBases, kits } = await context.theme();
     const problems: Problem[] = await context.problems();
-    return { text, toml, permutations, statesModes, bases, problems, name: typeof toml.name === "string" ? toml.name : "theme" };
+    // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
+    // frame kept from it after theme.toml stops building.
+    const [platforms, mappings] = await Promise.all([context.platforms(), context.mappings()]);
+    return { text, toml, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot();
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
