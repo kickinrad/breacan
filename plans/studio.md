@@ -94,11 +94,11 @@ Each check fails at 533ac9a and runs against `tokyo-mono/material` unless it say
 ## Tasks
 
 - [x] 1. Add the parts table to the renderer contract and a context call that returns the check problems and the base chain. The web, Material and Apple renderers return their tables. Route: implementation-hard. Demo: a test finds a selector for every part of every component in each frame. Blocked by: none.
-- [ ] 2. Add the `panel` field to output parts, and `panels()` and `panel(name, mode)` to the command context, so studio can list and draw panels. Route: implementation. Demo: a fixture output with a panel builds, and contract tests pass. Blocked by: 1.
-- [ ] 3. Split studio's `server.ts` and `client.js` into a module per view. Build the shell: the header, the navigator, the compare row, the platform tabs and the URL state. Route: implementation-hard. Demo: the first two Acceptance checks and the link check, on the fixture. Blocked by: 1.
-- [ ] 4. Build the inspector and the palette tab, with write-back, reset and keyboard use. Route: implementation-hard. Demo: the inspector, edit and keyboard checks on the fixture. Blocked by: 3.
-- [ ] 5. Build the Theme page. Route: implementation. Demo: the Theme page check on the fixture. Blocked by: 3.
-- [ ] 6. Show panels in studio, and add the design-md and mealie panels. Route: implementation. Demo: the panels check. Blocked by: 2, 3.
+- [x] 2. Add the `panel` field to output parts, and `panels()` and `panel(name, mode)` to the command context, so studio can list and draw panels. Route: implementation. Demo: a fixture output with a panel builds, and contract tests pass. Blocked by: 1.
+- [x] 3. Split studio's `server.ts` and `client.js` into a module per view. Build the shell: the header, the navigator, the compare row, the platform tabs and the URL state. Route: implementation-hard. Demo: the first two Acceptance checks and the link check, on the fixture. Blocked by: 1.
+- [x] 4. Build the inspector and the palette tab, with write-back, reset and keyboard use. Route: implementation-hard. Demo: the inspector, edit and keyboard checks on the fixture. Blocked by: 3.
+- [x] 5. Build the Theme page. Route: implementation. Demo: the Theme page check on the fixture. Blocked by: 3.
+- [x] 6. Show panels in studio, and add the design-md and mealie panels. Route: implementation. Demo: the panels check. Blocked by: 2, 3.
 - [ ] 7. Fix every prose error and warning in `docs/**`, the READMEs and studio's text. Add a lefthook pre-commit step that runs `prose check` on staged Markdown, and a script that checks studio's rendered text. Route: docs-sweep. Demo: the prose check. Blocked by: 4, 5, 6.
 - [ ] 8. Update the Tokyo Mono and Boombox kit branches to the new studio and its test. Route: implementation. Demo: both kit studio tests pass. Blocked by: 7.
 
@@ -112,6 +112,12 @@ Tasks 4, 5 and 6 run in parallel after 3, since task 3 gives each view its own m
 - 2026-11-29: a design reviewer and an architecture reviewer challenged the first draft. Their findings changed the part marks, the panel scope, the task split and five Acceptance checks.
 - 2026-11-30: task 1, #233. Route: implementation-hard. The Demo passed after two review rounds. The code review found a stale-result race in `problems()`. Fable asked for variant and state marks on every instance. The table is named `anatomy`.
 - 2026-11-30: the panel returns its own page type, since a panel has no anatomy table. Fable moved the title onto the part and the mode to `ThemeMode`.
+- 2026-11-30: task 2, #234. Route: implementation. Fable moved the panel's title onto the part and its mode to `ThemeMode`; the code review added page and file-shape checks.
+- 2026-11-30: task 3, #235. Route: implementation-hard. Each view is a folder studio finds at start, so tasks 4 to 6 ran in parallel. The design review fixed the broken-theme state and phone width.
+- 2026-11-30: task 6, #237. Route: implementation. The code review found panel files served outside the panel's folder. A blocking panel also froze studio, so each panel now draws in a worker that times out.
+- 2026-11-30: core facts for tasks 4 and 5, #238. Route: implementation-hard. `outputs()` reads the receipt, which now names each file's writer, and runs no addon code. A build marks the receipt `building` instead of holding a lock file.
+- 2026-11-30: task 4, #239 and #240. Route: implementation-hard. The inspector, Palette page and each value's source; reviews fixed combined states, dashed outlines and failure messages.
+- 2026-11-30: task 5, #241. Route: implementation. The Theme page. The code review found that a build could write outside the project through a link, a bug also on main. The build now follows every link and refuses. A check cache went stale three ways and was removed. Side Issue: #242.
 
 ## Related
 
