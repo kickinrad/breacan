@@ -22,6 +22,22 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   const themeFile = join(root, await context.theme().then((each) => each.file, () => "theme.toml"));
   const file = relative(root, themeFile);
 
+  // The config a process loads at start is the one it keeps. Studio reads it again when the file changes, so its checks and
+  // builds are the ones `breacan check` and `breacan build` give now; a config that does not load is the problem it reports.
+  const configFile = join(root, "breacan.config.ts");
+  const fileStamp = (path: string) => stat(path).then((found) => `${found.mtimeMs}:${found.size}:${found.ino}`, () => "gone");
+  let configStamp = await fileStamp(configFile);
+  let configError: string | undefined;
+  // One reload at a time, and every read that finds the config changed waits for it: none answers from the old config.
+  let syncing: Promise<void> | undefined;
+  const syncConfig = (): Promise<void> => (syncing ??= (async () => {
+    const now = await fileStamp(configFile);
+    if (now === configStamp) return;
+    configStamp = now;
+    try { await context.reload(); configError = undefined; }
+    catch (error) { configError = error instanceof Error ? error.message : String(error); }
+  })().finally(() => { syncing = undefined; }));
+
   // The modes theme.toml itself states, for a theme that does not resolve yet: no tokens, but the modes the person sees.
   const modesOf = (toml: Record<string, unknown>): Permutation[] => {
     const table = (value: unknown): Record<string, unknown> => (value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
@@ -72,7 +88,14 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }
   };
   const report = (message: string) => { problem = message; send("problem", { message }); };
-  const built = async () => { await context.build(); current = await snapshot(); problem = undefined; send("reload", {}); };
+  const built = async () => {
+    await syncConfig();
+    if (configError !== undefined) throw new Error(configError);
+    await context.build();
+    current = await snapshot();
+    problem = undefined;
+    send("reload", {});
+  };
   // One change at a time: an edit and a change on disk never build over each other.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(job: () => Promise<T>): Promise<T> => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; };
@@ -121,13 +144,17 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
       return found ? `${path}:${found.mtimeMs}:${found.size}:${found.ino}` : `${path}:gone`;
     }))).join("|");
   };
-  let checked: { key: string; problems: Promise<Problem[]> } | undefined;
-  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand since shows too.
-  const fresh = async () => {
+  let checked: { key: string; problems: Problem[] } | undefined;
+  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand, or a config changed, shows too.
+  // Only a check that ran to the receipt is kept: one that failed earlier (a base not there, a floor missed) may have looked at
+  // a path that was absent, which the key cannot name, so it runs again on each read.
+  const fresh = async (): Promise<Problem[]> => {
+    await syncConfig();
+    if (configError !== undefined) return [{ kind: "build", message: configError }];
     const key = await stamps();
     if (checked?.key === key) return checked.problems;
-    const problems = context.problems() as Promise<Problem[]>;
-    checked = { key, problems };
+    const problems = (await context.problems()) as Problem[];
+    checked = problems.every((each) => each.kind === "receipt") ? { key, problems } : undefined;
     return problems;
   };
 

@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page, and `panel` a panel's page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
@@ -44,6 +44,8 @@ While the receipt is marked `building`, every output says `a build is running, o
 A path in the receipt that leaves the project, by its name (`../x`) or by a link on the way, gives that path to no consumer. Neither does one that is not a regular file. The output's `error` names the path and says why, and it is not in `files`. Only regular files are read, so a pipe never holds a read open. A file that cannot be read is named in its output's `error`.
 
 `shortcut: outputs() reads the last good receipt; the header's check badge shows the failure. Upgrade when the Theme page needs per-output build failures.` So an output whose build fails still lists the files of the last build that worked.
+
+A command's `reload()` reads `breacan.config.ts` again, because a process holds the config it started with. The calls after it use the new one. A config that does not load fails it with the config's own error and leaves the context as it was. The addons the config imports are not read again, so a change inside an addon's own file needs a new process.
 
 A command's `problems()` runs `check()` and returns every problem it found as a list, empty when the check passes. It prints nothing. It waits for a `build()` the command started, and it reads the tree afresh on each call. Each problem is `{ kind, message, token?, file?, mode?, platform? }`, and its `message` is the line `breacan check` prints for it:
 

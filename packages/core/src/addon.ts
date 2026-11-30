@@ -275,6 +275,12 @@ export interface CommandContext<O> {
   /** The arguments after the verb. */
   args: string[];
   options: O;
+  /**
+   * Reads breacan.config.ts again, so the calls after it use the config as it stands now: a process holds the one it
+   * started with. It fails with the config's own error and leaves the context as it was. The addons the config imports
+   * are not read again, so a change inside an addon's own file needs a new process.
+   */
+  reload(): Promise<void>;
   build(): Promise<OutputFile[]>;
   check(): Promise<void>;
   /**

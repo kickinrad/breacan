@@ -12,7 +12,7 @@ import { dirname, relative, resolve } from "node:path";
 import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Problem, Talk, ThemeMode } from "./addon.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
-import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
+import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
@@ -227,10 +227,11 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   const root = await realpath(project.root);
   const reasonFor = async (path: string): Promise<string | undefined> => {
     if (leaves(relative(project.root, resolve(project.root, path)))) return "is outside the project";
-    const real = await realpath(resolve(project.root, path)).catch(() => undefined);
+    const real = await realLocation(resolve(project.root, path)).catch(() => undefined);
     if (real === undefined) return undefined;
     if (leaves(relative(root, real))) return "leads outside the project";
-    return (await stat(real)).isFile() ? undefined : "is not a regular file";
+    const there = await stat(real).catch(() => undefined);
+    return there && !there.isFile() ? "is not a regular file" : undefined;
   };
   const reasons = new Map(await Promise.all(entries.map(async ([path]) => [path, await reasonFor(path)] as const)));
   const results = parts.map((output): OutputSummary => {
@@ -254,7 +255,10 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
 
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
 // asked, so a check never reads a tree a build in this process is writing.
-export const commandContext = (project: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
+export const commandContext = (loaded: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
+  // `reload()` replaces it, so every call after it runs against the config as it stands now.
+  let project = loaded;
+  let loads = 0;
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const next = queue.then(work, work);
@@ -265,6 +269,7 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     root: project.root,
     args,
     options: project.optionsFor(part),
+    reload: () => serial(async () => { project = await loadProject(project.root, ++loads); }),
     build: () => serial(() => build(project)),
     check: () => serial(() => check(project)),
     problems: () => serial(() => check(project, QUIET).then(() => [], problemsOf)),

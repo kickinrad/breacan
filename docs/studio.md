@@ -32,6 +32,8 @@ Check lists each problem `breacan check` finds. It reads them afresh whenever th
 
 A row also names the component parts the role reaches, each linking to the inspector. The role links to the Palette page, with its field focused. The build's own message shows once, as one line.
 
+Studio reads `breacan.config.ts` again when that file changes. So the badge counts what `breacan check` prints, and a config that does not load is the problem it shows.
+
 A hand edit to an output shows once, in Check. Studio rebuilds when theme.toml changes, so the line does not tell the reader to run the build. A Rebuild button builds again over the files, so an edit made by hand to one is lost. `POST /api/rebuild` answers only a page this server serves.
 
 Bases gives the base chain and the kits. Modes gives each mode's scheme and media query.

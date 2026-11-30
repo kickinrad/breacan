@@ -5,7 +5,8 @@
 // Finds and loads a project. The root is the nearest folder, from the cwd up, that holds breacan.config.ts or
 // theme.toml. With no config file the project runs the core's built-ins with their defaults.
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { copyFile, rm } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CONTRACT, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
 import { builtins } from "./builtins.ts";
@@ -106,14 +107,24 @@ const optionsOf = (addon: Addon, given: Record<string, unknown> = {}) => {
   return options;
 };
 
-export const loadProject = async (cwd: string): Promise<Project> => {
+/**
+ * The project at `cwd`, from its config. `version` reads the config again in a process that already loaded it, as a copy
+ * under a new name. The addons the config imports are not read again.
+ */
+export const loadProject = async (cwd: string, version?: number): Promise<Project> => {
   const root = findRoot(cwd);
   const file = join(root, CONFIG);
   let config: Config = {};
   if (existsSync(file)) {
     let module;
-    try { module = await import(pathToFileURL(file).href); }
-    catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message}`, { cause: error }); }
+    // A module is kept by its path, whatever follows it, so a config read again is a copy under a new name beside it, which
+    // its relative imports resolve from as they do from the original. The copy goes once it is loaded.
+    const copy = version === undefined ? undefined : join(dirname(file), `.breacan.config.${process.pid}.${version}.ts`);
+    try {
+      if (copy) await copyFile(file, copy);
+      module = await import(pathToFileURL(copy ?? file).href);
+    } catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message.replaceAll(basename(copy ?? file), CONFIG)}`, { cause: error }); }
+    finally { if (copy) await rm(copy, { force: true }); }
     config = checkConfig(module.default);
   }
   const listed = [builtins, ...(config.addons ?? [])];

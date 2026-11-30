@@ -5,7 +5,7 @@
 // The Theme page, on the fixture, through the real CLI and Chrome: the bases, the modes, each platform's chain, dial
 // and coverage, every output with the files its build wrote, and every value the theme sets over its base.
 import { expect, test } from "bun:test";
-import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROLES } from "breacan";
 import { rows as appleRows } from "../../apple/src/index.ts";
@@ -434,4 +434,42 @@ export default defineConfig({ addons: [web, count, studio], options: { breacan: 
   // And a rebuild changes the receipt: the next read is clean again.
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect((await state()).problems).toEqual([]);
+}, 60_000);
+
+test("a kit created where theme.toml names one changes what studio reports, with theme.toml untouched", async () => {
+  const dir = project(CONFIG);
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "./kit/theme.toml"\n')}`);
+  const { url } = await studio(dir);
+  const state = async () => (await (await fetch(new URL("/api/state", url))).json()) as { problems: { kind: string; message: string }[] };
+  const missing = await state();
+  expect(missing.problems).toHaveLength(1);
+  expect(missing.problems[0]!.message).toContain("kit");
+  // The kit appears. The same read now finds the theme, and says what `breacan check` says.
+  mkdirSync(join(dir, "kit"), { recursive: true });
+  writeFileSync(join(dir, "kit/theme.toml"), 'name = "kit"\n');
+  const printed = breacan(dir, "check").out.trim().split("\n").map((line) => line.replace(/^breacan: /, ""));
+  expect(printed.join("\n")).not.toBe(missing.problems[0]!.message);
+  expect((await state()).problems.map((each) => each.message)).toEqual(printed);
+}, 60_000);
+
+test("the badge counts what breacan check prints after the config is edited, not what the config said at start", async () => {
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const state = async () => (await (await fetch(new URL("/api/state", url))).json()) as { problems: { message: string }[] };
+  expect((await state()).problems).toEqual([]);
+  // The css output moves: the tree no longer matches, and the check says so, in a process that read the old config.
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG.replace('path: "styles/tokens.css"', 'path: "styles/other.css"'));
+  const printed = breacan(dir, "check").out.trim().split("\n").map((line) => line.replace(/^breacan: /, ""));
+  expect(printed.length).toBeGreaterThan(1);
+  expect((await state()).problems.map((each) => each.message)).toEqual(printed);
+  const page = await open(`${url}#view=theme`);
+  expect(await page.getAttribute("#check", "data-count")).toBe(String(printed.length));
+  // A config that does not load is what the check reports, and a fixed one clears it.
+  writeFileSync(join(dir, "breacan.config.ts"), "export default {;");
+  const broken = breacan(dir, "check");
+  expect((await state()).problems.map((each) => each.message)).toEqual(broken.out.trim().split("\n").map((line) => line.replace(/^breacan: /, "")));
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG);
+  expect((await state()).problems).toEqual([]);
+  await page.close();
 }, 60_000);

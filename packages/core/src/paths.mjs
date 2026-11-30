@@ -4,18 +4,33 @@
 
 // One test for "leaves the project", on a path as `path.relative(root, file)` gives it: the folder above, anything under
 // it (`../x`), or an absolute path. A name that only starts with two dots (`..x.txt`) is inside.
-import { realpath } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { lstat, readlink } from "node:fs/promises";
+import { isAbsolute, join, resolve, sep } from "node:path";
 
 export const leaves = (at) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
 
 /**
- * Where `target` really is, links followed: its own real path when it exists, else the real path of its nearest folder
- * that does, with the rest of the name after it. So a file to be written under a link that leads out shows where it lands.
+ * Where `target` really is, every link on the way followed, whether or not the end of it exists. A link is read where it
+ * stands and its target taken from the link's own folder, so a link to a file that is not there yet (a dangling one) still
+ * shows where a write would create it. A path that loops fails.
  */
 export const realLocation = async (target) => {
-  for (let dir = target; ; dir = dirname(dir)) {
-    try { return join(await realpath(dir), relative(dir, target)); }
-    catch (error) { if (!["ENOENT", "ENOTDIR"].includes(error.code) || dirname(dir) === dir) throw error; }
+  const parts = resolve(target).split(sep).filter(Boolean);
+  let current = sep;
+  let hops = 0;
+  while (parts.length) {
+    const next = join(current, parts.shift());
+    let found;
+    try { found = await lstat(next); }
+    catch (error) {
+      // Nothing is there, so nothing below it is a link: the rest of the name is as written.
+      if (["ENOENT", "ENOTDIR"].includes(error.code)) return join(next, ...parts);
+      throw error;
+    }
+    if (!found.isSymbolicLink()) { current = next; continue; }
+    if (++hops > 40) throw Object.assign(new Error(`${target} loops through links`), { code: "ELOOP" });
+    parts.unshift(...resolve(current, await readlink(next)).split(sep).filter(Boolean));
+    current = sep;
   }
+  return current;
 };

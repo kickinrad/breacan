@@ -323,7 +323,7 @@ test("a theme token keeps the type of a token a base sets, and a typed table may
 // A command reads the theme's facts: the base mapping tables, the platforms' resolutions and each output with its files.
 // `bomb` makes a base fail, to show which calls run bases; `__calls` counts the base calls, to show a resolution is kept.
 const FACTS_CONFIG = `import { defineAddon, defineBase, defineCommand, defineConfig, defineOutput } from "breacan";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import standIns from "./stand-ins.ts";
 globalThis.__calls = 0;
 const probe = defineAddon({ name: "probe", parts: [
@@ -333,7 +333,7 @@ const probe = defineAddon({ name: "probe", parts: [
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build }) => {
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build, reload, parts }) => {
     const out = {};
     for (const call of args) {
       if (call === "theme") out.theme = await theme();
@@ -343,6 +343,18 @@ const probe = defineAddon({ name: "probe", parts: [
       if (call === "problems") out.problems = await problems();
       if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
       if (call === "build") await build();
+      if (call === "reload") {
+        // The config is edited while this process holds the old one: reload() reads the new one, and a broken one fails and leaves it.
+        const names = () => parts("output").map((each) => each.name);
+        const text = readFileSync("breacan.config.ts", "utf8");
+        out.reload = { before: names() };
+        writeFileSync("breacan.config.ts", text.replace('name: "other"', 'name: "renamed"'));
+        await reload();
+        out.reload.after = names();
+        writeFileSync("breacan.config.ts", "export default {;");
+        out.reload.error = await reload().then(() => undefined, (error) => error.message);
+        out.reload.kept = names();
+      }
     }
     console.log("FACTS " + JSON.stringify(out));
   } }),
@@ -651,4 +663,45 @@ test("a build never writes outside the project through a link: not under a folde
   symlinkSync(join(inside, "real"), join(inside, "src"));
   expect(breacan(inside, "build").exitCode).toBe(0);
   expect(readFileSync(join(inside, "real/styles/tokens.css"), "utf8")).toContain("--");
+});
+
+test("a build does not create a file outside the project through a link to a file that is not there yet", () => {
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  const dir = factsProject();
+  mkdirSync(join(dir, "src/styles"), { recursive: true });
+  symlinkSync(join(outside, "new.css"), join(dir, "src/styles/tokens.css"));
+  const refused = breacan(dir, "build");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain("output css writes src/styles/tokens.css, which leads outside the project through a link");
+  expect(readdirSync(outside)).toEqual([]);
+  // A chain of links, a relative one among them, is followed to its end.
+  const chained = factsProject();
+  mkdirSync(join(chained, "src/styles"), { recursive: true });
+  symlinkSync("../hop", join(chained, "src/styles/tokens.css"));
+  symlinkSync(join(outside, "later.css"), join(chained, "src/hop"));
+  expect(breacan(chained, "build").exitCode).toBe(1);
+  expect(readdirSync(outside)).toEqual([]);
+  // A dangling link that stays inside is fine: the file is created where it points.
+  const inside = factsProject();
+  mkdirSync(join(inside, "src/styles"), { recursive: true });
+  symlinkSync("../../elsewhere.css", join(inside, "src/styles/tokens.css"));
+  expect(breacan(inside, "build").exitCode).toBe(0);
+  expect(readFileSync(join(inside, "elsewhere.css"), "utf8")).toContain("--");
+  // A loop of links fails, naming the path, and does not hang.
+  const loop = factsProject();
+  mkdirSync(join(loop, "src/styles"), { recursive: true });
+  symlinkSync("tokens.css", join(loop, "src/styles/tokens.css"));
+  const looped = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: loop, timeout: 20_000 });
+  expect(looped.exitCode).toBe(1);
+});
+
+test("reload() reads breacan.config.ts again, and a config that does not load fails it and leaves the context as it was", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { out } = facts(dir, {}, "reload");
+  expect(out.reload.before).toEqual(["css", "dump", "tint", "other"]);
+  expect(out.reload.after).toEqual(["css", "dump", "tint", "renamed"]);
+  expect(out.reload.error).toContain("breacan.config.ts did not load");
+  expect(out.reload.kept).toEqual(["css", "dump", "tint", "renamed"]);
 });
