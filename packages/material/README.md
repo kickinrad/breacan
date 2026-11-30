@@ -43,7 +43,7 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 
 `docs/material.md` lists every `--md-sys-*` value that differs from the 0.x output for the tokyo-material kit, with the reason.
 
-## The `material-web` output and the renderer
+## The `material` output and the renderer
 
 | Option | Default | Files |
 | --- | --- | --- |

@@ -47,7 +47,7 @@
     "parts": [
       "base:material",
       "output:md-sys",
-      "output:material-web"
+      "output:material"
     ]
   },
   {

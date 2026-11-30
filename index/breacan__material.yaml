@@ -5,4 +5,4 @@ repository: https://github.com/kickinrad/breacan
 parts:
   - base:material
   - output:md-sys
-  - output:material-web
+  - output:material

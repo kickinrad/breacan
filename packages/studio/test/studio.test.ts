@@ -99,10 +99,10 @@ test("studio shows web, material and apple frames, each with every component and
   const { url } = await studio(dir);
   const page = await open(url);
   // A frame per output with a renderer, in the config's order, and none for the outputs without one (css).
-  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "material-web", "apple"]);
+  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "material", "apple"]);
   for (const mode of ["day", "night"]) {
     await page.check(`input[name="mode"][value="${mode}"]`);
-    for (const platform of ["web", "material-web", "apple"]) {
+    for (const platform of ["web", "material", "apple"]) {
       const frame = await frameOf(page, platform);
       expect(await frame.evaluate(() => document.documentElement.dataset.theme)).toBe(mode);
       for (const component of Object.keys(SPEC.components)) expect(await frame.$(`[data-component="${component}"]`), `${platform} ${component}`).not.toBeNull();
@@ -132,7 +132,7 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   await page.waitForSelector("#status:text('Saved palette.sea and rebuilt')");
   expect(changed(before, read(dir, "theme.toml"))).toEqual(['sea = "#0a4f96" # the accent']);
   expect(read(dir, "styles/tokens.css")).toContain("--palette-sea: #0a4f96;");
-  for (const platform of ["web", "material-web", "apple"]) {
+  for (const platform of ["web", "material", "apple"]) {
     const frame = await frameOf(page, platform);
     await frame.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent-default").trim() === "#0a4f96");
   }

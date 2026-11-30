@@ -41,7 +41,7 @@ const px = (value: number, unit: string) => {
 };
 
 // The focus ring's width and its gap from the control: Material's md.sys.state.focus-indicator.*, which the vendored
-// androidx files lack (material-web's tokens, Apache-2.0; https://m3.material.io/foundations/interaction/states).
+// androidx files lack (Google's material-web library tokens, Apache-2.0; https://m3.material.io/foundations/interaction/states).
 const FOCUS_INDICATOR = { thickness: 3, "outer-offset": 2 };
 
 // A spring's easing and settle time, for each vendored damping and stiffness pair; CSS has no spring.
