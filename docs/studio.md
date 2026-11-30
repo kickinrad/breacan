@@ -28,11 +28,13 @@ Each panel draws in its own worker, so a slow panel never holds up another. A pa
 
 The Theme page holds the theme's facts, from `GET /api/theme`. A fact that cannot be read says why beside the others.
 
-Check lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. Studio runs the check again only when a file it reads has changed. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the floor, and each mode and platform it fails in, with that place's own ratio.
+Check lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the floor, and each mode and platform it fails in, with that place's own ratio.
 
 A row also names the component parts the role reaches, each linking to the inspector. The role links to the Palette page, with its field focused. The build's own message shows once, as one line.
 
 Studio reads `breacan.config.ts` again when that file changes. So the badge counts what `breacan check` prints, and a config that does not load is the problem it shows.
+
+`shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.`
 
 A hand edit to an output shows once, in Check. Studio rebuilds when theme.toml changes, so the line does not tell the reader to run the build. A Rebuild button builds again over the files, so an edit made by hand to one is lost. `POST /api/rebuild` answers only a page this server serves.
 

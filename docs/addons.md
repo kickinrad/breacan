@@ -45,7 +45,9 @@ A path in the receipt that leaves the project, by its name (`../x`) or by a link
 
 `shortcut: outputs() reads the last good receipt; the header's check badge shows the failure. Upgrade when the Theme page needs per-output build failures.` So an output whose build fails still lists the files of the last build that worked.
 
-A command's `reload()` reads `breacan.config.ts` again, because a process holds the config it started with. The calls after it use the new one. A config that does not load fails it with the config's own error and leaves the context as it was. The addons the config imports are not read again, so a change inside an addon's own file needs a new process.
+A command's `reload()` reads `breacan.config.ts` again, because a process holds the config it started with. The calls after it use the new one. A config that does not load fails it with the config's own error and leaves the context as it was. `context.options` and the parts a command already holds stay as started.
+
+`shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.` So a change inside an addon's own file needs a new process.
 
 A command's `problems()` runs `check()` and returns every problem it found as a list, empty when the check passes. It prints nothing. It waits for a `build()` the command started, and it reads the tree afresh on each call. Each problem is `{ kind, message, token?, file?, mode?, platform? }`, and its `message` is the line `breacan check` prints for it:
 

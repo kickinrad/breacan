@@ -131,31 +131,12 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }), { headers: { ...NO_STORE, "Content-Type": "text/event-stream" } });
   };
 
-  // What the check reads, as it stands: theme.toml, the config, the receipt, and each input and output the receipt lists,
-  // by modification time and size. The check's answer holds while none of it changes, so a read of the state need not run it.
-  // shortcut: a change that keeps a file's size and modification time (a touch back) is missed, as `make` misses it;
-  // upgrade when the check can say what it read.
-  const stamps = async () => {
-    const receipt = join(root, "breacan.receipt.json");
-    const held = await readFile(receipt, "utf8").then((text) => JSON.parse(text) as { inputs?: { path: string }[]; outputs?: { path: string }[] }, () => undefined);
-    const paths = new Set([themeFile, join(root, "breacan.config.ts"), receipt, ...[...(held?.inputs ?? []), ...(held?.outputs ?? [])].map((each) => join(root, each.path))]);
-    return (await Promise.all([...paths].map(async (path) => {
-      const found = await stat(path).catch(() => undefined);
-      return found ? `${path}:${found.mtimeMs}:${found.size}:${found.ino}` : `${path}:gone`;
-    }))).join("|");
-  };
-  let checked: { key: string; problems: Problem[] } | undefined;
-  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand, or a config changed, shows too.
-  // Only a check that ran to the receipt is kept: one that failed earlier (a base not there, a floor missed) may have looked at
-  // a path that was absent, which the key cannot name, so it runs again on each read.
+  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand, or a config changed, shows
+  // too. A fresh check costs tens of milliseconds, which a local tool can pay for each read of the state.
   const fresh = async (): Promise<Problem[]> => {
     await syncConfig();
     if (configError !== undefined) return [{ kind: "build", message: configError }];
-    const key = await stamps();
-    if (checked?.key === key) return checked.problems;
-    const problems = (await context.problems()) as Problem[];
-    checked = problems.every((each) => each.kind === "receipt") ? { key, problems } : undefined;
-    return problems;
+    return (await context.problems()) as Problem[];
   };
 
   return { context, themeFile, file, current: () => current, problem: () => problem, fresh, serial, built, write, events };

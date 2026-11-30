@@ -14,6 +14,7 @@ export const leaves = (at) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
  * stands and its target taken from the link's own folder, so a link to a file that is not there yet (a dangling one) still
  * shows where a write would create it. A path that loops fails.
  */
+// shortcut: the link walk handles POSIX paths; Breacán runs on Linux and macOS. Upgrade when Windows is supported.
 export const realLocation = async (target) => {
   const parts = resolve(target).split(sep).filter(Boolean);
   let current = sep;

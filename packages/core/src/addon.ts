@@ -277,8 +277,10 @@ export interface CommandContext<O> {
   options: O;
   /**
    * Reads breacan.config.ts again, so the calls after it use the config as it stands now: a process holds the one it
-   * started with. It fails with the config's own error and leaves the context as it was. The addons the config imports
-   * are not read again, so a change inside an addon's own file needs a new process.
+   * started with. It fails with the config's own error and leaves the context as it was. `context.options` and the parts
+   * a command already holds stay as started.
+   *
+   * shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.
    */
   reload(): Promise<void>;
   build(): Promise<OutputFile[]>;

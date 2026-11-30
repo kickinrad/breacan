@@ -246,7 +246,12 @@ const editor = (row) => {
   const send = async (value) => {
     const sent = { path: details.path, mode: details.mode };
     reasons.delete(key);
-    const outcome = await edit(sent.mode, "roles", row.role, value, "See the field.");
+    // The refusal is kept and shown as soon as the answer is in, not after the page is read again.
+    const record = (known) => {
+      reasons.set(key, { value, outcome: known });
+      if (details.path === sent.path && details.mode === sent.mode) keeping(paint);
+    };
+    const outcome = await edit(sent.mode, "roles", row.role, value, "See the field.", record);
     if (!outcome) return;
     reasons.set(key, { value, outcome });
     // The refresh after it may have drawn the form again, or another part or mode may show now.
