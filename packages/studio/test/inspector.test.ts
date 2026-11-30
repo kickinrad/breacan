@@ -332,14 +332,21 @@ test("when a frame's parts cannot be read, the inspector says its outlines are u
   // A build reloads the frames: the legend still says so, and nothing throws, with the inspector shown or hidden.
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // The web frame's corner, or nothing while the frame reloads and has no root yet.
+  await page.evaluate(() => {
+    (window as unknown as { webCorner: () => string | undefined }).webCorner = () => {
+      const root = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="web"]')?.contentDocument?.documentElement;
+      return root ? getComputedStyle(root).getPropertyValue("--corner-control").trim() : undefined;
+    };
+  });
   const theme = read(dir, "theme.toml");
   writeFileSync(join(dir, "theme.toml"), theme.replace('corner.control = "6px"', 'corner.control = "8px"'));
-  await page.waitForFunction(() => getComputedStyle(document.querySelector<HTMLIFrameElement>('iframe[data-renderer="web"]')!.contentDocument!.documentElement).getPropertyValue("--corner-control").trim() === "8px");
+  await page.waitForFunction((px) => (window as unknown as { webCorner: () => string | undefined }).webCorner() === px, "8px");
   await page.waitForSelector('#inspect-legend:text("Outlines unavailable")');
   await page.click('#navigator a[data-view="theme"]');
   await page.waitForSelector("#theme:not([hidden])");
   writeFileSync(join(dir, "theme.toml"), theme);
-  await page.waitForFunction(() => getComputedStyle(document.querySelector<HTMLIFrameElement>('iframe[data-renderer="web"]')!.contentDocument!.documentElement).getPropertyValue("--corner-control").trim() === "6px");
+  await page.waitForFunction((px) => (window as unknown as { webCorner: () => string | undefined }).webCorner() === px, "6px");
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
   expect(errors).toEqual([]);
   await page.close();
