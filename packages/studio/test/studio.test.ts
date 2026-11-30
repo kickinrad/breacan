@@ -276,15 +276,19 @@ test("a bad edit fails naming what is wrong, and writes nothing", async () => {
 
 // A config with the web renderer and an addon of its own, whose output `own` renders as `render` says.
 const own = (render: string) => `import { defineAddon, defineConfig, defineOutput } from "breacan";
-import web, { anatomyTable } from "breacan/web";
+import { SPEC } from "breacan/components";
+import web, { anatomyTable, renderComponent } from "breacan/web";
 import studio from "@breacan/studio";
+
+// A marked instance of every component, as the renderer contract asks.
+const instances = Object.entries(SPEC.components).map(([name, spec]) => renderComponent(name, spec.example)).join("");
 
 const own = defineAddon({ name: "own", parts: [defineOutput({ name: "own", write: () => [], render: ${render} })] });
 export default defineConfig({ addons: [web, own, studio], options: { breacan: { path: "styles/tokens.css" } } });
 `;
 
 test("only outputs with a renderer get a frame, any output's name works, and a page's own files are served beside it", async () => {
-  const dir = project(own(`() => ({ html: '<!doctype html><link rel="stylesheet" href="look.css"><p data-component="button">own</p>', files: [{ path: "look.css", content: "p { color: CanvasText; }" }], anatomy: anatomyTable() })`));
+  const dir = project(own(`() => ({ html: \`<!doctype html><link rel="stylesheet" href="look.css"><p data-component="button">own</p>\${instances}\`, files: [{ path: "look.css", content: "p { color: CanvasText; }" }], anatomy: anatomyTable() })`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(url);
