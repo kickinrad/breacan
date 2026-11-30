@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
@@ -29,7 +29,19 @@ A base declares the modes it builds, each with its scheme, as `modes` on the par
 
 `platforms` holds the resolutions of each platform the theme declares or an output needs (see [Platforms](platforms.md#platforms)), by the platform base's name, each as `{ permutations }` and each resolution marked with its `platform`. `permutations` is always the theme's own, without a platform. Each token also says where its value came from, as `setBy`: `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`, and `set`, the name of the set that holds it (`theme`, `theme.<mode>`, a base's, an input's, `comp`). An alias reports the token it resolves to, not its own set: a base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So an output that adapts values, as the dial will, never replaces one the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
-A command's `theme()` gives theme.toml's path from the root (`file`), the kits it starts from (`kits`), and `statesModes`, whether it or a kit has `[modes]`.
+A command's `theme()` gives theme.toml's path from the root (`file`) and the kits it starts from (`kits`). It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material; both lists run nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
+
+A command's `problems()` runs `check()` and returns what it found as a list, empty when the check passes. Each problem is `{ kind, message, path?, mode?, platform? }`, and its `message` is the line `breacan check` prints for it:
+
+| Kind | Problem | `path` |
+| --- | --- | --- |
+| `contrast` | A colour pair reads below its floor | The pair's foreground token |
+| `opaque` | A colour the contrast checks read has alpha or no hex, so no ratio can be measured | The token |
+| `scheme` | A mode's colours contradict the scheme it states | `color.surface.default` |
+| `receipt` | The tree no longer matches `breacan.receipt.json` | The file that differs, or the receipt |
+| `build` | The build itself fails, such as on a theme.toml error | None |
+
+A token problem names its `mode`, and its `platform` when it is in a platform's family. The check stops at the first mode that fails, so `problems()` lists that mode's problems and no other's, as the CLI does.
 
 `theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
 
@@ -37,11 +49,12 @@ A command's `theme()` gives theme.toml's path from the root (`file`), the kits i
 
 ### Renderers
 
-An output may also carry `render(context)`, which returns `{ html, files? }`: the HTML page studio frames for it, and any files it needs beside it (an icon font, images) as `{ path, content }`, the path from the page's own folder and not the project root. The context is the one `write` gets, built from the project as `build` builds it, so the page shows what the output would write: it gets the output's real `options` and `output(name)`, and a platform output's dial applies in the page as it does in its files. The contract a page keeps:
+An output may also carry `render(context)`, which returns `{ html, files?, parts }`. `html` is the page studio frames for it, and `parts` is the page's parts table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`, the path from the page's own folder and not the project root. The context is the one `write` gets, built from the project as `build` builds it, so the page shows what the output would write: it gets the output's real `options` and `output(name)`, and a platform output's dial applies in the page as it does in its files. The contract a page keeps:
 
 - It opens by itself, with its styles inline, and draws static specimens: no script, no `tablist`, `tab`, `tabpanel`, `aria-pressed` or dead `href="#"`, since a specimen that looks interactive but ignores the keyboard is worse than a picture.
 - It honours `data-theme="<mode>"` on its root element for every mode of the theme (`ctx.theme.modes`), so studio shows a mode by setting the attribute. A one-mode theme needs no pin.
 - It marks each component's section with `data-component="<name>"`, so studio can find one.
+- It returns `parts`, a selector for every part of every component in the spec, so studio can tell which part a click is on. `parts.<component>.<part>` is a list of `{ selector, host? }`. A part drawn as a pseudo-element, such as `::placeholder` or a slider's thumb, names the element that draws it as `host`, since a click lands there. A part has one selector per browser engine when each draws its own pseudo-element (`::-webkit-slider-thumb`, `::-moz-range-thumb`). `partSelector(selector)` in `breacan/css` fills `host`, and `partsTable()` in `breacan/web` is the web renderer's table, which Material reuses.
 
 A command reaches renderers through its context: `renderers()` lists the names of the outputs that have one (`parts("output")` carries each part's `render`, so a part's own check is `typeof part.render === "function"`), and `render(name)` returns that output's page. It fails for an unknown output, and for one with no renderer, naming the ones that have. It fails for a renderer that returns a bare string, naming the output. `web` is the core's own renderer (see [Components](components.md)); the platform addons add theirs.
 

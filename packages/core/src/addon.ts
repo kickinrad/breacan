@@ -100,10 +100,27 @@ export interface PageFile {
   content: string | Uint8Array;
 }
 
-/** A page a renderer draws: the HTML, and any files it needs beside it, which the page names by their path. */
+/**
+ * Where one part of a component is drawn in a page: a CSS `selector` that matches it, and, when the part is a
+ * pseudo-element (`::placeholder`, `::after`, a slider's thumb, a progress bar's value, `::picker(select)`), `host`,
+ * the selector of the element that draws it. A click on such a part lands on its host.
+ */
+export interface PartSelector {
+  selector: string;
+  host?: string;
+}
+/**
+ * A renderer's parts table: for each component of the spec, by name, each of its parts, by name, with its selectors in
+ * the page. A part has more than one selector when it is drawn more than one way, such as a slider's thumb, which each
+ * browser engine draws as its own pseudo-element.
+ */
+export type PartsTable = Record<string, Record<string, PartSelector[]>>;
+
+/** A page a renderer draws: the HTML, any files it needs beside it, which the page names by their path, and the parts table. */
 export interface RenderedPage {
   html: string;
   files?: PageFile[];
+  parts?: PartsTable;
 }
 
 /** A file an output writes, its path from the project root. */
@@ -224,14 +241,38 @@ export interface CommandContext<O> {
   options: O;
   build(): Promise<OutputFile[]>;
   check(): Promise<void>;
+  /** The problems `check` finds, as data: empty when it passes. It runs `check` itself, so the two never disagree. */
+  problems(): Promise<Problem[]>;
   tokens(): Promise<Permutation[]>;
-  /** theme.toml as the build reads it: its path from the root, the kits it starts from, and whether it (or a kit) states its modes in [modes]. */
-  theme(): Promise<{ file: string; kits: string[]; statesModes: boolean }>;
+  /**
+   * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
+   * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), and whether it (or a kit) states
+   * its modes in [modes].
+   */
+  theme(): Promise<{ file: string; kits: string[]; bases: string[]; statesModes: boolean }>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
   /** The names of the output parts that have a renderer. */
   renderers(): string[];
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
+}
+
+/**
+ * One problem `breacan check` reports. Its `message` is the line the CLI prints for it. Its `kind` is one of:
+ * - `contrast`: a colour pair reads below its floor;
+ * - `opaque`: a colour the contrast checks read has alpha, or no hex, so no ratio can be measured;
+ * - `scheme`: a mode's colours contradict the scheme it states;
+ * - `receipt`: the tree no longer matches `breacan.receipt.json`;
+ * - `build`: the build itself fails, such as on a theme.toml error.
+ * `path` is the token path (a contrast pair's foreground) or the file the problem is about. `mode` and `platform` say
+ * which resolution a token problem is in.
+ */
+export interface Problem {
+  kind: "contrast" | "opaque" | "scheme" | "receipt" | "build";
+  message: string;
+  path?: string;
+  mode?: string;
+  platform?: string;
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */
@@ -292,8 +333,9 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * what the output would write (an Apple output's dial applies in the page as it does in its files). The contract:
    * the page opens by itself, its styles inline, and any files it needs come back in `files`; it draws static specimens,
    * never script-driven widgets; it honours `data-theme="<mode>"` on its root element for every mode of the theme
-   * (`context.theme.modes`), so studio can show a mode by setting the attribute; and it marks each
-   * component's section with `data-component="<name>"`, so studio can find one.
+   * (`context.theme.modes`), so studio can show a mode by setting the attribute; it marks each
+   * component's section with `data-component="<name>"`, so studio can find one; and it returns the page's `parts`
+   * table, with a selector for every part of every component in the spec, so studio can tell which part a click is on.
    */
   render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
 }

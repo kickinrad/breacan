@@ -8,11 +8,11 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import type { CommandContext, OutputFile, OutputPart, Part, Talk, ThemeMode } from "./addon.ts";
+import type { CommandContext, OutputFile, OutputPart, Part, Problem, Talk, ThemeMode } from "./addon.ts";
 import { stamp, wantsHeader } from "./header.mjs";
-import { CONFIG, partsOf, type Project } from "./project.ts";
-import { checkReceipt, readReceipt, receipt, RECEIPT, staleOutputs } from "./receipt.mjs";
-import { type ContrastRead, loadInputs, readTheme, resolveAll, THEME } from "./theme.ts";
+import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
+import { checkReceipt, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
+import { chain, type ContrastRead, loadInputs, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -149,8 +149,16 @@ export const build = async (project: Project) => {
 export const check = async (project: Project) => {
   const { inputs, outputs } = await run(project);
   const held = await readReceipt();
-  if (held === undefined) throw new Error(`${RECEIPT} is missing; run breacan build to make it, then commit it`);
+  if (held === undefined) throw new Stale(RECEIPT, `${RECEIPT} is missing; run breacan build to make it, then commit it`);
   await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
+};
+
+// What `check` failed on, as data: a mode's problems one by one, a file out of step with the receipt, or the build's
+// own error, each with the text the CLI prints.
+const problemsOf = (error: unknown): Problem[] => {
+  if (error instanceof Unheld) return error.problems;
+  if (error instanceof Stale) return [{ kind: "receipt", path: error.path, message: error.message }];
+  return [{ kind: "build", message: (error as Error).message }];
 };
 
 // What a command part gets: the project's verbs, not the project.
@@ -160,10 +168,12 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
   options: project.optionsFor(part),
   build: () => build(project),
   check: () => check(project),
+  problems: () => check(project).then(() => [], problemsOf),
   tokens: async () => (await resolveTheme(project)).permutations,
   theme: async () => {
     const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
-    return { file: theme.file, kits: theme.kits ?? [], statesModes: theme.modes !== undefined };
+    const bases = chain(theme.base, partsOf(project, "base")).map((base) => base.name).reverse();
+    return { file: theme.file, kits: theme.kits ?? [], bases, statesModes: theme.modes !== undefined };
   },
   parts: (kind) => partsOf(project, kind),
   renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
@@ -174,6 +184,11 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
     const page = await found.render(contextFor(found));
     if (typeof page?.html !== "string") throw new Error(`the renderer of the output "${name}" must return { html, files? }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
+    const isSelectors = (value: unknown) => Array.isArray(value) && value.every((each) => typeof each?.selector === "string" && (each.host === undefined || typeof each.host === "string"));
+    if (page.parts !== undefined && !isTable(page.parts)) throw new Error(`the renderer of the output "${name}" gives a parts table that is not a table of components`);
+    for (const [component, parts] of Object.entries(page.parts ?? {})) {
+      if (!isTable(parts) || !Object.values(parts).every(isSelectors)) throw new Error(`the renderer of the output "${name}" gives ${component} in its parts table no table of parts, each a list of { selector, host? }`);
+    }
     return page;
   },
 });

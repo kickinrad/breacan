@@ -11,7 +11,9 @@
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
 // so it follows the theme, the mode and the dial. It reads no component tokens: Apple's controls take their look from
 // the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
+import type { PartsTable } from "breacan";
 import { axes, children, combos, INTERACTION, propProblems, SPEC, type ComponentSpec, type ScreenNode } from "breacan/components";
+import { partSelector } from "breacan/css";
 
 type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
 
@@ -40,6 +42,54 @@ const GLYPHS: Record<string, string> = {
   updown: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
 };
 const glyph = (name: string) => `<svg class="ios-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${GLYPHS[name]}</svg>`;
+
+// Each part of each component in the markup below. The controls are iOS's, not the spec's anatomy, so a part is its
+// nearest element: the segmented control's raised segment is the tabs' active indicator, and the radio row's
+// checkmark is its indicator. A pseudo-element's host is the element before its `::`.
+const PARTS: Record<string, Record<string, string[]>> = {
+  button: { root: [".ios-button"] },
+  "icon-button": { root: [".ios-icon-button"] },
+  "text-field": {
+    root: [".ios-text-field"], label: [".ios-text-field > label"], input: [".ios-text-field__input"],
+    placeholder: [".ios-text-field__input::placeholder"], supporting: [".ios-text-field__supporting"], error: [".ios-text-field__error"],
+  },
+  select: {
+    root: [".ios-select"], label: [".ios-select > label"], field: [".ios-select__field"], "picker-icon": [".ios-select__control > .ios-glyph"],
+    picker: [".ios-select__field::picker(select)"], option: [".ios-select__field option"],
+  },
+  checkbox: { root: [".ios-checkbox"], control: [".ios-checkbox input"], indicator: [".ios-checkbox input::after"] },
+  radio: { root: [".ios-radio"], control: [".ios-radio input"], indicator: [".ios-radio::after"] },
+  switch: { root: [".ios-switch"], track: [".ios-switch input"], thumb: [".ios-switch input::after"] },
+  slider: {
+    root: [".ios-slider"], label: [".ios-slider > label"], value: [".ios-slider > output"],
+    track: [".ios-slider__input::-webkit-slider-runnable-track", ".ios-slider__input::-moz-range-track"],
+    fill: [".ios-slider__input::-moz-range-progress"],
+    thumb: [".ios-slider__input::-webkit-slider-thumb", ".ios-slider__input::-moz-range-thumb"],
+  },
+  chip: { root: [".ios-chip"] },
+  tabs: { tablist: [".ios-tabs__list"], tab: [".ios-tabs__tab"], "active-indicator": [".ios-tabs__tab[data-selected]"], tabpanel: [".ios-tabs__panel"] },
+  card: { root: [".ios-card"], headline: [".ios-card > h3"], supporting: [".ios-card > p"] },
+  "list-item": {
+    root: [".ios-list-item"], leading: [".ios-list-item__leading"], headline: [".ios-list-item__headline"],
+    supporting: [".ios-list-item__supporting"], trailing: [".ios-list-item__trailing"],
+  },
+  dialog: {
+    root: [".ios-dialog"], backdrop: [".ios-scrim"], headline: [".ios-dialog__body > h2"],
+    supporting: [".ios-dialog__body > p"], actions: [".ios-dialog__actions"],
+  },
+  banner: { root: [".ios-banner"], headline: [".ios-banner__headline"], supporting: [".ios-banner__supporting"] },
+  progress: {
+    root: [".ios-progress"], label: [".ios-progress > label"], track: [".ios-progress progress", ".ios-progress progress::-webkit-progress-bar"],
+    fill: [".ios-progress progress::-webkit-progress-value", ".ios-progress progress::-moz-progress-bar"],
+  },
+};
+
+/** The page's parts table. A component or part of the spec that the table lacks fails, naming it. */
+export const partsTable = (): PartsTable => Object.fromEntries(Object.entries(SPEC.components).map(([name, component]) => [name, Object.fromEntries(Object.keys(component.parts).map((part) => {
+  const selectors = PARTS[name]?.[part];
+  if (!selectors) throw new Error(`apple: the parts table has no selector for ${name}'s ${part}`);
+  return [part, selectors.map(partSelector)];
+}))]));
 
 const RENDER: Record<string, (content: Content) => string> = {
   button: (content) => `<button type="button" ${root("button")} class="${classes("button", content, showing(content))}"${disabled(content)}>${esc(content.label)}</button>`,

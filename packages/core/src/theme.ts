@@ -15,7 +15,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
-import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
+import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Problem, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
 import { componentTokens, componentTree, contrastProblems, hexOf, isComponentToken, PROPERTIES } from "./components.ts";
 import { resolve } from "./resolve.mjs";
@@ -1149,22 +1149,27 @@ const checkExceptions = (theme: Theme) => {
   }
 };
 
+/** A mode that does not hold: the build's error, with each of its problems as data. */
+export class Unheld extends Error {
+  constructor(message: string, readonly problems: Problem[]) { super(message); }
+}
+
 // What a mode's resolved tokens must be: a scheme that matches the colours, and every contrast pair the roles and the
 // drawn components need. A mode that breaks either fails, naming it, the pair and the ratio.
-const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): string[] => {
+const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): Problem[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
-  const problems: string[] = [];
+  const problems: Problem[] = [];
   // A colour the checks read must be opaque and in a shape with a hex; one that is not cannot be held to a ratio, so it fails.
   const measured = (path: string) => {
     const hex = hexOf(byPath.get(path));
-    if (!hex) problems.push(`${path} is not an opaque colour, so no ratio can be measured for it`);
+    if (!hex) problems.push({ kind: "opaque", path, message: `${path} is not an opaque colour, so no ratio can be measured for it` });
     return hex;
   };
   const [surface, text] = [measured("color.surface.default"), measured("color.text.default")];
   if (surface && text) {
     const actual: Scheme = luminance(surface) < luminance(text) ? "dark" : "light";
     if (actual !== mode.scheme) {
-      problems.push(`its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: under [modes] beside default = "<name>" for the default mode, or in [modes.${mode.name}] for another`);
+      problems.push({ kind: "scheme", path: "color.surface.default", message: `its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: under [modes] beside default = "<name>" for the default mode, or in [modes.${mode.name}] for another` });
     }
   }
   const seen = new Set(["color.surface.default", "color.text.default"]);
@@ -1175,7 +1180,7 @@ const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { flo
       const bg = seen.has(on) ? hexOf(byPath.get(on)) : (seen.add(on), measured(on));
       const reads = fg && bg ? contrast(fg, bg) : undefined;
       const [needs, excepted] = floor(role.path, on, role.contrast.ratio);
-      if (reads !== undefined && reads < needs) problems.push(`${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}`);
+      if (reads !== undefined && reads < needs) problems.push({ kind: "contrast", path: role.path, message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}` });
     }
   }
   // The theme's required pairs, where this resolution has both tokens: a platform's own token is in its family alone.
@@ -1183,9 +1188,9 @@ const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { flo
   for (const { fg, bg, min } of pairs) {
     if (!every.has(fg) || !every.has(bg)) continue;
     const [fore, back] = [fg, bg].map((path) => hexOf(every.get(path)));
-    if (!fore || !back) { problems.push(`[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it`); continue; }
+    if (!fore || !back) { problems.push({ kind: "opaque", path: fg, message: `[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it` }); continue; }
     const reads = contrast(fore, back);
-    if (reads < min) problems.push(`${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires`);
+    if (reads < min) problems.push({ kind: "contrast", path: fg, message: `${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires` });
   }
   return [...problems, ...contrastProblems(tokens, components, undefined, (fg, bg, ratio) => floor(fg, bg, ratio)[0])];
 };
@@ -1207,8 +1212,8 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
     const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions, setBy, set }) =>
       ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }), setBy, set }) as Token);
     const permutation = { input, mode, tokens: tokens.filter((token) => !isComponentToken(token)), components: tokens.filter(isComponentToken) };
-    const broken = problemsIn(mode, permutation.tokens, permutation.components, checks);
-    if (broken.length) throw new Error(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.join("\n")}`);
+    const broken = problemsIn(mode, permutation.tokens, permutation.components, checks).map((each) => ({ ...each, mode: mode.name, ...(platform && { platform }) }));
+    if (broken.length) throw new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, broken);
     return permutation;
   };
   const modifier = document.resolutionOrder.length === 1 ? document.resolutionOrder[0].$ref.match(/^#\/modifiers\/([^/]+)$/)?.[1] : undefined;

@@ -11,9 +11,9 @@
 // spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
-import { defineAddon, defineOutput, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
+import { defineAddon, defineOutput, type OutputContext, type OutputFile, type PartsTable, type RenderedPage, type Token } from "./addon.ts";
 import { axes, children, combos, componentTokens, INTERACTION, marks, propProblems, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
-import { cssValue, cssVar } from "./css.ts";
+import { cssValue, cssVar, partSelector } from "./css.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
 const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -62,6 +62,9 @@ const FOCUSABLE: Record<string, string> = {
 const HOLDS_ONE = new Set(["text-field", "select", "checkbox", "radio", "switch", "slider"]);
 
 const own = (component: string, part: string) => PARTS[component]?.[part] ?? [part === "root" ? `.bc-${component}` : `.bc-${component}__${part}`];
+/** The page's parts table: each part's own selectors, before any variant or state scopes them. */
+export const partsTable = (spec: Spec = SPEC): PartsTable => Object.fromEntries(Object.entries(spec.components).map(([name, component]) =>
+  [name, Object.fromEntries(Object.keys(component.parts).map((part) => [part, own(name, part).map((each) => partSelector(each.replace(/^=/, "")))]))]));
 // A combination's classes: the component's, and one for each axis value that is not the default.
 const scopeOf = (name: string, component: ComponentSpec, combo: Record<string, string>) =>
   `.bc-${name}${marks(component, combo).map((value) => `.bc-${name}--${value}`).join("")}`;
@@ -424,7 +427,7 @@ const html = async ({ theme: { name }, permutations, output }: OutputContext<{ p
   const variables = (await output("css")).map((file) => file.content).join("\n");
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return { html: page({ name, variables, components, modes }) };
+  return { html: page({ name, variables, components, modes }), parts: partsTable() };
 };
 
 const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
