@@ -10,7 +10,7 @@
 //
 // A view declares its pages as `{ view, names?, label?, heading?, noun?, tabs?, defaultTab? }`: `names` when the page
 // takes a name (and `noun`, what one is, such as "component"), `label` or `heading` for the navigator, and `tabs` when
-// it shows the platform tabs.
+// it shows the platform tabs (`knownTabs` when it also takes, without a note, tabs it shows as its default).
 const KEYS = ["view", "name", "tab", "mode", "part"];
 
 export const read = () => {
@@ -51,7 +51,8 @@ export const settle = (asked, pages, modes, fallbackMode) => {
   const route = { view: page.view, name, tab, mode, part: page.view === asked.view && name === asked.name ? asked.part : undefined };
   // What it could not show, each as what the thing is and the value asked: a name by the asked page's noun.
   const nouns = { view: "view", name: (pages.find((each) => each.view === asked.view) ?? page).noun, tab: "platform", mode: "mode", part: "part" };
-  const missed = KEYS.filter((key) => asked[key] !== undefined && asked[key] !== route[key] && !(key === "view" && pages.some((each) => each.view === asked.view)))
+  const known = (key) => (key === "view" && pages.some((each) => each.view === asked.view)) || (key === "tab" && page.knownTabs?.includes(asked.tab));
+  const missed = KEYS.filter((key) => asked[key] !== undefined && asked[key] !== route[key] && !known(key))
     .map((key) => [nouns[key], asked[key]]);
   return { route, page, missed };
 };

@@ -10,6 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 .navigator ul { list-style: none; margin: 0; padding: 0; }
 .navigator a { display: block; padding: 0.25rem 0.5rem; border-radius: 0.25rem; color: CanvasText; text-decoration: none; overflow-wrap: anywhere; }
 .navigator a:hover { text-decoration: underline; }
+.navigator .pages { margin-block-start: 0.75rem; padding-block-start: 0.5rem; border-block-start: 1px solid GrayText; }
 .navigator a[aria-current] { color: SelectedItemText; background: SelectedItem; }
 @media (max-width: 64rem) {
   .navigator { border-inline-end: 0; border-block-end: 1px solid GrayText; padding-block-end: 0.5rem; }

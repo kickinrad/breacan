@@ -56,7 +56,8 @@ const refresh = async () => {
   if (signature !== drawnPages) { drawnPages = signature; navigator.draw(pages); }
   for (const view of views) view.draw(state, refresh);
   show();
-  if (state.problem) status(state.problem, true);
+  // In short: the Theme page shows the whole message, and the compare row's note says what the frames show.
+  if (state.problem) status(`${state.problem.split(/[,:(]/)[0].trim()}. The Theme page says why.`, true);
   return true;
 };
 

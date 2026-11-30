@@ -248,6 +248,8 @@ test("the editor shows beside the compare row and the platform tabs, not beside 
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(url);
+  // Theme and Panels sit apart from the components, in a list of their own.
+  expect(await page.$$eval("#navigator > ul.pages a", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Panels"]);
   const visible = () => page.isVisible("#editor");
   expect(await visible()).toBe(true);
   await page.click('#tabs a[data-tab="apple"]');
@@ -266,11 +268,15 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=component&name=button`);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(`${url}#view=component&name=button`);
+  await page.waitForSelector("body[data-ready]");
   for (const platform of ["web", "material", "apple"]) await shown(await frameOf(page, platform), ["button"]);
   writeFileSync(join(dir, "theme.toml"), before.replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
   await page.waitForSelector('#check[data-count="build"]');
   expect(await page.textContent("#check")).toBe("Build fails");
+  // The status line says it in short; the build's message shows once, on the Theme page.
+  expect(await page.textContent("#status.problem")).toBe("theme.toml does not build. The Theme page says why.");
   expect(await page.textContent("#compare .kept")).toBe("theme.toml does not build. The frames show the last build that worked.");
   // A page opened now gets the last good frames too, and the Theme page shows the build's message.
   const fresh = await open(`${url}#view=component&name=button`);
@@ -285,6 +291,7 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   await fresh.click("#check");
   await fresh.waitForSelector("#theme:not([hidden])");
   expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the outputs are as they were:");
+  expect((await fresh.evaluate(() => document.body.innerText)).split("must be a hex like #rrggbb").length - 1).toBe(1);
   // Fixed on disk: the badge counts problems again, and the note goes.
   writeFileSync(join(dir, "theme.toml"), before);
   await page.waitForSelector('#check[data-count="0"]');
@@ -317,6 +324,14 @@ test("a narrow screen opens on one platform's tab, and every control stays on sc
   await page.click('#tabs a[data-tab="apple"]');
   await page.waitForSelector('#tabs a[data-tab="apple"][aria-current]');
   expect(await page.$$eval("#frames figure", (figures) => figures.filter((each) => !each.hidden).map((each) => each.dataset.frame))).toEqual(["apple"]);
+  // A link from a wide screen that asks for the compare row opens the first platform here, with no note, and the
+  // narrow screen offers no compare tab.
+  await page.goto(`${url}#view=component&name=button&tab=compare&mode=night`);
+  await page.waitForSelector("body[data-ready]");
+  expect(route(page)).toEqual({ view: "component", name: "button", tab: "web", mode: "night" });
+  expect(await page.$$eval("#frames figure", (figures) => figures.filter((each) => !each.hidden).map((each) => each.dataset.frame))).toEqual(["web"]);
+  expect(await page.isHidden('#tabs a[data-tab="compare"]')).toBe(true);
+  expect(await page.textContent("#status")).toBe("");
   await page.close();
 });
 

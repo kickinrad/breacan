@@ -18,11 +18,14 @@ let state;
 const title = (name) => name.charAt(0).toUpperCase() + name.slice(1);
 
 export const pages = (current) => {
-  const tabs = ["compare", ...current.renderers, ...(current.dev ? ["dev"] : [])];
-  const defaultTab = matchMedia(NARROW).matches && current.renderers.length ? current.renderers[0] : "compare";
+  const knownTabs = ["compare", ...current.renderers, ...(current.dev ? ["dev"] : [])];
+  // On a narrow screen the row is no tab: a link that asks for it opens the first platform instead.
+  const narrow = matchMedia(NARROW).matches && current.renderers.length > 0;
+  const tabs = narrow ? knownTabs.slice(1) : knownTabs;
+  const defaultTab = tabs[0];
   return [
-    { view: "screen", noun: "screen", heading: "Screens", names: current.screens, tabs, defaultTab },
-    { view: "component", noun: "component", heading: "Components", names: current.components, tabs, defaultTab },
+    { view: "screen", noun: "screen", heading: "Screens", names: current.screens, tabs, knownTabs, defaultTab },
+    { view: "component", noun: "component", heading: "Components", names: current.components, tabs, knownTabs, defaultTab },
   ];
 };
 
@@ -124,6 +127,7 @@ export const update = (next, page) => {
   if (!shown) return;
   // The tabs stay, so the focus stays on the one just chosen; only where each leads changes.
   for (const link of $("tabs").querySelectorAll("a")) {
+    link.parentElement.hidden = !page.tabs.includes(link.dataset.tab);
     link.href = href({ ...route, tab: link.dataset.tab });
     if (link.dataset.tab === route.tab) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }

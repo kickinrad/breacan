@@ -3,17 +3,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The navigator: a link to each page the views declare, in their order. A page that takes a name gets a group of
-// links under its heading. Each link keeps the tab and the mode, so a component opens where the last one was shown.
+// links under its heading; the others share one list at the end. Each link keeps the tab and the mode, so a
+// component opens where the last one was shown.
 import { $, make } from "./dom.js";
 import { href, moved } from "./route.js";
 
 const link = (view, name, text) => make("a", { "data-view": view, "data-name": name, text });
 
 export const draw = (pages) => {
-  const groups = pages.filter((page) => page.label || page.names?.length).map((page) => page.names
-    ? make("section", {}, make("h2", { text: page.heading }), make("ul", {}, ...page.names.map((name) => make("li", {}, link(page.view, name, name)))))
-    : make("ul", {}, make("li", {}, link(page.view, undefined, page.label))));
-  $("navigator").replaceChildren(...groups);
+  const groups = pages.filter((page) => page.names?.length).map((page) =>
+    make("section", {}, make("h2", { text: page.heading }), make("ul", {}, ...page.names.map((name) => make("li", {}, link(page.view, name, name))))));
+  // The pages without a name (the Theme page, Panels) sit apart, below a rule, so they do not read as one more item.
+  const single = pages.filter((page) => page.label).map((page) => make("li", {}, link(page.view, undefined, page.label)));
+  $("navigator").replaceChildren(...groups, ...(single.length ? [make("ul", { class: "pages" }, ...single)] : []));
 };
 
 export const update = (route, pages) => {
