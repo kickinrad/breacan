@@ -39,7 +39,7 @@ The owner settled these in the grill step on 2026-11-29:
 
 The owner accepts these lines with this Plan. A design reviewer and an architecture reviewer each challenged a first draft, and their findings are folded in:
 
-- **Panel shape:** an output part can have `panel(context)`, which returns a `RenderedPage` with a `title`. Command parts get no panel until one needs it. Studio serves each panel in a sandboxed frame with no same-origin access, so a panel cannot call studio's edit API. The panel gets the mode as `?mode=<name>` and draws that mode. A panel that throws shows its reason, and the others still draw.
+- **Panel shape:** an output part can have `panel: { title, page(context) }`. The `page` call returns `{ html, files? }`, and only `html` varies by mode. Command parts get no panel until one needs it. Studio serves each panel in a sandboxed frame with no same-origin access, so a panel cannot call studio's edit API. The panel gets the theme's mode, with its scheme, and draws that mode. A panel that throws shows its reason, and the others still draw.
 - **First panels:** design-md shows the rendered `DESIGN.md`. mealie shows Mealie's theme on a sample recipe page.
 - **Finding a part:** a renderer's page returns a parts table: for each component, each part's CSS selectors. The web renderer already holds this table (`packages/core/src/web.ts:24`) and its BEM classes. Studio matches a click against the table. When one element hosts several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.
 - **Keyboard:** the inspector lists the selected component's parts, so a keyboard user picks a part from the list. Enter opens the inspector and Esc closes it.
@@ -58,7 +58,7 @@ The work reuses what the core already returns:
 - Each token has `setBy` and `set`, and each platform has its base's mapping table (`packages/core/src/addon.ts:60`, `:89`). The inspector and the coverage table read these.
 - `context.theme()` returns the kits, and the receipt lists every written file. The Theme page reads both.
 - Renderers already mark each component with `data-component` (`packages/core/src/addon.ts:295`). The compare row filters on it.
-- `RenderedPage` (`packages/core/src/addon.ts:104`) is the panel's return type.
+- `RenderedPage` and the panel's page share one base type, `Page` (`html` and `files`). A renderer's page adds the anatomy table.
 - `toml-edit.ts` writes one value into `theme.toml` and keeps every other line. The server already restores `theme.toml` when a build fails. The inspector reuses both.
 - `prose check` from the prose plugin checks the text, through Vale's House config.
 
@@ -93,8 +93,8 @@ Each check fails at 533ac9a and runs against `tokyo-mono/material` unless it say
 
 ## Tasks
 
-- [ ] 1. Add the parts table to the renderer contract and a context call that returns the check problems and the base chain. The web, Material and Apple renderers return their tables. Route: implementation-hard. Demo: a test finds a selector for every part of every component in each frame. Blocked by: none.
-- [ ] 2. Add the `panel` field to output parts. Route: implementation. Demo: a fixture output with a panel builds, and contract tests pass. Blocked by: 1.
+- [x] 1. Add the parts table to the renderer contract and a context call that returns the check problems and the base chain. The web, Material and Apple renderers return their tables. Route: implementation-hard. Demo: a test finds a selector for every part of every component in each frame. Blocked by: none.
+- [ ] 2. Add the `panel` field to output parts, and `panels()` and `panel(name, mode)` to the command context, so studio can list and draw panels. Route: implementation. Demo: a fixture output with a panel builds, and contract tests pass. Blocked by: 1.
 - [ ] 3. Split studio's `server.ts` and `client.js` into a module per view. Build the shell: the header, the navigator, the compare row, the platform tabs and the URL state. Route: implementation-hard. Demo: the first two Acceptance checks and the link check, on the fixture. Blocked by: 1.
 - [ ] 4. Build the inspector and the palette tab, with write-back, reset and keyboard use. Route: implementation-hard. Demo: the inspector, edit and keyboard checks on the fixture. Blocked by: 3.
 - [ ] 5. Build the Theme page. Route: implementation. Demo: the Theme page check on the fixture. Blocked by: 3.
@@ -110,6 +110,8 @@ Tasks 4, 5 and 6 run in parallel after 3, since task 3 gives each view its own m
 
 - 2026-11-29: #231 renamed the `material-web` output to `material`. Route: here. Tests passed first try.
 - 2026-11-29: a design reviewer and an architecture reviewer challenged the first draft. Their findings changed the part marks, the panel scope, the task split and five Acceptance checks.
+- 2026-11-30: task 1, #233. Route: implementation-hard. The Demo passed after two review rounds. The code review found a stale-result race in `problems()`. Fable asked for variant and state marks on every instance. The table is named `anatomy`.
+- 2026-11-30: the panel returns its own page type, since a panel has no anatomy table. Fable moved the title onto the part and the mode to `ThemeMode`.
 
 ## Related
 
