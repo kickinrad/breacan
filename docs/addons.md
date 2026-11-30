@@ -79,11 +79,17 @@ A command reaches renderers through its context: `renderers()` lists the names o
 
 ### Panels
 
-An output may carry `panel(context)`, which returns `{ html, files?, title }`: a page of its own in studio, under Panels, with `title` naming its entry. It is a renderer's page without the anatomy table, since a panel has no components to click. A command has no panel. The context is the one `write` gets, and `mode` besides, the name of the mode to draw. Studio takes it from `?mode=<name>` on the panel's address, so a panel draws that mode itself, whatever it does with `data-theme`.
+An output may carry `panel: { title, page(context) }`: a page of its own in studio, under Panels. `title` names its entry in the navigator. It is a field of the part, so studio lists panels without running them, and a panel that throws still has its entry. `page` returns `{ html, files? }`, a renderer's page without the anatomy table, since a panel has no components to click. A command has no panel.
 
-A panel reads and draws. It never writes files, and it never edits theme.toml. Studio serves it in a sandboxed frame with no access to studio's own origin, so a panel cannot call studio's edit API.
+The context is the one `write` gets, and `mode` besides: the theme's `ThemeMode`, with its `name` and `scheme`. Studio takes it from `?mode=<name>` on the panel's address, so a panel draws that mode itself, whatever it does with `data-theme`. `files` are the same in every mode. A file is requested by a relative path, which carries no mode, so only `html` varies by mode.
 
-A command reaches panels through its context: `panels()` lists the names of the outputs that have one, and `panel(name, mode?)` returns that output's page for the mode, the theme's default mode when omitted. It fails for an unknown output, and for one with no panel, naming the ones that have. It fails for a mode the theme lacks, naming its modes. It fails for a panel that throws, naming the output and giving its message, and for a page with no `title`, naming the output.
+A panel reads and draws. It never writes files, and it never edits theme.toml. It calls its own writer code directly, since `output(name)` for the panel's own output throws.
+
+Studio serves a panel in a sandboxed frame with an opaque origin. The page runs no script, as a renderer's page does not. It takes fonts and images from `files` or inline, and it cannot call studio's own address, so it cannot call the edit API.
+
+A command reaches panels through its context. `panels()` lists `{ name, title }` for each output with a panel and runs none. It fails for a panel with no `title` or `page`, naming the output.
+
+`panel(name, mode?)` returns that output's page for the mode named, the theme's default mode when omitted. It fails for an unknown output, and for one with no panel, naming the ones that have. It fails for a mode the theme lacks, naming its modes. It fails for a panel that throws, naming the output and giving its message.
 
 ### Helpers
 

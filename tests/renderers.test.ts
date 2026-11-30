@@ -27,14 +27,15 @@ const probe = defineAddon({ name: "probe", parts: [
   defineOutput({ name: "pseudo", write: () => [], render: async () => ({ html: "<p>x</p>", anatomy: { ...anatomyTable(), button: { root: [{ selector: ".x::after" }] } } }) }),
   defineOutput({ name: "unmarked", write: () => [], render: async () => ({ html: '<section data-component="button"><button data-component="button" data-variant="">x</button></section>', anatomy: anatomyTable() }) }),
   defineOutput({ name: "bare", write: () => [], render: async () => ({ html: '<section data-component="button"><button>x</button></section>', anatomy: anatomyTable() }) }),
-  defineOutput({ name: "notes", write: () => [], panel: ({ mode, theme, options }) => ({ title: "Notes", html: "<p data-mode=" + JSON.stringify(mode) + ">" + theme.name + "</p>" }) }),
-  defineOutput({ name: "throws", write: () => [], panel: () => { throw new Error("no data"); } }),
-  defineOutput({ name: "untitled", write: () => [], panel: () => ({ html: "<p>x</p>" }) }),
-  defineOutput({ name: "bare-panel", write: () => [], panel: () => "<p>x</p>" }),
+  defineOutput({ name: "notes", write: () => [], panel: { title: "Notes", page: ({ mode, theme }) => ({ html: "<p data-mode=" + JSON.stringify(mode.name + ":" + mode.scheme) + ">" + theme.name + "</p>", files: [{ path: "notes.css", content: "p{margin:0}" }] }) } }),
+  defineOutput({ name: "throws", write: () => [], panel: { title: "Throws", page: () => { throw new Error("no data"); } } }),
+  defineOutput({ name: "untitled", write: () => [], panel: process.env.UNTITLED ? { page: () => ({ html: "<p>x</p>" }) } : { title: "Untitled", page: () => ({ html: "<p>x</p>" }) } }),
+  defineOutput({ name: "bare-panel", write: () => [], panel: { title: "Bare", page: () => "<p>x</p>" } }),
+  defineOutput({ name: "self", write: () => [{ path: "self.txt", content: "x" }], panel: { title: "Self", page: async ({ output }) => ({ html: "<p>" + (await output("self")).length + "</p>" }) } }),
   defineCommand({ name: "panels", summary: "s", run: async ({ panels, panel }) => {
-    const said = { listed: panels(), day: await panel("notes"), night: await panel("notes", "night") };
+    const said = { listed: (() => { try { return panels(); } catch (error) { return error.message; } })(), day: await panel("notes"), night: await panel("notes", "night") };
     const failed = {};
-    for (const [key, name, mode] of [["throws", "throws"], ["untitled", "untitled"], ["bare", "bare-panel"], ["none", "web"], ["unknown", "nope"], ["mode", "notes", "dusk"]]) failed[key] = await panel(name, mode).catch((error) => error.message);
+    for (const [key, name, mode] of [["throws", "throws"], ["bare", "bare-panel"], ["self", "self"], ["none", "web"], ["unknown", "nope"], ["mode", "notes", "dusk"]]) failed[key] = await panel(name, mode).catch((error) => error.message);
     console.log(JSON.stringify({ ...said, failed }));
   } }),
   defineCommand({ name: "pages", summary: "s", run: async ({ render }) => {
@@ -241,19 +242,25 @@ test("the facts call waits for a build asked for before it, and keeps its answer
   expect([during, kept]).toEqual([[], []]);
 });
 
-test("a panel draws each mode it is asked for, and a missing panel, a bad mode or a throwing panel fails naming the output", () => {
-  const said = breacan(built(), "panels");
+test("a panel is listed by title without running, draws each mode, and a missing panel, bad mode, bad title or throwing panel fails naming the output", () => {
+  const dir = built();
+  const said = breacan(dir, "panels");
   expect(said.stderr).toBe("");
   expect(said.exitCode).toBe(0);
   const { listed, day, night, failed } = last(said.stdout);
-  expect(listed).toEqual(["notes", "throws", "untitled", "bare-panel"]);
-  expect(day).toEqual({ title: "Notes", html: '<p data-mode="day">harbour</p>' });
-  expect(night).toEqual({ title: "Notes", html: '<p data-mode="night">harbour</p>' });
+  // The throwing panel is still listed.
+  expect(listed).toEqual([["notes", "Notes"], ["throws", "Throws"], ["untitled", "Untitled"], ["bare-panel", "Bare"], ["self", "Self"]].map(([name, title]) => ({ name, title })));
+  const untitled = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "panels"], { cwd: dir, env: { ...process.env, UNTITLED: "1" } });
+  expect(last(untitled.stdout.toString()).listed).toBe('the panel of the output "untitled" must be { title, page }: title names its entry in studio, and page(context) draws it');
+  expect(day.html).toBe('<p data-mode="day:light">harbour</p>');
+  expect(night.html).toBe('<p data-mode="night:dark">harbour</p>');
+  // The files are the same in every mode.
+  expect(day.files).toEqual(night.files);
   expect(failed).toEqual({
     throws: 'the panel of the output "throws" failed: no data',
-    untitled: 'the panel of the output "untitled" returns no title: give { title } the name of its entry in studio',
-    bare: 'the panel of the output "bare-panel" must return { html, files?, title }, not a bare string',
-    none: 'the output "web" has no panel (panels: notes, throws, untitled, bare-panel)',
+    bare: 'the panel of the output "bare-panel" must return { html, files? }, not a bare string',
+    self: expect.stringContaining('the panel of the output "self" failed: '),
+    none: 'the output "web" has no panel (panels: notes, throws, untitled, bare-panel, self)',
     unknown: expect.stringContaining('there is no output "nope"'),
     mode: 'the panel of the output "notes" was asked for the mode "dusk", which the theme lacks (modes: day, night)',
   });
