@@ -11,8 +11,11 @@ import { breacan, browser, frameOf, open, project, read, route, setup, studio } 
 
 setup();
 
-// How many parts of the spec use a role, in any variant or state, each part once.
-const partsUsing = (role: string) => new Set(componentTokens().filter((token) => token.value === role).map((token) => `${token.component} ${token.part}`)).size;
+// How many parts of the spec use a role: each part of each variant whose token, down its aliases, is the role.
+const specTokens = componentTokens();
+const specByPath = new Map(specTokens.map((token) => [token.path, token]));
+const valueOf = (path: string): string | undefined => { const token = specByPath.get(path)!; return token.alias ? valueOf(token.alias) : token.value; };
+const partsUsing = (role: string) => new Set(specTokens.filter((token) => valueOf(token.path) === role).map((token) => `${token.component} ${JSON.stringify(token.combo)} ${token.part}`)).size;
 const text = (page: import("playwright-core").Page, selector: string) => page.textContent(selector).then((each) => each?.trim());
 
 test("a click on the button's root in the Material frame opens the inspector with its token, role, value and origin", async () => {
@@ -43,6 +46,14 @@ test("a click on the button's root in the Material frame opens the inspector wit
   await material.waitForSelector("[data-studio-part]", { state: "attached" });
   expect(await material.$$eval('[data-component="button"][data-variant="emphasis=filled tone=neutral"][data-studio-part]', (each) => each.length)).toBeGreaterThan(0);
   expect(await material.$$eval("[data-studio-use]", (each) => each.length)).toBeGreaterThan(0);
+  // Only parts that draw the role are dashed: the outlined and text buttons draw no accent fill.
+  for (const variant of ["emphasis=outlined tone=neutral", "emphasis=text tone=neutral", "emphasis=filled tone=danger", "emphasis=tonal tone=neutral"]) {
+    expect(await material.$$eval(`[data-component="button"][data-variant="${variant}"] [data-studio-use], [data-component="button"][data-variant="${variant}"][data-studio-use]`, (each) => each.length), variant).toBe(0);
+  }
+  // A selected checkbox's control draws the accent; an unselected one does not.
+  expect(await material.$$eval('[data-component="checkbox"][data-variant][data-state~="selected"] [data-studio-use]', (each) => each.length)).toBeGreaterThan(0);
+  expect(await material.$$eval('[data-component="checkbox"][data-variant]:not([data-state~="selected"]) [data-studio-use]', (each) => each.length)).toBe(0);
+  expect(await text(page, "#inspect-legend")).toBe("In the frames, a solid outline marks this part, and a dashed one each other part that uses color.accent.default.");
   // Studio's focus moves to the part's heading.
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("inspect-heading");
   // A frame's own button does not act on a click while the inspector reads it.
@@ -155,7 +166,7 @@ test("an edit says the table and mode it writes and how many parts use the role;
   expect(await text(page, "#inspect-background-reason > p")).toBe('Not saved: ink. theme.toml is as it was. The mode "night" does not hold:');
   expect(await text(page, "#inspect-background-reason .problem")).toStartWith("comp.button.root.color (#1b2430) reads 1.00:1 on comp.button.root.background (#1b2430)");
   expect(await text(page, "#inspect-background-reason summary")).toMatch(/^and \d+ more$/);
-  expect(await text(page, "#status")).toBe("Not saved: roles.color.accent.default. The page says why.");
+  expect(await text(page, "#status")).toBe("Not saved: roles.color.accent.default. See the field.");
   expect((await page.evaluate(() => document.body.innerText)).split("comp.button.root.color (#1b2430)").length - 1).toBe(1);
   // The refused value stays in the field, marked invalid.
   expect([await page.inputValue("#inspect-background"), await page.getAttribute("#inspect-background", "aria-invalid")]).toEqual(["ink", "true"]);
@@ -228,6 +239,12 @@ test("on a narrow screen a click on a part scrolls the inspector into view, with
   const box = await page.$eval("#inspect-heading", (each) => { const { top, bottom } = each.getBoundingClientRect(); return { top, bottom, height: innerHeight }; });
   expect(box.top).toBeGreaterThanOrEqual(0);
   expect(box.bottom).toBeLessThanOrEqual(box.height);
+  // A refused edit's reason scrolls into view too: a paper accent under paper text reads 1:1.
+  await page.fill("#inspect-background", "paper");
+  await page.click("#inspect-background-save");
+  await page.waitForSelector("#inspect-background-reason.refusal");
+  // Within a pixel: the browser scrolls to a fractional edge.
+  await page.waitForFunction(() => { const { top, bottom } = document.getElementById("inspect-background-reason")!.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight + 1; });
   await page.close();
 }, 60_000);
 
@@ -274,6 +291,6 @@ test("the Palette page groups the colours by what they colour, and names each on
   await page.press("#palette-sea-text", "Enter");
   await page.waitForSelector("#palette-refusal");
   expect(await text(page, "#palette-refusal > p")).toStartWith("Not saved: palette.sea = #ffffff. theme.toml is as it was.");
-  expect(await text(page, "#status")).toBe("Not saved: palette.sea. The page says why.");
+  expect(await text(page, "#status")).toBe("Not saved: palette.sea. See the note at the top.");
   await page.close();
 }, 60_000);

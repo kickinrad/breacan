@@ -32,7 +32,9 @@ The hash's `part` is the part's component token path without `comp.` and the pro
 
 For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says where that value was set: theme.toml, a kit it starts from, a base, an input or the spec. It also gives the part's contrast pair, its ratio and the ratio its role needs.
 
-A role that `[roles]` takes (a colour, a length or a number) has an edit field. The field says first which table the edit writes, such as `[modes.night.roles]`. It names the modes that read that table and how many parts of the spec use the role. Reset removes the theme's value from that table, so the inherited one returns. The frames mark the inspected part and outline the other parts that use the role being edited.
+A role that `[roles]` takes (a colour, a length or a number) has an edit field. The field says first which table the edit writes, such as `[modes.night.roles]`. It names the modes that read that table and how many parts of the spec use the role, each variant's part counted once. Reset removes the theme's value from that table, so the inherited one returns.
+
+The frames mark the inspected part with a solid outline. A dashed one marks each other part that draws the role being edited, in its own variant and state. A line in the inspector says what each outline means.
 
 An edit that does not build, such as one that breaks a contrast floor, keeps the refused value in the field, marked invalid. The reason shows once, by the field: this part's failing pair first, and the build's other lines folded behind "and N more".
 

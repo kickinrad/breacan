@@ -43,8 +43,8 @@ const EDIT_TIMEOUT = 30_000;
 
 // Every edit ends in a status: saved, refused, not sent, or unknown after the wait, so "Saving" never stays. It returns
 // the reason when the edit was not saved, and nothing when it was. A refusal's reason shows by its field
-// or on its page (`refusal`), so the status line names only what was refused.
-export const edit = async (mode, table, key, value) => {
+// or on its page (`refusal`), so the status line names only what was refused and `where` the reason is.
+export const edit = async (mode, table, key, value, where = "See the note at the top.") => {
   status(`Saving ${table}.${key}…`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), EDIT_TIMEOUT);
@@ -66,7 +66,7 @@ export const edit = async (mode, table, key, value) => {
   } finally { clearTimeout(timer); }
   if (!response.ok) {
     const reason = body.error ?? `Not saved: studio answered ${response.status}`;
-    status(`Not saved: ${table}.${key}. The page says why.`, true);
+    status(`Not saved: ${table}.${key}. ${where}`, true);
     await refresh();
     return reason;
   }

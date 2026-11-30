@@ -94,6 +94,15 @@ let activeRole;
 const MARKS = `[data-studio-part] { outline: 3px solid Highlight !important; outline-offset: 2px; }
 [data-studio-use] { outline: 2px dashed Highlight !important; outline-offset: 2px; }`;
 const elementsOf = (root, selectors) => selectors.flatMap((each) => [...(root.matches(each.selector) ? [root] : []), ...root.querySelectorAll(each.selector)]);
+// The spec's state key an element draws a property with: the largest key whose states it all shows (its own
+// data-state, a tab's, else its instance's), as the server picks it.
+const keyAt = (use, instance, element) => {
+  const marked = element.closest("[data-state]");
+  const shownStates = ((instance.contains(marked) ? marked : instance).dataset.state ?? "").split(" ").filter(Boolean);
+  return Object.entries(components()[use.component].states)
+    .filter(([key, parts]) => key.split(".").every((state) => shownStates.includes(state)) && parts[use.part]?.includes(use.property))
+    .map(([key]) => key).sort((a, b) => a.split(".").length - b.split(".").length).at(-1) ?? "";
+};
 const mark = async () => {
   const shownPart = shown && details && !details.error && details.path === fullPath() ? details : undefined;
   const row = (activeRole && shownPart?.properties.find((each) => each.role === activeRole)) || shownPart?.properties.find((each) => each.writes);
@@ -105,8 +114,10 @@ const mark = async () => {
     try { anatomy = await anatomyOf(renderer); } catch { continue; }
     if (!doc.getElementById("studio-inspect")) doc.head.append(Object.assign(doc.createElement("style"), { id: "studio-inspect", textContent: MARKS }));
     const variant = components()[shownPart.component].axes.map(([axis]) => `${axis}=${shownPart.variant[axis]}`).join(" ");
-    for (const [component, part] of (row?.users ?? []).map((each) => each.split(" "))) {
-      for (const instance of doc.querySelectorAll(`[data-component="${CSS.escape(component)}"][data-variant]`)) for (const each of elementsOf(instance, anatomy[component]?.[part] ?? [])) each.setAttribute("data-studio-use", "");
+    for (const use of row?.users ?? []) {
+      for (const instance of doc.querySelectorAll(`[data-component="${CSS.escape(use.component)}"][data-variant="${CSS.escape(use.variant)}"]`)) {
+        for (const each of elementsOf(instance, anatomy[use.component]?.[use.part] ?? [])) if (keyAt(use, instance, each) === use.states) each.setAttribute("data-studio-use", "");
+      }
     }
     for (const instance of doc.querySelectorAll(`[data-component="${CSS.escape(shownPart.component)}"][data-variant="${CSS.escape(variant)}"]`)) {
       for (const each of elementsOf(instance, anatomy[shownPart.component]?.[shownPart.part] ?? [])) { each.removeAttribute("data-studio-use"); each.setAttribute("data-studio-part", ""); }
@@ -176,7 +187,11 @@ document.addEventListener("keydown", (event) => {
 // The frames outline the parts that use the role of the property being edited.
 document.addEventListener("focusin", (event) => {
   const role = event.target.closest?.("#inspector .property")?.querySelector("dd.role")?.dataset.role;
-  if (role && role !== activeRole) { activeRole = role; mark(); }
+  if (role && role !== activeRole) {
+    activeRole = role;
+    mark();
+    $("inspect-legend")?.replaceWith(legend());
+  }
 });
 
 const ORIGIN = {
@@ -206,11 +221,14 @@ const editor = (row) => {
   const send = async (value) => {
     const sent = { path: details.path, mode: details.mode };
     reasons.delete(key);
-    const refused = await edit(sent.mode, "roles", row.role, value);
+    const refused = await edit(sent.mode, "roles", row.role, value, "See the field.");
     if (!refused) return;
     reasons.set(key, { value, reason: refused });
     // The refusal's refresh may have drawn the form again, or another part or mode may show now.
-    if (details.path === sent.path && details.mode === sent.mode) keeping(paint);
+    if (details.path !== sent.path || details.mode !== sent.mode) return;
+    keeping(paint);
+    // On a narrow screen the reason may sit below the fold.
+    document.getElementById(`${id}-reason`)?.scrollIntoView({ block: "nearest" });
   };
   const typed = (given) => (row.type === "number" ? Number(given) : colour && HEX.test(given) ? given.toLowerCase() : given);
   const reach = reachOf("roles", row.role, details.mode);
@@ -243,6 +261,14 @@ const property = (row) => make("section", { class: "property", "data-property": 
     make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) })),
   row.writes && editor(row));
 
+// What the frames' outlines mean, for the role they outline now.
+const legend = () => {
+  const row = (activeRole && details.properties.find((each) => each.role === activeRole)) || details.properties.find((each) => each.writes);
+  return make("p", { class: "legend", id: "inspect-legend", text: row
+    ? `In the frames, a solid outline marks this part, and a dashed one each other part that uses ${row.role}.`
+    : "In the frames, a solid outline marks this part." });
+};
+
 const detailsOf = () => {
   if (details.error) return [make("p", { class: "reason", role: "alert", text: details.error })];
   const extra = [...Object.entries(details.variant).filter(([axis, value]) => components()[details.component].axes.find(([name]) => name === axis)[1][0] !== value).map(([, value]) => value), ...details.states];
@@ -254,6 +280,7 @@ const detailsOf = () => {
     make("p", { class: "where", text: `${extra.length ? `${extra.join(", ")}. ` : ""}In the ${details.mode} mode.` }),
     pair && make("p", { class: "contrast", "data-ratio": pair.ratio, "data-passes": pair.floor && pair.ratio !== undefined ? String(pair.ratio >= pair.floor) : undefined,
       text: `${pair.floor && pair.ratio !== undefined ? (pair.ratio >= pair.floor ? "Passes: " : "Fails: ") : ""}${pair.fg} on ${pair.bg} reads ${pair.ratio === undefined ? "at no measurable ratio" : `${pair.ratio}:1`}${pair.floor ? `, and needs ${pair.floor}:1` : ""}.` }),
+    legend(),
     ...details.properties.map(property),
   ];
 };

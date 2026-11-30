@@ -18,9 +18,21 @@ import { cssValue } from "breacan/css";
 import { json, type Studio, type View } from "../../respond.ts";
 import { EDITABLE, tableFor } from "../editor/server.ts";
 
-// How many parts of the spec use each role, in any variant or state: a part counts once.
-const users = new Map<string, Set<string>>();
-for (const token of componentTokens()) if (token.value && roleAt(token.value)) (users.get(token.value) ?? users.set(token.value, new Set()).get(token.value)!).add(`${token.component} ${token.part}`);
+// Where each role is drawn: every component token whose value, down its aliases within the spec, is the role, as the
+// component, its variant (each axis as `axis=value`, as data-variant writes it), the part, the state key and the property.
+export interface Use { component: string; variant: string; part: string; states: string; property: string }
+const users = new Map<string, Use[]>();
+const specTokens = componentTokens();
+const specByPath = new Map(specTokens.map((token) => [token.path, token]));
+for (const token of specTokens) {
+  let at: typeof token | undefined = token;
+  for (const seen = new Set<string>(); at?.alias && !seen.has(at.path); at = specByPath.get(at.alias)) seen.add(at.path);
+  if (!at?.value || !roleAt(at.value)) continue;
+  const variant = axes(SPEC.components[token.component]!).map((axis) => `${axis.name}=${token.combo[axis.name]}`).join(" ");
+  (users.get(at.value) ?? users.set(at.value, []).get(at.value)!).push({ component: token.component, variant, part: token.part, states: token.states.join("."), property: token.property });
+}
+// How many parts use a role: each part of each variant counts once, whatever its states.
+const partsUsing = (role: string) => new Set((users.get(role) ?? []).map((use) => `${use.component} ${use.variant} ${use.part}`)).size;
 const pairs = drawnPairs();
 
 /** A part's path read back: its component, the axis values it names, the part and the states. */
@@ -85,7 +97,7 @@ export default ({ context, live }: Studio): View => {
         property,
         token,
         // The parts that use the role, as `<component> <part>`, which the page outlines in the frames.
-        ...(role && { role, uses: users.get(role)?.size ?? 0, users: [...users.get(role) ?? []] }),
+        ...(role && { role, uses: partsUsing(role), users: users.get(role) ?? [] }),
         // The spec's `transparent` reads as itself, not as the rgba() a stylesheet writes for it.
         value: drawn?.type === "color" && drawn.value.alpha === 0 ? TRANSPARENT : drawn && ["color", "dimension", "number"].includes(drawn.type) ? cssValue(drawn) : undefined,
         origin: role ? origin(role, modeName, byPath) : "spec",
@@ -120,7 +132,12 @@ export default ({ context, live }: Studio): View => {
 
   // What the page needs to name a part: each component's parts and its axes, each with its values, the default first.
   const components = Object.fromEntries(Object.entries(SPEC.components).map(([name, component]) =>
-    [name, { parts: Object.keys(component.parts), axes: axes(component).map((axis) => [axis.name, axis.values]) }]));
+    [name, {
+      parts: Object.keys(component.parts),
+      axes: axes(component).map((axis) => [axis.name, axis.values]),
+      // Each state key's overrides, as the properties it sets on each part.
+      states: Object.fromEntries(Object.entries(component.states ?? {}).map(([key, parts]) => [key, Object.fromEntries(Object.entries(parts).map(([part, props]) => [part, Object.keys(props)]))])),
+    }]));
 
   return {
     state: () => ({ inspector: { components } }),
