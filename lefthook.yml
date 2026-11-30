@@ -3,7 +3,7 @@ pre-commit:
     - run: mise run check
     # Prose errors in the docs, the READMEs and studio's text fail the commit; a machine without `prose` skips both.
     - name: prose
-      glob: ["README.md", "**/README.md", "docs/**/*.md"]
+      glob: ["README.md", "**/README.md", "docs/**/*.md", "docs/*.md"]
       run: scripts/prose-hook.sh {staged_files}
     - name: studio prose
       glob: ["packages/studio/src/**"]
