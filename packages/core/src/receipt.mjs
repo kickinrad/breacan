@@ -7,7 +7,7 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { headerProblem } from "./header.mjs";
 
@@ -89,11 +89,20 @@ export const BUILDING = "a build is running, or the last one stopped partway; ru
 // without the mark, so a build that stops partway leaves it. A reader that sees it knows the tree may be half written.
 export const markBuilding = async () => {
   let held = {};
+  // A receipt that is missing has nothing to keep; one that cannot be read fails the build, naming it.
+  const text = await readOrUndefined(RECEIPT).catch((error) => { throw new Error(`${RECEIPT} cannot be read (${error.message}); move it, then build`, { cause: error }); });
   try {
-    const parsed = JSON.parse((await readOrUndefined(RECEIPT))?.toString() ?? "{}");
+    const parsed = JSON.parse(text?.toString() ?? "{}");
     if (isMap(parsed)) held = parsed;
-  } catch { /* an unreadable receipt has nothing to keep */ }
-  await writeFile(RECEIPT, `${JSON.stringify({ ...held, building: true }, null, 2)}\n`);
+  } catch { /* a receipt that is not JSON has nothing to keep */ }
+  await save(`${JSON.stringify({ ...held, building: true }, null, 2)}\n`);
+};
+
+/** Writes the receipt whole: to a file of its own, then renamed over it, so a reader never sees half of it. */
+export const save = async (text) => {
+  const temporary = `${RECEIPT}.${process.pid}.tmp`;
+  await writeFile(temporary, text);
+  await rename(temporary, RECEIPT);
 };
 
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each

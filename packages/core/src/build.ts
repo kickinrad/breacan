@@ -12,7 +12,7 @@ import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, P
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
-import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
+import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -156,19 +156,27 @@ export const build = async (project: Project) => {
     await unlink(path);
     console.log(`removed ${path}, which the build no longer writes`);
   }
-  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
+  await save(await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
   return outputs;
 };
 
-export const check = async (project: Project, say: Say = LOUD) => {
+export const check = async (project: Project, say: Say = LOUD, again = true): Promise<void> => {
   const { inputs, outputs } = await run(project, say);
   const held = await readReceipt();
   if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
-  // A build that marked the receipt has the tree half written, so what differs is not a hand edit. A build that began
-  // after the read is caught by reading the mark again when the tree differs.
+  // A build that marked the receipt has the tree half written, so what differs is not a hand edit.
   const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
   marked(held);
-  await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path)).catch(async (error) => { marked(await readReceipt().catch(() => undefined)); throw error; });
+  try {
+    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
+  } catch (error) {
+    // A build that began, or finished, while the tree was hashed: the receipt is not the one read, so the difference is
+    // not a hand edit. Read it again, once, and say a build is running if it is.
+    const after = await readReceipt().catch(() => undefined);
+    marked(after);
+    if (again && JSON.stringify(after) !== JSON.stringify(held)) return check(project, say, false);
+    throw error;
+  }
 };
 
 // What `check` failed on, as data: a mode's problems one by one, a file out of step with the receipt, or the build's

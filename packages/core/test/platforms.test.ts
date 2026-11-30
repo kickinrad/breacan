@@ -5,7 +5,7 @@
 // Platform sets, token provenance and the theme's own [tokens], through the real CLI on a fixture. A stand-in output
 // writes what an output is given (ctx.permutations and ctx.platforms) as JSON, so each test reads what an output sees.
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -542,4 +542,16 @@ test("a receipt with only the mark, from a first build that stopped, has no file
   expect(check.stderr).toContain(BUILDING);
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(receipt(dir).building).toBeUndefined();
+});
+
+test("a receipt that cannot be read stops the build, naming it, and a build leaves no temporary receipt", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  rmSync(join(dir, "breacan.receipt.json"));
+  mkdirSync(join(dir, "breacan.receipt.json"));
+  const failed = breacan(dir, "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toContain("breacan.receipt.json");
+  expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
 });
