@@ -8,6 +8,7 @@
 import { readFile } from "node:fs/promises";
 import { ROLES } from "breacan";
 import { cssValue } from "breacan/css";
+import type { Live } from "../../live.ts";
 import { json, type Studio, type View } from "../../respond.ts";
 import { removeValue, setValue } from "../../toml-edit.ts";
 
@@ -15,7 +16,7 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const LENGTH = /^-?\d*\.?\d+(px|rem)$/;
 /** The roles studio edits: the ones theme.toml's [roles] takes, colours, lengths and numbers. */
-const EDITABLE = ROLES.filter((role) => ["color", "dimension", "number"].includes(role.type));
+export const EDITABLE = ROLES.filter((role) => ["color", "dimension", "number"].includes(role.type));
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 // TOML nests a dotted key into tables; a role is the path down to a value, as theme.ts reads it.
@@ -25,14 +26,18 @@ const flatten = (table: unknown, at: string[] = []): Record<string, unknown> => 
 /** One edit from the page: a palette colour or a role, in a mode, set to a value or (null) removed. */
 export interface Edit { mode: string; table: "palette" | "roles"; key: string; value: string | number | null }
 
+/**
+ * The table of theme.toml an edit in `mode` writes, such as `roles` or `modes.night.roles`. The theme states its own
+ * modes when theme.toml or a kit it starts from has [modes]; otherwise its tables hold for every mode of the chain.
+ */
+export const tableFor = (live: Live, mode: string, table: Edit["table"]) => {
+  const first = live.current().permutations[0]!.mode.name;
+  return mode === first || !live.current().statesModes ? table : `modes.${mode}.${table}`;
+};
+
 export default ({ live }: Studio): View => {
   const { themeFile, file, serial, built, write } = live;
-  // The theme states its own modes when theme.toml or a kit it starts from has [modes]; otherwise its tables hold for
-  // every mode of the chain.
-  const tablePath = (edit: Edit) => {
-    const first = live.current().permutations[0]!.mode.name;
-    return edit.mode === first || !live.current().statesModes ? edit.table : `modes.${edit.mode}.${edit.table}`;
-  };
+  const tablePath = (edit: Edit) => tableFor(live, edit.mode, edit.table);
 
   // What the editor shows for each mode: the palette and each editable role as it resolves, and what theme.toml sets.
   const state = () => {
@@ -45,11 +50,20 @@ export default ({ live }: Studio): View => {
         modes: current.permutations.map(({ mode, tokens }) => {
           const value = new Map(tokens.map((token) => [token.path, cssValue(token)]));
           const own = (table: "palette" | "roles") => flatten(tables(tablePath({ mode: mode.name, table, key: "", value: null })));
+          // Each palette colour's uses: the colour roles whose aliases lead to it.
+          const byPath = new Map(tokens.map((token) => [token.path, token]));
+          const uses: Record<string, string[]> = {};
+          for (const role of ROLES.filter((each) => each.type === "color")) {
+            let at = byPath.get(role.path);
+            for (const seen = new Set<string>(); at?.alias && !seen.has(at.path); at = byPath.get(at.alias)) seen.add(at.path);
+            if (at?.segments[0] === "palette") (uses[at.segments.slice(1).join(".")] ??= []).push(role.path);
+          }
           return {
             name: mode.name,
             palette: Object.fromEntries(tokens.filter((token) => token.segments[0] === "palette" && token.type === "color").map((token) => [token.segments.slice(1).join("."), value.get(token.path)])),
             roles: Object.fromEntries(EDITABLE.map((role) => [role.path, value.get(role.path)])),
             set: { palette: own("palette"), roles: own("roles") },
+            uses,
           };
         }),
       },

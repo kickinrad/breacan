@@ -4,8 +4,13 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* The editor: the palette and the roles of the chosen mode, beside the views. */
-.editor { inline-size: 20rem; box-sizing: border-box; overflow: auto; padding: 0.5rem 1rem 2rem; border-inline-start: 1px solid GrayText; }
+/* The Palette page: the chosen mode's palette, in groups, each colour with its uses, then the roles. */
+.editor { box-sizing: border-box; max-inline-size: 40rem; padding: 0.5rem 1.5rem 2rem; }
+.editor h3 { font-size: 0.8125rem; margin: 0.75rem 0 0.25rem; color: var(--muted); }
+.editor .refusal { padding: 0.375rem 0.75rem; color: MarkText; background: Mark; border-radius: 0.25rem; }
+.editor .refusal p { margin: 0 0 0.25rem; overflow-wrap: anywhere; }
+.editor .reach { grid-column: 1 / -1; margin: 0 0 0.25rem; font-size: 0.75rem; color: var(--muted); }
+.editor .uses { grid-column: 1 / -1; margin: 0 0 0.25rem; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
 .editor h2 { font-size: 0.9375rem; margin: 1rem 0 0.5rem; }
 .editor .scope { margin: 0.5rem 0; color: var(--muted); }
 .editor summary { cursor: pointer; padding: 0.25rem 0; font-weight: 600; }
@@ -20,5 +25,5 @@ SPDX-License-Identifier: Apache-2.0
 .swatch { inline-size: 1.25rem; block-size: 1.25rem; border: 1px solid GrayText; border-radius: 0.25rem; }
 .swatch--none { border-style: dashed; }
 @media (max-width: 64rem) {
-  .editor { inline-size: auto; border-inline-start: 0; border-block-start: 1px solid GrayText; }
+  .editor { padding-inline: 1rem; }
 }
