@@ -258,7 +258,8 @@ export interface PanelContext<O> extends OutputContext<O> {
  * An output as `outputs()` lists it: its `name`, the `platform` it needs, its own `options` (the keys of its schema,
  * not the rest of its addon's block) and, from the receipt of the last build, the `files` it wrote. `error` says why
  * the list cannot be trusted. With no `files`, the receipt cannot speak for the output: it is missing, from an older
- * engine, or does not list the output. With `files`, an input or one of the output's files differs from the receipt now.
+ * engine, or does not list the output. With `files`, an input or one of the output's files differs from the receipt
+ * now, or the receipt is marked `building`: a build is running, or the last one stopped partway.
  */
 export interface OutputSummary {
   name: string;
@@ -278,7 +279,7 @@ export interface CommandContext<O> {
   check(): Promise<void>;
   /**
    * Every problem `check` finds, as data: empty when it passes. It runs `check` itself, so the two never disagree, and
-   * prints nothing. It waits for a `build()` of this context in progress, and returns the same list until the next one.
+   * prints nothing. It waits for a `build()` of this context in progress, and reads the tree afresh on each call.
    */
   problems(): Promise<Problem[]>;
   tokens(): Promise<Permutation[]>;
@@ -292,20 +293,22 @@ export interface CommandContext<O> {
   /**
    * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
    * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
-   * fails for a theme that does not hold. One resolution serves this and `mappings()` until the next `build()`.
+   * fails for a theme that does not hold, and resolves it again on each call.
    */
   platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations">>>;
   /**
    * The mapping table of every base in any chain the build loads, the theme's own and each platform's (a platform
    * base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk `bases` or
    * `platformBases` from `theme()` to find the table that gives a role its source. It fails for a theme that does
-   * not hold, and shares `platforms()`'s resolution.
+   * not hold, and resolves it again on each call.
    */
   mappings(): Promise<Record<string, Mapping>>;
   /**
    * Each output part, in order, with its `platform`, its own `options` and the files the last build's receipt says it
-   * wrote, as paths from the root. It reads the receipt and the tree and runs no output. An output the receipt cannot
-   * speak for has an `error` and no `files`; one whose inputs or files differ now has its `files` and an `error`.
+   * wrote, as paths from the root. It reads the receipt and the tree and runs no output, and it runs on the same queue
+   * as `build()`. An output the receipt cannot speak for has an `error` and no `files`. One whose inputs or files differ
+   * now has its `files` and an `error`, and so does every output while the receipt is marked `building`, which a build
+   * does before it writes and clears when it finishes. A build that stops partway leaves the mark.
    */
   outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];

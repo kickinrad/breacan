@@ -7,15 +7,11 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
-// The file a build holds, with its process id, while it writes the outputs and the receipt: a check or a read of the
-// tree that sees it says a build is running, instead of reporting the half-written tree as edited by hand.
-export const LOCK = ".breacan.lock";
-
 /** The tree no longer matches the receipt: `stale` lists each file that differs, or the receipt itself, as `{ file, message }`. */
 export class Stale extends Error {
   constructor(stale) {
@@ -85,35 +81,19 @@ export const staleOutputs = async (held, written) => {
   return stale;
 };
 
-const alive = (pid) => {
-  try { process.kill(pid, 0); return true; }
-  catch (error) { return error.code === "EPERM"; }
-};
+/** What a reader says of a receipt marked `building`: a build is writing, or the last one stopped before it finished. */
+export const BUILDING = "a build is running, or the last one stopped partway; run breacan build";
 
-/** The process id of the build now writing, or undefined when none is. A lock whose process is gone is cleared. */
-export const building = async () => {
-  const text = await readOrUndefined(LOCK);
-  if (text === undefined) return undefined;
-  const pid = Number.parseInt(text.toString(), 10);
-  if (Number.isInteger(pid) && pid > 0 && alive(pid)) return pid;
-  // Not a live build's: a crashed one, or a lock being written. Clear it only when it is still the same file.
-  if (text.toString() === ((await readOrUndefined(LOCK)) ?? "").toString()) await unlink(LOCK).catch(() => {});
-  return undefined;
-};
-
-/** Takes the lock for this process, and returns the function that gives it back. It fails when a build is running. */
-export const hold = async () => {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await writeFile(LOCK, String(process.pid), { flag: "wx" });
-      return () => unlink(LOCK).catch(() => {});
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      const pid = await building();
-      if (pid !== undefined) throw new Error(`a build is running (process ${pid}); wait for it, then build again`);
-      if (attempt > 2) throw error;
-    }
-  }
+// Before a build writes any output it marks the receipt `building: true`, the rest as it was (the files and inputs
+// the last build held, so a reader that ignores the mark still reads a receipt). The build's last write is the receipt
+// without the mark, so a build that stops partway leaves it. A reader that sees it knows the tree may be half written.
+export const markBuilding = async () => {
+  let held = {};
+  try {
+    const parsed = JSON.parse((await readOrUndefined(RECEIPT))?.toString() ?? "{}");
+    if (isMap(parsed)) held = parsed;
+  } catch { /* an unreadable receipt has nothing to keep */ }
+  await writeFile(RECEIPT, `${JSON.stringify({ ...held, building: true }, null, 2)}\n`);
 };
 
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each

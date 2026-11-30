@@ -468,42 +468,73 @@ test("a file that cannot be read is named in its output's error, and the other o
   expect(breacan(dir, "check").stderr).toContain("kept/dump.json cannot be read");
 });
 
-// A build in another process holds `.breacan.lock` while it writes. A tree read then is no hand edit: a check says a
-// build is running, and each output says so beside its files.
-test("while another process holds the build lock, outputs() and check() say a build is running, and a second build waits", async () => {
+// A build marks the receipt `building` before it writes any output, and clears the mark with its last write. A reader
+// that sees the mark knows the tree may be half written, so no file is reported as edited by hand.
+const BUILDING = "a build is running, or the last one stopped partway; run breacan build";
+const PIPE_CONFIG = FACTS_CONFIG.replace('  defineOutput({ name: "other"', '  defineOutput({ name: "pipe", write: () => [{ path: "fifo.txt", content: "x" }] }),\n  defineOutput({ name: "other"');
+
+test("a reader of a receipt marked building says so, keeping the files, during a build in another process and after one that was killed", async () => {
   const dir = factsProject();
   expect(breacan(dir, "build").exitCode).toBe(0);
-  const other = Bun.spawn(["sleep", "30"]);
+  const before = receipt(dir);
+  expect(before.building).toBeUndefined();
+  // A build that blocks while it writes: a named pipe has no reader until the test opens one.
+  expect(Bun.spawnSync(["mkfifo", join(dir, "fifo.txt")]).exitCode).toBe(0);
+  writeFileSync(join(dir, "breacan.config.ts"), PIPE_CONFIG);
+  const running = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
   try {
-    writeFileSync(join(dir, ".breacan.lock"), String(other.pid));
-    // Half-written files would look edited by hand; the lock says why they differ.
-    writeFileSync(join(dir, "out/tint.json"), "{ }");
+    for (let waited = 0; !receipt(dir).building; waited++) { expect(waited).toBeLessThan(200); await Bun.sleep(50); }
+    // The mark keeps what the last build held, so a reader that ignores it still reads a receipt.
+    const marked = receipt(dir);
+    expect({ ...marked, building: undefined }).toEqual({ ...before, building: undefined });
+    // Files the build is rewriting differ from the receipt for no fault of the person's.
+    writeFileSync(join(dir, "out/tint.json"), "{ half");
     const said = facts(dir, {}, "outputs").out.outputs;
-    expect(said.map((each: any) => each.files)).toEqual([["src/styles/tokens.css"], ["kept/dump.json"], ["out/tint.json", "tint.txt"], []]);
-    expect(said.every((each: any) => each.error === `a build is running (process ${other.pid}); its files may change`)).toBe(true);
+    expect(said.map((each: any) => [each.name, each.files, each.error])).toEqual([
+      ["css", ["src/styles/tokens.css"], BUILDING], ["dump", ["kept/dump.json"], BUILDING], ["tint", ["out/tint.json", "tint.txt"], BUILDING],
+      ["pipe", undefined, BUILDING], ["other", [], BUILDING],
+    ]);
     const check = breacan(dir, "check");
     expect(check.exitCode).toBe(1);
-    expect(check.stderr).toContain(`a build is running (process ${other.pid})`);
+    expect(check.stderr).toContain(BUILDING);
     expect(check.stderr).not.toContain("edited by hand");
-    const build = breacan(dir, "build");
-    expect(build.exitCode).toBe(1);
-    expect(build.stderr).toContain(`a build is running (process ${other.pid})`);
-    expect(existsSync(join(dir, ".breacan.lock"))).toBe(true);
-  } finally { other.kill(); await other.exited; }
-  // The holder is gone: the lock is stale, and the next read clears it.
-  expect(facts(dir, {}, "outputs").out.outputs.find((each: any) => each.name === "tint").error).toContain("out/tint.json was edited by hand");
-  expect(existsSync(join(dir, ".breacan.lock"))).toBe(false);
-});
+  } finally { running.kill(); await running.exited; }
+  // The build was killed partway: the mark stays, and says so.
+  expect(receipt(dir).building).toBe(true);
+  expect(facts(dir, {}, "outputs").out.outputs.every((each: any) => each.error === BUILDING)).toBe(true);
+  expect(breacan(dir, "check").stderr).toContain(BUILDING);
+  // A new build simply goes on and clears it.
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(receipt(dir).building).toBeUndefined();
+  expect(facts(dir, {}, "outputs").out.outputs.some((each: any) => each.error)).toBe(false);
+  expect(breacan(dir, "check").exitCode).toBe(0);
+}, 60_000);
 
-test("a build gives the lock back when it finishes, and when a write fails", () => {
+test("a build that fails while it writes leaves the mark, and the next build clears it", () => {
   const dir = factsProject();
   expect(breacan(dir, "build").exitCode).toBe(0);
-  expect(existsSync(join(dir, ".breacan.lock"))).toBe(false);
-  // A file where a folder must go: the build fails while it writes, after it took the lock.
+  // A file where a folder must go: the build fails while it writes, after it marked the receipt.
   writeFileSync(join(dir, "blocker"), "a file");
   writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('"out/tint.json"', '"blocker/x.txt"'));
   const failed = breacan(dir, "build");
   expect(failed.exitCode).toBe(1);
   expect(failed.stderr).toContain("blocker");
-  expect(existsSync(join(dir, ".breacan.lock"))).toBe(false);
+  expect(receipt(dir).building).toBe(true);
+  expect(breacan(dir, "check").stderr).toContain(BUILDING);
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(receipt(dir).building).toBeUndefined();
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("a receipt with only the mark, from a first build that stopped, has no files to list", () => {
+  const dir = factsProject();
+  writeFileSync(join(dir, "breacan.receipt.json"), '{ "building": true }\n');
+  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["css", "dump", "tint", "other"].map((name) => [name, undefined, BUILDING]));
+  const check = breacan(dir, "check");
+  expect(check.exitCode).toBe(1);
+  expect(check.stderr).toContain(BUILDING);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(receipt(dir).building).toBeUndefined();
 });
