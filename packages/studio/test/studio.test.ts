@@ -34,7 +34,8 @@ const chrome = () => {
   if (downloaded) return downloaded;
   throw new Error("Chrome not found: set CHROME, or put google-chrome or chromium on the PATH");
 };
-// A cold CI runner takes about 10 s to start Chromium, past bun's 5 s default.
+// A cold CI runner takes about 10 s to start Chromium, past bun's 5 s default; each browser test has its own limit
+// for the same reason.
 beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); }, 60_000);
 
 // A copy of the fixture as a project that ran `bun add` for breacan, studio, material and apple; `config` replaces
@@ -117,7 +118,7 @@ test("studio shows web, material and apple frames, each with every component and
   };
   expect(await surface("night")).not.toBe(await surface("day"));
   await page.close();
-});
+}, 60_000);
 
 // What a frame shows: the screens and the component sections (not the instances inside them) that are visible.
 const visibleSections = (frame: Frame) => frame.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-screen], [data-component]:not([data-variant])")]
@@ -170,7 +171,7 @@ test("studio opens on the first screen in every frame; a component shows alone a
   expect(new Set(await visibleSections(material))).toEqual(new Set([...Object.keys(SPEC.components), ...Object.keys(SPEC.screens)]));
   expect(await material.evaluate((first) => Math.round(document.querySelector(`[data-screen="${first}"]`)!.getBoundingClientRect().top), first)).toBe(0);
   await page.close();
-});
+}, 60_000);
 
 test("the header shows the base chain and a check badge that counts what breacan check prints and opens the Theme page", async () => {
   const dir = project();
@@ -199,7 +200,7 @@ test("the header shows the base chain and a check badge that counts what breacan
   expect([await again.getAttribute("#check", "data-count"), await again.textContent("#check")]).toEqual(["0", "Check passes"]);
   await page.close();
   await again.close();
-});
+}, 60_000);
 
 test("a link copied from the address bar reopens the same view, tab, mode and part", async () => {
   const dir = project();
@@ -226,7 +227,7 @@ test("a link copied from the address bar reopens the same view, tab, mode and pa
   expect(route(unknown)).toEqual({ view: "screen", name: Object.keys(SPEC.screens)[0], tab: "compare", mode: "day" });
   expect(await unknown.textContent("#status.problem")).toBe('No view "nowhere". No screen "nothing". No platform "nope". No mode "dusk". Showing sign-in.');
   for (const each of [page, reopened, unknown]) await each.close();
-});
+}, 60_000);
 
 test("a link's note on what studio lacks clears on the next view; a panel link names the panel", async () => {
   const dir = project();
@@ -240,8 +241,11 @@ test("a link's note on what studio lacks clears on the next view; a panel link n
   expect(await page.$("#status.problem")).toBeNull();
   const panel = await open(`${url}#view=panel&name=mealie`);
   expect(await panel.textContent("#status.problem")).toBe('No panel "mealie". Showing sign-in.');
-  for (const each of [page, panel]) await each.close();
-});
+  // A page that takes no name says so by its label.
+  const theme = await open(`${url}#view=theme&name=button`);
+  expect(await theme.textContent("#status.problem")).toBe('No Theme "button". Showing Theme.');
+  for (const each of [page, panel, theme]) await each.close();
+}, 60_000);
 
 test("the editor shows beside the compare row and the platform tabs, not beside the Theme or Panels page", async () => {
   const dir = project();
@@ -261,7 +265,7 @@ test("the editor shows beside the compare row and the platform tabs, not beside 
     expect(await visible(), view).toBe(false);
   }
   await page.close();
-});
+}, 60_000);
 
 test("when theme.toml stops building, the badge says so, the frames keep the last good build, and no caption says a part is missing", async () => {
   const dir = project();
@@ -296,8 +300,54 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   writeFileSync(join(dir, "theme.toml"), before);
   await page.waitForSelector('#check[data-count="0"]');
   expect(await page.$("#compare .kept")).toBeNull();
+  expect(await page.textContent("#status")).toBe("");
+  expect(await page.$("#status.problem")).toBeNull();
   for (const each of [page, fresh]) await each.close();
-}, 20_000);
+}, 60_000);
+
+test("a mode removed from theme.toml while it is shown gives way to the first mode, and every view redraws", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button&mode=night`);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.evaluate(() => { document.getElementById("editor")!.dataset.old = ""; });
+  writeFileSync(join(dir, "theme.toml"), before.replace(/\[modes\.night\][\s\S]*?(?=\[palette\])/, ""));
+  await page.waitForSelector("#editor:not([data-old]) .scope, #editor .scope:not([data-old])");
+  await page.waitForFunction(() => location.hash.includes("mode=day"));
+  expect(errors).toEqual([]);
+  expect(await page.$$eval('input[name="mode"]', (inputs) => inputs.map((each) => [(each as HTMLInputElement).value, (each as HTMLInputElement).checked]))).toEqual([["day", true]]);
+  expect(await page.textContent("#editor .scope")).toBe("Edits go to the theme's own tables, which every mode starts from.");
+  expect(await page.isVisible('#editor [data-palette="sea"]')).toBe(true);
+  await page.close();
+}, 60_000);
+
+test("a view folder's name may hold digits; one studio cannot route stops it at start, naming the folder", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const views = join(here, "../src/views");
+  const good = join(views, "x1");
+  mkdirSync(good);
+  try {
+    writeFileSync(join(good, "client.js"), "export const order = 50;\nexport const draw = () => {};\nexport const update = () => {};\n");
+    const { url, server } = await studio(dir);
+    expect((await (await fetch(`${url}api/state`)).json()).views).toContain("x1");
+    expect((await fetch(`${url}views/x1/client.js`)).status).toBe(200);
+    const page = await open(url);
+    expect(await page.$$eval("#frames figure", (figures) => figures.length)).toBe(3);
+    await page.close();
+    server.kill();
+  } finally { rmSync(good, { recursive: true }); }
+  const bad = join(views, "Bad_view");
+  mkdirSync(bad);
+  try {
+    const { exitCode, out } = breacan(dir, "studio", "--port", "0");
+    expect(exitCode).not.toBe(0);
+    expect(out).toContain('studio: a view\'s folder name is lowercase letters, digits and "-", starting with a letter, not "Bad_view"');
+  } finally { rmSync(bad, { recursive: true }); }
+}, 60_000);
 
 test("a narrow screen opens on one platform's tab, and every control stays on screen", async () => {
   const dir = project();
@@ -333,7 +383,7 @@ test("a narrow screen opens on one platform's tab, and every control stays on sc
   expect(await page.isHidden('#tabs a[data-tab="compare"]')).toBe(true);
   expect(await page.textContent("#status")).toBe("");
   await page.close();
-});
+}, 60_000);
 
 test("the keyboard drives the mode switch, the platform tabs, the check badge, the navigator and the editor, and the focus stays put", async () => {
   const dir = project();
@@ -379,7 +429,7 @@ test("the keyboard drives the mode switch, the platform tabs, the check badge, t
   expect(changed(before, read(dir, "theme.toml"))).toEqual(['sea = "#5ba4ef"']);
   expect(await focused()).toBe("palette-sea-text");
   await page.close();
-}, 30_000);
+}, 60_000);
 
 test("a palette edit in studio writes its one line of theme.toml, rebuilds and reloads the frames, and breacan check passes", async () => {
   const dir = project();
@@ -400,7 +450,7 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   }
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
   await page.close();
-});
+}, 60_000);
 
 test("an edit keeps the focused control and the open role groups across the redraw", async () => {
   const dir = project();
@@ -417,7 +467,7 @@ test("an edit keeps the focused control and the open role groups across the redr
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("palette-sea-text");
   expect(await page.evaluate(() => (document.querySelector('details[data-group="corner"]') as HTMLDetailsElement).open)).toBe(true);
   await page.close();
-});
+}, 60_000);
 
 test("an edit studio cannot send says so, and the page says when it lost studio", async () => {
   const dir = project();
@@ -433,7 +483,7 @@ test("an edit studio cannot send says so, and the page says when it lost studio"
   await page.waitForSelector("#status.problem");
   expect(await page.textContent("#status")).not.toContain("Saving");
   await page.close();
-});
+}, 60_000);
 
 test("an edit the server accepts and never answers ends, after the wait, saying the outcome is unknown", async () => {
   const dir = project();
@@ -457,7 +507,7 @@ test("an edit the server accepts and never answers ends, after the wait, saying 
   // The editor was redrawn from the server: the field shows theme.toml's value, not the unanswered one.
   await page.waitForFunction(() => (document.getElementById("palette-sea-text") as HTMLInputElement).value === "#0b5cad");
   await page.close();
-});
+}, 60_000);
 
 test("a role edit in another mode goes to that mode's table after its last key; back to the base removes just that line", async () => {
   const dir = project();
@@ -562,7 +612,7 @@ test("only outputs with a renderer get a frame, any output's name works, and a p
   expect([file.status, file.headers.get("content-type"), await file.text()]).toEqual([200, "text/css", "p { color: CanvasText; }"]);
   for (const path of ["frame/own/nope.css", "frame/css/", "frame/nowhere/"]) expect((await fetch(`${url}${path}`)).status, path).toBe(404);
   await page.close();
-});
+}, 60_000);
 
 test("a renderer that fails gets a frame that says why, and the other frames still draw", async () => {
   const dir = project(own(`() => { throw new Error("own cannot draw this"); }`));
@@ -572,7 +622,7 @@ test("a renderer that fails gets a frame that says why, and the other frames sti
   expect(await (await frameOf(page, "own")).textContent("body[data-error] pre")).toContain("own cannot draw this");
   expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
   await page.close();
-});
+}, 60_000);
 
 test("a project with no renderer says how to get one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
@@ -581,7 +631,7 @@ test("a project with no renderer says how to get one", async () => {
   const page = await open(url);
   expect(await page.textContent("#frames .none")).toBe("This project has no output with a renderer. Add one, such as breacan/web, to see the theme here.");
   await page.close();
-});
+}, 60_000);
 
 test("--dev adds a frame of the project's own pages; a bad flag fails naming it", async () => {
   const dir = project();
@@ -603,7 +653,7 @@ test("--dev adds a frame of the project's own pages; a bad flag fails naming it"
   expect(breacan(dir, "studio", "--port", "http").out).toContain('studio: --port must be a port number from 0 to 65535, not "http"');
   expect(breacan(dir, "studio", "--prot", "1").out).toContain('studio: unknown option "--prot"; the known options are --port, --dev');
   expect(breacan(dir, "studio", "--help").out).toContain("usage: breacan studio [--port <n>] [--dev <url>]");
-});
+}, 60_000);
 
 test("an edit to theme.toml on disk rebuilds and reloads; one that does not build is reported, and the outputs stay", async () => {
   const dir = project();
@@ -635,7 +685,7 @@ test("an edit to theme.toml on disk rebuilds and reloads; one that does not buil
   expect(await listen(1500, () => rmSync(join(dir, "theme.toml")))).toContain("theme.toml cannot be read (ENOENT");
   expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), before))).toContain("event: reload");
   expect((await (await fetch(`${url}api/state`)).json()).problem).toBeUndefined();
-}, 20_000);
+}, 60_000);
 
 // A raw request, so the test sets Host itself, as a DNS-rebinding page's browser would.
 const raw = (port: number, path: string, host: string, body?: string) => new Promise<number>((done, fail) => {

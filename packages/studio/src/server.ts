@@ -18,8 +18,10 @@ import { esc, html, json, NO_STORE, type Studio, type View } from "./respond.ts"
 export interface StudioOptions { port: number; dev?: string }
 
 const HERE = new URL("./", import.meta.url);
+// A view's folder name, which its files' paths carry: the listing and the routes share it.
+const VIEW_NAME = "[a-z][a-z0-9-]*";
 // A file of the page: the shell's own, or a view's client or styles.
-const ASSET = /^\/(client\/[a-z-]+\.(js|css)|views\/[a-z-]+\/(client\.js|style\.css))$/;
+const ASSET = new RegExp(`^/(client/[a-z-]+\\.(js|css)|views/${VIEW_NAME}/(client\\.js|style\\.css))$`);
 const ASSET_TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
 
 const has = (path: string) => existsSync(new URL(path, HERE));
@@ -28,6 +30,8 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   const live = await openLive(context);
   const studio: Studio = { context, live, dev };
   const names = (await readdir(new URL("views/", HERE), { withFileTypes: true })).filter((each) => each.isDirectory()).map((each) => each.name).sort();
+  const misnamed = names.filter((name) => !new RegExp(`^${VIEW_NAME}$`).test(name));
+  if (misnamed.length) throw new Error(`studio: a view's folder name is lowercase letters, digits and "-", starting with a letter, not ${misnamed.map((name) => JSON.stringify(name)).join(", ")} (in ${new URL("views/", HERE).pathname})`);
   const views: View[] = await Promise.all(names.filter((name) => has(`views/${name}/server.ts`))
     .map(async (name) => (await import(new URL(`views/${name}/server.ts`, HERE).href)).default(studio) as View));
   const clients = names.filter((name) => has(`views/${name}/client.js`));

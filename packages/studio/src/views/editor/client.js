@@ -132,6 +132,8 @@ export const draw = (next, again) => {
   state = next;
   refresh = again;
   region("editor", "side", { "aria-label": "Theme editor" });
+  // A mode the theme no longer has is redrawn by update, in the mode the route settles on.
+  if (!state.editor.modes.some((each) => each.name === mode)) mode = undefined;
   if (mode) keeping(drawEditor);
 };
 export const update = (route) => {

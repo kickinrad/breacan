@@ -50,7 +50,7 @@ export const settle = (asked, pages, modes, fallbackMode) => {
   const mode = modes.includes(asked.mode) ? asked.mode : fallbackMode;
   const route = { view: page.view, name, tab, mode, part: page.view === asked.view && name === asked.name ? asked.part : undefined };
   // What it could not show, each as what the thing is and the value asked: a name by the asked page's noun.
-  const nouns = { view: "view", name: (pages.find((each) => each.view === asked.view) ?? page).noun, tab: "platform", mode: "mode", part: "part" };
+  const nouns = { view: "view", name: ((asked) => asked.noun ?? asked.label ?? "page")(pages.find((each) => each.view === asked.view) ?? page), tab: "platform", mode: "mode", part: "part" };
   const known = (key) => (key === "view" && pages.some((each) => each.view === asked.view)) || (key === "tab" && page.knownTabs?.includes(asked.tab));
   const missed = KEYS.filter((key) => asked[key] !== undefined && asked[key] !== route[key] && !known(key))
     .map((key) => [nouns[key], asked[key]]);

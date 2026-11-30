@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Panels page: the pages the project's addons add to studio, each at #view=panel&name=<name>. No addon adds one
-// yet, so the page says so.
+// The Panels page: the pages the project's addons add to studio, each at #view=panel&name=<name>. Not built yet: no
+// addon can add one, so the page says so.
 import { make, region } from "/client/dom.js";
 
 export const order = 20;

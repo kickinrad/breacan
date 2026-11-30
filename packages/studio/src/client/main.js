@@ -20,17 +20,25 @@ let drawnPages;
 // The mode a link without one opens in: the one last chosen in this browser.
 const remember = (value) => { try { localStorage.setItem("studio-mode", value); } catch {} };
 const recalled = () => { try { return localStorage.getItem("studio-mode"); } catch { return null; } };
-// The status line's word on a link studio could not follow in full, cleared on the next view.
+// The status line's word on a link studio could not follow in full, cleared on the next view, and on a build
+// problem, cleared when a build succeeds.
 let linkNote;
+let problemNote;
 
 const noteFor = (missed, page, route) => `${missed.map(([noun, value]) => `No ${noun} "${value}".`).join(" ")} Showing ${route.name ?? page.label}.`;
 
-// Shows the route in the hash, settled to one the page can show; the address then holds all of it, for a copied link.
-const show = () => {
+// Settles the route in the hash to one the page can show, so the address holds all of it, for a copied link. A mode
+// the theme no longer has gives way to the one last chosen, or the first.
+const settled = () => {
   const modes = state.modes.map((each) => each.name);
-  const { route, page, missed } = settle(read(), pages, modes, modes.includes(recalled()) ? recalled() : modes[0]);
-  if (href(route) !== location.hash) history.replaceState(null, "", href(route));
-  remember(route.mode);
+  const result = settle(read(), pages, modes, modes.includes(recalled()) ? recalled() : modes[0]);
+  if (href(result.route) !== location.hash) history.replaceState(null, "", href(result.route));
+  remember(result.route.mode);
+  return result;
+};
+
+// Shows the settled route in every view, with a note on what the asked one held that studio lacks.
+const show = ({ route, page, missed } = settled()) => {
   if (missed.length) { linkNote = noteFor(missed, page, route); status(linkNote, true); }
   else if (linkNote && $("status").textContent === linkNote) { linkNote = undefined; status(""); }
   header.update(route);
@@ -50,14 +58,18 @@ const refresh = async () => {
     return false;
   }
   pages = views.flatMap((view) => view.pages?.(state) ?? []);
+  // The route first, so no view draws for a page or a mode the new state lacks.
+  const route = settled();
   header.draw(state);
   // The navigator stays while its pages do, so a redraw never takes the focus from a link.
   const signature = JSON.stringify(pages.map(({ view, names, label, heading }) => [view, names, label, heading]));
   if (signature !== drawnPages) { drawnPages = signature; navigator.draw(pages); }
   for (const view of views) view.draw(state, refresh);
-  show();
-  // In short: the Theme page shows the whole message, and the compare row's note says what the frames show.
-  if (state.problem) status(`${state.problem.split(/[,:(]/)[0].trim()}. The Theme page says why.`, true);
+  show(route);
+  // In short: the Theme page shows the whole message, and the compare row's note says what the frames show. The line
+  // goes once the problem does.
+  if (state.problem) { problemNote = `${state.problem.split(/[,:(]/)[0].trim()}. The Theme page says why.`; status(problemNote, true); }
+  else if (problemNote && $("status").textContent === problemNote) { problemNote = undefined; status(""); }
   return true;
 };
 
