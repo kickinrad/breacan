@@ -11,9 +11,9 @@
 // spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
-import { defineAddon, defineOutput, type OutputContext, type OutputFile, type PartsTable, type RenderedPage, type Token } from "./addon.ts";
-import { axes, children, combos, componentTokens, INTERACTION, marks, propProblems, SPEC, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
-import { cssValue, cssVar, partSelector } from "./css.ts";
+import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
+import { axes, children, combos, componentTokens, instanceMarks, INTERACTION, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
+import { anatomySelector, cssValue, cssVar } from "./css.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
 const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -62,9 +62,9 @@ const FOCUSABLE: Record<string, string> = {
 const HOLDS_ONE = new Set(["text-field", "select", "checkbox", "radio", "switch", "slider"]);
 
 const own = (component: string, part: string) => PARTS[component]?.[part] ?? [part === "root" ? `.bc-${component}` : `.bc-${component}__${part}`];
-/** The page's parts table: each part's own selectors, before any variant or state scopes them. */
-export const partsTable = (spec: Spec = SPEC): PartsTable => Object.fromEntries(Object.entries(spec.components).map(([name, component]) =>
-  [name, Object.fromEntries(Object.keys(component.parts).map((part) => [part, own(name, part).map((each) => partSelector(each.replace(/^=/, "")))]))]));
+/** The page's anatomy table: each part's own selectors, before any variant or state scopes them. */
+export const anatomyTable = (spec: Spec = SPEC): AnatomyTable => Object.fromEntries(Object.entries(spec.components).map(([name, component]) =>
+  [name, Object.fromEntries(Object.keys(component.parts).map((part) => [part, own(name, part).map((each) => anatomySelector(each.replace(/^=/, "")))]))]));
 // A combination's classes: the component's, and one for each axis value that is not the default.
 const scopeOf = (name: string, component: ComponentSpec, combo: Record<string, string>) =>
   `.bc-${name}${marks(component, combo).map((value) => `.bc-${name}--${value}`).join("")}`;
@@ -266,35 +266,35 @@ const icon = (name: string) => `<svg class="bc-icon" viewBox="0 0 24 24" aria-hi
 const ACTION: Record<string, Content> = { cancel: { emphasis: "text" }, confirm: {}, destructive: { tone: "danger" } };
 
 const RENDER: Record<string, (content: Content) => string> = {
-  button: (content) => `<button type="button" class="${classes("button", content, showing(content))}"${disabled(content)}>${esc(content.label)}</button>`,
-  "icon-button": (content) => `<button type="button" class="${classes("icon-button", content, showing(content))}" aria-label="${esc(content.label)}"${disabled(content)}>${icon(content.icon)}</button>`,
+  button: (content) => `<button type="button"${instanceMarks("button", content)} class="${classes("button", content, showing(content))}"${disabled(content)}>${esc(content.label)}</button>`,
+  "icon-button": (content) => `<button type="button"${instanceMarks("icon-button", content)} class="${classes("icon-button", content, showing(content))}" aria-label="${esc(content.label)}"${disabled(content)}>${icon(content.icon)}</button>`,
   "text-field": (content) => {
     const at = id("field");
     const error = content.invalid && content.error ? content.error : "";
     const described = [content.supporting && `${at}-supporting`, error && `${at}-error`].filter(Boolean).join(" ");
-    return `<div class="${classes("text-field", content)}"><label class="bc-text-field__label" for="${at}">${esc(content.label)}</label>`
+    return `<div${instanceMarks("text-field", content)} class="${classes("text-field", content)}"><label class="bc-text-field__label" for="${at}">${esc(content.label)}</label>`
       + `<input class="bc-text-field__input${showing(content)}" id="${at}" type="${esc(content.kind ?? "text")}"${content.value ? ` value="${esc(content.value)}"` : ""}${content.placeholder ? ` placeholder="${esc(content.placeholder)}"` : ""}${content.invalid ? ' aria-invalid="true"' : ""}${described ? ` aria-describedby="${described}"` : ""}${disabled(content)}>`
       + `${content.supporting ? `<span class="bc-text-field__supporting" id="${at}-supporting">${esc(content.supporting)}</span>` : ""}`
       + `${error ? `<span class="bc-text-field__error" id="${at}-error">${esc(error)}</span>` : ""}</div>`;
   },
   select: (content) => {
     const at = id("select");
-    return `<div class="${classes("select", content)}"><label class="bc-select__label" for="${at}">${esc(content.label)}</label><div class="bc-select__control">`
+    return `<div${instanceMarks("select", content)} class="${classes("select", content)}"><label class="bc-select__label" for="${at}">${esc(content.label)}</label><div class="bc-select__control">`
       + `<select class="bc-select__field${showing(content)}" id="${at}"${disabled(content)}>${(content.options as string[]).map((option) => `<option${option === content.value ? " selected" : ""}>${esc(option)}</option>`).join("")}</select>`
       + `<span class="bc-select__picker-icon">${icon("chevron")}</span></div></div>`;
   },
-  checkbox: (content) => `<label class="${classes("checkbox", content)}"><input type="checkbox" class="bc-checkbox__control${showing(content)}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
+  checkbox: (content) => `<label${instanceMarks("checkbox", content)} class="${classes("checkbox", content)}"><input type="checkbox" class="bc-checkbox__control${showing(content)}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
   radio: (content) => {
     const selected = content.group ? content.group.value === content.value : content.selected;
-    return `<label class="${classes("radio", content)}"><input type="radio" class="bc-radio__control${showing(content)}" name="${esc(content.group?.name ?? id("radio"))}"${content.value ? ` value="${esc(content.value)}"` : ""}${selected ? " checked" : ""}${disabled(content)}><span>${esc(content.label)}</span></label>`;
+    return `<label${instanceMarks("radio", { ...content, selected })} class="${classes("radio", content)}"><input type="radio" class="bc-radio__control${showing(content)}" name="${esc(content.group?.name ?? id("radio"))}"${content.value ? ` value="${esc(content.value)}"` : ""}${selected ? " checked" : ""}${disabled(content)}><span>${esc(content.label)}</span></label>`;
   },
-  switch: (content) => `<label class="${classes("switch", content)}"><input type="checkbox" role="switch" class="bc-switch__track${showing(content)}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
+  switch: (content) => `<label${instanceMarks("switch", content)} class="${classes("switch", content)}"><input type="checkbox" role="switch" class="bc-switch__track${showing(content)}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
   slider: (content) => {
     const at = id("slider");
-    return `<div class="${classes("slider", content)}"><label class="bc-slider__label" for="${at}">${esc(content.label)}</label><output class="bc-slider__value" for="${at}">${esc(content.value)}</output>`
+    return `<div${instanceMarks("slider", content)} class="${classes("slider", content)}"><label class="bc-slider__label" for="${at}">${esc(content.label)}</label><output class="bc-slider__value" for="${at}">${esc(content.value)}</output>`
       + `<input type="range" class="bc-slider__input${showing(content)}" id="${at}" min="0" max="100" value="${esc(content.value)}" style="--value: ${Number(content.value)}%"${disabled(content)}></div>`;
   },
-  chip: (content) => `<button type="button" class="${classes("chip", content, showing(content))}" data-selected="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
+  chip: (content) => `<button type="button"${instanceMarks("chip", content)} class="${classes("chip", content, showing(content))}" data-selected="${content.selected ? "true" : "false"}"${disabled(content)}>${esc(content.label)}</button>`,
   tabs: (content) => {
     const at = id("tabs");
     const tabs = content.tabs as string[];
@@ -303,25 +303,25 @@ const RENDER: Record<string, (content: Content) => string> = {
     const marked = (index: number) => index === 1 && current !== 1;
     // A static specimen: no tablist, tab or tabpanel roles, since the page has no script to give them the WAI-ARIA tabs
     // keyboard pattern (arrow keys between tabs, one tab stop); a project that makes real tabs from these tokens adds it.
-    return `<div class="${classes("tabs", content)}"><div class="bc-tabs__tablist">${tabs.map((tab, index) =>
-      `<span class="bc-tabs__tab${marked(index) ? showing(content) : ""}" id="${at}-${index}" data-selected="${index === current}"${marked(index) && content.disabled ? ' aria-disabled="true"' : ""}>${esc(tab)}</span>`).join("")}</div>`
+    return `<div${instanceMarks("tabs", content, [])} class="${classes("tabs", content)}"><div class="bc-tabs__tablist">${tabs.map((tab, index) =>
+      `<span class="bc-tabs__tab${marked(index) ? showing(content) : ""}" id="${at}-${index}" data-selected="${index === current}" data-state="${tabStates(index === current, marked(index), content)}"${marked(index) && content.disabled ? ' aria-disabled="true"' : ""}>${esc(tab)}</span>`).join("")}</div>`
       + `<div class="bc-tabs__tabpanel" id="${at}-panel">${esc(content.panel)}</div></div>`;
   },
-  card: (content) => `<article class="${classes("card", content)}"><h3 class="bc-card__headline">${esc(content.headline)}</h3>${content.supporting ? `<p class="bc-card__supporting">${esc(content.supporting)}</p>` : ""}`
+  card: (content) => `<article${instanceMarks("card", content)} class="${classes("card", content)}"><h3 class="bc-card__headline">${esc(content.headline)}</h3>${content.supporting ? `<p class="bc-card__supporting">${esc(content.supporting)}</p>` : ""}`
     + `${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
-  "list-item": (content) => `<div${content.disabled ? ' aria-disabled="true"' : ""} class="${classes("list-item", content, showing(content))}"${content.selected ? ' data-selected="true"' : ""}>`
+  "list-item": (content) => `<div${instanceMarks("list-item", content)}${content.disabled ? ' aria-disabled="true"' : ""} class="${classes("list-item", content, showing(content))}"${content.selected ? ' data-selected="true"' : ""}>`
     + `${content.leading ? `<span class="bc-list-item__leading" aria-hidden="true">${esc(content.leading)}</span>` : ""}<span class="bc-list-item__text"><span class="bc-list-item__headline">${esc(content.headline)}</span>`
     + `${content.supporting ? `<span class="bc-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="bc-list-item__trailing">${esc(content.trailing)}</span>` : ""}</div>`,
   dialog: (content) => {
     const at = id("dialog");
     const actions = (content.actions as { label: string; role: string }[]).map(({ label, role }) => RENDER.button!({ ...ACTION[role], label })).join("");
-    return `<dialog open class="${classes("dialog", content)}" aria-labelledby="${at}-headline"${content.supporting ? ` aria-describedby="${at}-supporting"` : ""}><h2 class="bc-dialog__headline" id="${at}-headline">${esc(content.headline)}</h2>`
+    return `<dialog open${instanceMarks("dialog", content)} class="${classes("dialog", content)}" aria-labelledby="${at}-headline"${content.supporting ? ` aria-describedby="${at}-supporting"` : ""}><h2 class="bc-dialog__headline" id="${at}-headline">${esc(content.headline)}</h2>`
       + `${content.supporting ? `<p class="bc-dialog__supporting" id="${at}-supporting">${esc(content.supporting)}</p>` : ""}<div class="bc-dialog__actions">${actions}</div></dialog>`;
   },
-  banner: (content) => `<div class="${classes("banner", content)}" role="${content.tone === "danger" ? "alert" : "status"}"><p class="bc-banner__headline">${esc(content.headline)}</p>${content.supporting ? `<p class="bc-banner__supporting">${esc(content.supporting)}</p>` : ""}</div>`,
+  banner: (content) => `<div${instanceMarks("banner", content)} class="${classes("banner", content)}" role="${content.tone === "danger" ? "alert" : "status"}"><p class="bc-banner__headline">${esc(content.headline)}</p>${content.supporting ? `<p class="bc-banner__supporting">${esc(content.supporting)}</p>` : ""}</div>`,
   progress: (content) => {
     const at = id("progress");
-    return `<div class="${classes("progress", content)}"><label class="bc-progress__label" for="${at}">${esc(content.label)}</label><progress class="bc-progress__track" id="${at}" max="100" value="${esc(content.value)}">${esc(content.value)}%</progress></div>`;
+    return `<div${instanceMarks("progress", content)} class="${classes("progress", content)}"><label class="bc-progress__label" for="${at}">${esc(content.label)}</label><progress class="bc-progress__track" id="${at}" max="100" value="${esc(content.value)}">${esc(content.value)}%</progress></div>`;
   },
 };
 
@@ -427,7 +427,7 @@ const html = async ({ theme: { name }, permutations, output }: OutputContext<{ p
   const variables = (await output("css")).map((file) => file.content).join("\n");
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return { html: page({ name, variables, components, modes }), parts: partsTable() };
+  return { html: page({ name, variables, components, modes }), anatomy: anatomyTable() };
 };
 
 const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {

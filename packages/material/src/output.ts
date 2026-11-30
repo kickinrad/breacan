@@ -6,7 +6,7 @@
 // component spec (render.ts).
 import { join } from "node:path";
 import { defineOutput, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
-import { componentCss, page, partsTable, variables } from "./render.ts";
+import { anatomyTable, componentCss, page, variables } from "./render.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
 // An addon's parts share one options block, so each output names its folder option apart.
@@ -46,7 +46,7 @@ export const mdSysOutput = defineOutput({
 const html = (context: OutputContext<{ webPath: string }>): RenderedPage => {
   const permutations = family(context);
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return { html: page({ name: context.theme.name, variables: [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n"), components: permutations[0]!.components, modes }), parts: partsTable() };
+  return { html: page({ name: context.theme.name, variables: [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n"), components: permutations[0]!.components, modes }), anatomy: anatomyTable() };
 };
 
 export const materialWebOutput = defineOutput({

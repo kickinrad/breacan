@@ -3,24 +3,27 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // What a command such as studio reads from the core, through the real CLI on a theme on Material with the web,
-// Material and Apple renderers: each page's parts table, which finds every part of every component in that page, and
-// the theme's facts, its base chain and the problems `breacan check` reports, as data.
+// Material and Apple renderers: each page's anatomy table, which finds every part of every component in that page;
+// the marks on each component instance, which name its component token path; and the theme's facts, its base chains
+// and every problem `breacan check` reports, as data.
 import { expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Window } from "happy-dom";
-import type { PartsTable } from "breacan";
-import { SPEC } from "breacan/components";
+import type { AnatomyTable } from "breacan";
+import { axes, componentTokens, INTERACTION, SPEC, STATES, type ScreenNode } from "breacan/components";
 import { read, root, scratch } from "./helpers.ts";
 
 const core = join(root, "packages/core");
 const RENDERERS = ["web", "material", "apple"];
-const CONFIG = `import { defineAddon, defineCommand, defineConfig, defineOutput } from "breacan";
+const CONFIG = `import { writeFileSync } from "node:fs";
+import { defineAddon, defineCommand, defineConfig, defineOutput } from "breacan";
 import web from "breacan/web";
 import material from "@breacan/material";
 import apple from "@breacan/apple";
 const probe = defineAddon({ name: "probe", parts: [
-  defineOutput({ name: "bad", write: () => [], render: () => ({ html: "<p>x</p>", parts: { button: { root: ".x" } } }) }),
+  defineOutput({ name: "loud", write: ({ log }) => { log("loud wrote"); return []; } }),
+  defineOutput({ name: "bad", write: () => [], render: () => ({ html: "<p>x</p>", anatomy: { button: { root: [{ selector: ".x" }] } } }) }),
   defineCommand({ name: "pages", summary: "s", run: async ({ render }) => {
     const pages = {};
     for (const name of ${JSON.stringify(RENDERERS)}) pages[name] = await render(name);
@@ -28,7 +31,18 @@ const probe = defineAddon({ name: "probe", parts: [
     console.log(JSON.stringify(pages));
   } }),
   defineCommand({ name: "facts", summary: "s", run: async ({ theme, problems }) => {
-    console.log(JSON.stringify({ bases: (await theme()).bases, problems: await problems() }));
+    const { bases, platformBases } = await theme();
+    console.log(JSON.stringify({ bases, platformBases, problems: await problems() }));
+  } }),
+  // A hand edit after a check is not seen until the next build; a check asked during a build waits for it.
+  defineCommand({ name: "kept", summary: "s", run: async ({ build, problems }) => {
+    const edit = () => writeFileSync("styles/tokens.css", "edited\\n");
+    const first = await problems();
+    edit();
+    const kept = await problems();
+    const [, during] = await Promise.all([build(), problems()]);
+    edit();
+    console.log(JSON.stringify({ first, kept, during, after: await problems() }));
   } }),
 ] });
 export default defineConfig({ addons: [web, material, apple, probe], options: { breacan: { path: "styles/tokens.css" } } });
@@ -78,54 +92,127 @@ const breacan = (dir: string, ...args: string[]) => {
   return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
 };
 const last = (text: string) => JSON.parse(text.trim().split("\n").at(-1)!);
-
-test("each renderer's parts table finds every part of every component in its own page, and a bad table fails naming it", () => {
+const built = () => {
   const dir = project();
-  expect(breacan(dir, "build").exitCode).toBe(0);
+  const said = breacan(dir, "build");
+  expect(said.stderr).toBe("");
+  expect(said.stdout).toContain("loud: loud wrote");
+  return dir;
+};
+const pagesOf = (dir: string) => {
   const said = breacan(dir, "pages");
   expect(said.stderr).toBe("");
   expect(said.exitCode).toBe(0);
-  const { bad, ...pages }: Record<string, { html: string; parts: PartsTable }> = last(said.stdout);
-  expect(bad).toBe('the renderer of the output "bad" gives button in its parts table no table of parts, each a list of { selector, host? }');
+  return last(said.stdout) as Record<string, { html: string; anatomy: AnatomyTable }> & { bad: string };
+};
+const documentOf = (html: string) => {
+  const window = new Window();
+  window.document.write(html);
+  return window.document;
+};
+// The components a screen node draws, nested ones too.
+const drawn = (node: unknown): string[] => {
+  if (Array.isArray(node)) return node.flatMap(drawn);
+  if (!node || typeof node !== "object") return [];
+  const own = "component" in node ? [(node as { component: string }).component] : [];
+  return [...own, ...Object.values(node).flatMap(drawn)];
+};
+const statesIn = (element: { querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null }> }) =>
+  [...element.querySelectorAll(".bc-tabs__tab, .ios-tabs__tab")].map((each) => each.getAttribute("data-state"));
+
+test("each renderer's anatomy table finds every part of every component in its own page, and a table with a gap fails naming it", () => {
+  const { bad, ...pages } = pagesOf(built());
+  expect(bad).toBe('the renderer of the output "bad" gives no selector for icon-button\'s root in its anatomy table');
   for (const name of RENDERERS) {
-    const window = new Window();
-    window.document.write(pages[name]!.html);
+    const document = documentOf(pages[name]!.html);
     for (const [component, { parts }] of Object.entries(SPEC.components)) {
-      const own = pages[name]!.parts[component];
+      const own = pages[name]!.anatomy[component];
       expect(Object.keys(own ?? {}), `${name}: ${component}`).toEqual(Object.keys(parts));
       for (const [part, selectors] of Object.entries(own!)) {
         expect(selectors.length, `${name}: ${component}'s ${part}`).toBeGreaterThan(0);
-        // A pseudo-element cannot be queried, so its host stands for it.
-        for (const { selector, host } of selectors) {
-          if (host === undefined) expect(selector, name).not.toContain("::");
-          else expect(selector.startsWith(`${host}::`), `${name}: ${selector}`).toBe(true);
-          expect(window.document.querySelector(host ?? selector), `${name}: ${component}'s ${part} at ${host ?? selector}`).not.toBeNull();
+        for (const { selector, pseudo } of selectors) {
+          expect(selector, `${name}: ${component}'s ${part}`).not.toContain("::");
+          if (pseudo !== undefined) expect(pseudo, `${name}: ${component}'s ${part}`).toMatch(/^::[\w-]+(\([\w-]+\))?$/);
+          expect(document.querySelector(selector), `${name}: ${component}'s ${part} at ${selector}`).not.toBeNull();
         }
       }
     }
   }
 });
 
-test("the facts call gives the base chain and the problems breacan check prints, as data", () => {
-  const dir = project();
-  expect(breacan(dir, "build").exitCode).toBe(0);
-  expect(last(breacan(dir, "facts").stdout)).toEqual({ bases: ["material", "neutral"], problems: [] });
+test("each component instance in each page names its component, variant and states, which give a component token path", () => {
+  const pages = pagesOf(built());
+  const paths = componentTokens(SPEC).map((token) => token.path);
+  for (const name of RENDERERS) {
+    const document = documentOf(pages[name]!.html);
+    for (const instance of document.querySelectorAll("[data-variant]")) {
+      const component = instance.getAttribute("data-component")!;
+      const spec = SPEC.components[component]!;
+      const where = `${name}: ${instance.outerHTML.slice(0, 100)}`;
+      expect(spec, where).toBeDefined();
+      const variant = instance.getAttribute("data-variant")!.split(" ").filter(Boolean).map((each) => each.split("=") as [string, string]);
+      expect(variant.map(([axis]) => axis), where).toEqual(axes(spec).map((axis) => axis.name));
+      axes(spec).forEach((axis, at) => expect(axis.values, where).toContain(variant[at]![1]));
+      const prefix = ["comp", component, ...axes(spec).flatMap((axis, at) => (variant[at]![1] === axis.values[0] ? [] : [variant[at]![1]]))].join(".");
+      expect(paths.some((path) => path.startsWith(`${prefix}.`)), `${where} → ${prefix}`).toBe(true);
+      const states = instance.getAttribute("data-state")!.split(" ").filter(Boolean);
+      expect(STATES.filter((state) => states.includes(state)), where).toEqual(states as (typeof STATES)[number][]);
+      for (const state of states) {
+        const own = Object.hasOwn(spec.states ?? {}, state) || Object.values(spec.props).some((prop) => prop.state === state);
+        expect(own || (spec.interactive !== undefined && (INTERACTION as readonly string[]).includes(state)), `${where}: ${state}`).toBe(true);
+      }
+    }
+    // Every gallery case holds an instance of its own component, and every screen each component it draws.
+    for (const component of Object.keys(SPEC.components)) {
+      for (const figure of document.querySelectorAll(`section[data-component="${component}"] figure[data-case]`)) {
+        expect(figure.querySelector(`[data-component="${component}"][data-variant]`), `${name}: ${component} ${figure.getAttribute("data-case")}`).not.toBeNull();
+      }
+    }
+    for (const [screen, { layout, overlay }] of Object.entries(SPEC.screens)) {
+      const marked = new Set([...document.querySelectorAll(`[data-screen="${screen}"] [data-variant]`)].map((each) => each.getAttribute("data-component")));
+      for (const component of drawn([layout, overlay])) expect(marked.has(component), `${name}: ${screen} ${component}`).toBe(true);
+    }
+    // A tab carries its own state: the current tab is selected, and a case's state shows on the second tab.
+    const tabs = (state: string) => document.querySelector(`section[data-component="tabs"] figure[data-case="${state}"] [data-component="tabs"]`)!;
+    expect(tabs("default").getAttribute("data-state"), name).toBe("");
+    expect(statesIn(tabs("default")).filter((each) => each === "selected"), name).toHaveLength(1);
+    expect(statesIn(tabs("hover"))[1], name).toBe("hover");
+    expect(statesIn(tabs("selected"))[1], name).toBe("selected");
+  }
+});
 
-  // One contrast problem: a pair the theme requires reads below its floor.
+test("the facts call gives the base chains, and every problem breacan check prints, as data and without printing", () => {
+  const dir = built();
+  const facts = breacan(dir, "facts");
+  expect(facts.stdout.trim().split("\n")).toHaveLength(1);
+  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "neutral"], platformBases: { material: ["material", "neutral"], apple: ["apple", "neutral"] }, problems: [] });
+
+  // A pair the theme requires reads below its floor in every mode of the theme's family and Material's: the check lists
+  // each one. Apple's label on its background reads 21:1, so Apple's family holds.
   writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n[[contrast.pairs]]\nfg = "color.text.default"\nbg = "color.surface.default"\nmin = 20\n`);
   const check = breacan(dir, "check");
   expect(check.exitCode).toBe(1);
-  const printed = check.stderr.trim().split("\n");
-  expect(printed[0]).toBe('breacan: the mode "day" does not hold:');
+  const printed = check.stderr.trim().replace(/^breacan: /, "").split("\n");
+  const headers = printed.filter((line) => line.endsWith("does not hold:"));
+  const families = [undefined, "material"].flatMap((platform) => ["day", "night"].map((mode) => ({ mode, ...(platform && { platform }) })));
+  expect(headers).toEqual(families.map(({ mode, platform }) => `the mode "${mode}"${platform ? ` of the platform ${platform}` : ""} does not hold:`));
   const { problems } = last(breacan(dir, "facts").stdout);
-  expect(problems).toEqual([{ kind: "contrast", path: "color.text.default", mode: "day", message: expect.stringMatching(/^color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.default/) }]);
-  expect(problems.map((each: { message: string }) => each.message)).toEqual(printed.slice(1));
+  expect(problems.map((each: { message: string }) => each.message)).toEqual(printed.filter((line) => !headers.includes(line)));
+  expect(problems).toEqual(families.map((family) => ({ kind: "contrast", token: "color.text.default", ...family, message: expect.stringMatching(/^color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.default/) })));
 });
 
-test("the facts call names the file that no longer matches the receipt", () => {
-  const dir = project();
-  expect(breacan(dir, "build").exitCode).toBe(0);
-  writeFileSync(join(dir, "styles/tokens.css"), "edited\n");
-  const message = breacan(dir, "check").stderr.trim().replace(/^breacan: /, "");
-  expect(last(breacan(dir, "facts").stdout).problems).toEqual([{ kind: "receipt", path: "styles/tokens.css", message }]);
+test("the facts call names every file that no longer matches the receipt", () => {
+  const dir = built();
+  for (const file of ["styles/tokens.css", "ports/web/index.html"]) writeFileSync(join(dir, file), "edited\n");
+  const printed = breacan(dir, "check").stderr.trim().replace(/^breacan: /, "").split("\n");
+  expect(printed).toHaveLength(2);
+  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/index.html", "styles/tokens.css"].map((file) => ({ kind: "receipt", file, message: printed.find((line) => line.startsWith(file)) })));
+});
+
+test("the facts call waits for a build in progress, and keeps its answer until the next build", () => {
+  const said = breacan(built(), "kept");
+  expect(said.stderr).toBe("");
+  const { first, kept, during, after } = last(said.stdout);
+  expect([first, kept, during]).toEqual([[], [], []]);
+  expect(after).toEqual([{ kind: "receipt", file: "styles/tokens.css", message: expect.stringContaining("styles/tokens.css") }]);
 });

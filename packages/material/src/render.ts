@@ -12,10 +12,10 @@
 // so the spec's own design is drawn in Material's tokens).
 import { SPEC } from "breacan/components";
 import { cssValue, cssVar } from "breacan/css";
-import { componentCss as webCss, page as webPage, partsTable, renderComponent, renderScreen, type ComponentMode } from "breacan/web";
+import { componentCss as webCss, anatomyTable, page as webPage, renderComponent, renderScreen, type ComponentMode } from "breacan/web";
 import type { Permutation, Token } from "breacan";
 
-export { partsTable, renderComponent, renderScreen, type ComponentMode };
+export { anatomyTable, renderComponent, renderScreen, type ComponentMode };
 
 const CHECK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E\")";
 

@@ -11,9 +11,9 @@
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
 // so it follows the theme, the mode and the dial. It reads no component tokens: Apple's controls take their look from
 // the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
-import type { PartsTable } from "breacan";
-import { axes, children, combos, INTERACTION, propProblems, SPEC, type ComponentSpec, type ScreenNode } from "breacan/components";
-import { partSelector } from "breacan/css";
+import type { AnatomyTable } from "breacan";
+import { axes, children, combos, instanceMarks, INTERACTION, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
+import { anatomySelector } from "breacan/css";
 
 type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
 
@@ -26,7 +26,8 @@ const checked = (content: Content) => (content.selected ? " checked" : "");
 
 /** The coverage of a component on Apple, from the spec's table: how the renderer draws it. */
 export const coverage = (name: string) => SPEC.components[name]!.platforms.apple;
-const root = (name: string) => `data-apple="${coverage(name).status}"`;
+// An instance's root marks: its coverage row, and the contract's component, variant and state.
+const root = (name: string, content: Content, states?: string[]) => `data-apple="${coverage(name).status}"${instanceMarks(name, content, states)}`;
 const classes = (name: string, content: Content, extra = "") => {
   const component = SPEC.components[name]!;
   const combo = Object.fromEntries(axes(component).map((axis) => [axis.name, (content[axis.name] as string | undefined) ?? axis.values[0]!]));
@@ -43,10 +44,10 @@ const GLYPHS: Record<string, string> = {
 };
 const glyph = (name: string) => `<svg class="ios-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${GLYPHS[name]}</svg>`;
 
-// Each part of each component in the markup below. The controls are iOS's, not the spec's anatomy, so a part is its
+// The anatomy of each component in the markup below. The controls are iOS's, not the spec's anatomy, so a part is its
 // nearest element: the segmented control's raised segment is the tabs' active indicator, and the radio row's
 // checkmark is its indicator. A pseudo-element's host is the element before its `::`.
-const PARTS: Record<string, Record<string, string[]>> = {
+const ANATOMY: Record<string, Record<string, string[]>> = {
   button: { root: [".ios-button"] },
   "icon-button": { root: [".ios-icon-button"] },
   "text-field": {
@@ -84,66 +85,66 @@ const PARTS: Record<string, Record<string, string[]>> = {
   },
 };
 
-/** The page's parts table. A component or part of the spec that the table lacks fails, naming it. */
-export const partsTable = (): PartsTable => Object.fromEntries(Object.entries(SPEC.components).map(([name, component]) => [name, Object.fromEntries(Object.keys(component.parts).map((part) => {
-  const selectors = PARTS[name]?.[part];
-  if (!selectors) throw new Error(`apple: the parts table has no selector for ${name}'s ${part}`);
-  return [part, selectors.map(partSelector)];
+/** The page's anatomy table. A component or part of the spec that the table lacks fails, naming it. */
+export const anatomyTable = (): AnatomyTable => Object.fromEntries(Object.entries(SPEC.components).map(([name, component]) => [name, Object.fromEntries(Object.keys(component.parts).map((part) => {
+  const selectors = ANATOMY[name]?.[part];
+  if (!selectors) throw new Error(`apple: the anatomy table has no selector for ${name}'s ${part}`);
+  return [part, selectors.map(anatomySelector)];
 }))]));
 
 const RENDER: Record<string, (content: Content) => string> = {
-  button: (content) => `<button type="button" ${root("button")} class="${classes("button", content, showing(content))}"${disabled(content)}>${esc(content.label)}</button>`,
-  "icon-button": (content) => `<button type="button" ${root("icon-button")} class="${classes("icon-button", content, showing(content))}" aria-label="${esc(content.label)}"${disabled(content)}>${glyph(content.icon)}</button>`,
+  button: (content) => `<button type="button" ${root("button", content)} class="${classes("button", content, showing(content))}"${disabled(content)}>${esc(content.label)}</button>`,
+  "icon-button": (content) => `<button type="button" ${root("icon-button", content)} class="${classes("icon-button", content, showing(content))}" aria-label="${esc(content.label)}"${disabled(content)}>${glyph(content.icon)}</button>`,
   "text-field": (content) => {
     const at = id("field");
     const error = content.invalid && content.error ? content.error : "";
     const described = [content.supporting && `${at}-supporting`, error && `${at}-error`].filter(Boolean).join(" ");
-    return `<div ${root("text-field")} class="${classes("text-field", content)}"><label for="${at}">${esc(content.label)}</label>`
+    return `<div ${root("text-field", content)} class="${classes("text-field", content)}"><label for="${at}">${esc(content.label)}</label>`
       + `<input class="ios-text-field__input${showing(content)}" id="${at}" type="${esc(content.kind ?? "text")}"${content.value ? ` value="${esc(content.value)}"` : ""}${content.placeholder ? ` placeholder="${esc(content.placeholder)}"` : ""}${content.invalid ? ' aria-invalid="true"' : ""}${described ? ` aria-describedby="${described}"` : ""}${disabled(content)}>`
       + `${content.supporting ? `<span class="ios-text-field__supporting" id="${at}-supporting">${esc(content.supporting)}</span>` : ""}`
       + `${error ? `<span class="ios-text-field__error" id="${at}-error">${esc(error)}</span>` : ""}</div>`;
   },
   select: (content) => {
     const at = id("select");
-    return `<div ${root("select")} class="${classes("select", content)}"><label for="${at}">${esc(content.label)}</label><span class="ios-select__control">`
+    return `<div ${root("select", content)} class="${classes("select", content)}"><label for="${at}">${esc(content.label)}</label><span class="ios-select__control">`
       + `<select class="ios-select__field${showing(content)}" id="${at}"${disabled(content)}>${(content.options as string[]).map((option) => `<option${option === content.value ? " selected" : ""}>${esc(option)}</option>`).join("")}</select>${glyph("updown")}</span></div>`;
   },
-  checkbox: (content) => `<label ${root("checkbox")} class="${classes("checkbox", content)}"><input type="checkbox" class="${showing(content).trim()}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
+  checkbox: (content) => `<label ${root("checkbox", content)} class="${classes("checkbox", content)}"><input type="checkbox" class="${showing(content).trim()}"${checked(content)}${disabled(content)}><span>${esc(content.label)}</span></label>`,
   radio: (content) => {
     const selected = content.group ? content.group.value === content.value : content.selected;
-    return `<label ${root("radio")} class="${classes("radio", content)}"><span>${esc(content.label)}</span><input type="radio" class="${showing(content).trim()}" name="${esc(content.group?.name ?? id("radio"))}"${content.value ? ` value="${esc(content.value)}"` : ""}${selected ? " checked" : ""}${disabled(content)}></label>`;
+    return `<label ${root("radio", { ...content, selected })} class="${classes("radio", content)}"><span>${esc(content.label)}</span><input type="radio" class="${showing(content).trim()}" name="${esc(content.group?.name ?? id("radio"))}"${content.value ? ` value="${esc(content.value)}"` : ""}${selected ? " checked" : ""}${disabled(content)}></label>`;
   },
-  switch: (content) => `<label ${root("switch")} class="${classes("switch", content)}"><span>${esc(content.label)}</span><input type="checkbox" role="switch" class="${showing(content).trim()}"${checked(content)}${disabled(content)}></label>`,
+  switch: (content) => `<label ${root("switch", content)} class="${classes("switch", content)}"><span>${esc(content.label)}</span><input type="checkbox" role="switch" class="${showing(content).trim()}"${checked(content)}${disabled(content)}></label>`,
   slider: (content) => {
     const at = id("slider");
-    return `<div ${root("slider")} class="${classes("slider", content)}"><label for="${at}">${esc(content.label)}</label><output for="${at}">${esc(content.value)}</output>`
+    return `<div ${root("slider", content)} class="${classes("slider", content)}"><label for="${at}">${esc(content.label)}</label><output for="${at}">${esc(content.value)}</output>`
       + `<input type="range" class="ios-slider__input${showing(content)}" id="${at}" min="0" max="100" value="${esc(content.value)}" style="--value: ${Number(content.value)}%"${disabled(content)}></div>`;
   },
-  chip: (content) => `<button type="button" ${root("chip")} class="${classes("chip", content, showing(content))}" ${content.selected ? "data-selected " : ""}${disabled(content).trim()}>${esc(content.label)}</button>`,
+  chip: (content) => `<button type="button" ${root("chip", content)} class="${classes("chip", content, showing(content))}" ${content.selected ? "data-selected " : ""}${disabled(content).trim()}>${esc(content.label)}</button>`,
   tabs: (content) => {
     const tabs = content.tabs as string[];
     // The gallery shows a state on the second tab, and `selected` moves the selection to it.
     const current = content.show === "selected" ? 1 : Math.max(0, tabs.indexOf(content.value));
     const marked = (index: number) => index === 1 && current !== 1;
     // A static specimen of a segmented control: no tab roles and no tabindex, since the full WAI-ARIA tabs keyboard pattern is not built.
-    return `<div ${root("tabs")} class="${classes("tabs", content)}"><div class="ios-tabs__list">${tabs.map((tab, index) =>
-      `<span class="ios-tabs__tab${marked(index) ? showing(content) : ""}"${index === current ? " data-selected" : ""}${marked(index) && content.disabled ? " data-disabled" : ""}>${esc(tab)}</span>`).join("")}</div>`
+    return `<div ${root("tabs", content, [])} class="${classes("tabs", content)}"><div class="ios-tabs__list">${tabs.map((tab, index) =>
+      `<span class="ios-tabs__tab${marked(index) ? showing(content) : ""}"${index === current ? " data-selected" : ""} data-state="${tabStates(index === current, marked(index), content)}"${marked(index) && content.disabled ? " data-disabled" : ""}>${esc(tab)}</span>`).join("")}</div>`
       + `<div class="ios-tabs__panel">${esc(content.panel)}</div></div>`;
   },
-  card: (content) => `<article ${root("card")} class="${classes("card", content)}"><h3>${esc(content.headline)}</h3>${content.supporting ? `<p>${esc(content.supporting)}</p>` : ""}${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
-  "list-item": (content) => `<div ${root("list-item")}${content.disabled ? ' aria-disabled="true"' : ""} class="${classes("list-item", content, showing(content))}"${content.selected ? " data-selected" : ""}>`
+  card: (content) => `<article ${root("card", content)} class="${classes("card", content)}"><h3>${esc(content.headline)}</h3>${content.supporting ? `<p>${esc(content.supporting)}</p>` : ""}${((content.children ?? []) as ScreenNode[]).map(node).join("")}</article>`,
+  "list-item": (content) => `<div ${root("list-item", content)}${content.disabled ? ' aria-disabled="true"' : ""} class="${classes("list-item", content, showing(content))}"${content.selected ? " data-selected" : ""}>`
     + `${content.leading ? `<span class="ios-list-item__leading" aria-hidden="true">${esc(content.leading)}</span>` : ""}<span class="ios-list-item__text"><span class="ios-list-item__headline">${esc(content.headline)}</span>`
     + `${content.supporting ? `<span class="ios-list-item__supporting">${esc(content.supporting)}</span>` : ""}</span>${content.trailing ? `<span class="ios-list-item__trailing">${esc(content.trailing)}</span>` : ""}</div>`,
   dialog: (content) => {
     const at = id("dialog");
     const actions = (content.actions as { label: string; role: string }[]).map(({ label, role }) => `<button type="button" class="ios-dialog__action ios-dialog__action--${role}">${esc(label)}</button>`).join("");
-    return `<dialog open ${root("dialog")} class="${classes("dialog", content)}" aria-labelledby="${at}-headline"${content.supporting ? ` aria-describedby="${at}-supporting"` : ""}><div class="ios-dialog__body"><h2 id="${at}-headline">${esc(content.headline)}</h2>`
+    return `<dialog open ${root("dialog", content)} class="${classes("dialog", content)}" aria-labelledby="${at}-headline"${content.supporting ? ` aria-describedby="${at}-supporting"` : ""}><div class="ios-dialog__body"><h2 id="${at}-headline">${esc(content.headline)}</h2>`
       + `${content.supporting ? `<p id="${at}-supporting">${esc(content.supporting)}</p>` : ""}</div><div class="ios-dialog__actions">${actions}</div></dialog>`;
   },
-  banner: (content) => `<div ${root("banner")} class="${classes("banner", content)}" role="${content.tone === "danger" ? "alert" : "status"}"><p class="ios-banner__headline">${esc(content.headline)}</p>${content.supporting ? `<p class="ios-banner__supporting">${esc(content.supporting)}</p>` : ""}</div>`,
+  banner: (content) => `<div ${root("banner", content)} class="${classes("banner", content)}" role="${content.tone === "danger" ? "alert" : "status"}"><p class="ios-banner__headline">${esc(content.headline)}</p>${content.supporting ? `<p class="ios-banner__supporting">${esc(content.supporting)}</p>` : ""}</div>`,
   progress: (content) => {
     const at = id("progress");
-    return `<div ${root("progress")} class="${classes("progress", content)}"><label for="${at}">${esc(content.label)}</label><progress id="${at}" max="100" value="${esc(content.value)}">${esc(content.value)}%</progress></div>`;
+    return `<div ${root("progress", content)} class="${classes("progress", content)}"><label for="${at}">${esc(content.label)}</label><progress id="${at}" max="100" value="${esc(content.value)}">${esc(content.value)}%</progress></div>`;
   },
 };
 

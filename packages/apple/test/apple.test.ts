@@ -77,7 +77,7 @@ test("the apple base builds, writes the page, and check passes", () => {
 });
 
 test("the page draws every component and screen, each from the spec's Apple row", () => {
-  const sections = [...document(base.html).querySelectorAll("[data-component]")];
+  const sections = [...document(base.html).querySelectorAll("section[data-component]")];
   expect(sections.map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
   for (const section of sections) {
     const name = section.getAttribute("data-component")!;

@@ -8,25 +8,33 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import type { CommandContext, OutputFile, OutputPart, Part, Problem, Talk, ThemeMode } from "./addon.ts";
+import type { BasePart, CommandContext, OutputFile, OutputPart, Part, Problem, Talk, ThemeMode } from "./addon.ts";
+import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
 import { checkReceipt, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, type ContrastRead, loadInputs, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
+import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
+// Where a build's lines go: stdout, or nowhere for a build run only for what it finds.
+type Say = (line: string) => void;
+const quiet: Say = () => {};
+
 // What a part gets besides its result: reading a project file, and telling the person running the build.
-const talk = (part: Part, read: Talk["read"]): Talk => ({
+const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
   read,
-  log: (message) => console.log(`${part.name}: ${message}`),
+  log: (message) => say(`${part.name}: ${message}`),
   warn: (message) => console.warn(`warning: ${part.name}: ${message}`),
 });
 
+// The platforms the project's outputs need, each with the output that needs it.
+const neededPlatforms = (project: Project) => partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : []));
+
 // The theme resolved, and the files every part read on the way.
-const resolveTheme = async (project: Project) => {
+const resolveTheme = async (project: Project, say: Say = console.log) => {
   const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
@@ -39,11 +47,11 @@ const resolveTheme = async (project: Project) => {
     inputs.push(versionFile);
   }
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
-  const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read) }));
+  const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read, say) }));
   const resolved = await resolveAll(
-    theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read) }),
+    theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) }),
     (base) => project.optionsFor(base), inputsLoaded,
-    partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : [])),
+    neededPlatforms(project),
   );
   return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, contrast: resolved.contrast };
 };
@@ -51,8 +59,8 @@ const resolveTheme = async (project: Project) => {
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
-const machine = async (project: Project) => {
-  const { theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project);
+const machine = async (project: Project, say: Say = console.log) => {
+  const { theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say);
   const parts = partsOf(project, "output");
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
@@ -74,7 +82,7 @@ const machine = async (project: Project) => {
     permutations,
     platforms,
     options: project.optionsFor(output),
-    ...talk(output, read),
+    ...talk(output, read, say),
     output: async (name: string) => {
       const found = parts.find((each) => each.name === name);
       if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
@@ -97,8 +105,8 @@ const machine = async (project: Project) => {
   return { theme, inputs, permutations, parts, files, contextFor, contrast };
 };
 
-const run = async (project: Project) => {
-  const { theme, inputs, permutations, parts, files, contrast } = await machine(project);
+const run = async (project: Project, say: Say) => {
+  const { theme, inputs, permutations, parts, files, contrast } = await machine(project, say);
   const outputs: OutputFile[] = [];
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
@@ -117,9 +125,9 @@ const run = async (project: Project) => {
   for (const [at, { name, path }] of writers) {
     if (reserved.has(at)) throw new Error(`output ${name} writes ${path}, which is ${at === RECEIPT ? "the receipt" : "an input of the build"}`);
   }
-  for (const each of contrast) console.log(exceptionLine(each));
+  for (const each of contrast) say(exceptionLine(each));
   const lowered = theme.lowered ?? [];
-  for (const { fg, bg, min, from, kit, why } of lowered) console.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
+  for (const { fg, bg, min, from, kit, why } of lowered) say(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
   return { inputs, outputs, permutations, contrast, lowered };
 };
 
@@ -128,7 +136,7 @@ const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }:
   `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
 
 export const build = async (project: Project) => {
-  const { inputs, outputs, contrast, lowered } = await run(project);
+  const { inputs, outputs, contrast, lowered } = await run(project, console.log);
   // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
@@ -146,10 +154,10 @@ export const build = async (project: Project) => {
   return outputs;
 };
 
-export const check = async (project: Project) => {
-  const { inputs, outputs } = await run(project);
+export const check = async (project: Project, say: Say = console.log) => {
+  const { inputs, outputs } = await run(project, say);
   const held = await readReceipt();
-  if (held === undefined) throw new Stale(RECEIPT, `${RECEIPT} is missing; run breacan build to make it, then commit it`);
+  if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
   await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
 };
 
@@ -157,38 +165,61 @@ export const check = async (project: Project) => {
 // own error, each with the text the CLI prints.
 const problemsOf = (error: unknown): Problem[] => {
   if (error instanceof Unheld) return error.problems;
-  if (error instanceof Stale) return [{ kind: "receipt", path: error.path, message: error.message }];
+  if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", file, message }));
   return [{ kind: "build", message: (error as Error).message }];
 };
 
-// What a command part gets: the project's verbs, not the project.
-export const commandContext = (project: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => ({
-  root: project.root,
-  args,
-  options: project.optionsFor(part),
-  build: () => build(project),
-  check: () => check(project),
-  problems: () => check(project).then(() => [], problemsOf),
-  tokens: async () => (await resolveTheme(project)).permutations,
-  theme: async () => {
-    const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
-    const bases = chain(theme.base, partsOf(project, "base")).map((base) => base.name).reverse();
-    return { file: theme.file, kits: theme.kits ?? [], bases, statesModes: theme.modes !== undefined };
-  },
-  parts: (kind) => partsOf(project, kind),
-  renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
-  render: async (name) => {
-    const { parts, contextFor } = await machine(project);
-    const found = parts.find((each) => each.name === name);
-    if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
-    if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
-    const page = await found.render(contextFor(found));
-    if (typeof page?.html !== "string") throw new Error(`the renderer of the output "${name}" must return { html, files? }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
-    const isSelectors = (value: unknown) => Array.isArray(value) && value.every((each) => typeof each?.selector === "string" && (each.host === undefined || typeof each.host === "string"));
-    if (page.parts !== undefined && !isTable(page.parts)) throw new Error(`the renderer of the output "${name}" gives a parts table that is not a table of components`);
-    for (const [component, parts] of Object.entries(page.parts ?? {})) {
-      if (!isTable(parts) || !Object.values(parts).every(isSelectors)) throw new Error(`the renderer of the output "${name}" gives ${component} in its parts table no table of parts, each a list of { selector, host? }`);
+// What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
+// asked, so a check never reads a tree a build is writing; `problems()` is kept until the next build.
+export const commandContext = (project: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = queue.then(work, work);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  let found: Promise<Problem[]> | undefined;
+  return {
+    root: project.root,
+    args,
+    options: project.optionsFor(part),
+    build: () => serial(() => { found = undefined; return build(project); }),
+    check: () => serial(() => check(project)),
+    problems: () => (found ??= serial(() => check(project, quiet).then(() => [], problemsOf))),
+    tokens: async () => (await resolveTheme(project)).permutations,
+    theme: async () => {
+      const bases = partsOf(project, "base");
+      const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
+      const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
+      const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
+      return { file: theme.file, kits: theme.kits ?? [], bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
+    },
+    parts: (kind) => partsOf(project, kind),
+    renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
+    render: async (name) => {
+      const { parts, contextFor } = await machine(project);
+      const found = parts.find((each) => each.name === name);
+      if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
+      if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
+      const page = await found.render(contextFor(found));
+      if (typeof page?.html !== "string") throw new Error(`the renderer of the output "${name}" must return { html, files?, anatomy }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
+      checkAnatomy(name, page.anatomy);
+      return page;
+    },
+  };
+};
+
+// A renderer's anatomy table must find every part of every component in the spec, each with at least one selector.
+const checkAnatomy = (output: string, anatomy: unknown) => {
+  const where = `the renderer of the output "${output}"`;
+  if (!isTable(anatomy)) throw new Error(`${where} returns no anatomy table: give { anatomy } a selector for every part of every component (docs/addons.md#renderers)`);
+  const isSelector = (each: unknown) => isTable(each) && typeof each.selector === "string" && each.selector !== "" && (each.pseudo === undefined || (typeof each.pseudo === "string" && each.pseudo.startsWith("::")));
+  for (const [component, { parts }] of Object.entries(SPEC.components)) {
+    const own = anatomy[component];
+    for (const part of Object.keys(parts)) {
+      const selectors = isTable(own) ? own[part] : undefined;
+      if (!Array.isArray(selectors) || !selectors.length) throw new Error(`${where} gives no selector for ${component}'s ${part} in its anatomy table`);
+      if (!selectors.every(isSelector)) throw new Error(`${where} gives ${component}'s ${part} a selector that is not { selector, pseudo? }, pseudo starting with "::"`);
     }
-    return page;
-  },
-});
+  }
+};
