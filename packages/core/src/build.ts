@@ -166,7 +166,7 @@ export const check = async (project: Project, say: Say = LOUD) => {
   if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
   // A build that marked the receipt has the tree half written, so what differs is not a hand edit. A build that began
   // after the read is caught by reading the mark again when the tree differs.
-  const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Error(BUILDING); };
+  const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
   marked(held);
   await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path)).catch(async (error) => { marked(await readReceipt().catch(() => undefined)); throw error; });
 };

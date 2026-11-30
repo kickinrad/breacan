@@ -333,13 +333,14 @@ const probe = defineAddon({ name: "probe", parts: [
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, build }) => {
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build }) => {
     const out = {};
     for (const call of args) {
       if (call === "theme") out.theme = await theme();
       if (call === "mappings") out.mappings = await mappings().catch((error) => ({ error: error.message }));
       if (call === "platforms") out.platforms = await platforms();
       if (call === "outputs") out.outputs = await outputs();
+      if (call === "problems") out.problems = await problems();
       if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
       if (call === "build") await build();
     }
@@ -521,7 +522,11 @@ test("a build that fails while it writes leaves the mark, and the next build cle
   expect(failed.exitCode).toBe(1);
   expect(failed.stderr).toContain("blocker");
   expect(receipt(dir).building).toBe(true);
-  expect(breacan(dir, "check").stderr).toContain(BUILDING);
+  const check = breacan(dir, "check");
+  expect(check.exitCode).toBe(1);
+  expect(check.stderr).toContain(BUILDING);
+  // A problem of the documented kind `receipt`, naming the receipt, not a `build` problem with no file.
+  expect(facts(dir, {}, "problems").out.problems).toEqual([{ kind: "receipt", file: "breacan.receipt.json", message: BUILDING }]);
   writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(receipt(dir).building).toBeUndefined();
