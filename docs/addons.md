@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page, and `panel` a panel's page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
@@ -31,7 +31,15 @@ A base declares the modes it builds, each with its scheme, as `modes` on the par
 
 A command's `theme()` gives theme.toml's path from the root (`file`) and the kits it starts from (`kits`). It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
 
-A command's `problems()` runs `check()` and returns every problem it found as a list, empty when the check passes. It prints nothing. It waits for a `build()` the command started, and it returns the same list until the next one. Each problem is `{ kind, message, token?, file?, mode?, platform? }`, and its `message` is the line `breacan check` prints for it:
+A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
+
+A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations, by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode: the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry. To find the table that gives a role its source, walk `bases` or `platformBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
+
+A command's `outputs()` lists each output part in order with its `name`, the `platform` it needs, its own `options` (the keys of its schema, not the rest of its addon's block) and the `files` the last build's receipt says it wrote. It reads the receipt and the tree and runs no output. An output the receipt cannot speak for has an `error` and no `files`: the receipt is missing, comes from an older engine, or does not list the output. An output it lists has its `files`, with an `error` beside them when an input or one of its files differs now, so a broken theme still shows what each output wrote. While the receipt is marked `building`, every output says `a build is running, or the last one stopped partway; run breacan build` in its `error`, with its `files` kept, since the files then differ from the receipt for no fault of the person. One output's `error` never hides another's `files`. A file that cannot be read, such as a folder where a file was, is named in its output's `error`. It runs on the same queue as `build()`.
+
+`shortcut: outputs() reads the last good receipt; the header's check badge shows the failure. Upgrade when the Theme page needs per-output build failures.` So an output whose build fails still lists the files of the last build that worked.
+
+A command's `problems()` runs `check()` and returns every problem it found as a list, empty when the check passes. It prints nothing. It waits for a `build()` the command started, and it reads the tree afresh on each call. Each problem is `{ kind, message, token?, file?, mode?, platform? }`, and its `message` is the line `breacan check` prints for it:
 
 | Kind | Problem | Names |
 | --- | --- | --- |

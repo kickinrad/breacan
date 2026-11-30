@@ -5,7 +5,7 @@
 // Platform sets, token provenance and the theme's own [tokens], through the real CLI on a fixture. A stand-in output
 // writes what an output is given (ctx.permutations and ctx.platforms) as JSON, so each test reads what an output sees.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -318,4 +318,240 @@ test("a theme token keeps the type of a token a base sets, and a typed table may
   const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
   expect(css).toContain("--kit-face: 'Acme Sans';");
   expect(css).toContain("--kit-label: Station;");
+});
+
+// A command reads the theme's facts: the base mapping tables, the platforms' resolutions and each output with its files.
+// `bomb` makes a base fail, to show which calls run bases; `__calls` counts the base calls, to show a resolution is kept.
+const FACTS_CONFIG = `import { defineAddon, defineBase, defineCommand, defineConfig, defineOutput } from "breacan";
+import { writeFileSync } from "node:fs";
+import standIns from "./stand-ins.ts";
+globalThis.__calls = 0;
+const probe = defineAddon({ name: "probe", parts: [
+  defineBase({ name: "counted", base: "neutral", tokens: () => { if (process.env.BOMB) throw new Error("bomb"); globalThis.__calls++; return { tokens: {} }; } }),
+  defineOutput({ name: "tint", platform: "mint", options: { tone: { type: "string", description: "x", default: "cool" } }, write: () => {
+    writeFileSync("side-effect.txt", "ran");
+    return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
+  } }),
+  defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build }) => {
+    const out = {};
+    for (const call of args) {
+      if (call === "theme") out.theme = await theme();
+      if (call === "mappings") out.mappings = await mappings().catch((error) => ({ error: error.message }));
+      if (call === "platforms") out.platforms = await platforms();
+      if (call === "outputs") out.outputs = await outputs();
+      if (call === "problems") out.problems = await problems();
+      if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
+      if (call === "build") await build();
+    }
+    console.log("FACTS " + JSON.stringify(out));
+  } }),
+] });
+export default defineConfig({ addons: [standIns, probe], options: { "stand-ins": { path: "kept/dump.json" }, probe: { tone: "warm", secret: "shown" } } });
+`;
+const FACTS_THEME = `base = "counted"\n\n${BOTH}`;
+const facts = (dir: string, env: Record<string, string> = {}, ...calls: string[]) => {
+  const said = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "facts", ...calls], { cwd: dir, env: { ...process.env, ...env } });
+  const line = said.stdout.toString().split("\n").find((each) => each.startsWith("FACTS "));
+  return { exitCode: said.exitCode, stderr: said.stderr.toString(), out: line ? JSON.parse(line.slice(6)) : undefined };
+};
+const factsProject = () => {
+  const dir = project(FACTS_THEME);
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
+  return dir;
+};
+const receipt = (dir: string, change?: (held: any) => void) => {
+  const file = join(dir, "breacan.receipt.json");
+  const held = JSON.parse(readFileSync(file, "utf8"));
+  if (change) { change(held); writeFileSync(file, JSON.stringify(held)); }
+  return held;
+};
+
+test("outputs() reads the receipt: each output with its own options and the files the build says it wrote, running no writer", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  rmSync(join(dir, "side-effect.txt"));
+  const said = facts(dir, {}, "outputs");
+  expect(said.stderr).toBe("");
+  // Only an output's own schema keys show, not a sibling's `secret`; a path is as the receipt lists it.
+  expect(said.out.outputs).toEqual([
+    { name: "css", options: { css: true, path: "src/styles/tokens.css" }, files: ["src/styles/tokens.css"] },
+    { name: "dump", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] },
+    { name: "tint", platform: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
+    { name: "other", options: { secret: "shown" }, files: [] },
+  ]);
+  // A read is not a build: no writer ran.
+  expect(existsSync(join(dir, "side-effect.txt"))).toBe(false);
+});
+
+test("outputs() says why an output has no files, and one bad output never hides the others", () => {
+  const dir = factsProject();
+  // No receipt yet: every output says so.
+  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["css", "dump", "tint", "other"].map((name) => [name, undefined, expect.stringContaining("breacan.receipt.json is missing")]));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const errors = () => Object.fromEntries(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.error]).filter(([, error]: [string, string?]) => error));
+  expect(errors()).toEqual({});
+  // A file edited by hand since the build: its output alone.
+  writeFileSync(join(dir, "out/tint.json"), "{ }");
+  expect(Object.keys(errors())).toEqual(["tint"]);
+  expect(errors().tint).toContain("out/tint.json was edited by hand");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // The files stay beside the error: a changed input puts every output out of date, and none loses its list.
+  writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited\n`);
+  const stale = facts(dir, {}, "outputs").out.outputs;
+  expect(stale.map((each: any) => each.files)).toEqual([["src/styles/tokens.css"], ["kept/dump.json"], ["out/tint.json", "tint.txt"], []]);
+  expect(stale.every((each: any) => each.error.includes("theme.toml changed since the last build"))).toBe(true);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // An output the receipt does not list, as when one was added since.
+  receipt(dir, (held) => { held.writers = held.writers.filter((name: string) => name !== "other"); });
+  expect(errors()).toEqual({ other: expect.stringContaining('the output "other" is not in breacan.receipt.json') });
+  // A receipt from an engine that named no outputs.
+  receipt(dir, (held) => { delete held.writers; for (const entry of held.outputs) delete entry.output; });
+  expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
+  expect(errors().css).toContain("older engine");
+  // A check still reads such a receipt: it holds the tree to the files' digests, which are all it has.
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  // An input changed since the build puts every output out of date.
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited again\n`);
+  expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
+  expect(errors().other).toContain("theme.toml changed since the last build");
+});
+
+test("the receipt names the output that wrote each file and every output that ran", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const held = receipt(dir);
+  expect(held.writers).toEqual(["css", "dump", "tint", "other"]);
+  expect(Object.fromEntries(held.outputs.map((each: any) => [each.path, each.output]))).toEqual({ "src/styles/tokens.css": "css", "kept/dump.json": "dump", "tint.txt": "tint", "out/tint.json": "tint" });
+  // A check still holds the tree to it.
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("theme() reads theme.toml and runs no base, while mappings() and platforms() resolve the bases", () => {
+  const dir = factsProject();
+  const said = facts(dir, { BOMB: "1" }, "theme", "mappings");
+  expect(said.out.theme.bases).toEqual(["counted", "neutral"]);
+  expect(said.out.theme).not.toHaveProperty("mappings");
+  expect(said.out.mappings).toEqual({ error: expect.stringContaining("bomb") });
+});
+
+test("mappings() holds every base of every chain by name, and platforms() leaves the tables to it", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, {}, "mappings", "platforms");
+  // The theme's own chain (neutral; `counted` returns none) and each platform's, platform bases included.
+  expect(Object.keys(out.mappings).sort()).toEqual(["fruit", "mint", "neutral"]);
+  expect(out.mappings.fruit["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
+  expect(out.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
+  expect(out.mappings.neutral["color.surface.default"].source).toBeString();
+  expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
+  expect(Object.keys(out.platforms.mint)).toEqual(["permutations"]);
+  expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
+});
+
+test("mappings() and platforms() resolve the theme on each call, so they follow an edit to any input", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, {}, "mappings", "calls", "platforms", "calls");
+  expect(out.calls[1]).toBeGreaterThan(out.calls[0]);
+});
+
+test("a file that cannot be read is named in its output's error, and the other outputs still list their files", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  rmSync(join(dir, "kept/dump.json"));
+  mkdirSync(join(dir, "kept/dump.json"));
+  const { out, exitCode } = facts(dir, {}, "outputs");
+  expect(exitCode).toBe(0);
+  expect(out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual([
+    ["css", ["src/styles/tokens.css"], undefined], ["dump", ["kept/dump.json"], expect.stringContaining("kept/dump.json cannot be read")],
+    ["tint", ["out/tint.json", "tint.txt"], undefined], ["other", [], undefined],
+  ]);
+  expect(breacan(dir, "check").stderr).toContain("kept/dump.json cannot be read");
+});
+
+// A build marks the receipt `building` before it writes any output, and clears the mark with its last write. A reader
+// that sees the mark knows the tree may be half written, so no file is reported as edited by hand.
+const BUILDING = "a build is running, or the last one stopped partway; run breacan build";
+const PIPE_CONFIG = FACTS_CONFIG.replace('  defineOutput({ name: "other"', '  defineOutput({ name: "pipe", write: () => [{ path: "fifo.txt", content: "x" }] }),\n  defineOutput({ name: "other"');
+
+test("a reader of a receipt marked building says so, keeping the files, during a build in another process and after one that was killed", async () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = receipt(dir);
+  expect(before.building).toBeUndefined();
+  // A build that blocks while it writes: a named pipe has no reader until the test opens one.
+  expect(Bun.spawnSync(["mkfifo", join(dir, "fifo.txt")]).exitCode).toBe(0);
+  writeFileSync(join(dir, "breacan.config.ts"), PIPE_CONFIG);
+  const running = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+  try {
+    for (let waited = 0; !receipt(dir).building; waited++) { expect(waited).toBeLessThan(200); await Bun.sleep(50); }
+    // The mark keeps what the last build held, so a reader that ignores it still reads a receipt.
+    const marked = receipt(dir);
+    expect({ ...marked, building: undefined }).toEqual({ ...before, building: undefined });
+    // Files the build is rewriting differ from the receipt for no fault of the person's.
+    writeFileSync(join(dir, "out/tint.json"), "{ half");
+    const said = facts(dir, {}, "outputs").out.outputs;
+    expect(said.map((each: any) => [each.name, each.files, each.error])).toEqual([
+      ["css", ["src/styles/tokens.css"], BUILDING], ["dump", ["kept/dump.json"], BUILDING], ["tint", ["out/tint.json", "tint.txt"], BUILDING],
+      ["pipe", undefined, BUILDING], ["other", [], BUILDING],
+    ]);
+    const check = breacan(dir, "check");
+    expect(check.exitCode).toBe(1);
+    expect(check.stderr).toContain(BUILDING);
+    expect(check.stderr).not.toContain("edited by hand");
+  } finally { running.kill(); await running.exited; }
+  // The build was killed partway: the mark stays, and says so.
+  expect(receipt(dir).building).toBe(true);
+  expect(facts(dir, {}, "outputs").out.outputs.every((each: any) => each.error === BUILDING)).toBe(true);
+  expect(breacan(dir, "check").stderr).toContain(BUILDING);
+  // A new build simply goes on and clears it.
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(receipt(dir).building).toBeUndefined();
+  expect(facts(dir, {}, "outputs").out.outputs.some((each: any) => each.error)).toBe(false);
+  expect(breacan(dir, "check").exitCode).toBe(0);
+}, 60_000);
+
+test("a build that fails while it writes leaves the mark, and the next build clears it", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // A file where a folder must go: the build fails while it writes, after it marked the receipt.
+  writeFileSync(join(dir, "blocker"), "a file");
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('"out/tint.json"', '"blocker/x.txt"'));
+  const failed = breacan(dir, "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toContain("blocker");
+  expect(receipt(dir).building).toBe(true);
+  const check = breacan(dir, "check");
+  expect(check.exitCode).toBe(1);
+  expect(check.stderr).toContain(BUILDING);
+  // A problem of the documented kind `receipt`, naming the receipt, not a `build` problem with no file.
+  expect(facts(dir, {}, "problems").out.problems).toEqual([{ kind: "receipt", file: "breacan.receipt.json", message: BUILDING }]);
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(receipt(dir).building).toBeUndefined();
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("a receipt with only the mark, from a first build that stopped, has no files to list", () => {
+  const dir = factsProject();
+  writeFileSync(join(dir, "breacan.receipt.json"), '{ "building": true }\n');
+  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["css", "dump", "tint", "other"].map((name) => [name, undefined, BUILDING]));
+  const check = breacan(dir, "check");
+  expect(check.exitCode).toBe(1);
+  expect(check.stderr).toContain(BUILDING);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(receipt(dir).building).toBeUndefined();
+});
+
+test("a receipt that cannot be read stops the build, naming it, and a build leaves no temporary receipt", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  rmSync(join(dir, "breacan.receipt.json"));
+  mkdirSync(join(dir, "breacan.receipt.json"));
+  const failed = breacan(dir, "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toContain("breacan.receipt.json");
+  expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
 });

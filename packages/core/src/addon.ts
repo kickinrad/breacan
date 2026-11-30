@@ -254,6 +254,21 @@ export interface PanelContext<O> extends OutputContext<O> {
   mode: ThemeMode;
 }
 
+/**
+ * An output as `outputs()` lists it: its `name`, the `platform` it needs, its own `options` (the keys of its schema,
+ * not the rest of its addon's block) and, from the receipt of the last build, the `files` it wrote. `error` says why
+ * the list cannot be trusted. With no `files`, the receipt cannot speak for the output: it is missing, from an older
+ * engine, or does not list the output. With `files`, an input or one of the output's files differs from the receipt
+ * now, or the receipt is marked `building`: a build is running, or the last one stopped partway.
+ */
+export interface OutputSummary {
+  name: string;
+  platform?: string;
+  options: Record<string, unknown>;
+  files?: string[];
+  error?: string;
+}
+
 export interface CommandContext<O> {
   /** The project root; the command runs with it as the cwd. */
   root: string;
@@ -264,7 +279,7 @@ export interface CommandContext<O> {
   check(): Promise<void>;
   /**
    * Every problem `check` finds, as data: empty when it passes. It runs `check` itself, so the two never disagree, and
-   * prints nothing. It waits for a `build()` of this context in progress, and returns the same list until the next one.
+   * prints nothing. It waits for a `build()` of this context in progress, and reads the tree afresh on each call.
    */
   problems(): Promise<Problem[]>;
   tokens(): Promise<Permutation[]>;
@@ -272,9 +287,30 @@ export interface CommandContext<O> {
    * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
    * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
    * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
-   * whether it (or a kit) states its modes in [modes].
+   * whether it (or a kit) states its modes in [modes]. It reads theme.toml and the project's parts and runs no base.
    */
   theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
+  /**
+   * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
+   * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
+   * fails for a theme that does not hold, and resolves it again on each call.
+   */
+  platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations">>>;
+  /**
+   * The mapping table of every base in any chain the build loads, the theme's own and each platform's (a platform
+   * base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk `bases` or
+   * `platformBases` from `theme()` to find the table that gives a role its source. It fails for a theme that does
+   * not hold, and resolves it again on each call.
+   */
+  mappings(): Promise<Record<string, Mapping>>;
+  /**
+   * Each output part, in order, with its `platform`, its own `options` and the files the last build's receipt says it
+   * wrote, as paths from the root. It reads the receipt and the tree and runs no output, and it runs on the same queue
+   * as `build()`. An output the receipt cannot speak for has an `error` and no `files`. One whose inputs or files differ
+   * now has its `files` and an `error`, and so does every output while the receipt is marked `building`, which a build
+   * does before it writes and clears when it finishes. A build that stops partway leaves the mark.
+   */
+  outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
   /** The names of the output parts that have a renderer. */
   renderers(): string[];

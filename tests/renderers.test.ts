@@ -53,8 +53,7 @@ const probe = defineAddon({ name: "probe", parts: [
     const { bases, platformBases } = await theme();
     console.log(JSON.stringify({ bases, platformBases, problems: await problems() }));
   } }),
-  // A build asked for clears what problems() kept, even before it runs, so a check asked right after it sees the build's
-  // tree; a hand edit after that check is not seen until the next build.
+  // A problems() asked right after a build waits for it and sees its tree; one asked after a hand edit sees the edit.
   defineCommand({ name: "kept", summary: "s", run: async ({ build, problems }) => {
     const edit = () => writeFileSync("styles/tokens.css", "edited\\n");
     edit();
@@ -238,13 +237,14 @@ test("the facts call names every file that no longer matches the receipt", () =>
   expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/index.html", "styles/tokens.css"].map((file) => ({ kind: "receipt", file, message: printed.find((line) => line.startsWith(file)) })));
 });
 
-test("the facts call waits for a build asked for before it, and keeps its answer until the next build", () => {
+test("the facts call waits for a build asked for before it, and reads the tree afresh on each call", () => {
   const said = breacan(built(), "kept");
   // The build warns once; the checks problems() runs print nothing.
   expect(said.stderr).toBe("warning: loud: loud warned\n");
   const { cached, during, kept } = last(said.stdout);
   expect(cached).toEqual([{ kind: "receipt", file: "styles/tokens.css", message: expect.stringContaining("styles/tokens.css") }]);
-  expect([during, kept]).toEqual([[], []]);
+  expect(during).toEqual([]);
+  expect(kept).toEqual(cached);
 });
 
 test("a panel is listed by title without running, draws each mode, and a missing panel, bad mode, bad title or throwing panel fails naming the output", () => {

@@ -7,12 +7,11 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
-
 /** The tree no longer matches the receipt: `stale` lists each file that differs, or the receipt itself, as `{ file, message }`. */
 export class Stale extends Error {
   constructor(stale) {
@@ -32,8 +31,9 @@ const readOrUndefined = async (path) => {
 
 // The receipt's text for a build: `inputs` are paths, `outputs` the files as written, `header` says which carry the
 // generated header the check holds them to, `contrast` lists the theme's exceptions to a contrast floor and `lowered`
-// the kit pairs it lowers, so none is silent.
-export const receipt = async ({ engine, inputs, outputs, header, contrast = [], lowered = [] }) => {
+// the kit pairs it lowers, so none is silent. `owner` names the output that wrote a file, and `writers` lists every
+// output that ran, so a reader can tell an output that wrote nothing from one the build never ran.
+export const receipt = async ({ engine, inputs, outputs, header, owner, writers, contrast = [], lowered = [] }) => {
   const written = new Set(outputs.map((output) => rel(output.path)));
   const read = [...new Set(inputs.filter(Boolean).map(rel))].filter((path) => !written.has(path) && path !== RECEIPT);
   const hashed = await Promise.all(read.map(async (path) => [path, (await readOrUndefined(path)) ?? ""]));
@@ -42,8 +42,9 @@ export const receipt = async ({ engine, inputs, outputs, header, contrast = [], 
   const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
   return `${JSON.stringify({
     engine,
+    writers,
     inputs: hashed.filter(([, text]) => text !== "").map(([path, text]) => ({ path, sha256: sha(text) })).sort(byPath),
-    outputs: outputs.map((output) => ({ path: rel(output.path), sha256: sha(output.content), ...(header(output) && { header: true }) })).sort(byPath),
+    outputs: outputs.map((output) => ({ path: rel(output.path), sha256: sha(output.content), ...(header(output) && { header: true }), output: owner(output) })).sort(byPath),
     ...(contrast.length && { contrast }),
     ...(lowered.length && { lowered }),
   }, null, 2)}\n`;
@@ -80,6 +81,53 @@ export const staleOutputs = async (held, written) => {
   return stale;
 };
 
+/** What a reader says of a receipt marked `building`: a build is writing, or the last one stopped before it finished. */
+export const BUILDING = "a build is running, or the last one stopped partway; run breacan build";
+
+// Before a build writes any output it marks the receipt `building: true`, the rest as it was (the files and inputs
+// the last build held, so a reader that ignores the mark still reads a receipt). The build's last write is the receipt
+// without the mark, so a build that stops partway leaves it. A reader that sees it knows the tree may be half written.
+export const markBuilding = async () => {
+  let held = {};
+  // A receipt that is missing has nothing to keep; one that cannot be read fails the build, naming it.
+  const text = await readOrUndefined(RECEIPT).catch((error) => { throw new Error(`${RECEIPT} cannot be read (${error.message}); move it, then build`, { cause: error }); });
+  try {
+    const parsed = JSON.parse(text?.toString() ?? "{}");
+    if (isMap(parsed)) held = parsed;
+  } catch { /* a receipt that is not JSON has nothing to keep */ }
+  await save(`${JSON.stringify({ ...held, building: true }, null, 2)}\n`);
+};
+
+/** Writes the receipt whole: to a file of its own, then renamed over it, so a reader never sees half of it. */
+export const save = async (text) => {
+  const temporary = `${RECEIPT}.${process.pid}.tmp`;
+  await writeFile(temporary, text);
+  await rename(temporary, RECEIPT);
+};
+
+// What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each
+// output missing, without its header or edited by hand. With `only`, the outputs in that set; an output outside it is
+// not read.
+export const drift = async (held, only) => {
+  const found = [];
+  for (const [path, hash] of Object.entries(held.inputs)) {
+    const text = await readOrUndefined(path).catch((error) => error);
+    if (text instanceof Error) found.push({ file: path, message: `${path} cannot be read (${text.message})` });
+    else if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
+    else if (sha(text) !== hash) found.push({ file: path, message: `${path} changed since the last build; run breacan build` });
+  }
+  for (const [path, { sha256, header }] of Object.entries(held.outputs)) {
+    if (only && !only.has(path)) continue;
+    const text = await readOrUndefined(path).catch((error) => error);
+    const unheaded = text !== undefined && !(text instanceof Error) && header && headerProblem(path, text.toString());
+    if (text instanceof Error) found.push({ file: path, message: `${path} cannot be read (${text.message})` });
+    else if (text === undefined) found.push({ file: path, message: `${path} is missing; run breacan build` });
+    else if (unheaded) found.push({ file: path, message: unheaded });
+    else if (sha(text) !== sha256) found.push({ file: path, message: `${path} was edited by hand; change the kit's inputs and run breacan build` });
+  }
+  return found;
+};
+
 // Holds the tree to the receipt. `candidates` are the input files that exist now, so a new one is caught too;
 // `written` are the paths this build writes, which must be exactly the receipt's outputs.
 export const checkReceipt = async (held, candidates, written) => {
@@ -96,18 +144,6 @@ export const checkReceipt = async (held, candidates, written) => {
   for (const path of [...new Set(candidates.map(rel))].filter((each) => !outputs.has(each) && each !== RECEIPT).sort()) {
     if (!(path in held.inputs)) differs(path, `${path} is new since the last build; run breacan build`);
   }
-  for (const [path, hash] of Object.entries(held.inputs)) {
-    const text = await readOrUndefined(path);
-    if (text === undefined) differs(path, `${path} is gone since the last build; run breacan build`);
-    else if (sha(text) !== hash) differs(path, `${path} changed since the last build; run breacan build`);
-  }
-  for (const [path, { sha256, header }] of Object.entries(held.outputs)) {
-    if (!now.has(path)) continue;
-    const text = await readOrUndefined(path);
-    const unheaded = text !== undefined && header && headerProblem(path, text.toString());
-    if (text === undefined) differs(path, `${path} is missing; run breacan build`);
-    else if (unheaded) differs(path, unheaded);
-    else if (sha(text) !== sha256) differs(path, `${path} was edited by hand; change the kit's inputs and run breacan build`);
-  }
+  stale.push(...await drift(held, now));
   if (stale.length) throw new Stale(stale);
 };
