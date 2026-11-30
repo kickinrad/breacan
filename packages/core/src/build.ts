@@ -8,12 +8,12 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import type { BasePart, CommandContext, OutputFile, OutputPart, Part, Problem, Talk, ThemeMode } from "./addon.ts";
+import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Problem, Talk, ThemeMode } from "./addon.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
-import { checkReceipt, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, loadBases, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
+import { checkReceipt, drift, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
+import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -55,7 +55,7 @@ const resolveTheme = async (project: Project, say: Say = LOUD) => {
     (base) => project.optionsFor(base), inputsLoaded,
     neededPlatforms(project),
   );
-  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, contrast: resolved.contrast };
+  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
@@ -110,6 +110,8 @@ const machine = async (project: Project, say: Say = LOUD) => {
 const run = async (project: Project, say: Say) => {
   const { theme, inputs, permutations, parts, files, contrast } = await machine(project, say);
   const outputs: OutputFile[] = [];
+  // The output that wrote each file, for the receipt.
+  const owners = new Map<OutputFile, string>();
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
   const writers = new Map<string, { name: string; path: string }>();
@@ -121,7 +123,7 @@ const run = async (project: Project, say: Say) => {
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
       writers.set(at, { name: output.name, path });
     }
-    outputs.push(...stamp(own, { name: theme.name, version: theme.version }, output.name));
+    for (const file of stamp(own, { name: theme.name, version: theme.version }, output.name)) { outputs.push(file); owners.set(file, output.name); }
   }
   const reserved = new Set([...inputs, RECEIPT].map((path) => relative(project.root, resolve(project.root, path))));
   for (const [at, { name, path }] of writers) {
@@ -130,7 +132,7 @@ const run = async (project: Project, say: Say) => {
   for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
   for (const { fg, bg, min, from, kit, why } of lowered) say.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
-  return { inputs, outputs, permutations, contrast, lowered };
+  return { inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered };
 };
 
 // One [contrast] exception as the build and the check print it: never silent.
@@ -138,7 +140,7 @@ const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }:
   `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
 
 export const build = async (project: Project) => {
-  const { inputs, outputs, contrast, lowered } = await run(project, LOUD);
+  const { inputs, outputs, owners, writers, contrast, lowered } = await run(project, LOUD);
   // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
@@ -152,7 +154,7 @@ export const build = async (project: Project) => {
     await unlink(path);
     console.log(`removed ${path}, which the build no longer writes`);
   }
-  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), contrast, lowered }));
+  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
   return outputs;
 };
 
@@ -171,6 +173,33 @@ const problemsOf = (error: unknown): Problem[] => {
   return [{ kind: "build", message: error instanceof Error ? error.message : String(error) }];
 };
 
+// Each output with the files the last build's receipt says it wrote, read from the receipt and the tree: no output
+// runs. An output the receipt cannot speak for, or whose files or inputs differ now, carries an `error` in place of
+// `files`, so one never hides the others.
+const outputsOf = async (project: Project): Promise<OutputSummary[]> => {
+  const held = await readReceipt().catch((error: Stale) => error);
+  const read = held instanceof Error ? held.message
+    : held === undefined ? `${RECEIPT} is missing; run breacan build`
+      : !isTable(held) || !isTable(held.outputs) || !isTable(held.inputs) || !Object.values(held.outputs).every((entry) => isTable(entry) && typeof entry.sha256 === "string") ? `${RECEIPT} is not a receipt this engine reads; run breacan build` : undefined;
+  const parts = partsOf(project, "output");
+  const summary = (output: OutputPart) => ({
+    name: output.name,
+    ...(output.platform && { platform: output.platform }),
+    options: Object.fromEntries(Object.keys(output.options ?? {}).map((key) => [key, project.optionsFor(output)[key]])),
+  });
+  if (read !== undefined) return parts.map((output) => ({ ...summary(output), error: read }));
+  const entries = Object.entries(held.outputs as Record<string, { output?: string }>);
+  const inputs = (await drift({ inputs: held.inputs, outputs: {} })).map((each) => each.message);
+  const written = await drift(held);
+  return parts.map((output) => {
+    if (!Array.isArray(held.writers)) return { ...summary(output), error: `${RECEIPT} is from an older engine and names no outputs; run breacan build` };
+    if (!held.writers.includes(output.name)) return { ...summary(output), error: `the output "${output.name}" is not in ${RECEIPT}; run breacan build` };
+    const files = entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
+    const differs = [...inputs, ...written.filter((each) => files.includes(each.file)).map((each) => each.message)];
+    return differs.length ? { ...summary(output), error: `${RECEIPT} is out of date: ${differs.join("; ")}` } : { ...summary(output), files };
+  });
+};
+
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
 // asked, so a check never reads a tree a build is writing; `problems()` is kept until the next build.
 export const commandContext = (project: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
@@ -181,12 +210,15 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     return next;
   };
   let found: Promise<Problem[]> | undefined;
+  // One resolution of the theme serves platforms() and mappings(), until the next build; a failed one is not kept.
+  let resolved: ReturnType<typeof resolveTheme> | undefined;
+  const resolution = () => (resolved ??= serial(() => resolveTheme(project, QUIET)).catch((error) => { resolved = undefined; throw error; }));
   return {
     root: project.root,
     args,
     options: project.optionsFor(part),
     // Asking for a build drops the kept problems at once, so a problems() asked after it waits for the build.
-    build: () => { found = undefined; return serial(() => build(project)); },
+    build: () => { found = undefined; resolved = undefined; return serial(() => build(project)); },
     check: () => serial(() => check(project)),
     problems: () => (found ??= serial(() => check(project, QUIET).then(() => [], problemsOf))),
     tokens: async () => (await resolveTheme(project)).permutations,
@@ -195,21 +227,11 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
       const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
       const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
-      // The bases alone, not the resolution: a theme that fails its contrast floors still has its chains and tables.
-      const read = (path: string) => readFile(resolve(project.root, path), "utf8");
-      const { mappings } = await loadBases(theme, bases, (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) }), (base) => project.optionsFor(base));
-      return { file: theme.file, kits: theme.kits ?? [], bases: names(chain(theme.base, bases)), platformBases, mappings, statesModes: theme.modes !== undefined };
+      return { file: theme.file, kits: theme.kits ?? [], bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
     },
-    platforms: async () => (await resolveTheme(project, QUIET)).platforms,
-    outputs: async () => {
-      const { parts, files } = await machine(project, QUIET);
-      return Promise.all(parts.map(async (output) => ({
-        name: output.name,
-        ...(output.platform && { platform: output.platform }),
-        options: project.optionsFor(output),
-        files: (await files(output)).map(({ path }) => relative(project.root, resolve(project.root, path))),
-      })));
-    },
+    platforms: async () => Object.fromEntries(Object.entries((await resolution()).platforms).map(([name, { permutations }]) => [name, { permutations }])),
+    mappings: async () => (await resolution()).mappings,
+    outputs: () => outputsOf(project),
     parts: (kind) => partsOf(project, kind),
     renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
     render: async (name) => {

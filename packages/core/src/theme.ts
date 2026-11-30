@@ -1259,6 +1259,8 @@ export interface Resolved {
   modes: ThemeMode[];
   permutations: Permutation[];
   platforms: Record<string, PlatformResolution>;
+  /** The mapping table of every base in any chain the build loaded, the theme's own and each platform's, by base name, for the default mode. */
+  mappings: Record<string, Mapping>;
   /** Each [contrast] exception, with the floor it lowers and the lowest ratio its pair reads, where. */
   contrast: ContrastRead[];
   /** The theme's required pairs, and the kit pairs it lowers. */
@@ -1300,7 +1302,7 @@ export const resolveAll = async (
     try { return resolve(); }
     catch (error) { if (!(error instanceof Unheld)) throw error; failing.push(error); return []; }
   };
-  const resolved: Resolved = { modes: own.modes, permutations: holding(() => permutationsOf(theme, own, inputs)), platforms: {}, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
+  const resolved: Resolved = { modes: own.modes, permutations: holding(() => permutationsOf(theme, own, inputs)), platforms: {}, mappings: { ...own.mappings }, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
@@ -1308,6 +1310,7 @@ export const resolveAll = async (
     for (const [table, path] of tokenPaths(theme)) {
       if (held.some((each) => lookup(each!.tree, path))) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
     }
+    Object.assign(resolved.mappings, loaded.mappings);
     resolved.platforms[name] = { permutations: holding(() => permutationsOf(theme, loaded, inputs, name)), mapping: loaded.mappings[name] ?? {} };
   }
   if (failing.length) throw unheld(failing);

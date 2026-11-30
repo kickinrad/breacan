@@ -5,7 +5,7 @@
 // Platform sets, token provenance and the theme's own [tokens], through the real CLI on a fixture. A stand-in output
 // writes what an output is given (ctx.permutations and ctx.platforms) as JSON, so each test reads what an output sees.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -320,38 +320,131 @@ test("a theme token keeps the type of a token a base sets, and a typed table may
   expect(css).toContain("--kit-label: Station;");
 });
 
-// A command asks what the theme and the outputs are: the platforms' resolutions with their mapping tables, and each output with its options and files.
-const FACTS_CONFIG = `import { defineAddon, defineCommand, defineConfig, defineOutput } from "breacan";
+// A command reads the theme's facts: the base mapping tables, the platforms' resolutions and each output with its files.
+// `bomb` makes a base fail, to show which calls run bases; `__calls` counts the base calls, to show a resolution is kept.
+const FACTS_CONFIG = `import { defineAddon, defineBase, defineCommand, defineConfig, defineOutput } from "breacan";
+import { writeFileSync } from "node:fs";
 import standIns from "./stand-ins.ts";
+globalThis.__calls = 0;
 const probe = defineAddon({ name: "probe", parts: [
-  defineOutput({ name: "tint", platform: "mint", write: () => [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ theme, platforms, outputs }) => {
-    const resolved = await platforms();
-    console.log(JSON.stringify({ own: (await theme()).mappings, platforms: Object.fromEntries(Object.entries(resolved).map(([name, each]) => [name, { mapping: each.mapping, modes: each.permutations.map((p) => p.platform + ":" + p.mode.name) }])), outputs: await outputs() }));
+  defineBase({ name: "counted", base: "neutral", tokens: () => { if (process.env.BOMB) throw new Error("bomb"); globalThis.__calls++; return { tokens: {} }; } }),
+  defineOutput({ name: "tint", platform: "mint", options: { tone: { type: "string", description: "x", default: "cool" } }, write: () => {
+    writeFileSync("side-effect.txt", "ran");
+    return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
+  } }),
+  defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, build }) => {
+    const out = {};
+    for (const call of args) {
+      if (call === "theme") out.theme = await theme();
+      if (call === "mappings") out.mappings = await mappings().catch((error) => ({ error: error.message }));
+      if (call === "platforms") out.platforms = await platforms();
+      if (call === "outputs") out.outputs = await outputs();
+      if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
+      if (call === "build") await build();
+    }
+    console.log("FACTS " + JSON.stringify(out));
   } }),
 ] });
-export default defineConfig({ addons: [standIns, probe], options: { "stand-ins": { path: "kept/dump.json" } } });
+export default defineConfig({ addons: [standIns, probe], options: { "stand-ins": { path: "kept/dump.json" }, probe: { tone: "warm", secret: "shown" } } });
 `;
-
-test("a command gets each platform's resolution and mapping table, and each output with its platform, options and files", () => {
-  const dir = project(BOTH);
+const FACTS_THEME = `base = "counted"\n\n${BOTH}`;
+const facts = (dir: string, env: Record<string, string> = {}, ...calls: string[]) => {
+  const said = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "facts", ...calls], { cwd: dir, env: { ...process.env, ...env } });
+  const line = said.stdout.toString().split("\n").find((each) => each.startsWith("FACTS "));
+  return { exitCode: said.exitCode, stderr: said.stderr.toString(), out: line ? JSON.parse(line.slice(6)) : undefined };
+};
+const factsProject = () => {
+  const dir = project(FACTS_THEME);
   writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
-  const said = breacan(dir, "facts");
+  return dir;
+};
+const receipt = (dir: string, change?: (held: any) => void) => {
+  const file = join(dir, "breacan.receipt.json");
+  const held = JSON.parse(readFileSync(file, "utf8"));
+  if (change) { change(held); writeFileSync(file, JSON.stringify(held)); }
+  return held;
+};
+
+test("outputs() reads the receipt: each output with its own options and the files the build says it wrote, running no writer", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  rmSync(join(dir, "side-effect.txt"));
+  const said = facts(dir, {}, "outputs");
   expect(said.stderr).toBe("");
-  const out = JSON.parse(said.stdout.trim().split("\n").at(-1)!);
-  // The platform bases' own tables, as an output sees them in context.platforms, for the platforms the theme declares or an output needs.
+  // Only an output's own schema keys show, not a sibling's `secret`; a path is as the receipt lists it.
+  expect(said.out.outputs).toEqual([
+    { name: "css", options: { css: true, path: "src/styles/tokens.css" }, files: ["src/styles/tokens.css"] },
+    { name: "dump", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] },
+    { name: "tint", platform: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
+    { name: "other", options: { secret: "shown" }, files: [] },
+  ]);
+  // A read is not a build: no writer ran.
+  expect(existsSync(join(dir, "side-effect.txt"))).toBe(false);
+});
+
+test("outputs() says why an output has no files, and one bad output never hides the others", () => {
+  const dir = factsProject();
+  // No receipt yet: every output says so.
+  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["css", "dump", "tint", "other"].map((name) => [name, undefined, expect.stringContaining("breacan.receipt.json is missing")]));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const errors = () => Object.fromEntries(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.error]).filter(([, error]: [string, string?]) => error));
+  expect(errors()).toEqual({});
+  // A file edited by hand since the build: its output alone.
+  writeFileSync(join(dir, "out/tint.json"), "{ }");
+  expect(Object.keys(errors())).toEqual(["tint"]);
+  expect(errors().tint).toContain("out/tint.json was edited by hand");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // An output the receipt does not list, as when one was added since.
+  receipt(dir, (held) => { held.writers = held.writers.filter((name: string) => name !== "other"); });
+  expect(errors()).toEqual({ other: expect.stringContaining('the output "other" is not in breacan.receipt.json') });
+  // A receipt from an engine that named no outputs.
+  receipt(dir, (held) => { delete held.writers; for (const entry of held.outputs) delete entry.output; });
+  expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
+  expect(errors().css).toContain("older engine");
+  // An input changed since the build puts every output out of date.
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited\n`);
+  expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
+  expect(errors().other).toContain("theme.toml changed since the last build");
+});
+
+test("the receipt names the output that wrote each file and every output that ran", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const held = receipt(dir);
+  expect(held.writers).toEqual(["css", "dump", "tint", "other"]);
+  expect(Object.fromEntries(held.outputs.map((each: any) => [each.path, each.output]))).toEqual({ "src/styles/tokens.css": "css", "kept/dump.json": "dump", "tint.txt": "tint", "out/tint.json": "tint" });
+  // A check still holds the tree to it.
+  expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("theme() reads theme.toml and runs no base, while mappings() and platforms() resolve the bases", () => {
+  const dir = factsProject();
+  const said = facts(dir, { BOMB: "1" }, "theme", "mappings");
+  expect(said.out.theme.bases).toEqual(["counted", "neutral"]);
+  expect(said.out.theme).not.toHaveProperty("mappings");
+  expect(said.out.mappings).toEqual({ error: expect.stringContaining("bomb") });
+});
+
+test("mappings() holds every base of every chain by name, and platforms() leaves the tables to it", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, {}, "mappings", "platforms");
+  // The theme's own chain (neutral; `counted` returns none) and each platform's, platform bases included.
+  expect(Object.keys(out.mappings).sort()).toEqual(["fruit", "mint", "neutral"]);
+  expect(out.mappings.fruit["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
+  expect(out.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
+  expect(out.mappings.neutral["color.surface.default"].source).toBeString();
   expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
-  expect(out.platforms.fruit.mapping["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
-  expect(out.platforms.mint.mapping["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
-  expect(out.platforms.mint.modes).toEqual(["mint:light", "mint:dark"]);
-  // The theme's own chain is neutral alone, with its table: a row for every core role.
-  expect(Object.keys(out.own)).toEqual(["neutral"]);
-  expect(out.own.neutral["color.surface.default"].source).toBeString();
-  // Every output, in order, with the options it runs with and the paths it writes from the root, as the receipt lists them.
-  expect(out.outputs.map((each: any) => each.name)).toEqual(["css", "dump", "tint"]);
-  const [, dumped, tinted] = out.outputs;
-  expect(dumped).toEqual({ name: "dump", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] });
-  expect(tinted).toEqual({ name: "tint", platform: "mint", options: {}, files: ["tint.txt", "out/tint.json"] });
-  // It runs the outputs and writes nothing.
-  expect(breacan(dir, "check").exitCode).not.toBe(0);
+  expect(Object.keys(out.platforms.mint)).toEqual(["permutations"]);
+  expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
+});
+
+test("one resolution serves mappings() and platforms() until the next build()", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, {}, "mappings", "calls", "platforms", "mappings", "calls", "build", "calls", "mappings", "calls");
+  const [first, again, built, resolved] = out.calls;
+  expect(first).toBeGreaterThan(0);
+  expect(again).toBe(first);
+  expect(resolved).toBeGreaterThan(built);
 });
