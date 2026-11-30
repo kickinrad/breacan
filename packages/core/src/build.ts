@@ -13,7 +13,7 @@ import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, P
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
-import { leaves } from "./paths.mjs";
+import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
@@ -117,11 +117,17 @@ const run = async (project: Project, say: Say) => {
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
   const writers = new Map<string, { name: string; path: string }>();
+  const realRoot = await realpath(project.root);
   for (const output of parts) {
     const own = await files(output);
     for (const { path } of own) {
       const at = relative(project.root, resolve(project.root, path));
       if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
+      // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
+      const real = await realLocation(resolve(project.root, path));
+      if (leaves(relative(realRoot, real))) throw new Error(`output ${output.name} writes ${path}, which leads outside the project through a link`);
+      const there = await stat(real).catch(() => undefined);
+      if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
       writers.set(at, { name: output.name, path });
     }
@@ -162,12 +168,15 @@ export const build = async (project: Project) => {
   return outputs;
 };
 
+// A build that marked the receipt has the tree half written, so what differs is not a hand edit.
+const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
+
 export const check = async (project: Project, say: Say = LOUD, again = true): Promise<void> => {
+  // Before the outputs run: no writer is asked to answer for a tree a build is rewriting.
+  marked(await readReceipt().catch(() => undefined));
   const { inputs, outputs } = await run(project, say);
   const held = await readReceipt();
   if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
-  // A build that marked the receipt has the tree half written, so what differs is not a hand edit.
-  const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
   marked(held);
   try {
     await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));

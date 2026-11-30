@@ -46,7 +46,8 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
       unbuilt ??= error instanceof Error ? error.message : String(error);
     };
     let toml: Record<string, unknown> = {};
-    try { toml = Bun.TOML.parse(text) as Record<string, unknown>; } catch (error) { fail(error); }
+    let parsed = true;
+    try { toml = Bun.TOML.parse(text) as Record<string, unknown>; } catch (error) { parsed = false; fail(error); }
     let permutations: Permutation[] = [];
     try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
@@ -57,7 +58,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.

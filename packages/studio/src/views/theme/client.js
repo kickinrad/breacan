@@ -98,7 +98,9 @@ const bases = () => section("bases", "Bases",
   make("p", { id: "theme-chain", text: state.bases.join(" ← ") }),
   facts.theme.error ? failure(facts.theme) : make("p", { text: facts.theme.kits.length ? `Kits: ${facts.theme.kits.join(", ")}` : "No kits." }));
 
-const modes = () => section("modes", "Modes", table(["Mode", "Scheme", "Media"], state.modes.map((each, at) => [
+// What a section says when theme.toml does not parse: its modes and values come from the text, which has none to read.
+const unparsed = () => make("p", { class: "build", text: "Not read while theme.toml does not parse." });
+const modes = () => section("modes", "Modes", state.themeParsed === false ? unparsed() : table(["Mode", "Scheme", "Media"], state.modes.map((each, at) => [
   `${each.name}${at === 0 ? " (default)" : ""}`, each.scheme, each.media ?? "none"]), { id: "theme-mode-table" }));
 
 const dialText = (dial) => (dial ? Object.entries(dial).map(([key, value]) => `${key}: ${value === "" ? "none" : value}`).join(", ") : "none");
@@ -143,9 +145,9 @@ const exceptions = () => {
     : make("p", { text: "The theme makes no exception." }));
 };
 
-const overrides = () => section("overrides", "Values the theme sets", ...facts.overrides.map(({ mode, values }) => make("div", { "data-mode": mode },
+const overrides = () => section("overrides", "Values the theme sets", ...(state.themeParsed === false ? [unparsed()] : facts.overrides.map(({ mode, values }) => make("div", { "data-mode": mode },
   make("h4", { text: mode }),
-  values.length ? table(["Role", "Value", "Set in"], values.map((each) => [each.link ? link(each.link, each.path, each.focus) : make("span", {}, ...breakable(each.path)), each.palette ? `${each.value} (${each.palette})` : each.value, make("span", {}, ...breakable(`[${each.table}]`))]), { class: "overrides" }, `Values set for the mode ${mode}.`) : make("p", { text: "The theme sets none." }))));
+  values.length ? table(["Role", "Value", "Set in"], values.map((each) => [each.link ? link(each.link, each.path, each.focus) : make("span", {}, ...breakable(each.path)), each.palette ? `${each.value} (${each.palette})` : each.value, make("span", {}, ...breakable(`[${each.table}]`))]), { class: "overrides" }, `Values set for the mode ${mode}.`) : make("p", { text: "The theme sets none." })))));
 
 const show = () => {
   const root = region("theme", "main", { "aria-labelledby": "theme-heading" });

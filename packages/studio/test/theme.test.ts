@@ -357,6 +357,13 @@ test("studio opens on a theme.toml that does not parse, or names a base that is 
     expect(await page.getAttribute("#check", "data-count")).toBe("build");
     expect(await page.textContent("#theme-check pre.build")).toMatch(reason);
     expect(await page.textContent("#status")).toContain("does not build");
+    // A text that does not parse has no modes or values to list, and the page says so rather than "none".
+    if (broken.startsWith("[roles")) {
+      expect(await page.textContent("#theme-modes")).toContain("Not read while theme.toml does not parse.");
+      expect(await page.textContent("#theme-overrides")).toContain("Not read while theme.toml does not parse.");
+      expect(await page.textContent("#theme-overrides")).not.toContain("The theme sets none.");
+      expect(await page.$("#theme-mode-table")).toBeNull();
+    }
     // Fixed on disk, studio builds it, and the page has facts again.
     writeFileSync(join(dir, "theme.toml"), read(project(CONFIG), "theme.toml"));
     await page.waitForSelector('#check[data-count="0"]', { timeout: 30_000 });

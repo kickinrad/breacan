@@ -466,7 +466,11 @@ test("a path that is not a regular file is named in its output's error, never li
     ["css", ["src/styles/tokens.css"], undefined], ["dump", [], expect.stringContaining('lists kept/dump.json for the output "dump", which is not a regular file')],
     ["tint", ["out/tint.json", "tint.txt"], undefined], ["other", [], undefined],
   ]);
-  expect(breacan(dir, "check").stderr).toContain("kept/dump.json cannot be read (not a regular file)");
+  // A check and a build refuse a target that is not a regular file, naming it, and a pipe never holds either open.
+  expect(breacan(dir, "check").stderr).toContain("output dump writes kept/dump.json, which is not a regular file");
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(1);
+  expect(built.stderr).toContain("output dump writes kept/dump.json, which is not a regular file");
 });
 
 test("a named pipe where an output file was never hangs a read: outputs() and check() answer, naming it", () => {
@@ -481,7 +485,11 @@ test("a named pipe where an output file was never hangs a read: outputs() and ch
   expect(tint.error).toContain("out/tint.json for the output \"tint\", which is not a regular file");
   const check = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: dir, timeout: 20_000 });
   expect(check.exitCode).toBe(1);
-  expect(check.stderr.toString()).toContain("out/tint.json cannot be read (not a regular file)");
+  expect(check.stderr.toString()).toContain("output tint writes out/tint.json, which is not a regular file");
+  // A build names it too, and does not wait on the pipe.
+  const build = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir, timeout: 20_000 });
+  expect(build.exitCode).toBe(1);
+  expect(build.stderr.toString()).toContain("output tint writes out/tint.json, which is not a regular file");
 });
 
 test("a folder that is a link out of the project is reported as the output's error, not listed, and a name that starts with two dots is inside", () => {
@@ -512,7 +520,8 @@ test("an output may write a file whose name starts with two dots: it is inside t
 // A build marks the receipt `building` before it writes any output, and clears the mark with its last write. A reader
 // that sees the mark knows the tree may be half written, so no file is reported as edited by hand.
 const BUILDING = "a build is running, or the last one stopped partway; run breacan build";
-const PIPE_CONFIG = FACTS_CONFIG.replace('  defineOutput({ name: "other"', '  defineOutput({ name: "pipe", write: () => [{ path: "fifo.txt", content: "x" }] }),\n  defineOutput({ name: "other"');
+// The pipe is made by a later output, after the build checked the path of the one that writes it, so the write blocks.
+const PIPE_CONFIG = FACTS_CONFIG.replace('  defineOutput({ name: "other"', '  defineOutput({ name: "pipe", write: () => [{ path: "fifo.txt", content: "x" }] }),\n  defineOutput({ name: "maker", write: () => { Bun.spawnSync(["mkfifo", "fifo.txt"]); return []; } }),\n  defineOutput({ name: "other"');
 
 test("a reader of a receipt marked building says so, keeping the files, during a build in another process and after one that was killed", async () => {
   const dir = factsProject();
@@ -520,7 +529,6 @@ test("a reader of a receipt marked building says so, keeping the files, during a
   const before = receipt(dir);
   expect(before.building).toBeUndefined();
   // A build that blocks while it writes: a named pipe has no reader until the test opens one.
-  expect(Bun.spawnSync(["mkfifo", join(dir, "fifo.txt")]).exitCode).toBe(0);
   writeFileSync(join(dir, "breacan.config.ts"), PIPE_CONFIG);
   const running = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir, stdout: "pipe", stderr: "pipe" });
   try {
@@ -533,7 +541,7 @@ test("a reader of a receipt marked building says so, keeping the files, during a
     const said = facts(dir, {}, "outputs").out.outputs;
     expect(said.map((each: any) => [each.name, each.files, each.error])).toEqual([
       ["css", ["src/styles/tokens.css"], BUILDING], ["dump", ["kept/dump.json"], BUILDING], ["tint", ["out/tint.json", "tint.txt"], BUILDING],
-      ["pipe", undefined, BUILDING], ["other", [], BUILDING],
+      ["pipe", undefined, BUILDING], ["maker", undefined, BUILDING], ["other", [], BUILDING],
     ]);
     const check = breacan(dir, "check");
     expect(check.exitCode).toBe(1);
@@ -612,4 +620,35 @@ test("outputs() gives no consumer a path outside the project: the output's error
     // The other outputs are as they were.
     expect(out.filter((each: any) => each.name !== "tint").every((each: any) => each.error === (marked ? BUILDING : undefined))).toBe(true);
   }
+});
+
+test("a build never writes outside the project through a link: not under a folder that leads out, nor onto a file that does", () => {
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  // A folder link: the css output's default path is src/styles/tokens.css.
+  const folder = factsProject();
+  symlinkSync(outside, join(folder, "src"));
+  const refused = breacan(folder, "build");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain("output css writes src/styles/tokens.css, which leads outside the project through a link");
+  expect(readdirSync(outside)).toEqual([]);
+  expect(breacan(folder, "check").stderr).toContain("which leads outside the project through a link");
+  // A file link: the file itself is a link to a file outside, which must stay as it was.
+  const file = factsProject();
+  mkdirSync(join(file, "src/styles"), { recursive: true });
+  writeFileSync(join(outside, "target.css"), "keep me");
+  symlinkSync(join(outside, "target.css"), join(file, "src/styles/tokens.css"));
+  const again = breacan(file, "build");
+  expect(again.exitCode).toBe(1);
+  expect(again.stderr).toContain("output css writes src/styles/tokens.css, which leads outside the project through a link");
+  expect(readFileSync(join(outside, "target.css"), "utf8")).toBe("keep me");
+  expect(readdirSync(outside)).toEqual(["target.css"]);
+  // Nothing was written in the project either: the receipt is not made.
+  expect(existsSync(join(file, "breacan.receipt.json"))).toBe(false);
+  // A link that stays inside the project is fine.
+  const inside = factsProject();
+  mkdirSync(join(inside, "real"), { recursive: true });
+  symlinkSync(join(inside, "real"), join(inside, "src"));
+  expect(breacan(inside, "build").exitCode).toBe(0);
+  expect(readFileSync(join(inside, "real/styles/tokens.css"), "utf8")).toContain("--");
 });

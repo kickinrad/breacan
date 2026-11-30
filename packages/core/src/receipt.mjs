@@ -28,7 +28,7 @@ const sorted = (entries) => Object.fromEntries(entries.sort(([a], [b]) => a.loca
 // A file's bytes, or undefined when it is not there. Only a regular file is read: a pipe or a device would wait forever.
 const readOrUndefined = async (path) => {
   try {
-    if (!(await stat(path)).isFile()) throw Object.assign(new Error("not a regular file"), { code: "ENOTFILE" });
+    if (!(await stat(path)).isFile()) throw Object.assign(new Error(`${path} is not a regular file`), { code: "ENOTFILE" });
     return await readFile(path);
   } catch (error) { if (error.code === "ENOENT") return undefined; throw error; }
 };
@@ -112,11 +112,12 @@ export const save = async (text) => {
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each
 // output missing, without its header or edited by hand. With `only`, the outputs in that set; an output outside it is
 // not read.
+const unreadable = (path, error) => (error.code === "ENOTFILE" ? error.message : `${path} cannot be read (${error.message})`);
 export const drift = async (held, only) => {
   const found = [];
   for (const [path, hash] of Object.entries(held.inputs)) {
     const text = await readOrUndefined(path).catch((error) => error);
-    if (text instanceof Error) found.push({ file: path, message: `${path} cannot be read (${text.message})` });
+    if (text instanceof Error) found.push({ file: path, message: unreadable(path, text) });
     else if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
     else if (sha(text) !== hash) found.push({ file: path, message: `${path} changed since the last build; run breacan build` });
   }
@@ -124,7 +125,7 @@ export const drift = async (held, only) => {
     if (only && !only.has(path)) continue;
     const text = await readOrUndefined(path).catch((error) => error);
     const unheaded = text !== undefined && !(text instanceof Error) && header && headerProblem(path, text.toString());
-    if (text instanceof Error) found.push({ file: path, message: `${path} cannot be read (${text.message})` });
+    if (text instanceof Error) found.push({ file: path, message: unreadable(path, text) });
     else if (text === undefined) found.push({ file: path, message: `${path} is missing; run breacan build` });
     else if (unheaded) found.push({ file: path, message: unheaded });
     else if (sha(text) !== sha256) found.push({ file: path, message: `${path} was edited by hand; change the kit's inputs and run breacan build` });

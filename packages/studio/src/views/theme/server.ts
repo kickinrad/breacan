@@ -142,6 +142,8 @@ export default ({ context, live }: Studio): View => {
   const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
 
   return {
+    // Whether theme.toml parses: the modes and values the page lists come from its text, so they are not read when it does not.
+    state: () => ({ themeParsed: live.current().parsed }),
     async route(request, url) {
       // Builds again, as `breacan build` does, so outputs edited by hand, or out of date, match the theme again.
       if (url.pathname === "/api/rebuild" && request.method === "POST") {
