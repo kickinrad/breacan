@@ -36,7 +36,7 @@ beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome
 const MEALIE = `{ path: "ports/harbour", primary: "sea", accent: "sea", secondary: "sea", success: "sea", info: "sea", warning: "sea", error: "sea", stars: "sea",
   surface: "shade", "surface-container-low": "shade", "surface-container": "shade", "surface-container-high": "shade", "surface-container-highest": "ink", "on-surface": "ink", "on-surface-variant": "ink" }`;
 // Three panels of a made-up addon: one throws, one never answers, one holds a script that asks studio to write.
-const CONFIG = `import { defineAddon, defineConfig, defineOutput } from "breacan";
+const config = (more = "") => `import { defineAddon, defineConfig, defineOutput } from "breacan";
 import web from "breacan/web";
 import designMd from "@breacan/design-md";
 import mealie from "@breacan/mealie";
@@ -46,18 +46,19 @@ const odd = defineAddon({ name: "odd", parts: [
   defineOutput({ name: "broken", write: none, panel: { title: "Broken", page: () => { throw new Error("the sea is dry"); } } }),
   defineOutput({ name: "stuck", write: none, panel: { title: "Stuck", page: () => new Promise(() => {}) } }),
   defineOutput({ name: "probe", write: none, panel: { title: "Probe", page: () => ({ html: "<!doctype html><body><p>probe</p><script>fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'day', table: 'roles', key: 'color.border.strong', value: 'sea' }) })</script></body>" }) } }),
+  ${more}
 ] });
 export default defineConfig({ addons: [web, designMd, mealie, odd, studio], options: { breacan: { path: "styles/tokens.css" }, "@breacan/mealie": ${MEALIE} } });
 `;
 
-const project = () => {
+const project = (more = "") => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-panels-"));
   dirs.push(dir);
   cpSync(join(here, "fixture"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   for (const [name, path] of [["studio", ".."], ["design-md", "../../design-md"], ["mealie", "../../mealie"]]) symlinkSync(join(here, path!), join(dir, `node_modules/@breacan/${name}`));
-  writeFileSync(join(dir, "breacan.config.ts"), CONFIG);
+  writeFileSync(join(dir, "breacan.config.ts"), config(more));
   // A palette entry no role reads, which night sets apart from day, so mealie's dark theme differs from its light one.
   writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('sea = "#6cb6ff"', 'sea = "#6cb6ff"\nshade = "#101820"').replace('sea = "#0b5cad"', 'sea = "#0b5cad"\nshade = "#dfe6ee"'));
   return dir;
@@ -83,6 +84,8 @@ const open = async (url: string) => {
 // The panel's page: the frame of the Panels page, once it has drawn.
 const panelFrame = async (page: Page) => {
   const frame = (await (await page.waitForSelector("#panel-frame:not([hidden])")).contentFrame())!;
+  // The frame is blank until the panel's worker answers.
+  await frame.waitForURL(/\/panel\//);
   await frame.waitForSelector("body");
   return frame;
 };
@@ -149,4 +152,39 @@ test("a panel cannot call studio's edit API: its frame is sandboxed and a reques
   expect(direct.status).toBe(403);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(before);
   await page.close();
+}, 60_000);
+
+// Panels with files that leave their folder, one with good files, and one that blocks the thread.
+const FILES = (name: string, paths: string[]) => `defineOutput({ name: "${name}", write: none, panel: { title: "${name}", page: () => ({ html: "<!doctype html><body><p>${name}</p></body>", files: ${JSON.stringify(paths)}.map((path) => ({ path, content: "body{}" })) }) } }),`;
+const MORE = [
+  FILES("escapes", ["../escape.css"]), FILES("absolute", ["/absolute.css"]), FILES("backslash", ["a\\b.css"]), FILES("dots", ["a/../b.css"]), FILES("current", ["a/./b.css"]),
+  FILES("fine", ["./style.css", "sub/ok.css"]),
+  `defineOutput({ name: "busy", write: none, panel: { title: "Busy", page: () => { const end = Date.now() + 60_000; while (Date.now() < end); return { html: "late" }; } } }),`,
+].join("\n  ");
+
+test("a panel file that is absolute or has a dot segment or backslash fails its panel by name, and no request reaches one", async () => {
+  const url = await studio(project(MORE));
+  for (const [name, file] of [["escapes", "../escape.css"], ["absolute", "/absolute.css"], ["backslash", "a\\b.css"], ["dots", "a/../b.css"], ["current", "a/./b.css"]]) {
+    const page = await (await fetch(`${url}panel/${name}/`)).text();
+    expect(page).toContain(`data-error="${name}"`);
+    expect(page).toContain(`names the file ${JSON.stringify(file).replace(/"/g, "&quot;")}`);
+    for (const asked of ["..%2Fescape.css", "%2Fabsolute.css", "escape.css", "absolute.css", "a%2F..%2Fb.css", "a/../b.css", "a%5Cb.css"]) expect((await fetch(`${url}panel/${name}/${asked}`)).status).toBe(404);
+  }
+  // A good panel's files are served by their relative paths, and an encoded separator or dot asks for no file.
+  expect(await (await fetch(`${url}panel/fine/`)).text()).toContain("<p>fine</p>");
+  for (const asked of ["style.css", "sub/ok.css"]) expect(await (await fetch(`${url}panel/fine/${asked}`)).text()).toBe("body{}");
+  for (const asked of ["sub%2Fok.css", "sub%2fok.css", "%2e%2e/style.css", "sub%5Cok.css"]) expect((await fetch(`${url}panel/fine/${asked}`)).status).toBe(404);
+}, 60_000);
+
+test("a panel that blocks the thread times out by name while another panel still answers at once", async () => {
+  const url = await studio(project(MORE));
+  const started = Date.now();
+  const slow = fetch(`${url}panel/busy/`).then((response) => response.text());
+  await Bun.sleep(300);
+  const fast = Date.now();
+  expect(await (await fetch(`${url}panel/fine/`)).text()).toContain("<p>fine</p>");
+  expect(await (await fetch(`${url}api/state`)).json()).toHaveProperty("panels");
+  expect(Date.now() - fast).toBeLessThan(3_000);
+  expect(await slow).toContain("the busy panel took longer than 10 s to draw");
+  expect(Date.now() - started).toBeLessThan(20_000);
 }, 60_000);
