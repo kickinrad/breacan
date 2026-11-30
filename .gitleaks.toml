@@ -3,5 +3,8 @@
 useDefault = true
 
 [[allowlists]]
-description = "Golden output digests"
-paths = ['''^tests/kits/golden/(new/)?[^/]+\.json$''']
+description = "Golden output digests (current layout, and the pre-#179 layout still present in history for full scans)"
+paths = [
+    '''^tests/kits/golden/(new/)?[^/]+\.json$''',
+    '''^tests/kits/[^/]+\.golden\.json$''',
+]
