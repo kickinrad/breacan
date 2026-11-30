@@ -310,6 +310,14 @@ test("a role link opens the Palette page on that role's field, and Rebuild write
   // The field of the role in that row has the focus, not the top of the page.
   await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, "color.accent.default");
   expect(await page.evaluate(() => document.activeElement!.tagName)).toBe("SELECT");
+  // A role in a group the page keeps folded: the group opens, and the field has the focus.
+  await page.goto(`${url}#view=theme`);
+  await page.waitForSelector("#theme-overrides");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#editor [data-role]")].find((row) => (row as HTMLElement).dataset.role === "corner.control")?.closest("details")?.open)).toBe(false);
+  await day("corner.control").click();
+  await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, "corner.control");
+  expect(await page.evaluate(() => document.activeElement!.closest("details")!.open)).toBe(true);
+  expect(await page.evaluate(() => { const rect = document.activeElement!.getBoundingClientRect(); return rect.width > 0 && rect.height > 0; })).toBe(true);
   // A palette colour's link focuses its own field.
   await page.goto(`${url}#view=theme`);
   await page.waitForSelector("#theme-overrides");

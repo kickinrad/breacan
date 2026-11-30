@@ -37,6 +37,8 @@ const focusField = (field) => {
     ? [...document.querySelectorAll("#editor [data-role]")].find((each) => each.dataset.role === field.role)?.querySelector("select, input")
     : document.getElementById(field.id);
   if (!control) return;
+  // A group the Palette page keeps folded opens first, or the field is hidden and takes no focus.
+  for (let group = control.closest("details"); group; group = group.parentElement?.closest("details")) group.open = true;
   control.focus();
   control.scrollIntoView({ block: "center" });
 };
