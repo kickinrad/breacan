@@ -29,6 +29,9 @@ export const pages = (current) => {
   ];
 };
 
+/** Calls `changed` when the window crosses the compare breakpoint, which changes the tabs `pages` offers. */
+export const watchPages = (changed) => matchMedia(NARROW).addEventListener("change", changed);
+
 const listeners = new Set();
 /**
  * Calls `listener(iframe, document, renderer)` each time a renderer's frame loads (after a build too), and once now
