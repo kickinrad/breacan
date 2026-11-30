@@ -281,6 +281,7 @@ export interface CommandContext<O> {
    * a command already holds stay as started.
    *
    * shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.
+   * shortcut: context.options and parts a command holds stay as started after reload(); upgrade when a command needs them fresh.
    */
   reload(): Promise<void>;
   build(): Promise<OutputFile[]>;
