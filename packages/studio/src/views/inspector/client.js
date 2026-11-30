@@ -137,7 +137,17 @@ const mark = async () => {
 // A part opened from a frame takes the focus to its heading, scrolled into view: on a narrow screen the inspector
 // sits below the frames.
 let focusOnOpen = false;
-const open = (path) => { choices = undefined; go(route, { part: hashPart(path) }); };
+// The frame the inspector reads its values from: the platform tab's, else the frame last clicked, else the first.
+let clicked;
+const frameShown = () => (state.renderers.includes(route.tab) ? route.tab : state.renderers.includes(clicked) ? clicked : state.renderers[0]);
+const title = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+
+// Opens a part; the same part from another frame reads that frame's values.
+const open = (path) => {
+  choices = undefined;
+  if (hashPart(path) === route.part) return load();
+  go(route, { part: hashPart(path) });
+};
 const close = () => {
   const part = details?.part;
   picked++;
@@ -152,6 +162,7 @@ const close = () => {
 let picked = 0;
 const pick = async (target, renderer) => {
   if (!shown) return;
+  clicked = renderer;
   const number = ++picked;
   let anatomy;
   try { anatomy = await anatomyOf(renderer); }
@@ -175,6 +186,8 @@ const pick = async (target, renderer) => {
 onFrameLoad((iframe, doc, renderer) => {
   docs.set(renderer, doc);
   mark();
+  // The inspected frame drew again, after a build: show the values it draws now.
+  if (shown && details && !details.error && details.frame === renderer) keeping(paint);
   // In the frames a click inspects, so a frame's own links and controls do not act.
   doc.addEventListener("click", (event) => { if (!shown) return; event.preventDefault(); event.stopPropagation(); pick(event.target, renderer); }, true);
   doc.addEventListener("keydown", (event) => {
@@ -264,14 +277,32 @@ const editor = (row) => {
   reason);
 };
 
-const property = (row) => make("section", { class: "property", "data-property": row.property, "aria-labelledby": `inspect-${row.property}-heading` },
+// The value the frame draws a role with: its custom property on the frame's root, which the renderer may set from
+// more than the platform's resolution, as Apple's dial does. None when the frame sets no such property.
+const drawnIn = (role) => {
+  const doc = role && docs.get(details.frame);
+  const value = doc?.documentElement && doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(`--${role.replaceAll(".", "-")}`).trim();
+  return value || undefined;
+};
+
+const property = (row) => {
+  const drawn = drawnIn(row.role) ?? row.value;
+  // The platform's own value, when the frame draws another.
+  const own = row.value && drawn && row.value.toLowerCase() !== drawn.toLowerCase() ? row.value : undefined;
+  return make("section", { class: "property", "data-property": row.property, "aria-labelledby": `inspect-${row.property}-heading` },
   make("h4", { id: `inspect-${row.property}-heading`, text: row.property }),
   make("dl", {},
     make("dt", { text: "Token" }), make("dd", {}, make("code", { text: row.token })),
     make("dt", { text: "Role" }), make("dd", { class: "role", "data-role": row.role }, row.role ? make("code", { text: row.role }) : "None: the spec sets the value"),
-    make("dt", { text: "Value" }), make("dd", { class: "value" }, row.value && HEX.test(row.value) && make("span", { class: "swatch", style: `background: ${row.value}`, "aria-hidden": "true" }), make("code", { text: row.value ?? "Not a single value" })),
-    make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) })),
+    make("dt", { text: "Value" }), make("dd", { class: "value" }, drawn && HEX.test(drawn) && make("span", { class: "swatch", style: `background: ${drawn}`, "aria-hidden": "true" }), make("code", { text: drawn ?? "Not a single value" })),
+    own && make("dd", { class: "platform-value" }, `The ${title(details.frame)} resolution's own value is `, make("code", { text: own }), ". The frame draws another."),
+    make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) }),
+    // The base's own source for the role, from the frame's base chain: published, derived, judged or kept.
+    row.source && make("dt", { text: "Source" }),
+    row.source && make("dd", { class: "source", "data-source": row.source.source, title: row.source.note },
+      `${row.source.source} by the ${row.source.base} base`, row.source.token && ", as ", row.source.token && make("code", { text: row.source.token }))),
   row.writes && editor(row));
+};
 
 // The part's contrast pair in words: the verdict the server gave from the exact ratio, the ratio as the build's
 // messages round it, and the floor, or the theme's exception that lowers it.
@@ -302,7 +333,7 @@ const detailsOf = () => {
     make("div", { class: "head" },
       make("h3", { id: "inspect-heading", tabindex: "-1", text: `${details.component} ${details.part}` }),
       make("button", { type: "button", class: "close", text: "Close", title: "Esc", onclick: close })),
-    make("p", { class: "where", text: `${extra.length ? `${extra.join(", ")}. ` : ""}In the ${details.mode} mode.` }),
+    make("p", { class: "where", text: `${extra.length ? `${extra.join(", ")}. ` : ""}In the ${title(details.frame)} frame, in the ${details.mode} mode.` }),
     pair && make("p", { class: "contrast", "data-ratio": pair.ratio, "data-passes": pair.passes === undefined ? undefined : String(pair.passes), text: contrastText(pair) }),
     legend(),
     ...details.properties.map(property),
@@ -347,7 +378,7 @@ const load = async () => {
   if (!path) { details = route.part ? { error: `No part "${route.part}" here: a screen's part names its component, such as button.root.` } : undefined; return keeping(paint); }
   let next;
   try {
-    const response = await fetch(`/api/inspect?part=${encodeURIComponent(path)}&mode=${encodeURIComponent(route.mode)}`);
+    const response = await fetch(`/api/inspect?part=${encodeURIComponent(path)}&mode=${encodeURIComponent(route.mode)}&frame=${encodeURIComponent(frameShown() ?? "")}`);
     const body = await response.json();
     next = response.ok ? body : { error: body.error ?? `studio answered ${response.status}`, path };
   } catch (error) { next = { error: `Cannot read the part from studio (${error.message}).`, path }; }
@@ -375,7 +406,7 @@ export const update = (next, page) => {
   route = next;
   shown = page.view === "screen" || page.view === "component";
   skip();
-  if (!before || before.part !== route.part || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
+  if (!before || before.part !== route.part || before.tab !== route.tab || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
     if (before && (before.name !== route.name || before.view !== route.view)) { choices = undefined; reasons.clear(); }
     activeRole = undefined;
     return load();

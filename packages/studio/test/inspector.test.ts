@@ -36,6 +36,9 @@ test("a click on the button's root in the Material frame opens the inspector wit
   expect(await text(page, `${background} dd.role`)).toBe("color.accent.default");
   expect(await text(page, `${background} .value`)).toBe("#0b5cad");
   expect(await text(page, `${background} [data-origin]`)).toBe("theme.toml");
+  // Material's own source for the role, from the Material frame's base chain.
+  expect(await text(page, `${background} .source`)).toBe("published by the material base, as md.sys.color.primary");
+  expect(await text(page, "#inspector .where")).toBe("In the Material frame, in the day mode.");
   expect(await text(page, '#inspector [data-property="border-color"] .value')).toBe("transparent");
   // A value the spec sets has no role, and says so.
   expect(await text(page, '#inspector [data-property="height"] dd.role')).toBe("None: the spec sets the value");
@@ -66,6 +69,36 @@ test("a click on the button's root in the Material frame opens the inspector wit
   await page.close();
 }, 60_000);
 
+test("each frame's part shows that frame's own value and its base's source", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  const tonal = '[data-component="button"][data-variant="emphasis=tonal tone=neutral"]';
+  const background = '#inspector [data-property="background"]';
+  // The frame's own fill, as #rrggbb.
+  const drawn = (frame: import("playwright-core").Frame) => frame.$eval(tonal, (each) => `#${getComputedStyle(each).backgroundColor.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`);
+  const seen: Record<string, string[]> = {};
+  for (const renderer of ["web", "material", "apple"]) {
+    const frame = await frameOf(page, renderer);
+    await frame.click(tonal);
+    await page.waitForSelector(`#inspector .where:text("In the ${renderer.charAt(0).toUpperCase() + renderer.slice(1)} frame")`);
+    expect(await text(page, `${background} dd.role`)).toBe("color.accent.muted");
+    // The theme sets no muted accent, so each frame's value is its own chain's, as the frame draws it.
+    const value = (await text(page, `${background} .value`))!;
+    expect(value, renderer).toBe(await drawn(frame));
+    seen[renderer] = [value, (await text(page, `${background} .source`))!];
+  }
+  // Apple's frame draws its roles through its dial, which keeps the theme chain's colours by default, so the
+  // inspector shows what it draws and names Apple's own value beside it.
+  expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #d9edff. The frame draws another.");
+  expect(seen.material![1]).toBe("published by the material base, as md.sys.color.primary-container");
+  expect(seen.apple![1]).toBe("derived by the apple base");
+  expect(seen.web![1]).toMatch(/ by the neutral base/);
+  expect(new Set(Object.values(seen).map(([value]) => value)).size).toBeGreaterThan(1);
+  await page.close();
+}, 60_000);
+
 test("a click on another variant names its own token; a spot with several parts lists them to pick from", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -74,7 +107,7 @@ test("a click on another variant names its own token; a spot with several parts 
   await (await frameOf(page, "web")).click('[data-component="button"][data-variant="emphasis=outlined tone=danger"]');
   await page.waitForFunction(() => location.hash.includes("part=outlined.danger.root"));
   await page.waitForSelector("#inspect-heading");
-  expect(await text(page, "#inspector .where")).toBe("outlined, danger. In the day mode.");
+  expect(await text(page, "#inspector .where")).toBe("outlined, danger. In the Web frame, in the day mode.");
   expect(await text(page, '#inspector [data-property="border-color"] dd code')).toBe("comp.button.outlined.danger.root.border-color");
   expect(await text(page, '#inspector [data-property="border-color"] dd.role')).toBe("color.status.danger.default");
   // The parts list marks the variant's part as the one shown.

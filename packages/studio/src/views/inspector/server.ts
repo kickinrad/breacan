@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The inspector's server part. GET /api/anatomy?renderer=<output> gives a renderer's anatomy table, which the page
-// matches a click against. GET /api/inspect?part=<path>&mode=<mode> explains one part of one instance: for each
-// property the part sets, its component token, the role it uses, the value, where that value was set, and the table
+// matches a click against. GET /api/inspect?part=<path>&mode=<mode>&frame=<output> explains one part of one instance
+// as that frame draws it: for each property the part sets, its component token, the role it uses, the value in that
+// frame's resolution, where that value was set, the base's source for the role, and the table
 // an edit of the role writes and how many parts use the role; and the part's contrast pair. Edits go through the
 // editor's POST /api/edit, so studio has one writer of theme.toml.
 //
@@ -91,11 +92,38 @@ export default ({ context, live }: Studio): View => {
     return [...merged.values()];
   };
 
-  const inspect = async (path: string, modeName: string) => {
+  // The build's platform resolutions, base mapping tables and chains, read once per build.
+  let read: { at: unknown; reads: Promise<{ platforms: Awaited<ReturnType<typeof context.platforms>>; mappings: Awaited<ReturnType<typeof context.mappings>>; theme: Awaited<ReturnType<typeof context.theme>> }> } | undefined;
+  const reads = () => {
+    const at = live.current();
+    if (read?.at !== at) {
+      const reads = Promise.all([context.platforms(), context.mappings(), context.theme()]).then(([platforms, mappings, theme]) => ({ platforms, mappings, theme }));
+      read = { at, reads };
+      // A read that fails is tried again on the next request.
+      reads.catch(() => { if (read?.reads === reads) read = undefined; });
+    }
+    return read.reads;
+  };
+
+  const inspect = async (path: string, modeName: string, renderer: string) => {
     const exceptions = await exceptionsOf();
     const { name, component, combo, part, states } = readPart(path);
-    const permutation = live.current().permutations.find((each) => each.mode.name === modeName);
-    if (!permutation) throw new Error(`no mode "${modeName}" (modes: ${live.current().permutations.map((each) => each.mode.name).join(", ")})`);
+    if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
+    // A platform's frame draws from that platform's resolution, over its own base chain; any other from the theme's.
+    const platform = context.parts("output").find((each) => each.name === renderer)?.platform;
+    const { platforms, mappings, theme } = await reads();
+    const permutations = platform ? platforms[platform]?.permutations : live.current().permutations;
+    if (!permutations) throw new Error(`the ${renderer} frame's platform ${platform} has no resolution (platforms: ${Object.keys(platforms).join(", ") || "none"})`);
+    const chain = platform ? theme.platformBases[platform] ?? [] : theme.bases;
+    // A role's source: the first base down the chain whose mapping table fills it, rather than keeping the value of
+    // the base below; a role every table keeps is the nearest table's `kept`.
+    const sourceOf = (role: string) => {
+      const rows = chain.flatMap((base) => (mappings[base]?.[role] ? [{ base, row: mappings[base]![role]! }] : []));
+      const found = rows.find(({ row }) => row.source !== "kept") ?? rows[0];
+      return found && { base: found.base, source: found.row.source, ...(found.row.token && { token: found.row.token }), ...(found.row.note && { note: found.row.note }) };
+    };
+    const permutation = permutations.find((each) => each.mode.name === modeName);
+    if (!permutation) throw new Error(`no mode "${modeName}" (modes: ${permutations.map((each) => each.mode.name).join(", ")})`);
     const byPath = new Map([...permutation.tokens, ...permutation.components].map((token) => [token.path, token]));
     const marks = axes(component).filter(({ name: axis, values }) => combo[axis] !== values[0]).map(({ name: axis }) => combo[axis]!);
     // The spec's state keys the instance shows: each key's states are all among the instance's, so a selected,
@@ -120,6 +148,7 @@ export default ({ context, live }: Studio): View => {
         // The spec's `transparent` reads as itself, not as the rgba() a stylesheet writes for it.
         value: drawn?.type === "color" && drawn.value.alpha === 0 ? TRANSPARENT : drawn && ["color", "dimension", "number"].includes(drawn.type) ? cssValue(drawn) : undefined,
         origin: role ? origin(role, modeName, byPath) : "spec",
+        ...(role && { source: sourceOf(role) }),
         set: role ? byPath.get(role)!.set : "comp",
         ...(editable && { type: editable.type, writes: `[${tableFor(live, modeName, "roles")}]` }),
       };
@@ -145,6 +174,7 @@ export default ({ context, live }: Studio): View => {
       variant: combo,
       states,
       mode: modeName,
+      frame: renderer,
       properties,
       ...(pair && {
         contrast: {
@@ -183,7 +213,7 @@ export default ({ context, live }: Studio): View => {
         return json(anatomies.get(name));
       }
       if (url.pathname === "/api/inspect") {
-        try { return json(await inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "")); }
+        try { return json(await inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "", url.searchParams.get("frame") ?? "")); }
         catch (error) { return json({ error: (error as Error).message }, 400); }
       }
       return undefined;

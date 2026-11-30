@@ -34,7 +34,9 @@ For the keyboard, a skip link after the navigator leads to the list of the chose
 
 The hash's `part` is the part's component token path without `comp.` and the property. On the button's page that is `part=outlined.danger.root`; on a screen it names the component too, as in `part=text-field.input`.
 
-For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says where that value was set: theme.toml, a kit it starts from, a base, an input or the spec. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
+For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says where that value was set: theme.toml, a kit, a base, an input or the spec. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
+
+The values are the inspected frame's: the platform tab's, else the frame last clicked. A platform's frame reads them from that platform's resolution (`platforms()`). The source comes from that frame's base chain, through `mappings()`. It is the first base that publishes, derives or judges the role, or else the nearest that keeps it. When a frame draws a role with another value than its resolution gives, as Apple's dial can, the inspector names both.
 
 A theme's `[contrast.exceptions]` entry for that pair lowers the floor, as the build's check does, and the inspector names the exception.
 
