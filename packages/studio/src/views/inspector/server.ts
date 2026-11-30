@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The inspector's server part. GET /api/anatomy?renderer=<output> gives a renderer's anatomy table, which the page
-// matches a click against. GET /api/inspect?part=<path>&mode=<mode> explains one part of one instance: for each
-// property the part sets, its component token, the role it uses, the value, where that value was set, and the table
+// matches a click against. GET /api/inspect?part=<path>&mode=<mode>&frame=<output> explains one part of one instance
+// as that frame draws it: for each property the part sets, its component token, the role it uses, the value in that
+// frame's resolution, where that value was set, the base's source for the role, and the table
 // an edit of the role writes and how many parts use the role; and the part's contrast pair. Edits go through the
 // editor's POST /api/edit, so studio has one writer of theme.toml.
 //
@@ -17,6 +18,7 @@ import { roleAt } from "breacan";
 import { contrast } from "breacan/color";
 import { axes, componentTokens, drawnPairs, hexOf, SPEC, STATES, TRANSPARENT } from "breacan/components";
 import { cssValue } from "breacan/css";
+import type { Live } from "../../live.ts";
 import { json, type Studio, type View } from "../../respond.ts";
 import { EDITABLE, tableFor } from "../editor/server.ts";
 
@@ -58,14 +60,25 @@ export const readPart = (path: string) => {
 
 export default ({ context, live }: Studio): View => {
   // shortcut: each renderer's anatomy table is read once, since the spec and the renderers are fixed while studio runs; read it again per build if a renderer's table ever follows the theme.
-  const anatomies = new Map<string, unknown>();
+  const anatomies = new Map<string, Promise<unknown>>();
+  const anatomyOf = (name: string) => {
+    if (!anatomies.has(name)) {
+      const read = context.render(name).then((page) => page.anatomy);
+      anatomies.set(name, read);
+      // A read that fails is tried again on the next request.
+      read.catch(() => { if (anatomies.get(name) === read) anatomies.delete(name); });
+    }
+    return anatomies.get(name)!;
+  };
+  // Read now, as studio starts on a theme that builds, so a frame kept after theme.toml stops building can still be
+  // clicked.
+  for (const name of context.renderers()) anatomyOf(name);
 
   // Where a role's value in a mode was set: theme.toml itself, a kit it starts from, a base, an input. A value the
   // theme's tables hold is theme.toml's when the file states the role, or the palette colour the role leads to.
-  const origin = (role: string, mode: string, byPath: Map<string, Token>): string => {
+  const origin = (role: string, mode: string, byPath: Map<string, Token>, toml: Record<string, unknown>): string => {
     const token = byPath.get(role)!;
     if (token.setBy !== "theme") return token.setBy;
-    const { toml } = live.current();
     const states = (table: "palette" | "roles", key: string) => [tableFor(live, mode, table), table].some((at) =>
       `${at}.${key}`.split(".").reduce<unknown>((node, each) => (node && typeof node === "object" ? (node as Record<string, unknown>)[each] : undefined), toml) !== undefined);
     for (let at: Token | undefined = token, seen = new Set<string>(); at && !seen.has(at.path); at = at.alias ? byPath.get(at.alias) : undefined) {
@@ -77,11 +90,10 @@ export default ({ context, live }: Studio): View => {
 
   // The theme's [contrast.exceptions], as the build merges them: each kit's from the farthest, then theme.toml's own,
   // a later one replacing an earlier one of its name, and `drop = true` removing it.
-  const exceptionsOf = async () => {
-    const { kits } = await context.theme();
+  const exceptionsOf = async (kits: string[], own: Record<string, unknown>) => {
     const tables = await Promise.all([...kits].reverse().map(async (kit) => Bun.TOML.parse(await readFile(join(context.root, kit), "utf8")) as Record<string, unknown>));
     const merged = new Map<string, { name: string; fg: string; bg: string; min: number }>();
-    for (const toml of [...tables, live.current().toml]) {
+    for (const toml of [...tables, own]) {
       const found = ((toml.contrast as Record<string, unknown> | undefined)?.exceptions ?? {}) as Record<string, Record<string, unknown>>;
       for (const [name, each] of Object.entries(found)) {
         if (each.drop === true) merged.delete(name);
@@ -91,11 +103,39 @@ export default ({ context, live }: Studio): View => {
     return [...merged.values()];
   };
 
-  const inspect = async (path: string, modeName: string) => {
-    const exceptions = await exceptionsOf();
+  // Each build's contrast exceptions, read once with the build they belong to.
+  const exceptions = new WeakMap<object, ReturnType<typeof exceptionsOf>>();
+  const exceptionsFor = (at: ReturnType<Live["current"]>) => {
+    if (!exceptions.has(at)) {
+      const read = exceptionsOf(at.kits, at.toml);
+      exceptions.set(at, read);
+      // A read that fails is tried again on the next request.
+      read.catch(() => { if (exceptions.get(at) === read) exceptions.delete(at); });
+    }
+    return exceptions.get(at)!;
+  };
+
+  const inspect = async (path: string, modeName: string, renderer: string) => {
     const { name, component, combo, part, states } = readPart(path);
-    const permutation = live.current().permutations.find((each) => each.mode.name === modeName);
-    if (!permutation) throw new Error(`no mode "${modeName}" (modes: ${live.current().permutations.map((each) => each.mode.name).join(", ")})`);
+    if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
+    // A platform's frame draws from that platform's resolution, over its own base chain; any other from the theme's.
+    const platform = context.parts("output").find((each) => each.name === renderer)?.platform;
+    // Everything comes from one build: the one the frames show, kept while theme.toml does not build.
+    const build = live.current();
+    const { platforms, mappings } = build;
+    const exceptions = await exceptionsFor(build);
+    const permutations = platform ? platforms[platform]?.permutations : build.permutations;
+    if (!permutations) throw new Error(`the ${renderer} frame's platform ${platform} has no resolution (platforms: ${Object.keys(platforms).join(", ") || "none"})`);
+    const chain = platform ? build.platformBases[platform] ?? [] : build.bases;
+    // A role's source: the first base down the chain whose mapping table fills it, rather than keeping the value of
+    // the base below; a role every table keeps is the nearest table's `kept`.
+    const sourceOf = (role: string) => {
+      const rows = chain.flatMap((base) => (mappings[base]?.[role] ? [{ base, row: mappings[base]![role]! }] : []));
+      const found = rows.find(({ row }) => row.source !== "kept") ?? rows[0];
+      return found && { base: found.base, source: found.row.source, ...(found.row.token && { token: found.row.token }), ...(found.row.note && { note: found.row.note }) };
+    };
+    const permutation = permutations.find((each) => each.mode.name === modeName);
+    if (!permutation) throw new Error(`no mode "${modeName}" (modes: ${permutations.map((each) => each.mode.name).join(", ")})`);
     const byPath = new Map([...permutation.tokens, ...permutation.components].map((token) => [token.path, token]));
     const marks = axes(component).filter(({ name: axis, values }) => combo[axis] !== values[0]).map(({ name: axis }) => combo[axis]!);
     // The spec's state keys the instance shows: each key's states are all among the instance's, so a selected,
@@ -119,7 +159,8 @@ export default ({ context, live }: Studio): View => {
         ...(role && { role, uses: partsUsing(role), users: users.get(role) ?? [] }),
         // The spec's `transparent` reads as itself, not as the rgba() a stylesheet writes for it.
         value: drawn?.type === "color" && drawn.value.alpha === 0 ? TRANSPARENT : drawn && ["color", "dimension", "number"].includes(drawn.type) ? cssValue(drawn) : undefined,
-        origin: role ? origin(role, modeName, byPath) : "spec",
+        origin: role ? origin(role, modeName, byPath, build.toml) : "spec",
+        ...(role && { source: sourceOf(role) }),
         set: role ? byPath.get(role)!.set : "comp",
         ...(editable && { type: editable.type, writes: `[${tableFor(live, modeName, "roles")}]` }),
       };
@@ -145,6 +186,7 @@ export default ({ context, live }: Studio): View => {
       variant: combo,
       states,
       mode: modeName,
+      frame: renderer,
       properties,
       ...(pair && {
         contrast: {
@@ -170,20 +212,19 @@ export default ({ context, live }: Studio): View => {
     }]));
 
   return {
-    state: () => ({ inspector: { components } }),
+    state: () => {
+      return { inspector: { components } };
+    },
     async route(request, url) {
       if (request.method !== "GET") return undefined;
       if (url.pathname === "/api/anatomy") {
         const name = url.searchParams.get("renderer") ?? "";
         if (!context.renderers().includes(name)) return json({ error: `no renderer "${name}" (renderers: ${context.renderers().join(", ") || "none"})` }, 404);
-        if (!anatomies.has(name)) {
-          try { anatomies.set(name, (await context.render(name)).anatomy); }
-          catch (error) { return json({ error: (error as Error).message }, 500); }
-        }
-        return json(anatomies.get(name));
+        try { return json(await anatomyOf(name)); }
+        catch (error) { return json({ error: (error as Error).message }, 500); }
       }
       if (url.pathname === "/api/inspect") {
-        try { return json(await inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "")); }
+        try { return json(await inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "", url.searchParams.get("frame") ?? "")); }
         catch (error) { return json({ error: (error as Error).message }, 400); }
       }
       return undefined;
