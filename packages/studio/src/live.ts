@@ -7,33 +7,78 @@
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
 import { watch } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import type { CommandContext, Permutation, Problem } from "breacan";
+import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
 import { NO_STORE } from "./respond.ts";
 
 export type Live = Awaited<ReturnType<typeof openLive>>;
 
 export const openLive = async (context: CommandContext<Record<string, never>>) => {
   const { root } = context;
-  const themeFile = join(root, (await context.theme()).file);
+  // theme() reads theme.toml and the bases, so it fails with the very problem the person has to see: the default file stands in.
+  // shortcut: a project with `paths.theme` and a theme that does not parse opens on theme.toml, which then is not found;
+  // upgrade when a command can read the config's paths without reading the theme.
+  const themeFile = join(root, await context.theme().then((each) => each.file, () => "theme.toml"));
   const file = relative(root, themeFile);
 
-  const snapshot = async () => {
+  // The config a process loads at start is the one it keeps. Studio reads it again when the file changes, so its checks and
+  // builds are the ones `breacan check` and `breacan build` give now; a config that does not load is the problem it reports.
+  const configFile = join(root, "breacan.config.ts");
+  const fileStamp = (path: string) => stat(path).then((found) => `${found.mtimeMs}:${found.size}:${found.ino}`, () => "gone");
+  let configStamp = await fileStamp(configFile);
+  let configError: string | undefined;
+  // One reload at a time, and every read that finds the config changed waits for it: none answers from the old config.
+  let syncing: Promise<void> | undefined;
+  const syncConfig = (): Promise<void> => (syncing ??= (async () => {
+    const now = await fileStamp(configFile);
+    if (now === configStamp) return;
+    configStamp = now;
+    try { await context.reload(); configError = undefined; }
+    catch (error) { configError = error instanceof Error ? error.message : String(error); }
+  })().finally(() => { syncing = undefined; }));
+
+  // The modes theme.toml itself states, for a theme that does not resolve yet: no tokens, but the modes the person sees.
+  const modesOf = (toml: Record<string, unknown>): Permutation[] => {
+    const table = (value: unknown): Record<string, unknown> => (value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
+    const { default: first, scheme, ...others } = table(toml.modes);
+    const modes: ThemeMode[] = [
+      { name: typeof first === "string" ? first : "default", scheme: scheme === "dark" ? "dark" : "light" },
+      ...Object.entries(others).filter(([, value]) => value !== null && typeof value === "object" && !Array.isArray(value)).map(([name, value]) => {
+        const mode = table(value);
+        return { name, scheme: mode.scheme === "dark" ? "dark" as const : "light" as const, ...(typeof mode.media === "string" && { media: mode.media }) };
+      }),
+    ];
+    return modes.map((mode) => ({ input: {}, mode, tokens: [], components: [] }));
+  };
+
+  // `tolerant`: a theme that does not parse, names a base that is missing, or does not resolve (a contrast floor missed)
+  // still opens, with no tokens and the first reason.
+  const snapshot = async (tolerant = false) => {
     const text = await readFile(themeFile, "utf8");
-    const toml = Bun.TOML.parse(text) as Record<string, unknown>;
-    const permutations: Permutation[] = await context.tokens();
+    let unbuilt: string | undefined;
+    const fail = (error: unknown) => {
+      if (!tolerant) throw error;
+      unbuilt ??= error instanceof Error ? error.message : String(error);
+    };
+    let toml: Record<string, unknown> = {};
+    let parsed = true;
+    try { toml = Bun.TOML.parse(text) as Record<string, unknown>; } catch (error) { parsed = false; fail(error); }
+    let permutations: Permutation[] = [];
+    try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    const { statesModes, bases, platformBases, kits } = await context.theme();
+    let chains: Awaited<ReturnType<typeof context.theme>> = { file, statesModes: false, bases: [], platformBases: {}, kits: [] };
+    try { chains = await context.theme(); } catch (error) { fail(error); }
+    const { statesModes, bases, platformBases, kits } = chains;
     const problems: Problem[] = await context.problems();
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
-    // frame kept from it after theme.toml stops building.
-    const [platforms, mappings] = await Promise.all([context.platforms(), context.mappings()]);
-    return { text, toml, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, name: typeof toml.name === "string" ? toml.name : "theme" };
+    // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
+    const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
-  let current = await snapshot();
+  let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
-  let problem: string | undefined;
+  let problem: string | undefined = current.unbuilt === undefined ? undefined : `${file} does not build, and no build has drawn yet: ${current.unbuilt}`;
 
   const clients = new Set<ReadableStreamDefaultController>();
   // A page that went away without closing its stream is dropped, so it cannot fail an edit that has already landed.
@@ -43,7 +88,14 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }
   };
   const report = (message: string) => { problem = message; send("problem", { message }); };
-  const built = async () => { await context.build(); current = await snapshot(); problem = undefined; send("reload", {}); };
+  const built = async () => {
+    await syncConfig();
+    if (configError !== undefined) throw new Error(configError);
+    await context.build();
+    current = await snapshot();
+    problem = undefined;
+    send("reload", {});
+  };
   // One change at a time: an edit and a change on disk never build over each other.
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(job: () => Promise<T>): Promise<T> => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; };
@@ -79,5 +131,13 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }), { headers: { ...NO_STORE, "Content-Type": "text/event-stream" } });
   };
 
-  return { context, themeFile, file, current: () => current, problem: () => problem, serial, built, write, events };
+  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand, or a config changed, shows
+  // too. A fresh check costs tens of milliseconds, which a local tool can pay for each read of the state.
+  const fresh = async (): Promise<Problem[]> => {
+    await syncConfig();
+    if (configError !== undefined) return [{ kind: "build", message: configError }];
+    return (await context.problems()) as Problem[];
+  };
+
+  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, serial, built, write, events };
 };

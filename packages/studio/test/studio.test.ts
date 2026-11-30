@@ -106,7 +106,7 @@ test("the header shows the base chain and a check badge that counts what breacan
   await page.waitForSelector("#theme:not([hidden])");
   expect(route(page)).toMatchObject({ view: "theme", mode: "day" });
   expect(await page.isHidden("#compare")).toBe(true);
-  expect(await page.$$eval("#theme .problems li", (items) => items.map((each) => each.textContent))).toEqual(printed.map((line) => line.replace(/^breacan: /, "")));
+  expect(await page.$$eval("#theme .problems li", (items) => items.map((each) => each.textContent))).toEqual(printed.map((line) => line.replace(/^breacan: /, "").replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim()));
   // Once the outputs are rebuilt, the badge says the check passes.
   expect(breacan(dir, "build").exitCode).toBe(0);
   const fresh = await studio(dir);

@@ -26,6 +26,36 @@ An addon's panel opens under Panels, listed by its title. It draws in a frame wi
 
 Each panel draws in its own worker, so a slow panel never holds up another. A panel that throws shows its message, and one that takes over 10 s is ended and says so. A panel file's path must be relative. It may start with one `./` but has no other `.` or `..` segment, no empty segment and no backslash. A panel that names another fails with its reason. Studio keeps each drawn panel for its mode until a build, or a change to theme.toml, its kits or the config, replaces it. The other panels still draw. design-md's panel shows the `DESIGN.md` for the mode, rendered, with its front matter as tables, and mealie's shows Mealie's theme on a sample recipe page.
 
+The Theme page holds the theme's facts, from `GET /api/theme`. A fact that cannot be read says why beside the others.
+
+Check lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the floor, and each mode and platform it fails in, with that place's own ratio.
+
+A row also names the component parts the role reaches, each linking to the inspector. The role links to the Palette page, with its field focused. The build's own message shows once, as one line.
+
+Studio reads `breacan.config.ts` again when that file changes. So the badge counts what `breacan check` prints, and a config that does not load is the problem it shows.
+
+`shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.`
+
+A hand edit to an output shows once, in Check. Studio rebuilds when theme.toml changes, so the line does not tell the reader to run the build. A Rebuild button builds again over the files, so an edit made by hand to one is lost. `POST /api/rebuild` answers only a page this server serves.
+
+Bases gives the base chain and the kits. Modes gives each mode's scheme and media query.
+
+Platforms counts, for each platform, the colour roles its base's mapping table gets as published, derived, judged or kept. The dial of its output (Apple's `dial`, `keep` and `take`) and the platform's chain follow. A legend says what each term means. The counts match the coverage tests, and a published role counts whether the platform resolves its value or not.
+
+Outputs lists each output of `breacan.config.ts` with the files the last build wrote, from the receipt. An error that most outputs share shows once above the list. A file Check already names is not named again. Each file opens in a new tab as plain text. Only a file the receipt lists opens, and only a regular file inside the project, by its real path.
+
+A link that leads out of the project opens nothing.
+
+Contrast exceptions lists each `[contrast]` exception and each kit pair the theme lowers, as the receipt holds them.
+
+The last section lists every value in the theme's own file, in each mode, under a caption. A row has the value as the build resolved it and the table that holds it. Tables read `[palette]`, `[roles]`, `[modes.night.roles]`, `[components]`, `[derived]` or `[platform.material.roles]`. A mode's own value replaces the default mode's.
+
+A role that only follows one of those, such as `color.focus`, belongs to the base. A role or colour links to its field on the Palette page.
+
+A component token links to its part in the inspector.
+
+Studio opens on a theme that does not build. That covers a missed contrast floor, a theme.toml that does not parse and a base that is missing. The frames say that no build has drawn yet, and the Theme page gives the reason. The modes come from theme.toml. The first build that works draws the frames.
+
 Each view is a folder in `packages/studio/src/views/`, which studio lists at start, so a new view changes no other file. It may hold `server.ts` (its share of the state and its routes), `client.js` (its part of the page) and `style.css`. The comments in `server.ts` and `client/main.js` give each file's shape. The compare view's `onFrameLoad` hands another view each frame's page as it loads.
 
 The inspector is the column beside the compare row and the platform tabs. A click on a part in any frame opens it, matched against the renderer's anatomy table (see [Renderers](addons.md#renderers)) and the instance's `data-variant` and `data-state`. When one spot holds several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.

@@ -7,11 +7,13 @@
 // Both run with the cwd at the project root, the receipt's paths being relative to it.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { realpath, stat } from "node:fs/promises";
+import { dirname, relative, resolve } from "node:path";
 import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Problem, Talk, ThemeMode } from "./addon.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
-import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
+import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
+import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
@@ -115,11 +117,17 @@ const run = async (project: Project, say: Say) => {
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
   const writers = new Map<string, { name: string; path: string }>();
+  const realRoot = await realpath(project.root);
   for (const output of parts) {
     const own = await files(output);
     for (const { path } of own) {
       const at = relative(project.root, resolve(project.root, path));
-      if (at === "" || at.startsWith("..") || isAbsolute(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
+      if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
+      // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
+      const real = await realLocation(resolve(project.root, path));
+      if (leaves(relative(realRoot, real))) throw new Error(`output ${output.name} writes ${path}, which leads outside the project through a link`);
+      const there = await stat(real).catch(() => undefined);
+      if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
       writers.set(at, { name: output.name, path });
     }
@@ -160,12 +168,15 @@ export const build = async (project: Project) => {
   return outputs;
 };
 
+// A build that marked the receipt has the tree half written, so what differs is not a hand edit.
+const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
+
 export const check = async (project: Project, say: Say = LOUD, again = true): Promise<void> => {
+  // Before the outputs run: no writer is asked to answer for a tree a build is rewriting.
+  marked(await readReceipt().catch(() => undefined));
   const { inputs, outputs } = await run(project, say);
   const held = await readReceipt();
   if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
-  // A build that marked the receipt has the tree half written, so what differs is not a hand edit.
-  const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
   marked(held);
   try {
     await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
@@ -211,11 +222,26 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   // The files of a marked receipt are the last build's, which a build may be rewriting: they are not compared.
   const differing = read === undefined && !marked ? await drift(held) : [];
   const listed = (output: OutputPart) => entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
+  // A receipt that lists a path that leaves the project (edited by hand, or from another tree), by its name or by a link
+  // on the way, or one that is not a regular file, gives no consumer that path: the output's error names it and why.
+  const root = await realpath(project.root);
+  const reasonFor = async (path: string): Promise<string | undefined> => {
+    if (leaves(relative(project.root, resolve(project.root, path)))) return "is outside the project";
+    const real = await realLocation(resolve(project.root, path)).catch(() => undefined);
+    if (real === undefined) return undefined;
+    if (leaves(relative(root, real))) return "leads outside the project";
+    const there = await stat(real).catch(() => undefined);
+    return there && !there.isFile() ? "is not a regular file" : undefined;
+  };
+  const reasons = new Map(await Promise.all(entries.map(async ([path]) => [path, await reasonFor(path)] as const)));
   const results = parts.map((output): OutputSummary => {
     if (read !== undefined) return { ...summary(output), error: read };
     if (!Array.isArray(held.writers)) return { ...summary(output), error: marked ? BUILDING : `${RECEIPT} is from an older engine and names no outputs; run breacan build` };
     if (!held.writers.includes(output.name)) return { ...summary(output), error: marked ? BUILDING : `the output "${output.name}" is not in ${RECEIPT}; run breacan build` };
-    const files = listed(output);
+    const all = listed(output);
+    const files = all.filter((path) => !reasons.get(path));
+    const strayed = all.filter((path) => reasons.get(path));
+    if (strayed.length) return { ...summary(output), files, error: `${RECEIPT} lists ${strayed.map((path) => `${path} for the output "${output.name}", which ${reasons.get(path)}`).join("; ")}; run breacan build` };
     if (marked) return { ...summary(output), files, error: BUILDING };
     const differs = [...differing.filter((each) => each.file in held.inputs), ...differing.filter((each) => files.includes(each.file))].map((each) => each.message);
     return { ...summary(output), files, ...(differs.length && { error: `${RECEIPT} is out of date: ${differs.join("; ")}` }) };
@@ -229,7 +255,10 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
 
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
 // asked, so a check never reads a tree a build in this process is writing.
-export const commandContext = (project: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
+export const commandContext = (loaded: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
+  // `reload()` replaces it, so every call after it runs against the config as it stands now.
+  let project = loaded;
+  let loads = 0;
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(work: () => Promise<T>): Promise<T> => {
     const next = queue.then(work, work);
@@ -240,6 +269,7 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     root: project.root,
     args,
     options: project.optionsFor(part),
+    reload: () => serial(async () => { project = await loadProject(project.root, ++loads); }),
     build: () => serial(() => build(project)),
     check: () => serial(() => check(project)),
     problems: () => serial(() => check(project, QUIET).then(() => [], problemsOf)),

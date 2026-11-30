@@ -106,13 +106,19 @@ const optionsOf = (addon: Addon, given: Record<string, unknown> = {}) => {
   return options;
 };
 
-export const loadProject = async (cwd: string): Promise<Project> => {
+/**
+ * The project at `cwd`, from its config. `version` reads the config again in a process that already loaded it. The files the
+ * config imports are not read again.
+ */
+export const loadProject = async (cwd: string, version?: number): Promise<Project> => {
   const root = findRoot(cwd);
   const file = join(root, CONFIG);
   let config: Config = {};
   if (existsSync(file)) {
     let module;
-    try { module = await import(pathToFileURL(file).href); }
+    // Bun keeps a module by its path and reads it again when a query follows the path (not a file URL, which it keeps by the
+    // path alone), so a config read again names itself with a new number. Nothing is written to the project.
+    try { module = await import(version === undefined ? pathToFileURL(file).href : `${file}?version=${version}`); }
     catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message}`, { cause: error }); }
     config = checkConfig(module.default);
   }

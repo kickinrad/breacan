@@ -38,12 +38,12 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   const styles = [...(await readdir(new URL("client/", HERE))).filter((name) => name.endsWith(".css")).sort().map((name) => `client/${name}`),
     ...names.filter((name) => has(`views/${name}/style.css`)).map((name) => `views/${name}/style.css`)];
 
-  const state = () => {
+  const state = (problems = live.current().problems) => {
     const current = live.current();
     return {
       name: current.name,
       bases: current.bases,
-      problems: current.problems,
+      problems,
       modes: current.permutations.map(({ mode }) => mode),
       views: clients,
       ...(live.problem() !== undefined && { problem: live.problem() }),
@@ -61,7 +61,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       if (!["127.0.0.1", "localhost"].some((name) => host === `${name}:${server.port}`)) return new Response("Unknown host", { status: 403 });
       const url = new URL(request.url);
       if (url.pathname === "/") return html(shell(live.current().name, styles));
-      if (url.pathname === "/api/state") return json(state());
+      if (url.pathname === "/api/state") return json(state(await live.fresh()));
       if (url.pathname === "/api/events") {
         // An event stream stays open while idle; Bun closes idle requests after 10s otherwise.
         server.timeout(request, 0);

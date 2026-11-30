@@ -15,6 +15,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
+import { leaves } from "./paths.mjs";
 import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Problem, Scheme, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
 import { componentTokens, componentTree, contrastProblems, hexOf, isComponentToken, PROPERTIES } from "./components.ts";
@@ -160,7 +161,7 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
 // Whether `path` is `dir` or inside it.
 const inside = (path: string, dir: string) => {
   const at = relative(dir, path);
-  return at === "" || (!at.startsWith("..") && !isAbsolute(at));
+  return at === "" || !leaves(at);
 };
 
 // Where a kit named by path may lie, as real paths: the project and the git repository that holds it.

@@ -20,7 +20,7 @@ export const EDITABLE = ROLES.filter((role) => ["color", "dimension", "number"].
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 // TOML nests a dotted key into tables; a role is the path down to a value, as theme.ts reads it.
-const flatten = (table: unknown, at: string[] = []): Record<string, unknown> => Object.fromEntries(Object.entries(isTable(table) ? table : {}).flatMap(([key, value]) =>
+export const flatten = (table: unknown, at: string[] = []): Record<string, unknown> => Object.fromEntries(Object.entries(isTable(table) ? table : {}).flatMap(([key, value]) =>
   isTable(value) ? Object.entries(flatten(value, [...at, key])) : [[[...at, key].join("."), value]]));
 
 /** One edit from the page: a palette colour or a role, in a mode, set to a value or (null) removed. */

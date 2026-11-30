@@ -275,6 +275,15 @@ export interface CommandContext<O> {
   /** The arguments after the verb. */
   args: string[];
   options: O;
+  /**
+   * Reads breacan.config.ts again, so the calls after it use the config as it stands now: a process holds the one it
+   * started with. It fails with the config's own error and leaves the context as it was. `context.options` and the parts
+   * a command already holds stay as started.
+   *
+   * shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.
+   * shortcut: context.options and parts a command holds stay as started after reload(); upgrade when a command needs them fresh.
+   */
+  reload(): Promise<void>;
   build(): Promise<OutputFile[]>;
   check(): Promise<void>;
   /**
@@ -308,7 +317,7 @@ export interface CommandContext<O> {
    * wrote, as paths from the root. It reads the receipt and the tree and runs no output, and it runs on the same queue
    * as `build()`. An output the receipt cannot speak for has an `error` and no `files`. One whose inputs or files differ
    * now has its `files` and an `error`, and so does every output while the receipt is marked `building`, which a build
-   * does before it writes and clears when it finishes. A build that stops partway leaves the mark.
+   * does before it writes and clears when it finishes. A build that stops partway leaves the mark. A path in the receipt that leaves the project (by name or by a link) or is not a regular file is never a file: the output's `error` names it.
    */
   outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];

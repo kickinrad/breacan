@@ -44,9 +44,10 @@ export const keeping = (draw) => {
 const EDIT_TIMEOUT = 30_000;
 
 // Every edit ends in a status: saved, refused, or unknown (no answer in time, or none at all), so "Saving" never stays.
-// It returns nothing when the edit was saved, else its outcome, { kind: "refused" | "unknown", reason }. The reason
+// It returns nothing when the edit was saved, else its outcome, { kind: "refused" | "unknown", reason }. A refusal also goes
+// to `record` as soon as the answer is in, before the page is read again; an unknown outcome is settled by that read. The reason
 // shows by its field or on its page (`refusal`), so the status line names only the edit and `where` the reason is.
-export const edit = async (mode, table, key, value, where = "See the note at the top.") => {
+export const edit = async (mode, table, key, value, where = "See the note at the top.", record = () => {}) => {
   status(`Saving ${table}.${key}…`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), EDIT_TIMEOUT);
@@ -70,8 +71,11 @@ export const edit = async (mode, table, key, value, where = "See the note at the
   if (!response.ok) {
     const reason = body.error ?? `studio answered ${response.status}`;
     status(`Not saved: ${table}.${key}. ${where}`, true);
+    // The caller records the refusal from this answer at once; the refresh after it, which may take a while, finds it there.
+    const outcome = { kind: "refused", reason };
+    record(outcome);
     await refresh();
-    return { kind: "refused", reason };
+    return outcome;
   }
   status(`Saved ${body.saved} and rebuilt`);
 };
