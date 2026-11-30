@@ -7,11 +7,14 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
+// The file a build holds, with its process id, while it writes the outputs and the receipt: a check or a read of the
+// tree that sees it says a build is running, instead of reporting the half-written tree as edited by hand.
+export const LOCK = ".breacan.lock";
 
 /** The tree no longer matches the receipt: `stale` lists each file that differs, or the receipt itself, as `{ file, message }`. */
 export class Stale extends Error {
@@ -82,21 +85,54 @@ export const staleOutputs = async (held, written) => {
   return stale;
 };
 
+const alive = (pid) => {
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error.code === "EPERM"; }
+};
+
+/** The process id of the build now writing, or undefined when none is. A lock whose process is gone is cleared. */
+export const building = async () => {
+  const text = await readOrUndefined(LOCK);
+  if (text === undefined) return undefined;
+  const pid = Number.parseInt(text.toString(), 10);
+  if (Number.isInteger(pid) && pid > 0 && alive(pid)) return pid;
+  // Not a live build's: a crashed one, or a lock being written. Clear it only when it is still the same file.
+  if (text.toString() === ((await readOrUndefined(LOCK)) ?? "").toString()) await unlink(LOCK).catch(() => {});
+  return undefined;
+};
+
+/** Takes the lock for this process, and returns the function that gives it back. It fails when a build is running. */
+export const hold = async () => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await writeFile(LOCK, String(process.pid), { flag: "wx" });
+      return () => unlink(LOCK).catch(() => {});
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const pid = await building();
+      if (pid !== undefined) throw new Error(`a build is running (process ${pid}); wait for it, then build again`);
+      if (attempt > 2) throw error;
+    }
+  }
+};
+
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each
 // output missing, without its header or edited by hand. With `only`, the outputs in that set; an output outside it is
 // not read.
 export const drift = async (held, only) => {
   const found = [];
   for (const [path, hash] of Object.entries(held.inputs)) {
-    const text = await readOrUndefined(path);
-    if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
+    const text = await readOrUndefined(path).catch((error) => error);
+    if (text instanceof Error) found.push({ file: path, message: `${path} cannot be read (${text.message})` });
+    else if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
     else if (sha(text) !== hash) found.push({ file: path, message: `${path} changed since the last build; run breacan build` });
   }
   for (const [path, { sha256, header }] of Object.entries(held.outputs)) {
     if (only && !only.has(path)) continue;
-    const text = await readOrUndefined(path);
-    const unheaded = text !== undefined && header && headerProblem(path, text.toString());
-    if (text === undefined) found.push({ file: path, message: `${path} is missing; run breacan build` });
+    const text = await readOrUndefined(path).catch((error) => error);
+    const unheaded = text !== undefined && !(text instanceof Error) && header && headerProblem(path, text.toString());
+    if (text instanceof Error) found.push({ file: path, message: `${path} cannot be read (${text.message})` });
+    else if (text === undefined) found.push({ file: path, message: `${path} is missing; run breacan build` });
     else if (unheaded) found.push({ file: path, message: unheaded });
     else if (sha(text) !== sha256) found.push({ file: path, message: `${path} was edited by hand; change the kit's inputs and run breacan build` });
   }

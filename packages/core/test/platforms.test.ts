@@ -408,6 +408,8 @@ test("outputs() says why an output has no files, and one bad output never hides 
   receipt(dir, (held) => { delete held.writers; for (const entry of held.outputs) delete entry.output; });
   expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
   expect(errors().css).toContain("older engine");
+  // A check still reads such a receipt: it holds the tree to the files' digests, which are all it has.
+  expect(breacan(dir, "check").exitCode).toBe(0);
   // An input changed since the build puts every output out of date.
   expect(breacan(dir, "build").exitCode).toBe(0);
   writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited again\n`);
@@ -446,11 +448,62 @@ test("mappings() holds every base of every chain by name, and platforms() leaves
   expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
 });
 
-test("one resolution serves mappings() and platforms() until the next build()", () => {
+test("mappings() and platforms() resolve the theme on each call, so they follow an edit to any input", () => {
   const dir = factsProject();
-  const { out } = facts(dir, {}, "mappings", "calls", "platforms", "mappings", "calls", "build", "calls", "mappings", "calls");
-  const [first, again, built, resolved] = out.calls;
-  expect(first).toBeGreaterThan(0);
-  expect(again).toBe(first);
-  expect(resolved).toBeGreaterThan(built);
+  const { out } = facts(dir, {}, "mappings", "calls", "platforms", "calls");
+  expect(out.calls[1]).toBeGreaterThan(out.calls[0]);
+});
+
+test("a file that cannot be read is named in its output's error, and the other outputs still list their files", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  rmSync(join(dir, "kept/dump.json"));
+  mkdirSync(join(dir, "kept/dump.json"));
+  const { out, exitCode } = facts(dir, {}, "outputs");
+  expect(exitCode).toBe(0);
+  expect(out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual([
+    ["css", ["src/styles/tokens.css"], undefined], ["dump", ["kept/dump.json"], expect.stringContaining("kept/dump.json cannot be read")],
+    ["tint", ["out/tint.json", "tint.txt"], undefined], ["other", [], undefined],
+  ]);
+  expect(breacan(dir, "check").stderr).toContain("kept/dump.json cannot be read");
+});
+
+// A build in another process holds `.breacan.lock` while it writes. A tree read then is no hand edit: a check says a
+// build is running, and each output says so beside its files.
+test("while another process holds the build lock, outputs() and check() say a build is running, and a second build waits", async () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const other = Bun.spawn(["sleep", "30"]);
+  try {
+    writeFileSync(join(dir, ".breacan.lock"), String(other.pid));
+    // Half-written files would look edited by hand; the lock says why they differ.
+    writeFileSync(join(dir, "out/tint.json"), "{ }");
+    const said = facts(dir, {}, "outputs").out.outputs;
+    expect(said.map((each: any) => each.files)).toEqual([["src/styles/tokens.css"], ["kept/dump.json"], ["out/tint.json", "tint.txt"], []]);
+    expect(said.every((each: any) => each.error === `a build is running (process ${other.pid}); its files may change`)).toBe(true);
+    const check = breacan(dir, "check");
+    expect(check.exitCode).toBe(1);
+    expect(check.stderr).toContain(`a build is running (process ${other.pid})`);
+    expect(check.stderr).not.toContain("edited by hand");
+    const build = breacan(dir, "build");
+    expect(build.exitCode).toBe(1);
+    expect(build.stderr).toContain(`a build is running (process ${other.pid})`);
+    expect(existsSync(join(dir, ".breacan.lock"))).toBe(true);
+  } finally { other.kill(); await other.exited; }
+  // The holder is gone: the lock is stale, and the next read clears it.
+  expect(facts(dir, {}, "outputs").out.outputs.find((each: any) => each.name === "tint").error).toContain("out/tint.json was edited by hand");
+  expect(existsSync(join(dir, ".breacan.lock"))).toBe(false);
+});
+
+test("a build gives the lock back when it finishes, and when a write fails", () => {
+  const dir = factsProject();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(existsSync(join(dir, ".breacan.lock"))).toBe(false);
+  // A file where a folder must go: the build fails while it writes, after it took the lock.
+  writeFileSync(join(dir, "blocker"), "a file");
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('"out/tint.json"', '"blocker/x.txt"'));
+  const failed = breacan(dir, "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toContain("blocker");
+  expect(existsSync(join(dir, ".breacan.lock"))).toBe(false);
 });

@@ -12,7 +12,7 @@ import type { BasePart, CommandContext, OutputFile, OutputPart, OutputSummary, P
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, partsOf, type Project } from "./project.ts";
-import { checkReceipt, drift, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
+import { building, checkReceipt, drift, hold, readReceipt, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -146,23 +146,32 @@ export const build = async (project: Project) => {
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
   const edited = stale.filter((each) => each.edited).map((each) => each.path);
   if (edited.length) throw new Error(`the last build wrote ${edited.join(", ")}, which this build no longer writes, and ${edited.length === 1 ? "it was" : "they were"} edited since; move or delete ${edited.length === 1 ? "it" : "them"}, then build`);
-  for (const { path, content } of outputs) {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, content);
+  // While the tree is half written, a check or a read of it would call a file edited by hand: the lock says a build is running.
+  const release = await hold();
+  try {
+    for (const { path, content } of outputs) {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, content);
+    }
+    for (const { path } of stale) {
+      await unlink(path);
+      console.log(`removed ${path}, which the build no longer writes`);
+    }
+    await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
+  } finally {
+    await release();
   }
-  for (const { path } of stale) {
-    await unlink(path);
-    console.log(`removed ${path}, which the build no longer writes`);
-  }
-  await writeFile(RECEIPT, await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
   return outputs;
 };
 
 export const check = async (project: Project, say: Say = LOUD) => {
   const { inputs, outputs } = await run(project, say);
-  const held = await readReceipt();
+  // A build writing now leaves the tree half written, so what differs is not a hand edit; seen before or after the read.
+  const running = async () => { const pid = await building(); if (pid !== undefined) throw new Error(`a build is running (process ${pid}); check again when it finishes`); };
+  await running();
+  const held = await readReceipt().catch(async (error) => { await running(); throw error; });
   if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
-  await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
+  await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path)).catch(async (error) => { await running(); throw error; });
 };
 
 // What `check` failed on, as data: a mode's problems one by one, a file out of step with the receipt, or the build's
@@ -176,8 +185,12 @@ const problemsOf = (error: unknown): Problem[] => {
 // Each output with the files the last build's receipt says it wrote, read from the receipt and the tree: no output
 // runs. An output the receipt cannot speak for (none, an older engine's, or one that does not list it) carries an
 // `error` and no `files`. One it lists carries its `files`, and an `error` beside them when an input or one of its
-// files differs now, so one never hides the others.
-const outputsOf = async (project: Project): Promise<OutputSummary[]> => {
+// files differs now, or a build is writing, so one never hides the others.
+//
+// shortcut: outputs() reads the last good receipt, so a build that fails still lists the files of the last one that
+// worked, and the header's check badge shows the failure. Upgrade when the Theme page needs per-output build failures.
+const outputsOf = async (project: Project, again = true): Promise<OutputSummary[]> => {
+  const before = await building();
   const held = await readReceipt().catch((error: Stale) => error);
   const read = held instanceof Error ? held.message
     : held === undefined ? `${RECEIPT} is missing; run breacan build`
@@ -188,17 +201,23 @@ const outputsOf = async (project: Project): Promise<OutputSummary[]> => {
     ...(output.platform && { platform: output.platform }),
     options: Object.fromEntries(Object.keys(output.options ?? {}).map((key) => [key, project.optionsFor(output)[key]])),
   });
-  if (read !== undefined) return parts.map((output) => ({ ...summary(output), error: read }));
-  const entries = Object.entries(held.outputs as Record<string, { output?: string }>);
-  const differing = await drift(held);
-  const inputs = differing.filter((each) => each.file in held.inputs).map((each) => each.message);
-  return parts.map((output) => {
+  const entries = read === undefined ? Object.entries(held.outputs as Record<string, { output?: string }>) : [];
+  const differing = read === undefined ? await drift(held) : [];
+  const listed = (output: OutputPart) => entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
+  const results = parts.map((output): OutputSummary => {
+    if (read !== undefined) return { ...summary(output), error: read };
     if (!Array.isArray(held.writers)) return { ...summary(output), error: `${RECEIPT} is from an older engine and names no outputs; run breacan build` };
     if (!held.writers.includes(output.name)) return { ...summary(output), error: `the output "${output.name}" is not in ${RECEIPT}; run breacan build` };
-    const files = entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
-    const differs = [...inputs, ...differing.filter((each) => files.includes(each.file)).map((each) => each.message)];
+    const files = listed(output);
+    const differs = [...differing.filter((each) => each.file in held.inputs), ...differing.filter((each) => files.includes(each.file))].map((each) => each.message);
     return { ...summary(output), files, ...(differs.length && { error: `${RECEIPT} is out of date: ${differs.join("; ")}` }) };
   });
+  // A build writing at either end, or one that came and went in between, makes what was read untrustworthy.
+  const pid = before ?? await building();
+  if (pid !== undefined) return results.map((each) => ({ ...each, error: `a build is running (process ${pid}); its files may change` }));
+  const after = await readReceipt().catch((error: Stale) => error);
+  if (JSON.stringify(after) !== JSON.stringify(held)) return again ? outputsOf(project, false) : results.map((each) => ({ ...each, error: "a build changed the receipt while it was read; read again" }));
+  return results;
 };
 
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
@@ -211,18 +230,15 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     return next;
   };
   let found: Promise<Problem[]> | undefined;
-  // One resolution of the theme serves platforms() and mappings(), until the next build; a failed one is not kept.
-  let resolved: ReturnType<typeof resolveTheme> | undefined;
-  const resolution = () => (resolved ??= serial(() => resolveTheme(project, QUIET)).catch((error) => { resolved = undefined; throw error; }));
   return {
     root: project.root,
     args,
     options: project.optionsFor(part),
     // Asking for a build drops the kept problems at once, so a problems() asked after it waits for the build.
-    build: () => { found = undefined; resolved = undefined; return serial(() => build(project)); },
+    build: () => { found = undefined; return serial(() => build(project)); },
     check: () => serial(() => check(project)),
     problems: () => (found ??= serial(() => check(project, QUIET).then(() => [], problemsOf))),
-    tokens: async () => (await resolution()).permutations,
+    tokens: async () => (await resolveTheme(project)).permutations,
     theme: async () => {
       const bases = partsOf(project, "base");
       const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
@@ -230,8 +246,8 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
       return { file: theme.file, kits: theme.kits ?? [], bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
     },
-    platforms: async () => Object.fromEntries(Object.entries((await resolution()).platforms).map(([name, { permutations }]) => [name, { permutations }])),
-    mappings: async () => (await resolution()).mappings,
+    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations }]) => [name, { permutations }])),
+    mappings: async () => (await resolveTheme(project, QUIET)).mappings,
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
     renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
