@@ -395,6 +395,12 @@ test("outputs() says why an output has no files, and one bad output never hides 
   expect(Object.keys(errors())).toEqual(["tint"]);
   expect(errors().tint).toContain("out/tint.json was edited by hand");
   expect(breacan(dir, "build").exitCode).toBe(0);
+  // The files stay beside the error: a changed input puts every output out of date, and none loses its list.
+  writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited\n`);
+  const stale = facts(dir, {}, "outputs").out.outputs;
+  expect(stale.map((each: any) => each.files)).toEqual([["src/styles/tokens.css"], ["kept/dump.json"], ["out/tint.json", "tint.txt"], []]);
+  expect(stale.every((each: any) => each.error.includes("theme.toml changed since the last build"))).toBe(true);
+  expect(breacan(dir, "build").exitCode).toBe(0);
   // An output the receipt does not list, as when one was added since.
   receipt(dir, (held) => { held.writers = held.writers.filter((name: string) => name !== "other"); });
   expect(errors()).toEqual({ other: expect.stringContaining('the output "other" is not in breacan.receipt.json') });
@@ -404,7 +410,7 @@ test("outputs() says why an output has no files, and one bad output never hides 
   expect(errors().css).toContain("older engine");
   // An input changed since the build puts every output out of date.
   expect(breacan(dir, "build").exitCode).toBe(0);
-  writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited\n`);
+  writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited again\n`);
   expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
   expect(errors().other).toContain("theme.toml changed since the last build");
 });

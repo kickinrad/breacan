@@ -256,9 +256,9 @@ export interface PanelContext<O> extends OutputContext<O> {
 
 /**
  * An output as `outputs()` lists it: its `name`, the `platform` it needs, its own `options` (the keys of its schema,
- * not the rest of its addon's block) and, from the receipt of the last build, the `files` it wrote. When the receipt
- * cannot say, `error` says why (no receipt, one from an older engine, an output it does not list, or files or inputs
- * that differ now) and `files` is absent.
+ * not the rest of its addon's block) and, from the receipt of the last build, the `files` it wrote. `error` says why
+ * the list cannot be trusted. With no `files`, the receipt cannot speak for the output: it is missing, from an older
+ * engine, or does not list the output. With `files`, an input or one of the output's files differs from the receipt now.
  */
 export interface OutputSummary {
   name: string;
@@ -304,8 +304,8 @@ export interface CommandContext<O> {
   mappings(): Promise<Record<string, Mapping>>;
   /**
    * Each output part, in order, with its `platform`, its own `options` and the files the last build's receipt says it
-   * wrote, as paths from the root. It reads the receipt and the tree and runs no output: an output whose receipt
-   * cannot speak for it, or whose files or inputs differ now, has an `error` in place of `files`.
+   * wrote, as paths from the root. It reads the receipt and the tree and runs no output. An output the receipt cannot
+   * speak for has an `error` and no `files`; one whose inputs or files differ now has its `files` and an `error`.
    */
   outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];

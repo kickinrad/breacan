@@ -174,8 +174,9 @@ const problemsOf = (error: unknown): Problem[] => {
 };
 
 // Each output with the files the last build's receipt says it wrote, read from the receipt and the tree: no output
-// runs. An output the receipt cannot speak for, or whose files or inputs differ now, carries an `error` in place of
-// `files`, so one never hides the others.
+// runs. An output the receipt cannot speak for (none, an older engine's, or one that does not list it) carries an
+// `error` and no `files`. One it lists carries its `files`, and an `error` beside them when an input or one of its
+// files differs now, so one never hides the others.
 const outputsOf = async (project: Project): Promise<OutputSummary[]> => {
   const held = await readReceipt().catch((error: Stale) => error);
   const read = held instanceof Error ? held.message
@@ -189,14 +190,14 @@ const outputsOf = async (project: Project): Promise<OutputSummary[]> => {
   });
   if (read !== undefined) return parts.map((output) => ({ ...summary(output), error: read }));
   const entries = Object.entries(held.outputs as Record<string, { output?: string }>);
-  const inputs = (await drift({ inputs: held.inputs, outputs: {} })).map((each) => each.message);
-  const written = await drift(held);
+  const differing = await drift(held);
+  const inputs = differing.filter((each) => each.file in held.inputs).map((each) => each.message);
   return parts.map((output) => {
     if (!Array.isArray(held.writers)) return { ...summary(output), error: `${RECEIPT} is from an older engine and names no outputs; run breacan build` };
     if (!held.writers.includes(output.name)) return { ...summary(output), error: `the output "${output.name}" is not in ${RECEIPT}; run breacan build` };
     const files = entries.filter(([, entry]) => entry.output === output.name).map(([path]) => path);
-    const differs = [...inputs, ...written.filter((each) => files.includes(each.file)).map((each) => each.message)];
-    return differs.length ? { ...summary(output), error: `${RECEIPT} is out of date: ${differs.join("; ")}` } : { ...summary(output), files };
+    const differs = [...inputs, ...differing.filter((each) => files.includes(each.file)).map((each) => each.message)];
+    return { ...summary(output), files, ...(differs.length && { error: `${RECEIPT} is out of date: ${differs.join("; ")}` }) };
   });
 };
 
@@ -221,7 +222,7 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     build: () => { found = undefined; resolved = undefined; return serial(() => build(project)); },
     check: () => serial(() => check(project)),
     problems: () => (found ??= serial(() => check(project, QUIET).then(() => [], problemsOf))),
-    tokens: async () => (await resolveTheme(project)).permutations,
+    tokens: async () => (await resolution()).permutations,
     theme: async () => {
       const bases = partsOf(project, "base");
       const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
@@ -231,7 +232,7 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
     },
     platforms: async () => Object.fromEntries(Object.entries((await resolution()).platforms).map(([name, { permutations }]) => [name, { permutations }])),
     mappings: async () => (await resolution()).mappings,
-    outputs: () => outputsOf(project),
+    outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
     renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
     render: async (name) => {
