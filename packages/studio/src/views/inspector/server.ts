@@ -10,6 +10,8 @@
 //
 // A part's path is its component token's path without `comp.` and the property, as the hash holds it:
 // `<component>.<axis values>….<part>.<states>…`, such as `button.outlined.root` or `switch.thumb.selected`.
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Token } from "breacan";
 import { roleAt } from "breacan";
 import { contrast } from "breacan/color";
@@ -73,7 +75,24 @@ export default ({ context, live }: Studio): View => {
     return "kit";
   };
 
-  const inspect = (path: string, modeName: string) => {
+  // The theme's [contrast.exceptions], as the build merges them: each kit's from the farthest, then theme.toml's own,
+  // a later one replacing an earlier one of its name, and `drop = true` removing it.
+  const exceptionsOf = async () => {
+    const { kits } = await context.theme();
+    const tables = await Promise.all([...kits].reverse().map(async (kit) => Bun.TOML.parse(await readFile(join(context.root, kit), "utf8")) as Record<string, unknown>));
+    const merged = new Map<string, { name: string; fg: string; bg: string; min: number }>();
+    for (const toml of [...tables, live.current().toml]) {
+      const found = ((toml.contrast as Record<string, unknown> | undefined)?.exceptions ?? {}) as Record<string, Record<string, unknown>>;
+      for (const [name, each] of Object.entries(found)) {
+        if (each.drop === true) merged.delete(name);
+        else merged.set(name, { name, fg: String(each.fg), bg: String(each.bg), min: Number(each.min) });
+      }
+    }
+    return [...merged.values()];
+  };
+
+  const inspect = async (path: string, modeName: string) => {
+    const exceptions = await exceptionsOf();
     const { name, component, combo, part, states } = readPart(path);
     const permutation = live.current().permutations.find((each) => each.mode.name === modeName);
     if (!permutation) throw new Error(`no mode "${modeName}" (modes: ${live.current().permutations.map((each) => each.mode.name).join(", ")})`);
@@ -105,12 +124,20 @@ export default ({ context, live }: Studio): View => {
         ...(editable && { type: editable.type, writes: `[${tableFor(live, modeName, "roles")}]` }),
       };
     });
-    const shownKey = keys.at(-1);
-    const at = [name, ...marks, ...(shownKey ? shownKey.split(".") : []), part].join(" ");
+    // The pair's state key, by the same rule as each property's: the largest key that sets one of its colours.
+    const pairKey = ["color", "background", "border-color"].map(keyFor).filter((key): key is string => key !== undefined)
+      .sort((a, b) => keys.indexOf(a) - keys.indexOf(b)).at(-1);
+    const at = [name, ...marks, ...(pairKey ? pairKey.split(".") : []), part].join(" ");
     const pair = pairs.find((each) => each.at === at && each.text) ?? pairs.find((each) => each.at === `${at} border`);
     const hex = (key: string) => hexOf(byPath.get(key));
     const fg = pair && hex(pair.color.path);
     const bg = pair && hex(pair.background.path ?? pair.background.role);
+    const floor = pair && roleAt(pair.color.role)?.contrast?.ratio;
+    const ratio = fg && bg ? contrast(fg, bg) : undefined;
+    // The theme's exception for the roles' pair lowers the floor, as the build's check does, only while the part draws
+    // the roles' own colours.
+    const own = pair && fg === hex(pair.color.role) && bg === hex(pair.background.role);
+    const exception = own ? exceptions.find((each) => each.fg === pair.color.role && each.bg === pair.background.role) : undefined;
     return {
       path,
       component: name,
@@ -123,8 +150,11 @@ export default ({ context, live }: Studio): View => {
         contrast: {
           fg: pair.color.role,
           bg: pair.background.role,
-          ...(fg && bg && { ratio: Math.round(contrast(fg, bg) * 100) / 100 }),
-          ...(roleAt(pair.color.role)?.contrast && { floor: roleAt(pair.color.role)!.contrast!.ratio }),
+          // `ratio` is exact, for the verdict; the page rounds it to show.
+          ...(ratio !== undefined && { ratio }),
+          ...(floor && { floor }),
+          ...(exception && { exception: { name: exception.name, min: exception.min } }),
+          ...(floor && ratio !== undefined && { passes: ratio >= Math.min(floor, exception?.min ?? floor) }),
         },
       }),
     };
@@ -153,7 +183,7 @@ export default ({ context, live }: Studio): View => {
         return json(anatomies.get(name));
       }
       if (url.pathname === "/api/inspect") {
-        try { return json(inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "")); }
+        try { return json(await inspect(url.searchParams.get("part") ?? "", url.searchParams.get("mode") ?? "")); }
         catch (error) { return json({ error: (error as Error).message }, 400); }
       }
       return undefined;

@@ -6,6 +6,8 @@
 // several parts lists them, the keyboard alone opens and closes it, and its edits write theme.toml, refuse what does
 // not build, and reset.
 import { expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { componentTokens } from "breacan/components";
 import { breacan, browser, frameOf, open, project, read, route, setup, studio } from "./harness.ts";
 
@@ -248,6 +250,80 @@ test("on a narrow screen a click on a part scrolls the inspector into view, with
   await page.close();
 }, 60_000);
 
+test("an edit studio never answers, or cannot reach, says its outcome is unknown and offers to reload", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  // The page's timers run on a clock the test moves, so the 30 s wait passes at once.
+  await page.clock.install();
+  await page.goto(`${url}#view=component&name=button&mode=night&part=root`);
+  await page.waitForSelector("#inspect-background");
+  await page.route("**/api/edit", () => {});
+  await page.fill("#inspect-background", "#5ba4ef");
+  await page.click("#inspect-background-save");
+  await page.waitForSelector("#status:text('Saving roles.color.accent.default')");
+  await page.clock.runFor(31_000);
+  await page.waitForSelector("#inspect-background-reason.unknown");
+  expect(await text(page, "#inspect-background-reason > p")).toBe("Unknown whether #5ba4ef was saved. Studio did not answer within 30 s.");
+  expect(await page.isVisible("#inspect-background-reason-reload")).toBe(true);
+  expect(await page.getAttribute("#inspect-background", "aria-invalid")).toBeNull();
+  // An edit that cannot reach studio is unknown too, and says "Not saved" nowhere.
+  await page.unroute("**/api/edit");
+  await page.route("**/api/edit", (request) => request.abort());
+  await page.click("#inspect-background-save");
+  await page.waitForSelector("#status.problem:text('Studio did not answer roles.color.accent.default (')");
+  await page.waitForSelector('#inspect-background-reason.unknown p:text("Studio did not answer (")');
+  expect(await page.textContent("#inspector")).not.toContain("Not saved");
+  expect(await page.textContent("#status")).not.toContain("Not saved");
+  expect(read(dir, "theme.toml")).toBe(before);
+  await page.close();
+}, 60_000);
+
+test("a refused Reset leaves the theme's value in the field, not an empty one", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  // Night sets its text on the accent to ink; without it, day's paper would read on night's light accent below 4.5:1.
+  const page = await open(`${url}#view=component&name=button&mode=night&part=root`);
+  await page.click("#inspect-color-reset");
+  await page.waitForSelector("#inspect-color-reason.refusal");
+  expect(await text(page, "#inspect-color-reason strong")).toBe("Not saved: Reset.");
+  expect([await page.inputValue("#inspect-color"), await page.getAttribute("#inspect-color", "aria-invalid")]).toEqual(["ink", null]);
+  expect(read(dir, "theme.toml")).toBe(before);
+  await page.close();
+}, 60_000);
+
+test("a pair the theme's contrast exception covers passes, and says the exception allows it", async () => {
+  const dir = project();
+  // A softer text on day's accent reads about 3.7:1, and an exception lowers that pair's floor to 3:1.
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('color.on-accent.default = "paper"', 'color.on-accent.default = "#9fc3ef"')
+    // The second and third accents follow the first until set, so their pairs need the same exception.
+    + ["", "-2", "-3"].map((n) => `\n[contrast.exceptions.soft-accent${n}]\nfg = "color.on-accent${n}.default"\nbg = "color.accent${n}.default"\nmin = 3\nwhy = "A test of the inspector."\n`).join(""));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button&mode=day&part=root`);
+  await page.waitForSelector("#inspector .contrast");
+  expect(await text(page, "#inspector .contrast")).toBe("Passes: color.on-accent.default on color.accent.default reads 3.66:1. The role needs 4.5:1, and the theme's exception soft-accent allows 3:1.");
+  expect(await page.getAttribute("#inspector .contrast", "data-passes")).toBe("true");
+  await page.close();
+}, 60_000);
+
+test("when a frame's parts cannot be read, the inspector says its outlines are unavailable", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  await page.route("**/api/anatomy**", (request) => request.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "no table" }) }));
+  await page.goto(`${url}#view=component&name=button&part=root`);
+  await page.waitForSelector('#inspect-legend:text("Outlines unavailable")');
+  expect(await text(page, "#inspect-legend")).toStartWith("Outlines unavailable: the ");
+  expect(await text(page, "#inspect-legend")).toContain("frame's parts cannot be read (no table)");
+  await page.close();
+}, 60_000);
+
 test("a link with a part opens the inspector on it; a screen's part names its component", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -263,6 +339,11 @@ test("a link with a part opens the inspector on it; a screen's part names its co
   expect(await text(both, '#inspector [data-property="background"] dd code')).toBe("comp.checkbox.control.selected.background");
   expect(await text(both, '#inspector [data-property="background"] dd.role')).toBe("color.accent.default");
   expect(await text(both, '#inspector [data-property="corner"] dd code')).toBe("comp.checkbox.control.corner");
+  // The pair takes the same state key: the selected indicator's text on the selected control's accent fill.
+  const indicator = await open(`${url}#view=component&name=checkbox&part=indicator.selected.disabled`);
+  await indicator.waitForSelector("#inspector .contrast");
+  expect(await text(indicator, "#inspector .contrast")).toStartWith("Passes: color.on-accent.default on color.accent.default reads");
+  await indicator.close();
   await both.close();
   const unknown = await open(`${url}#view=component&name=button&part=nowhere`);
   await unknown.waitForSelector("#inspector .reason");
@@ -292,5 +373,12 @@ test("the Palette page groups the colours by what they colour, and names each on
   await page.waitForSelector("#palette-refusal");
   expect(await text(page, "#palette-refusal > p")).toStartWith("Not saved: palette.sea = #ffffff. theme.toml is as it was.");
   expect(await text(page, "#status")).toBe("Not saved: palette.sea. See the note at the top.");
+  // The refusal is day's: night's page does not show it, and it is gone on the way back.
+  await page.check('input[name="mode"][value="night"]');
+  await page.waitForSelector('[data-palette="ink"] .reach:text("[modes.night.palette]")');
+  expect(await page.$("#palette-refusal")).toBeNull();
+  await page.check('input[name="mode"][value="day"]');
+  await page.waitForSelector('[data-palette="ink"] .reach:text("[palette]")');
+  expect(await page.$("#palette-refusal")).toBeNull();
   await page.close();
 }, 60_000);

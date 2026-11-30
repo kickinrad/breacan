@@ -396,7 +396,7 @@ test("an edit studio cannot send says so, and the page says when it lost studio"
   const hex = page.locator("#palette-sea-text");
   await hex.fill("#0a4f96");
   await hex.press("Enter");
-  await page.waitForFunction(() => /^Not saved: studio did not answer|^Lost the connection to studio/.test(document.getElementById("status")!.textContent ?? ""));
+  await page.waitForFunction(() => /^Studio did not answer palette.sea|^Lost the connection to studio/.test(document.getElementById("status")!.textContent ?? ""));
   await page.waitForSelector("#status.problem");
   expect(await page.textContent("#status")).not.toContain("Saving");
   await page.close();

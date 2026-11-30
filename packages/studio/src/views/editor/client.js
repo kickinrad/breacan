@@ -15,13 +15,15 @@ let state;
 let mode;
 // Reads the state again after a refused or unanswered edit, so the editor shows theme.toml as studio has it.
 let refresh;
-// The Palette page's last refused edit, { value, reason }, shown once below the scope line until the next edit.
+// The Palette page's last edit that did not save, { mode, value, outcome }, shown below the scope line while its mode
+// shows, until the next edit or a change of mode.
 let refused;
-// An edit from the Palette page: its refusal shows on the page.
+// An edit from the Palette page: an outcome other than saved shows on the page.
 const send = async (table, key, value) => {
+  const sent = mode;
   refused = undefined;
-  const reason = await edit(mode, table, key, value);
-  refused = reason && { value: `${table}.${key} = ${value ?? "the base's"}`, reason };
+  const outcome = await edit(sent, table, key, value);
+  refused = outcome && { mode: sent, value: `${table}.${key} = ${value ?? "the base's"}`, outcome };
   keeping(drawEditor);
 };
 
@@ -41,9 +43,9 @@ export const keeping = (draw) => {
 // How long an edit waits for its answer: well past a normal build, which takes a second or two.
 const EDIT_TIMEOUT = 30_000;
 
-// Every edit ends in a status: saved, refused, not sent, or unknown after the wait, so "Saving" never stays. It returns
-// the reason when the edit was not saved, and nothing when it was. A refusal's reason shows by its field
-// or on its page (`refusal`), so the status line names only what was refused and `where` the reason is.
+// Every edit ends in a status: saved, refused, or unknown (no answer in time, or none at all), so "Saving" never stays.
+// It returns nothing when the edit was saved, else its outcome, { kind: "refused" | "unknown", reason }. The reason
+// shows by its field or on its page (`refusal`), so the status line names only the edit and `where` the reason is.
 export const edit = async (mode, table, key, value, where = "See the note at the top.") => {
   status(`Saving ${table}.${key}…`);
   const controller = new AbortController();
@@ -59,16 +61,17 @@ export const edit = async (mode, table, key, value, where = "See the note at the
       status(`Studio did not answer ${table}.${key} within ${EDIT_TIMEOUT / 1000} s, so whether it was saved is unknown; the editor shows theme.toml as studio has it now.`, true);
       const shown = $("status").textContent;
       if (await refresh()) status(shown, true);
-      return shown;
+      return { kind: "unknown", reason: `Studio did not answer within ${EDIT_TIMEOUT / 1000} s.` };
     }
-    status(`Not saved: studio did not answer (${error.message}). Is breacan studio still running?`, true);
-    return $("status").textContent;
+    // The request may not have reached studio, or reached it and lost its answer: either way the outcome is unknown.
+    status(`Studio did not answer ${table}.${key} (${error.message}), so whether it was saved is unknown. Is breacan studio still running?`, true);
+    return { kind: "unknown", reason: `Studio did not answer (${error.message}).` };
   } finally { clearTimeout(timer); }
   if (!response.ok) {
-    const reason = body.error ?? `Not saved: studio answered ${response.status}`;
+    const reason = body.error ?? `studio answered ${response.status}`;
     status(`Not saved: ${table}.${key}. ${where}`, true);
     await refresh();
-    return reason;
+    return { kind: "refused", reason };
   }
   status(`Saved ${body.saved} and rebuilt`);
 };
@@ -88,10 +91,16 @@ export const reachOf = (table, key, modeName) => {
 export const reachText = (names) => `${list(names)} ${names.length === 1 ? "reads" : "read"}`;
 
 /**
- * A refused edit's reason, once, by its field: what was refused, then the problem `first` picks from the build's lines
- * (the first when it picks none), and the rest behind "and N more".
+ * An edit's outcome when it did not save, once, by its field. A refusal says what was refused, then the problem
+ * `first` picks from the build's lines (the first when it picks none), and the rest behind "and N more". An unknown
+ * outcome says so and offers to read the theme again.
  */
-export const refusal = (id, value, reason, first = () => false) => {
+export const refusal = (id, value, { kind, reason }, first = () => false) => {
+  if (kind === "unknown") {
+    return make("div", { class: "refusal unknown", role: "alert", id },
+      make("p", {}, make("strong", { text: `Unknown whether ${value} was saved. ` }), reason),
+      make("button", { type: "button", id: `${id}-reload`, text: "Reload the theme", onclick: () => refresh() }));
+  }
   const [head, ...lines] = reason.split("\n").filter(Boolean);
   const problems = lines.length ? lines : [];
   const main = problems.find(first) ?? problems[0];
@@ -193,7 +202,7 @@ const drawEditor = (open = new Map()) => {
   const current = state.editor.modes.find((each) => each.name === mode);
   const scope = state.editor.ownModes ? (current === state.editor.modes[0] ? "Edits go to the theme's own tables, which every mode starts from." : `Edits go to [modes.${mode}], which only this mode reads.`)
     : "theme.toml has no [modes], so an edit holds in every mode.";
-  $("editor").replaceChildren(make("p", { class: "scope", text: scope }), ...(refused ? [refusal("palette-refusal", refused.value, refused.reason)] : []),
+  $("editor").replaceChildren(make("p", { class: "scope", text: scope }), ...(refused?.mode === mode ? [refusal("palette-refusal", refused.value, refused.outcome)] : []),
     paletteSection(current), rolesSection(current, open));
 };
 
@@ -210,5 +219,6 @@ export const update = (route) => {
   $("editor").hidden = route.view !== "palette";
   if (route.mode === mode) return;
   mode = route.mode;
+  refused = undefined;
   keeping(drawEditor);
 };

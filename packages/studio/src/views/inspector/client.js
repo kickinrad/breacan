@@ -25,7 +25,7 @@ let choices;
 // The last answer from /api/inspect, and the number of the request that gets to draw.
 let details;
 let asked = 0;
-// Each property's last refused edit, { value, reason }, by part, mode and property, kept across redraws until the
+// Each property's last edit that did not save, { value, outcome }, by part, mode and property, kept across redraws until the
 // view changes.
 const reasons = new Map();
 
@@ -103,7 +103,10 @@ const keyAt = (use, instance, element) => {
     .filter(([key, parts]) => key.split(".").every((state) => shownStates.includes(state)) && parts[use.part]?.includes(use.property))
     .map(([key]) => key).sort((a, b) => a.split(".").length - b.split(".").length).at(-1) ?? "";
 };
+// Why the frames show no outlines, when a frame's anatomy table cannot be read.
+let outlinesProblem;
 const mark = async () => {
+  const failed = [];
   const shownPart = shown && details && !details.error && details.path === fullPath() ? details : undefined;
   const row = (activeRole && shownPart?.properties.find((each) => each.role === activeRole)) || shownPart?.properties.find((each) => each.writes);
   for (const [renderer, doc] of docs) {
@@ -111,7 +114,8 @@ const mark = async () => {
     for (const each of doc.querySelectorAll("[data-studio-part], [data-studio-use]")) { each.removeAttribute("data-studio-part"); each.removeAttribute("data-studio-use"); }
     if (!shownPart) continue;
     let anatomy;
-    try { anatomy = await anatomyOf(renderer); } catch { continue; }
+    try { anatomy = await anatomyOf(renderer); }
+    catch (error) { failed.push(`the ${renderer} frame's parts cannot be read (${error.message})`); continue; }
     if (!doc.getElementById("studio-inspect")) doc.head.append(Object.assign(doc.createElement("style"), { id: "studio-inspect", textContent: MARKS }));
     const variant = components()[shownPart.component].axes.map(([axis]) => `${axis}=${shownPart.variant[axis]}`).join(" ");
     for (const use of row?.users ?? []) {
@@ -123,6 +127,8 @@ const mark = async () => {
       for (const each of elementsOf(instance, anatomy[shownPart.component]?.[shownPart.part] ?? [])) { each.removeAttribute("data-studio-use"); each.setAttribute("data-studio-part", ""); }
     }
   }
+  const problem = failed.length ? failed.join("; ") : undefined;
+  if (problem !== outlinesProblem) { outlinesProblem = problem; $("inspect-legend")?.replaceWith(legend()); }
 };
 
 // A part opened from a frame takes the focus to its heading, scrolled into view: on a narrow screen the inspector
@@ -212,19 +218,22 @@ const editor = (row) => {
   const colour = row.type === "color";
   const key = `${details.path} ${details.mode} ${row.property}`;
   const last = reasons.get(key);
+  // A refused value stays in the field, marked invalid; a refused Reset leaves the theme's value there.
+  const typedBefore = last && last.value !== null;
+  const invalid = typedBefore && last.outcome.kind === "refused";
   const field = make("input", { id, type: row.type === "number" ? "number" : "text", step: row.type === "number" ? "any" : undefined, list: colour ? `${id}-palette` : undefined,
-    value: last ? String(last.value) : own ?? (colour ? row.value : "") ?? "", placeholder: colour ? undefined : row.value, spellcheck: "false",
-    "aria-invalid": last ? "true" : undefined, "aria-describedby": `${id}-writes${last ? ` ${id}-reason` : ""}` });
+    value: typedBefore ? String(last.value) : own ?? (colour ? row.value : "") ?? "", placeholder: colour ? undefined : row.value, spellcheck: "false",
+    "aria-invalid": invalid ? "true" : undefined, "aria-describedby": `${id}-writes${last ? ` ${id}-reason` : ""}` });
   // The refused pair's own line leads: the one that names this part's tokens or the role.
   const first = (line) => line.startsWith(`comp.${details.path.split(".")[0]}.`) || line.startsWith(`${row.role} `);
-  const reason = last ? refusal(`${id}-reason`, last.value ?? "Reset", last.reason, first) : make("p", { class: "reason", role: "alert", id: `${id}-reason` });
+  const reason = last ? refusal(`${id}-reason`, last.value ?? "Reset", last.outcome, first) : make("p", { class: "reason", role: "alert", id: `${id}-reason` });
   const send = async (value) => {
     const sent = { path: details.path, mode: details.mode };
     reasons.delete(key);
-    const refused = await edit(sent.mode, "roles", row.role, value, "See the field.");
-    if (!refused) return;
-    reasons.set(key, { value, reason: refused });
-    // The refusal's refresh may have drawn the form again, or another part or mode may show now.
+    const outcome = await edit(sent.mode, "roles", row.role, value, "See the field.");
+    if (!outcome) return;
+    reasons.set(key, { value, outcome });
+    // The refresh after it may have drawn the form again, or another part or mode may show now.
     if (details.path !== sent.path || details.mode !== sent.mode) return;
     keeping(paint);
     // On a narrow screen the reason may sit below the fold.
@@ -261,9 +270,21 @@ const property = (row) => make("section", { class: "property", "data-property": 
     make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) })),
   row.writes && editor(row));
 
+// The part's contrast pair in words: the verdict the server gave from the exact ratio, the ratio as the build's
+// messages round it, and the floor, or the theme's exception that lowers it.
+const contrastText = (pair) => {
+  const verdict = pair.passes === undefined ? "" : pair.passes ? "Passes: " : "Fails: ";
+  const reads = pair.ratio === undefined ? "at no measurable ratio" : `${pair.ratio.toFixed(2)}:1`;
+  const needs = !pair.floor ? "" : pair.exception && pair.ratio < pair.floor
+    ? `. The role needs ${pair.floor}:1, and the theme's exception ${pair.exception.name} allows ${pair.exception.min}:1`
+    : `, and needs ${pair.floor}:1`;
+  return `${verdict}${pair.fg} on ${pair.bg} reads ${reads}${needs}.`;
+};
+
 // What the frames' outlines mean, for the role they outline now.
 const legend = () => {
   const row = (activeRole && details.properties.find((each) => each.role === activeRole)) || details.properties.find((each) => each.writes);
+  if (outlinesProblem) return make("p", { class: "legend", id: "inspect-legend", text: `Outlines unavailable: ${outlinesProblem}.` });
   return make("p", { class: "legend", id: "inspect-legend", text: row
     ? `In the frames, a solid outline marks this part, and a dashed one each other part that uses ${row.role}.`
     : "In the frames, a solid outline marks this part." });
@@ -278,8 +299,7 @@ const detailsOf = () => {
       make("h3", { id: "inspect-heading", tabindex: "-1", text: `${details.component} ${details.part}` }),
       make("button", { type: "button", class: "close", text: "Close", title: "Esc", onclick: close })),
     make("p", { class: "where", text: `${extra.length ? `${extra.join(", ")}. ` : ""}In the ${details.mode} mode.` }),
-    pair && make("p", { class: "contrast", "data-ratio": pair.ratio, "data-passes": pair.floor && pair.ratio !== undefined ? String(pair.ratio >= pair.floor) : undefined,
-      text: `${pair.floor && pair.ratio !== undefined ? (pair.ratio >= pair.floor ? "Passes: " : "Fails: ") : ""}${pair.fg} on ${pair.bg} reads ${pair.ratio === undefined ? "at no measurable ratio" : `${pair.ratio}:1`}${pair.floor ? `, and needs ${pair.floor}:1` : ""}.` }),
+    pair && make("p", { class: "contrast", "data-ratio": pair.ratio, "data-passes": pair.passes === undefined ? undefined : String(pair.passes), text: contrastText(pair) }),
     legend(),
     ...details.properties.map(property),
   ];
