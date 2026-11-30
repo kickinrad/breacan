@@ -210,6 +210,22 @@ export const commandContext = (project: Project, part: Part, args: string[]): Co
       checkMarks(name, page.html);
       return page;
     },
+    panels: () => partsOf(project, "output").filter((output) => typeof output.panel === "function").map((output) => output.name),
+    panel: async (name, mode) => {
+      const { parts, contextFor, theme } = await machine(project);
+      const found = parts.find((each) => each.name === name);
+      if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
+      if (typeof found.panel !== "function") throw new Error(`the output "${name}" has no panel (panels: ${parts.filter((each) => typeof each.panel === "function").map((each) => each.name).join(", ") || "none"})`);
+      const modes = theme.modes.map((each) => each.name);
+      const drawn = mode ?? modes[0]!;
+      if (!modes.includes(drawn)) throw new Error(`the panel of the output "${name}" was asked for the mode "${drawn}", which the theme lacks (modes: ${modes.join(", ")})`);
+      const page = await Promise.resolve().then(() => found.panel!({ ...contextFor(found), mode: drawn })).catch((error) => {
+        throw new Error(`the panel of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      });
+      if (typeof page?.html !== "string") throw new Error(`the panel of the output "${name}" must return { html, files?, title }, not ${typeof page === "string" ? "a bare string" : JSON.stringify(typeof page)}`);
+      if (typeof page.title !== "string" || page.title === "") throw new Error(`the panel of the output "${name}" returns no title: give { title } the name of its entry in studio`);
+      return page;
+    },
   };
 };
 

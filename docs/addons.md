@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()` and `render(name)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `tokens()`, `theme()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own, so a role can name them (`"color.accent.default" = "image-1"`); the theme's own name wins a clash. Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
@@ -76,6 +76,14 @@ A command reaches renderers through its context: `renderers()` lists the names o
 `render(name)` fails for a renderer that returns a bare string, naming the output. It fails for an anatomy table with no selector for a part, or with `::` in a selector, naming the output, the component and the part. It fails for a page with a component that no instance marks, or with an instance that lacks `data-variant` or `data-state`, naming the output and the component.
 
 `web` is the core's own renderer (see [Components](components.md)); the platform addons add theirs.
+
+### Panels
+
+An output may carry `panel(context)`, which returns `{ html, files?, title }`: a page of its own in studio, under Panels, with `title` naming its entry. It is a renderer's page without the anatomy table, since a panel has no components to click. A command has no panel. The context is the one `write` gets, and `mode` besides, the name of the mode to draw. Studio takes it from `?mode=<name>` on the panel's address, so a panel draws that mode itself, whatever it does with `data-theme`.
+
+A panel reads and draws. It never writes files, and it never edits theme.toml. Studio serves it in a sandboxed frame with no access to studio's own origin, so a panel cannot call studio's edit API.
+
+A command reaches panels through its context: `panels()` lists the names of the outputs that have one, and `panel(name, mode?)` returns that output's page for the mode, the theme's default mode when omitted. It fails for an unknown output, and for one with no panel, naming the ones that have. It fails for a mode the theme lacks, naming its modes. It fails for a panel that throws, naming the output and giving its message, and for a page with no `title`, naming the output.
 
 ### Helpers
 

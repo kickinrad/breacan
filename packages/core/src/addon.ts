@@ -116,11 +116,20 @@ export interface AnatomySelector {
  */
 export type AnatomyTable = Record<string, Record<string, AnatomySelector[]>>;
 
-/** A page a renderer draws: the HTML, any files it needs beside it, which the page names by their path, and its anatomy table. */
-export interface RenderedPage {
+/** What every page an output draws holds: the HTML, and any files it needs beside it, which the page names by their path. */
+export interface Page {
   html: string;
   files?: PageFile[];
+}
+
+/** A page a renderer draws: a page and its anatomy table. */
+export interface RenderedPage extends Page {
   anatomy: AnatomyTable;
+}
+
+/** A page an output's panel draws: a page and the `title` of its entry in studio. It has no anatomy table. */
+export interface PanelPage extends Page {
+  title: string;
 }
 
 /** A file an output writes, its path from the project root. */
@@ -233,6 +242,11 @@ export interface OutputContext<O> extends Talk {
   output(name: string): Promise<OutputFile[]>;
 }
 
+/** What a panel gets: the output's own context, and the `mode` it draws, one of `theme.modes`' names. */
+export interface PanelContext<O> extends OutputContext<O> {
+  mode: string;
+}
+
 export interface CommandContext<O> {
   /** The project root; the command runs with it as the cwd. */
   root: string;
@@ -259,6 +273,14 @@ export interface CommandContext<O> {
   renderers(): string[];
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
+  /** The names of the output parts that have a panel. */
+  panels(): string[];
+  /**
+   * The page the panel of output `name` draws in `mode` (the theme's default mode when omitted), from the project as
+   * `build` would give it. It fails for an output with no panel, naming the ones that have, for a mode the theme
+   * lacks, naming its modes, and for a panel that throws or returns no `title`, naming the output.
+   */
+  panel(name: string, mode?: string): Promise<PanelPage>;
 }
 
 /**
@@ -351,6 +373,15 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * `[data-component]:not([data-variant])`. `render()` fails a page with a component no instance marks.
    */
   render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
+  /**
+   * A page of its own in studio, under Panels: `{ html, files?, title }`, `title` naming its entry. It is the page of
+   * a renderer without the anatomy table, since a panel has no components to click. Studio serves it in a sandboxed
+   * frame with no access to its own origin, so a panel cannot call studio's edit API. The context is the one `write`
+   * gets, and `mode` besides: the name of the mode to draw, which studio passes from `?mode=<name>`. A panel draws
+   * that mode itself, whatever the page does with `data-theme`. It never writes files, and it never edits theme.toml:
+   * it reads, and returns a page. Only an output has one; a command's panel is out of scope.
+   */
+  panel?(context: PanelContext<OptionsOf<S>>): PanelPage | Promise<PanelPage>;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {

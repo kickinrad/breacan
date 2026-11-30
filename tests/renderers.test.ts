@@ -27,6 +27,16 @@ const probe = defineAddon({ name: "probe", parts: [
   defineOutput({ name: "pseudo", write: () => [], render: async () => ({ html: "<p>x</p>", anatomy: { ...anatomyTable(), button: { root: [{ selector: ".x::after" }] } } }) }),
   defineOutput({ name: "unmarked", write: () => [], render: async () => ({ html: '<section data-component="button"><button data-component="button" data-variant="">x</button></section>', anatomy: anatomyTable() }) }),
   defineOutput({ name: "bare", write: () => [], render: async () => ({ html: '<section data-component="button"><button>x</button></section>', anatomy: anatomyTable() }) }),
+  defineOutput({ name: "notes", write: () => [], panel: ({ mode, theme, options }) => ({ title: "Notes", html: "<p data-mode=" + JSON.stringify(mode) + ">" + theme.name + "</p>" }) }),
+  defineOutput({ name: "throws", write: () => [], panel: () => { throw new Error("no data"); } }),
+  defineOutput({ name: "untitled", write: () => [], panel: () => ({ html: "<p>x</p>" }) }),
+  defineOutput({ name: "bare-panel", write: () => [], panel: () => "<p>x</p>" }),
+  defineCommand({ name: "panels", summary: "s", run: async ({ panels, panel }) => {
+    const said = { listed: panels(), day: await panel("notes"), night: await panel("notes", "night") };
+    const failed = {};
+    for (const [key, name, mode] of [["throws", "throws"], ["untitled", "untitled"], ["bare", "bare-panel"], ["none", "web"], ["unknown", "nope"], ["mode", "notes", "dusk"]]) failed[key] = await panel(name, mode).catch((error) => error.message);
+    console.log(JSON.stringify({ ...said, failed }));
+  } }),
   defineCommand({ name: "pages", summary: "s", run: async ({ render }) => {
     const pages = {};
     for (const name of ${JSON.stringify(RENDERERS)}) pages[name] = await render(name);
@@ -229,4 +239,22 @@ test("the facts call waits for a build asked for before it, and keeps its answer
   const { cached, during, kept } = last(said.stdout);
   expect(cached).toEqual([{ kind: "receipt", file: "styles/tokens.css", message: expect.stringContaining("styles/tokens.css") }]);
   expect([during, kept]).toEqual([[], []]);
+});
+
+test("a panel draws each mode it is asked for, and a missing panel, a bad mode or a throwing panel fails naming the output", () => {
+  const said = breacan(built(), "panels");
+  expect(said.stderr).toBe("");
+  expect(said.exitCode).toBe(0);
+  const { listed, day, night, failed } = last(said.stdout);
+  expect(listed).toEqual(["notes", "throws", "untitled", "bare-panel"]);
+  expect(day).toEqual({ title: "Notes", html: '<p data-mode="day">harbour</p>' });
+  expect(night).toEqual({ title: "Notes", html: '<p data-mode="night">harbour</p>' });
+  expect(failed).toEqual({
+    throws: 'the panel of the output "throws" failed: no data',
+    untitled: 'the panel of the output "untitled" returns no title: give { title } the name of its entry in studio',
+    bare: 'the panel of the output "bare-panel" must return { html, files?, title }, not a bare string',
+    none: 'the output "web" has no panel (panels: notes, throws, untitled, bare-panel)',
+    unknown: expect.stringContaining('there is no output "nope"'),
+    mode: 'the panel of the output "notes" was asked for the mode "dusk", which the theme lacks (modes: day, night)',
+  });
 });
