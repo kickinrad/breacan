@@ -117,6 +117,32 @@ test("a part in a frame kept from the last good build can still be inspected aft
   await page.close();
 }, 60_000);
 
+test("a page opened after theme.toml stops building can still inspect the frames kept from the last good build", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  // A page draws the frames once, so studio keeps them; then a good build with no page open, and theme.toml breaks
+  // before any page asks for the state again.
+  const first = await open(`${url}#view=component&name=button`);
+  await frameOf(first, "material");
+  await first.close();
+  // The event stream says when each build lands or fails, without asking for the state.
+  const events = (await fetch(`${url}api/events`)).body!.getReader();
+  const next = async (event: string) => {
+    for (let seen = ""; !seen.includes(`event: ${event}`); ) seen += new TextDecoder().decode((await events.read()).value);
+  };
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('corner.control = "6px"', 'corner.control = "8px"'));
+  await next("reload");
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
+  await next("problem");
+  await events.cancel();
+  const page = await open(`${url}#view=component&name=button`);
+  await (await frameOf(page, "material")).click('[data-component="button"][data-variant="emphasis=filled tone=neutral"]');
+  await page.waitForSelector("#inspect-heading");
+  expect(await text(page, '#inspector [data-property="background"] .source')).toBe("published by the material base, as md.sys.color.primary");
+  await page.close();
+}, 60_000);
+
 test("a click on another variant names its own token; a spot with several parts lists them to pick from", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
