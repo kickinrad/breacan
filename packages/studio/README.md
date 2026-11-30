@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/studio
 
-The preview and editor. `breacan studio` serves a page on 127.0.0.1 that shows a frame for each output with a renderer side by side (web, and Material and Apple when the project has them), each with every shared component, in each mode. Its editor sets palette colours and roles back into `theme.toml`, one line each, then rebuilds and reloads. `--dev <url>` adds a frame of the project's own pages from its dev server.
+The preview and editor. `breacan studio` serves a page on 127.0.0.1. It shows the chosen screen or component on every platform side by side: web, and Material and Apple when the project has them. Its editor sets palette colours and roles back into `theme.toml`, one line each, then rebuilds and reloads. `--dev <url>` adds a frame of the project's own pages from its dev server.
 
 `breacan init` installs it. In a project made before, add it with `breacan add studio`:
 

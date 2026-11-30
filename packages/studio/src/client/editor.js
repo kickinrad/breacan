@@ -2,40 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The studio page's client. It draws the mode switch, a frame per renderer and the editor from /api/state, pins each
-// frame to the chosen mode, sends each edit to /api/edit, and reloads the frames when the server says the theme
-// changed. It builds the DOM with createElement and textContent, so no theme value is read as markup.
-const $ = (id) => document.getElementById(id);
-const make = (tag, attributes = {}, ...children) => {
-  const element = document.createElement(tag);
-  for (const [key, value] of Object.entries(attributes)) {
-    if (value === undefined || value === false) continue;
-    if (key === "text") element.textContent = value;
-    else if (key.startsWith("on")) element.addEventListener(key.slice(2), value);
-    else element.setAttribute(key, value === true ? "" : value);
-  }
-  element.append(...children.filter(Boolean));
-  return element;
-};
-const HEX = /^#[0-9a-fA-F]{6}$/;
+// The editor: the chosen mode's palette colours and roles, each sent to /api/edit as it changes.
+import { $, make, status } from "./dom.js";
 
+const HEX = /^#[0-9a-fA-F]{6}$/;
 let state;
 let mode;
-const remember = (value) => { try { localStorage.setItem("studio-mode", value); } catch {} };
-const recalled = () => { try { return localStorage.getItem("studio-mode"); } catch { return null; } };
-
-const status = (message, problem = false) => {
-  const line = $("status");
-  line.textContent = message;
-  line.classList.toggle("problem", problem);
-};
-
-// A frame of ours shows the chosen mode: its root's data-theme pins it. The dev frame is another origin, so it is left be.
-const pin = (iframe) => {
-  if (!iframe.dataset.renderer || state.modes.length < 2) return;
-  try { iframe.contentDocument.documentElement.dataset.theme = mode; } catch {}
-};
-const pinAll = () => { for (const iframe of document.querySelectorAll("iframe[data-renderer]")) pin(iframe); };
+// Reads the state again after a refused or unanswered edit, so the editor shows theme.toml as studio has it.
+let refresh;
 
 // A redraw replaces the editor's controls, so it keeps what the person was doing: the focused control (by id, with
 // its caret) and which role groups are open.
@@ -48,28 +22,6 @@ const keeping = (draw) => {
   if (!again) return;
   again.focus();
   if (caret && typeof again.selectionStart === "number") again.setSelectionRange(...caret);
-};
-
-const drawModes = () => {
-  const fieldset = $("modes");
-  fieldset.replaceChildren(make("legend", { text: "Mode" }), ...state.modes.map((each) => make("label", {},
-    make("input", { type: "radio", name: "mode", id: `mode-${each.name}`, value: each.name, checked: each.name === mode, onchange: () => { mode = each.name; remember(mode); pinAll(); keeping(drawEditor); } }),
-    make("span", { text: `${each.name} (${each.scheme})` }))));
-};
-
-// One frame per renderer the project has, named by its output.
-const drawFrames = () => {
-  const frames = state.renderers.map((name) => make("figure", { class: "frame", "data-frame": name },
-    make("figcaption", {}, make("strong", { text: name })),
-    make("iframe", { src: `/frame/${encodeURIComponent(name)}/`, title: `The ${name} rendering`, "data-renderer": name, onload: (event) => pin(event.target) })));
-  if (!frames.length) frames.push(make("p", { class: "none", text: "This project has no output with a renderer. Add one, such as breacan/web, to see the theme here." }));
-  if (state.dev) frames.push(make("figure", { class: "frame frame--dev", "data-frame": "dev" },
-    make("figcaption", {}, make("strong", { text: "Project" }), make("span", { text: state.dev })),
-    make("iframe", { src: state.dev, title: "The project's own pages" })));
-  $("frames").replaceChildren(...frames);
-};
-const reloadFrames = () => {
-  for (const iframe of document.querySelectorAll("iframe[data-renderer]")) iframe.contentWindow.location.reload();
 };
 
 // How long an edit waits for its answer: well past a normal build, which takes a second or two.
@@ -156,7 +108,7 @@ const roleRow = (role, current) => {
 
 const rolesSection = (current, open) => {
   const groups = new Map();
-  for (const role of state.roles) {
+  for (const role of state.editor.roles) {
     const group = groupOf(role.path);
     (groups.get(group) ?? groups.set(group, []).get(group)).push(role);
   }
@@ -165,36 +117,13 @@ const rolesSection = (current, open) => {
 };
 
 const drawEditor = (open = new Map()) => {
-  const current = state.modes.find((each) => each.name === mode);
-  const scope = state.ownModes ? (current === state.modes[0] ? "Edits go to the theme's own tables, which every mode starts from." : `Edits go to [modes.${mode}], which only this mode reads.`)
+  const current = state.editor.modes.find((each) => each.name === mode);
+  const scope = state.editor.ownModes ? (current === state.editor.modes[0] ? "Edits go to the theme's own tables, which every mode starts from." : `Edits go to [modes.${mode}], which only this mode reads.`)
     : "theme.toml has no [modes], so an edit holds in every mode.";
   $("editor").replaceChildren(make("p", { class: "scope", text: scope }), paletteSection(current), rolesSection(current, open));
 };
 
-// Reads the theme's state and redraws the controls; false, with the reason in the status line, when it cannot.
-const refresh = async () => {
-  try {
-    const response = await fetch("/api/state");
-    if (!response.ok) throw new Error(`studio answered ${response.status}`);
-    state = await response.json();
-  } catch (error) {
-    status(`Cannot read the theme from studio (${error.message}). Is breacan studio still running?`, true);
-    return false;
-  }
-  const names = state.modes.map((each) => each.name);
-  if (!names.includes(mode)) mode = names.includes(recalled()) ? recalled() : names[0];
-  keeping((open) => { drawModes(); drawEditor(open); });
-  if (state.problem) status(state.problem, true);
-  return true;
-};
 
-if (await refresh()) drawFrames();
-const events = new EventSource("/api/events");
-events.addEventListener("reload", async () => { if (await refresh()) reloadFrames(); });
-events.addEventListener("problem", (event) => {
-  try { status(JSON.parse(event.data).message, true); } catch { status("studio reported a problem it could not describe", true); }
-});
-// The browser reconnects by itself; until it does, say the page is not live.
-events.addEventListener("error", () => status("Lost the connection to studio; edits wait until it is back.", true));
-events.addEventListener("open", () => { if ($("status").textContent.startsWith("Lost the connection")) status("Connected to studio again."); });
-document.body.dataset.ready = "";
+/** Draws the editor from the state, in `route`'s mode, keeping the focused control and the open role groups. */
+export const draw = (next, again) => { state = next; refresh = again; if (mode) keeping(drawEditor); };
+export const update = (route) => { if (route.mode === mode) return; mode = route.mode; keeping(drawEditor); };
