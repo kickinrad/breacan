@@ -24,3 +24,9 @@ export const status = (message, problem = false) => {
   line.textContent = message;
   line.classList.toggle("problem", problem);
 };
+
+/**
+ * A view's own element: a section in the views' column ("main"), or an aside beside it ("side"), made the first time
+ * a view asks and kept after.
+ */
+export const region = (id, where, attributes = {}) => $(id) ?? $(where === "side" ? "side" : "views").appendChild(make(where === "side" ? "aside" : "section", { id, class: id, ...attributes }));

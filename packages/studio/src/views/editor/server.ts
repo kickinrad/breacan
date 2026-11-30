@@ -2,15 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The editor's part of the server: each mode's palette and editable roles for the page, and POST /api/edit, which
+// The editor's server part: each mode's palette and editable roles for the page, and POST /api/edit, which
 // writes one value into theme.toml, keeping every other line, and rebuilds. A build that fails puts theme.toml back
 // as it was and reports why.
 import { readFile } from "node:fs/promises";
 import { ROLES } from "breacan";
 import { cssValue } from "breacan/css";
-import type { Live } from "./live.ts";
-import { json, type View } from "./respond.ts";
-import { removeValue, setValue } from "./toml-edit.ts";
+import { json, type Studio, type View } from "../../respond.ts";
+import { removeValue, setValue } from "../../toml-edit.ts";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -26,7 +25,7 @@ const flatten = (table: unknown, at: string[] = []): Record<string, unknown> => 
 /** One edit from the page: a palette colour or a role, in a mode, set to a value or (null) removed. */
 export interface Edit { mode: string; table: "palette" | "roles"; key: string; value: string | number | null }
 
-export const editor = (live: Live): View => {
+export default ({ live }: Studio): View => {
   const { themeFile, file, serial, built, write } = live;
   // The theme states its own modes when theme.toml or a kit it starts from has [modes]; otherwise its tables hold for
   // every mode of the chain.

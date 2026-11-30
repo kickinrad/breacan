@@ -2,32 +2,37 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page and its client modules, the shell's state
-// (the theme's name, base chain, modes and check problems, and the screens and components to pick from), an event
-// stream, and each view's own routes: the frames (frames.ts) and the editor (editor.ts). After each build, every open
-// page reloads its frames.
+// `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page, the shell's client (client/), the shell's
+// state (the theme's name, base chain, modes and check problems), an event stream, and every view in views/.
+//
+// A view is a folder, views/<view>/, found by listing that folder, so a new view changes no file outside its own. It
+// may hold server.ts (a default export that takes the `Studio` and returns a `View`: its share of /api/state and its
+// routes), client.js (its part of the page, which client/main.js loads) and style.css (its styles, linked from the
+// page). After each build, every open page reloads its frames.
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import type { CommandContext } from "breacan";
-import { SPEC } from "breacan/components";
-import { editor } from "./editor.ts";
-import { frames } from "./frames.ts";
 import { openLive } from "./live.ts";
-import { esc, html, json, NO_STORE, type View } from "./respond.ts";
+import { esc, html, json, NO_STORE, type Studio, type View } from "./respond.ts";
 
 export interface StudioOptions { port: number; dev?: string }
 
-const CLIENT = new URL("./client/", import.meta.url);
-const ASSET = /^\/client\/([a-z-]+\.(js|css))$/;
+const HERE = new URL("./", import.meta.url);
+// A file of the page: the shell's own, or a view's client or styles.
+const ASSET = /^\/(client\/[a-z-]+\.(js|css)|views\/[a-z-]+\/(client\.js|style\.css))$/;
 const ASSET_TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
+
+const has = (path: string) => existsSync(new URL(path, HERE));
 
 export const serve = async (context: CommandContext<Record<string, never>>, { port, dev }: StudioOptions) => {
   const live = await openLive(context);
-  // The frames: every output of the project with a renderer, in the config's order. A project without one gets none.
-  const renderers = context.renderers();
-  // Each view's server part, asked in turn for a request and for its share of the state.
-  const views: View[] = [frames(context, renderers), editor(live)];
-  // Every stylesheet in the client folder, so a view's own styles need no line here.
-  const styles = (await readdir(CLIENT)).filter((name) => name.endsWith(".css")).sort();
+  const studio: Studio = { context, live, dev };
+  const names = (await readdir(new URL("views/", HERE), { withFileTypes: true })).filter((each) => each.isDirectory()).map((each) => each.name).sort();
+  const views: View[] = await Promise.all(names.filter((name) => has(`views/${name}/server.ts`))
+    .map(async (name) => (await import(new URL(`views/${name}/server.ts`, HERE).href)).default(studio) as View));
+  const clients = names.filter((name) => has(`views/${name}/client.js`));
+  const styles = [...(await readdir(new URL("client/", HERE))).filter((name) => name.endsWith(".css")).sort().map((name) => `client/${name}`),
+    ...names.filter((name) => has(`views/${name}/style.css`)).map((name) => `views/${name}/style.css`)];
 
   const state = () => {
     const current = live.current();
@@ -36,10 +41,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       bases: current.bases,
       problems: current.problems,
       modes: current.permutations.map(({ mode }) => mode),
-      screens: Object.keys(SPEC.screens),
-      components: Object.keys(SPEC.components),
-      renderers,
-      dev,
+      views: clients,
       ...(live.problem() !== undefined && { problem: live.problem() }),
       ...Object.assign({}, ...views.map((view) => view.state?.() ?? {})),
     };
@@ -63,8 +65,8 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       }
       const asset = url.pathname.match(ASSET);
       if (asset) {
-        const text = await readFile(new URL(asset[1]!, CLIENT), "utf8").catch(() => undefined);
-        return text === undefined ? new Response("Not found", { status: 404 }) : new Response(text, { headers: { ...NO_STORE, "Content-Type": ASSET_TYPES[asset[2]!]! } });
+        const text = await readFile(new URL(asset[1]!, HERE), "utf8").catch(() => undefined);
+        return text === undefined ? new Response("Not found", { status: 404 }) : new Response(text, { headers: { ...NO_STORE, "Content-Type": ASSET_TYPES[asset[1]!.split(".").pop()!]! } });
       }
       for (const view of views) {
         const response = await view.route?.(request, url);
@@ -75,7 +77,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   });
 };
 
-// The studio page: the header, the navigator, a section per view and the editor, which the client fills from
+// The studio page: the header, the navigator, the views' column and the side column, which the views fill from
 // /api/state.
 const shell = (name: string, styles: string[]) => `<!doctype html>
 <html lang="en">
@@ -83,7 +85,7 @@ const shell = (name: string, styles: string[]) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(name)} studio</title>
-${styles.map((style) => `<link rel="stylesheet" href="/client/${style}">`).join("\n")}
+${styles.map((style) => `<link rel="stylesheet" href="/${style}">`).join("\n")}
 </head>
 <body>
 <header class="bar">
@@ -95,12 +97,8 @@ ${styles.map((style) => `<link rel="stylesheet" href="/client/${style}">`).join(
 </header>
 <div class="studio">
 <nav class="navigator" id="navigator" aria-label="Views"></nav>
-<main class="views">
-<section class="compare" id="compare" aria-label="Compare"><nav class="tabs" id="tabs" aria-label="Platforms"></nav><div class="frames" id="frames"></div></section>
-<section class="theme" id="theme" aria-labelledby="theme-heading" hidden></section>
-<section class="panels" id="panels" aria-labelledby="panels-heading" hidden></section>
-</main>
-<aside class="editor" id="editor" aria-label="Theme editor"></aside>
+<main class="views" id="views"></main>
+<div class="side" id="side"></div>
 </div>
 <script type="module" src="/client/main.js"></script>
 </body>

@@ -3,10 +3,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // What the page shows, held in the address's hash, so a copied link opens the same view:
-// - view: "screen" or "component" (in the compare row, with `name`), "theme" or "panels";
-// - tab: "compare", or one renderer's full page by its output's name ("dev" for the project's own pages);
+// - view and name: one of the pages the views declare (a screen or a component by name, the Theme page, a panel);
+// - tab: on a page with platform tabs, "compare" or one renderer's whole page;
 // - mode: the mode every frame is pinned to;
 // - part: the part of the component the inspector shows.
+//
+// A view declares its pages as `{ view, names?, label?, heading?, noun?, tabs?, defaultTab? }`: `names` when the page
+// takes a name (and `noun`, what one is, such as "component"), `label` or `heading` for the navigator, and `tabs` when
+// it shows the platform tabs.
 const KEYS = ["view", "name", "tab", "mode", "part"];
 
 export const read = () => {
@@ -34,20 +38,20 @@ export const go = (route, changes) => {
 };
 
 /**
- * The route the page can show: an unknown or missing view opens the first screen in the compare row, an unknown name
- * the view's first, an unknown tab the compare row, and an unknown mode `fallbackMode`.
+ * The route the page can show, from `pages` (the first is the one a link opens with no view), and what it could not
+ * show, each as `[noun, value]`: an unknown view opens the first page, an unknown name the page's first, an unknown
+ * tab the page's default, and an unknown mode `fallbackMode`.
  */
-export const settle = (route, state, fallbackMode) => {
-  const names = { screen: state.screens, component: state.components };
-  const view = ["screen", "component", "theme", "panels"].includes(route.view) ? route.view : "screen";
-  const name = names[view] ? (names[view].includes(route.name) ? route.name : names[view][0]) : undefined;
-  const tabs = ["compare", ...state.renderers, ...(state.dev ? ["dev"] : [])];
-  const modes = state.modes.map((each) => each.name);
-  return {
-    view,
-    name,
-    tab: names[view] && tabs.includes(route.tab) ? route.tab : names[view] ? "compare" : undefined,
-    mode: modes.includes(route.mode) ? route.mode : fallbackMode,
-    part: view === route.view && name === route.name ? route.part : undefined,
-  };
+export const settle = (asked, pages, modes, fallbackMode) => {
+  const usable = (page) => !page.names || page.names.length > 0;
+  const page = pages.find((each) => each.view === asked.view && usable(each)) ?? pages.find(usable);
+  const name = page.names ? (page.names.includes(asked.name) ? asked.name : page.names[0]) : undefined;
+  const tab = page.tabs ? (page.tabs.includes(asked.tab) ? asked.tab : page.defaultTab ?? page.tabs[0]) : undefined;
+  const mode = modes.includes(asked.mode) ? asked.mode : fallbackMode;
+  const route = { view: page.view, name, tab, mode, part: page.view === asked.view && name === asked.name ? asked.part : undefined };
+  // What it could not show, each as what the thing is and the value asked: a name by the asked page's noun.
+  const nouns = { view: "view", name: (pages.find((each) => each.view === asked.view) ?? page).noun, tab: "platform", mode: "mode", part: "part" };
+  const missed = KEYS.filter((key) => asked[key] !== undefined && asked[key] !== route[key] && !(key === "view" && pages.some((each) => each.view === asked.view)))
+    .map((key) => [nouns[key], asked[key]]);
+  return { route, page, missed };
 };

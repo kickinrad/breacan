@@ -2,8 +2,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The editor: the chosen mode's palette colours and roles, each sent to /api/edit as it changes.
-import { $, make, status } from "./dom.js";
+// The editor: the chosen mode's palette colours and roles, each sent to /api/edit as it changes. It sits beside the
+// compare row and the platform tabs, and not beside the Theme page or the panels.
+import { $, make, region, status } from "/client/dom.js";
+
+export const order = 90;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 let state;
@@ -124,6 +127,16 @@ const drawEditor = (open = new Map()) => {
 };
 
 
-/** Draws the editor from the state, in `route`'s mode, keeping the focused control and the open role groups. */
-export const draw = (next, again) => { state = next; refresh = again; if (mode) keeping(drawEditor); };
-export const update = (route) => { if (route.mode === mode) return; mode = route.mode; keeping(drawEditor); };
+/** Draws the editor from the state, in the route's mode, keeping the focused control and the open role groups. */
+export const draw = (next, again) => {
+  state = next;
+  refresh = again;
+  region("editor", "side", { "aria-label": "Theme editor" });
+  if (mode) keeping(drawEditor);
+};
+export const update = (route) => {
+  $("editor").hidden = !route.tab;
+  if (route.mode === mode) return;
+  mode = route.mode;
+  keeping(drawEditor);
+};

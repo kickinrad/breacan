@@ -2,27 +2,26 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The navigator: a link to each screen, each component, the Theme page and the Panels page. Each link keeps the
-// tab and the mode, so a component opens where the last one was shown.
+// The navigator: a link to each page the views declare, in their order. A page that takes a name gets a group of
+// links under its heading. Each link keeps the tab and the mode, so a component opens where the last one was shown.
 import { $, make } from "./dom.js";
 import { href, moved } from "./route.js";
 
 const link = (view, name, text) => make("a", { "data-view": view, "data-name": name, text });
-const group = (heading, links) => make("section", {}, make("h2", { text: heading }), make("ul", {}, ...links.map((each) => make("li", {}, each))));
 
-export const draw = (state) => {
-  $("navigator").replaceChildren(
-    group("Screens", state.screens.map((name) => link("screen", name, name))),
-    group("Components", state.components.map((name) => link("component", name, name))),
-    group("Pages", [link("theme", undefined, "Theme"), link("panels", undefined, "Panels")]),
-  );
+export const draw = (pages) => {
+  const groups = pages.filter((page) => page.label || page.names?.length).map((page) => page.names
+    ? make("section", {}, make("h2", { text: page.heading }), make("ul", {}, ...page.names.map((name) => make("li", {}, link(page.view, name, name)))))
+    : make("ul", {}, make("li", {}, link(page.view, undefined, page.label))));
+  $("navigator").replaceChildren(...groups);
 };
 
-export const update = (route) => {
+export const update = (route, pages) => {
   for (const each of $("navigator").querySelectorAll("a")) {
     const target = { view: each.dataset.view, name: each.dataset.name };
-    each.href = href(moved(route, { ...target, tab: target.name ? route.tab ?? "compare" : undefined }));
-    const here = route.view === target.view && route.name === target.name;
-    if (here) each.setAttribute("aria-current", "page"); else each.removeAttribute("aria-current");
+    const tabbed = pages.find((page) => page.view === target.view)?.tabs;
+    each.href = href(moved(route, { ...target, tab: tabbed ? route.tab : undefined }));
+    if (route.view === target.view && route.name === target.name) each.setAttribute("aria-current", "page");
+    else each.removeAttribute("aria-current");
   }
 };

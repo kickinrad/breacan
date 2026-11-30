@@ -224,17 +224,86 @@ test("a link copied from the address bar reopens the same view, tab, mode and pa
   // A link to a view studio does not have opens the first screen, and says what it could not show.
   const unknown = await open(`${url}#view=nowhere&name=nothing&tab=nope&mode=dusk`);
   expect(route(unknown)).toEqual({ view: "screen", name: Object.keys(SPEC.screens)[0], tab: "compare", mode: "day" });
-  expect(await unknown.textContent("#status.problem")).toBe('This link asks for view "nowhere", name "nothing", tab "nope", mode "dusk", which studio does not have, so it shows what it can.');
+  expect(await unknown.textContent("#status.problem")).toBe('No view "nowhere". No screen "nothing". No platform "nope". No mode "dusk". Showing sign-in.');
   for (const each of [page, reopened, unknown]) await each.close();
 });
 
-test("at 390 px wide every control of studio is on screen, and the keyboard reaches each", async () => {
+test("a link's note on what studio lacks clears on the next view; a panel link names the panel", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=nope`);
+  expect(await page.textContent("#status.problem")).toBe('No component "nope". Showing button.');
+  await page.click('#navigator a[data-name="slider"]');
+  await page.waitForSelector('#navigator a[data-name="slider"][aria-current]');
+  expect(await page.textContent("#status")).toBe("");
+  expect(await page.$("#status.problem")).toBeNull();
+  const panel = await open(`${url}#view=panel&name=mealie`);
+  expect(await panel.textContent("#status.problem")).toBe('No panel "mealie". Showing sign-in.');
+  for (const each of [page, panel]) await each.close();
+});
+
+test("the editor shows beside the compare row and the platform tabs, not beside the Theme or Panels page", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  const visible = () => page.isVisible("#editor");
+  expect(await visible()).toBe(true);
+  await page.click('#tabs a[data-tab="apple"]');
+  await page.waitForSelector('#tabs a[data-tab="apple"][aria-current]');
+  expect(await visible()).toBe(true);
+  for (const view of ["theme", "panels"]) {
+    await page.click(`#navigator a[data-view="${view}"]`);
+    await page.waitForSelector(`#${view}:not([hidden])`);
+    expect(await visible(), view).toBe(false);
+  }
+  await page.close();
+});
+
+test("when theme.toml stops building, the badge says so, the frames keep the last good build, and no caption says a part is missing", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  for (const platform of ["web", "material", "apple"]) await shown(await frameOf(page, platform), ["button"]);
+  writeFileSync(join(dir, "theme.toml"), before.replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
+  await page.waitForSelector('#check[data-count="build"]');
+  expect(await page.textContent("#check")).toBe("Build fails");
+  expect(await page.textContent("#compare .kept")).toBe("theme.toml does not build. The frames show the last build that worked.");
+  // A page opened now gets the last good frames too, and the Theme page shows the build's message.
+  const fresh = await open(`${url}#view=component&name=button`);
+  for (const each of [page, fresh]) {
+    for (const platform of ["web", "material", "apple"]) {
+      const frame = await frameOf(each, platform);
+      expect(await frame.$("body[data-error]"), platform).toBeNull();
+      await shown(frame, ["button"]);
+    }
+    expect(await each.$$eval("#frames .missing", (notes) => notes.filter((note) => !(note as HTMLElement).hidden).length)).toBe(0);
+  }
+  await fresh.click("#check");
+  await fresh.waitForSelector("#theme:not([hidden])");
+  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the outputs are as they were:");
+  // Fixed on disk: the badge counts problems again, and the note goes.
+  writeFileSync(join(dir, "theme.toml"), before);
+  await page.waitForSelector('#check[data-count="0"]');
+  expect(await page.$("#compare .kept")).toBeNull();
+  for (const each of [page, fresh]) await each.close();
+}, 20_000);
+
+test("a narrow screen opens on one platform's tab, and every control stays on screen", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(url);
   await page.waitForSelector("body[data-ready]");
+  expect(route(page)).toMatchObject({ view: "screen", tab: "web" });
+  // The frame scrolls to the screen within itself; studio's page stays at its top.
+  await frameOf(page, "web");
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await page.$$eval("#frames figure", (figures) => figures.filter((each) => !each.hidden).map((each) => each.dataset.frame))).toEqual(["web"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const offscreen = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, summary, iframe")]
     .filter((each) => each.checkVisibility())
@@ -244,18 +313,58 @@ test("at 390 px wide every control of studio is on screen, and the keyboard reac
       return box.width === 0 || box.left < 0 || box.right > window.innerWidth || each.tabIndex < 0;
     }).map((each) => each.id || each.dataset.name || each.dataset.tab || each.outerHTML.slice(0, 80)));
   expect(offscreen).toEqual([]);
-  // From the top of the page, the Tab key reaches the navigator's link to the button, and Enter opens it.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  let reached = false;
-  for (let presses = 0; presses < 60 && !reached; presses++) {
-    await page.keyboard.press("Tab");
-    reached = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.name === "button");
-  }
-  expect(reached).toBe(true);
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => location.hash.includes("name=button"));
+  // The tabs switch platforms.
+  await page.click('#tabs a[data-tab="apple"]');
+  await page.waitForSelector('#tabs a[data-tab="apple"][aria-current]');
+  expect(await page.$$eval("#frames figure", (figures) => figures.filter((each) => !each.hidden).map((each) => each.dataset.frame))).toEqual(["apple"]);
   await page.close();
 });
+
+test("the keyboard drives the mode switch, the platform tabs, the check badge, the navigator and the editor, and the focus stays put", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(url);
+  const focused = () => page.evaluate(() => {
+    const element = document.activeElement as HTMLElement | null;
+    return element?.id || (element?.dataset.tab && `tab:${element.dataset.tab}`) || (element?.dataset.name && `nav:${element.dataset.name}`) || element?.tagName;
+  });
+  // Tab forward until `target` has the focus.
+  const tabTo = async (target: string) => {
+    for (let presses = 0; presses < 300; presses++) {
+      if (await focused() === target) return;
+      await page.keyboard.press("Tab");
+    }
+    throw new Error(`the Tab key never reached ${target}`);
+  };
+  await tabTo("mode-day");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(() => location.hash.includes("mode=night"));
+  expect(await focused()).toBe("mode-night");
+  expect(await (await frameOf(page, "web")).evaluate(() => document.documentElement.dataset.theme)).toBe("night");
+  await tabTo("check");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#theme:not([hidden])");
+  expect([route(page).view, await focused()]).toEqual(["theme", "check"]);
+  await tabTo("nav:button");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => location.hash.includes("name=button"));
+  expect(await focused()).toBe("nav:button");
+  await tabTo("tab:material");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tabs a[data-tab="material"][aria-current]');
+  expect([route(page).tab, await focused()]).toEqual(["material", "tab:material"]);
+  // The editor: night's palette colour, typed and sent with Enter.
+  await tabTo("palette-sea-text");
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("#5ba4ef");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#status:text('Saved modes.night.palette.sea and rebuilt')");
+  expect(changed(before, read(dir, "theme.toml"))).toEqual(['sea = "#5ba4ef"']);
+  expect(await focused()).toBe("palette-sea-text");
+  await page.close();
+}, 30_000);
 
 test("a palette edit in studio writes its one line of theme.toml, rebuilds and reloads the frames, and breacan check passes", async () => {
   const dir = project();
