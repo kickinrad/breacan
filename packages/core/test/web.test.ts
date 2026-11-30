@@ -213,7 +213,7 @@ test("an output with a renderer is listed, and the core draws its page from the 
   // The contract: each component's section says which component it is, and the stylesheet pins each mode by data-theme.
   expect(out.web).toMatch(/<section[^>]* data-component="tabs"/);
   expect(out.plain).toBe('the output "plain" has no renderer (renderers: web, bare)');
-  expect(out.bare).toBe('the renderer of the output "bare" must return { html, files?, anatomy }, not a bare string');
+  expect(out.bare).toBe('the renderer of the output "bare" must return an object with a string html, { html, files?, anatomy }, not a bare string');
   expect(out.nope).toBe('there is no output "nope" (outputs: css, web, plain, bare)');
 });
 

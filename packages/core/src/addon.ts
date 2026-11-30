@@ -386,11 +386,11 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * `{ html, files? }`, the page of a renderer without the anatomy table, since a panel has no components to click.
    * The context is the one `write` gets, and `mode` besides: the theme's `ThemeMode` (name, `scheme`) to draw, which
    * studio takes from `?mode=<name>`. The panel draws that mode itself, whatever the page does with `data-theme`.
-   * `files` are the same in every mode, since the page names them by relative path and a file request carries no
-   * mode; only `html` varies by mode. Studio serves the page in a sandboxed frame with an opaque origin: it runs no
-   * script (a panel is static, like a renderer's page), it takes fonts and images from `files` or inline, and it
-   * cannot call studio's edit API. A panel reads and draws: it never writes files and never edits theme.toml. It
-   * calls its own writer code directly, since `output(name)` of the panel's own output throws. Only an output has
+   * Keep `files` the same in every mode: that is the author's rule, which the core does not check, since studio
+   * requests a file by relative path and the request carries no mode. Studio's rule for panels, built in a later task,
+   * is a sandboxed frame with an opaque origin: it runs no script (a panel is static, like a renderer's page), it takes
+   * fonts and images from `files` or inline, and it cannot call studio's edit API. A panel reads and draws: it never writes files and never edits theme.toml. It
+   * calls its own writer code directly, since `output(name)` of the panel's own output fails. Only an output has
    * one; a command's panel is out of scope.
    */
   panel?: Panel<OptionsOf<S>>;
