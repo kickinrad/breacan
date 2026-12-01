@@ -22,7 +22,7 @@ import { defineConfig } from "breacan";
 
 export default defineConfig({
   addons: [apple],
-  options: { "@breacan/apple": { dial: "tinted" } },
+  options: { "@breacan/apple": { look: "tinted" } },
 });
 ```
 
@@ -54,20 +54,9 @@ The `apple` output writes `ports/apple/index.html` and renders the same page for
 
 iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
 
-## The dial
+## The Look
 
-The `dial` option says how much of the theme's look the iOS rendering keeps, foundation by foundation. The foundations are colour, type, shape, spacing, motion, elevation and icons.
-
-| Level | Keeps from the theme |
-| --- | --- |
-| `native` (default) | nothing |
-| `tinted` | colour |
-| `branded` | colour, type and shape |
-| `signature` | everything |
-
-`keep` and `take` take comma-separated foundations and move them against the level: `keep: "shape"` keeps the base chain's corners at `native`, and `take: "type"` takes Apple's type at `signature`. The dial replaces only a value the base chain gave. A value the theme or an input set stays. Each replacement appears on the page with Apple's symbol. Below `signature` the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) is left as the theme has it.
-
-A bad level, a misspelled foundation or one in both lists fails the build and names its option. So does a tint that cannot read on the Apple surfaces the dial brings in. The build names the role pair, the mode and the dial.
+The `look` option says, part by part, whether the iOS rendering takes Apple's values or keeps yours. [The Look](../../docs/look.md) has its parts, presets and defaults, and [the old dial](../../docs/look.md#the-old-dial) that it replaces. `breacan look apple colour=apple` sets one part from the command line. Each value the Look took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 

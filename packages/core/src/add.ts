@@ -33,10 +33,10 @@ export const addonModule = (name: string) =>
 export const installable = (from: string) => !from.startsWith("breacan/");
 
 /** Installs packages as dev dependencies through bun, the project's package manager, and prints the files it wrote. */
-export const install = (root: string, packages: string[]) => {
+export const install = (root: string, packages: string[], quiet = false) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", "add", "-d", ...packages], { cwd: root });
   if (exitCode !== 0) throw new Error(`bun add ${packages.join(" ")} failed:\n${stdout}${stderr}`.trimEnd());
-  for (const file of ["package.json", "bun.lock", "bun.lockb"]) if (existsSync(join(root, file))) console.log(`wrote ${file}`);
+  if (!quiet) for (const file of ["package.json", "bun.lock", "bun.lockb"]) if (existsSync(join(root, file))) console.log(`wrote ${file}`);
 };
 
 /**

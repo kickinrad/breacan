@@ -196,22 +196,41 @@ const variable = (path: string) => path.replaceAll(".", "-");
 const hueOf = (hex: string) => Hct.fromInt(argbFromHex(hex)).hue;
 const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
-test("the Material outputs harmonize every status colour toward the theme's primary at the same tone, and every pair holds", () => {
+// A project on the material fixture, its theme.toml edited and its config replaced when given, built through the CLI.
+const built = (edit: (theme: string) => string, config?: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-material-"));
   dirs.push(dir);
   cpSync(join(import.meta.dir, "fixtures/material"), dir, { recursive: true });
+  writeFileSync(join(dir, "theme.toml"), edit(readFileSync(join(dir, "theme.toml"), "utf8")));
+  if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));
-  const built = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir });
-  expect(built.stderr.toString()).toBe("");
+  const run = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir });
+  return { dir, exitCode: run.exitCode, stderr: run.stderr.toString() };
+};
+
+// Both Material outputs with Material's colour, the one Look part that harmonizes (docs/look.md).
+const MATERIAL_COLOUR = `import material from "@breacan/material";
+import { defineConfig } from "breacan";
+
+export default defineConfig({ addons: [material], options: { "@breacan/material": { sysLook: "material", webLook: "material" } } });
+`;
+
+test("with Material's colour, the Material outputs harmonize Material's status colours toward the theme's primary at the same tone, and every pair holds", () => {
+  const { dir, exitCode, stderr } = built((theme) => theme, MATERIAL_COLOUR);
+  expect(exitCode, stderr).toBe(0);
+  expect(stderr).toBe("");
+  // The fixture starts from Material and sets no status, so its own stylesheet holds Material's status colours as they are.
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
   const sys = pageColours(readFileSync(join(dir, "ports/md-sys/md-sys.css"), "utf8"), ["light", "dark"]);
   const status = ROLES.filter((role) => /^color\.(on-)?status\./.test(role.path));
   expect(status.length).toBe(16);
   for (const mode of ["light", "dark"]) {
-    const primary = hueOf(page[mode]!.get("md-sys-color-primary")!);
+    // The theme's primary (its rust accent), though the page draws Material's own primary.
+    const primary = hueOf(theme[mode]!.get("color-accent-default")!);
+    expect(page[mode]!.get("md-sys-color-primary")).not.toBe(theme[mode]!.get("color-accent-default"));
     for (const { path } of status) {
       const [was, now] = [theme[mode]!.get(variable(path))!, page[mode]!.get(variable(path))!];
       // Blend.harmonize turns the hue by half the gap to the primary's, at most 15°, and keeps the tone. White and
@@ -237,36 +256,34 @@ test("the Material outputs harmonize every status colour toward the theme's prim
   }
 });
 
-// A project on the material fixture, its theme.toml edited and its config replaced when given, built through the CLI.
-const built = (edit: (theme: string) => string, config?: string) => {
-  const dir = mkdtempSync(join(tmpdir(), "breacan-material-"));
-  dirs.push(dir);
-  cpSync(join(import.meta.dir, "fixtures/material"), dir, { recursive: true });
-  writeFileSync(join(dir, "theme.toml"), edit(readFileSync(join(dir, "theme.toml"), "utf8")));
-  if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
-  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
-  symlinkSync(core, join(dir, "node_modules/breacan"));
-  symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));
-  const run = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir });
-  return { dir, exitCode: run.exitCode, stderr: run.stderr.toString() };
-};
-
-test("a status whose harmonized colours would break a pair keeps the theme's own in that mode, and the build goes on and says so", () => {
-  // A plum danger reads on every surface as the theme sets it; harmonized toward the rust primary, the error text it
-  // aliases would drop to 4.47:1 on the sunken surface in light. So light keeps the plum, and dark harmonizes.
+test("with your colour, nothing is harmonized: each Material output draws the theme's status colours as they are", () => {
   const { dir, exitCode, stderr } = built((theme) => theme
     .replace("[palette]\n", '[palette]\nplum = "#69597f"\n')
     .replace("[modes.dark.palette]\n", '[modes.dark.palette]\nplum = "#e0c8ff"\n')
     .replace("[roles]\n", '[roles]\ncolor.status.danger.default = "plum"\n'));
-  expect(exitCode).toBe(0);
+  expect(exitCode, stderr).toBe(0);
+  const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
+  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  for (const mode of ["light", "dark"]) for (const kind of ["danger", "success", "warning", "info"]) {
+    expect(page[mode]!.get(`color-status-${kind}-default`), `${kind} in ${mode}`).toBe(theme[mode]!.get(`color-status-${kind}-default`));
+  }
+  expect(page.light!.get("color-status-danger-default")).toBe("#69597f");
+});
+
+test("a status whose harmonized colours would break a pair keeps Material's own in that mode, and the build goes on and says so", () => {
+  // Material's error text reads 4.67:1 on the sunken surface in light; harmonized toward the rust primary it would read
+  // 4.65:1, below the pair's 4.66. So light keeps Material's danger, and dark, where it reads 10.9:1, harmonizes.
+  const { dir, exitCode, stderr } = built((theme) => `${theme}\n[[contrast.pairs]]\nfg = "color.text.danger"\nbg = "color.surface.sunken"\nmin = 4.66\nwhy = "an error under a sunken well"\n`, MATERIAL_COLOUR);
+  expect(exitCode, stderr).toBe(0);
   // Said once a build, by whichever Material output harmonizes the family first.
-  expect(stderr.match(/kept the theme's own/g)).toHaveLength(1);
-  expect(stderr).toContain("kept the theme's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (#72577a) reads 4.47:1 on color.surface.sunken (#ded8e1), below the 4.5:1 it needs");
+  expect(stderr.match(/kept Material's own/g)).toHaveLength(1);
+  expect(stderr).toContain("kept Material's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (");
+  expect(stderr).toContain("on color.surface.sunken (#ded8e1)");
   const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
-  expect(page.light!.get("color-status-danger-default")).toBe("#69597f");
+  expect(page.light!.get("color-status-danger-default")).toBe(theme.light!.get("color-status-danger-default"));
   expect(page.light!.get("color-text-danger")).toBe(theme.light!.get("color-text-danger"));
-  expect(page.dark!.get("color-status-danger-default")).not.toBe("#e0c8ff");
+  expect(page.dark!.get("color-status-danger-default")).not.toBe(theme.dark!.get("color-status-danger-default"));
   // The other statuses still harmonize in light.
   expect(page.light!.get("color-status-success-default")).not.toBe(theme.light!.get("color-status-success-default"));
   for (const mode of ["light", "dark"]) for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
@@ -275,12 +292,12 @@ test("a status whose harmonized colours would break a pair keeps the theme's own
   }
 });
 
-test("two statuses that hold alone but break a [[contrast.pairs]] pair together keep the theme's own colours in that mode, naming the pair", () => {
-  // Info on the danger container reads 5.0585:1 or more with either harmonized alone, and 5.0515:1 with both, in light.
-  const { dir, exitCode, stderr } = built((theme) => `${theme}\n[[contrast.pairs]]\nfg = "color.status.info.default"\nbg = "color.status.danger.muted"\nmin = 5.055\nwhy = "an info badge on an error banner"\n`);
-  expect(exitCode).toBe(0);
-  expect(stderr.match(/kept the theme's own/g)).toHaveLength(1);
-  expect(stderr).toContain("kept the theme's own status colours in the mode light: harmonized together (danger, success, warning, info), color.status.info.default (");
+test("two statuses that hold alone but break a [[contrast.pairs]] pair together keep Material's own colours in that mode, naming the pair", () => {
+  // Info on the danger container reads 5.058:1 or more with either harmonized alone, and 5.051:1 with both, in light.
+  const { dir, exitCode, stderr } = built((theme) => `${theme}\n[[contrast.pairs]]\nfg = "color.status.info.default"\nbg = "color.status.danger.muted"\nmin = 5.055\nwhy = "an info badge on an error banner"\n`, MATERIAL_COLOUR);
+  expect(exitCode, stderr).toBe(0);
+  expect(stderr.match(/kept Material's own/g)).toHaveLength(1);
+  expect(stderr).toContain("kept Material's own status colours in the mode light: harmonized together (danger, success, warning, info), color.status.info.default (");
   expect(stderr).toContain("on color.status.danger.muted (");
   const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
@@ -297,14 +314,13 @@ import { defineAddon, defineBase, defineConfig } from "breacan";
 // An accent as an sRGB colour with no hex, as DTCG 2025.10 allows: #9c3a15.
 const rust = defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0.6118, 0.2275, 0.0824] } } } } } }) });
 
-export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })] });
+export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], options: { "@breacan/material": { sysLook: "material", webLook: "material" } } });
 `;
   const { dir, stderr } = built(() => 'name = "rusty"\nbase = "rust"\n', config);
   expect(stderr).toBe("");
-  // The default mode's colours, on :root.
+  // The default mode's colours, on :root: Material's error turned toward the theme's rust.
   const html = readFileSync(join(dir, "ports/material/index.html"), "utf8");
   const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
-  expect(root("md-sys-color-primary")).toBe("#9c3a15");
   const danger = root("color-status-danger-default")!;
   expect(apart(hueOf(danger), hueOf("#9c3a15"))).toBeLessThan(apart(hueOf(vendored.md.ref.palette.error40.$value), hueOf("#9c3a15")));
 });

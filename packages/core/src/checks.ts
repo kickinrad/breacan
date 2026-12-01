@@ -25,6 +25,14 @@ const FIELDS = ["message", "token", "file", "mode", "platform", "bg", "at", "fix
  */
 export const writable = async (root: string, written: Set<string>, where: string, path: unknown): Promise<string> => {
   if (typeof path !== "string" || !path.endsWith(".toml")) throw new Error(`${where} file must name a TOML file in the project, not ${JSON.stringify(path)}`);
+  return inProject(root, written, where, path);
+};
+
+/**
+ * `path`, once it and where it really is (every link on the way followed) are both inside the project, and neither is
+ * the receipt or a file the build writes (`written`). It fails naming `where` otherwise.
+ */
+export const inProject = async (root: string, written: Set<string>, where: string, path: string): Promise<string> => {
   const named = relative(root, resolve(root, path));
   const real = relative(await realpath(root), await realLocation(resolve(root, path)));
   for (const at of [named, real]) {

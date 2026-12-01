@@ -191,14 +191,15 @@ test("the navigator lists studio's six places, and the inspector shows beside th
   await page.click('#tabs a[data-tab="apple"]');
   await page.waitForSelector('#tabs a[data-tab="apple"][aria-current]');
   expect(await visible()).toBe(true);
-  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "place-adaptations"], ["outputs", "place-outputs"], ["project-actions", "actions"], ["tokens", "place-tokens"]]) {
+  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "place-adaptations"], ["outputs", "place-outputs"], ["project-actions", "actions"], ["tokens", "tokens"]]) {
     await page.goto(`${url}#view=${view}`);
     await page.waitForSelector(`#${region}:not([hidden])`);
     expect(await visible(), view).toBe(false);
   }
   // A place not yet built says what it will hold.
-  expect(await page.textContent("#place-tokens h2")).toBe("Tokens");
-  expect(await page.textContent("#place-tokens p")).toContain("Every value the theme resolves to");
+  await page.goto(`${url}#view=adaptations`);
+  await page.waitForSelector("#place-adaptations:not([hidden])");
+  expect(await page.textContent("#place-adaptations h2")).toBe("Adaptations");
   await page.close();
 }, 60_000);
 

@@ -70,7 +70,11 @@ test("a click on the button's root in the Material frame opens the inspector wit
 }, 60_000);
 
 test("each frame's part shows that frame's own value and its base's source", async () => {
-  const dir = project();
+  // The Apple frame draws through the old dial, which keeps the theme chain's colours, so it draws another value than
+  // its resolution gives. shortcut: task 18 moves this to a Look when it removes the dial.
+  const config = read(project(), "breacan.config.ts").replace('"@breacan/material": { webLook: "branded" }', '"@breacan/material": { webLook: "branded" }, "@breacan/apple": { dial: "native" }');
+  expect(config).toContain('dial: "native"');
+  const dir = project(config);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
@@ -89,8 +93,7 @@ test("each frame's part shows that frame's own value and its base's source", asy
     expect(value, renderer).toBe(await drawn(frame));
     seen[renderer] = [value, (await text(page, `${background} .source`))!];
   }
-  // Apple's frame draws its roles through its dial, which keeps the theme chain's colours by default, so the
-  // inspector shows what it draws and names Apple's own value beside it.
+  // The inspector shows what the Apple frame draws and names the resolution's own value beside it.
   expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #d9edff. The frame draws another.");
   expect(seen.material![1]).toBe("From Material 3, as md.sys.color.primary-container");
   expect(seen.apple![1]).toBe("Computed");

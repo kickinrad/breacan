@@ -29,15 +29,27 @@ export interface Wiring {
   options?: Record<string, unknown>;
 }
 
+// The config's module and its default export's object, or a failure that says what to do by hand.
+const configOf = (code: string, byHand: string) => {
+  const mod = parseModule(code);
+  try {
+    const config = getDefaultExportOptions(mod);
+    if (config.$type !== "object") throw new Error("its default export is not defineConfig({ ... }) or an object");
+    return { mod, config };
+  } catch (error) { throw new Error(`breacan.config.ts: cannot edit it (${(error as Error).message}); ${byHand} by hand`, { cause: error }); }
+};
+
+// The addon's block of options, each one given set.
+const setIn = (config: ReturnType<typeof configOf>["config"], name: string, options: Record<string, unknown>) => {
+  config.options ??= {};
+  config.options[name] ??= {};
+  for (const [key, value] of Object.entries(options)) config.options[name][key] = value;
+};
+
 /** The config's code with the addon imported and listed, and its options set. An addon already wired is not listed twice. */
 export const wire = (code: string, { from, name, options }: Wiring) => {
   const ident = identOf(from);
-  const mod = parseModule(code);
-  let config;
-  try {
-    config = getDefaultExportOptions(mod);
-    if (config.$type !== "object") throw new Error("its default export is not defineConfig({ ... }) or an object");
-  } catch (error) { throw new Error(`breacan.config.ts: cannot edit it (${(error as Error).message}); import ${from} and add it to addons by hand`, { cause: error }); }
+  const { mod, config } = configOf(code, `import ${from} and add it to addons`);
   const imported = mod.imports.$items.find((each) => each.from === from);
   if (!imported) {
     const taken = mod.imports.$items.find((each) => each.local === ident);
@@ -48,10 +60,13 @@ export const wire = (code: string, { from, name, options }: Wiring) => {
   config.addons ??= [];
   // magicast's array proxy answers `some` wrongly, so the list is spread first.
   if (![...config.addons].some((each: { $ast?: { name?: string } }) => each.$ast?.name === local)) config.addons.push(builders.raw(local));
-  if (name && options && Object.keys(options).length) {
-    config.options ??= {};
-    config.options[name] ??= {};
-    for (const [key, value] of Object.entries(options)) config.options[name][key] = value;
-  }
+  if (name && options && Object.keys(options).length) setIn(config, name, options);
+  return `${generateCode(mod).code.trimEnd()}\n`;
+};
+
+/** The config's code with options of an addon it already lists set, such as a Look: `setOptions(code, "@breacan/apple", { look: "tinted" })`. */
+export const setOptions = (code: string, name: string, options: Record<string, unknown>) => {
+  const { mod, config } = configOf(code, `set ${Object.keys(options).join(", ")} under options["${name}"]`);
+  setIn(config, name, options);
   return `${generateCode(mod).code.trimEnd()}\n`;
 };

@@ -16,7 +16,7 @@ You need [Bun](https://bun.sh). In an empty folder, run:
 bunx breacan init
 ```
 
-`init` asks for a name, a seed colour (a hex such as `#3b5bdb`; leave it empty to start from the neutral look) and the addons to install. Press Enter, or run `bunx breacan init --yes`, to take each default: the folder's name, no seed, and the `studio` and `design-md` addons.
+`init` asks for a name, what to start from (a colour such as `#3b5bdb`, an image, a website or a kit; leave it empty to start from the neutral look) and the addons to install. Press Enter, or run `bunx breacan init --yes`, to take each default: the folder's name, nothing to start from, and the `studio` and `design-md` addons.
 
 It writes `theme.toml`, which holds your decisions, and `breacan.config.ts`, which lists the addons. Then it builds: CSS in `src/styles/`, DTCG tokens in `ports/tokens/`, `DESIGN.md`, and `breacan.receipt.json`, the record of every file written.
 
