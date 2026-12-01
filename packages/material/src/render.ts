@@ -36,8 +36,8 @@ const spring = (path: string) => {
   return `--motion-easing-standard: ${springEasing(ratio, stiffness)}; --motion-duration-short: ${settle(ratio, stiffness)}ms;`;
 };
 
-/** Material 3's anatomy over the web renderer's token rules. It reads the core's role variables only, so it works
- * in `components.css` beside any stylesheet that holds them. */
+/** Material 3's anatomy over the web renderer's token rules. It reads the core's role variables and
+ * `--md-sys-color-shadow`, so it works in `components.css` beside any stylesheet that holds them. */
 export const LAYER = `/* Material 3 anatomy */
 /* A pressed button or icon button takes the small corner: md.comp.button-small.pressed-container-shape, md.comp.small-icon-button.pressed-container-shape. */
 .bc-button:active:not(:disabled), .bc-button.is-pressed, .bc-icon-button:active:not(:disabled), .bc-icon-button.is-pressed { border-radius: var(--corner-control); }
@@ -64,9 +64,9 @@ ${raised.join("\n")}
 .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.fast.spatial")} }
 `;
 
-// Material's six elevation levels side by side, each on its published shadows (md.sys.elevation.shadow.level0 to level5).
+// Material's six elevation levels side by side, each at its height from md.sys.elevation.level0 to level5.
 const ELEVATION_CSS = `.md-elevation { display: grid; place-items: center; inline-size: 4.5rem; block-size: 4.5rem; border-radius: var(--corner-container); background: var(--color-surface-raised); color: var(--color-text-default); ${cssFont("type.label")}; }
-${LEVELS.map(({ level }) => `.md-elevation[data-level="${level}"] { box-shadow: var(--md-sys-elevation-shadow-level${level}); }`).join("\n")}`;
+${LEVELS.map(({ level, height }) => `.md-elevation[data-level="${level}"] { box-shadow: ${shadowCss(`${height}px`)}; }`).join("\n")}`;
 const ELEVATION = `<section class="bc-specimen" id="elevation" data-elevation><h2>elevation</h2><div class="bc-row">${LEVELS.map(({ level }) => `<div class="md-elevation" data-level="${level}">${level}</div>`).join("")}</div></section>`;
 
 /**

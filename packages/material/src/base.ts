@@ -29,7 +29,7 @@ const COLOR = "md.sys.color.";
 const ROLES_PAGE = "https://m3.material.io/styles/color/roles";
 const TYPESCALE = "md.sys.typescale.";
 const TYPE_PAGE = "https://m3.material.io/styles/typography/type-scale-tokens";
-const ELEVATION = "md.sys.elevation.shadow.";
+const ELEVATION = "elevation.shadow.";
 const ELEVATION_SOURCE = "https://github.com/material-components/material-web/blob/main/elevation/internal/_elevation.scss";
 
 const colour = (hex: string, alpha?: number) => {
@@ -141,11 +141,11 @@ export const materialTokens = (dark: boolean) => {
       mapping[`${path}.${name}`] = { source: "published", value, cite: TYPE_PAGE };
     }
   }
-  // Each elevation level's two shadows, for the Material renderer and for [platform.material.roles].
+  // Each elevation level's two shadows, under Breacán's name: Material defines none for them.
   for (const { level } of LEVELS) {
-    const value = shadowValue(level);
+    const value = shadowValue(level, colour(scheme.shadow));
     put(tokens, `${ELEVATION}level${level}`, { $type: "shadow", $value: value });
-    mapping[`${ELEVATION}level${level}`] = { source: "published", value, cite: ELEVATION_SOURCE, note: `md.sys.elevation.level${level}'s key and ambient shadows` };
+    mapping[`${ELEVATION}level${level}`] = { source: "published", value, cite: ELEVATION_SOURCE, note: `md.sys.elevation.level${level}'s key and ambient shadows, in md.sys.color.shadow` };
   }
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };

@@ -3,15 +3,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Material frame draws Material's elevation and motion: through the real CLI and `breacan studio` on the fixture,
-// its elevation section shows levels 0 to 5 as six distinct two-layer shadows, a card raised to level 1 draws level 1's
-// shadows, and its controls move on M3 Expressive's springs.
+// its elevation section shows levels 0 to 5 as six distinct two-layer shadows in the theme's md.sys.color.shadow, a
+// card raised to level 1 draws level 1's shadows, and its controls move on M3 Expressive's springs.
 import { expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { breacan, frameOf, open, project, setup, studio } from "./harness.ts";
 
 setup();
 
 test("the Material frame shows elevation levels 0 to 5 as distinct two-layer shadows, and its transitions spring", async () => {
   const dir = project();
+  // A theme's own shadow colour, a deep indigo, under [platform.material.roles].
+  const theme = join(dir, "theme.toml");
+  writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[platform.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
   const page = await open(url);
@@ -32,9 +37,11 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   expect(drawn.levels.map(({ level }) => level)).toEqual(["0", "1", "2", "3", "4", "5"]);
   expect(drawn.levels.every(({ visible }) => visible)).toBe(true);
   expect(new Set(drawn.levels.map(({ shadow }) => shadow)).size).toBe(6);
-  // Each level is two layers, the key shadow at 30% black and the ambient one at 15%; level 3 is material-web's.
-  for (const { shadow } of drawn.levels) expect(shadow).toMatch(/^rgba\(0, 0, 0, 0\.3\) [^,]+, rgba\(0, 0, 0, 0\.15\) [^,]+$/);
-  expect(drawn.levels[3]!.shadow).toBe("rgba(0, 0, 0, 0.3) 0px 1px 3px 0px, rgba(0, 0, 0, 0.15) 0px 4px 8px 3px");
+  // Each level is two layers in the theme's shadow colour (#1a237e), the key shadow at 30% and the ambient one at 15%;
+  // level 3 is material-web's.
+  const dusk = "color(srgb 0.101961 0.137255 0.494118";
+  for (const { shadow } of drawn.levels) expect(shadow).toMatch(/^color\(srgb [\d. ]+\/ 0\.3\) [^,]+, color\(srgb [\d. ]+\/ 0\.15\) [^,]+$/);
+  expect(drawn.levels[3]!.shadow).toBe(`${dusk} / 0.3) 0px 1px 3px 0px, ${dusk} / 0.15) 0px 4px 8px 3px`);
   // Material raises a card to level 1 (md.comp.elevated-card.container-elevation).
   expect(drawn.card).toBe(drawn.levels[1]!.shadow);
   // A colour change takes the default effects spring and the switch's thumb the fast spatial one, which overshoots.

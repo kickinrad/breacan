@@ -67,9 +67,9 @@ The renderer draws the component spec as Material 3 in HTML and CSS, for studio.
 
 It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, and each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
 
-A raised part, such as a card, draws Material's two shadows for its height. The key shadow is 30% black, and the ambient one 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels. Transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one.
+A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels. Transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one.
 
-The layer sets no colour of its own beyond the black of a shadow. It reads the core's role variables, so the contrast the build holds the roles to holds here too.
+The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too.
 
 Both outputs harmonize the status colours to the theme's primary, as Material does on Android. These are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities). A pair that would drop below its floor fails the build. The theme's own stylesheet keeps its colours unharmonized.
 

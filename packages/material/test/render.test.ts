@@ -71,7 +71,7 @@ test("the stylesheet raises each part on Material's two-layer shadows and moves 
   const sheet = read("ports/material/components.css");
   for (const part of [".bc-card", ".bc-dialog", ".bc-select .bc-select__field::picker(select)"]) expect(sheet).toContain(`\n${part} { box-shadow: 0 calc(`);
   // A card's level 1, 1px high, is material-web's 0 1px 2px key and 0 1px 3px 1px ambient shadows.
-  expect(shadowCss("1px")).toContain("rgb(0 0 0 / 30%), 0 ");
+  expect(shadowCss("1px")).toContain("color-mix(in srgb, var(--md-sys-color-shadow) 30%, transparent), 0 ");
   const effects = tokenAt("md.sys.motion.spring.expressive.default.effects.stiffness").$value;
   expect(effects).toBe(1600);
   expect(sheet).toContain(`:where([class^="bc-"], [class*=" bc-"]) { --motion-easing-standard: ${springEasing(1, 1600)}; --motion-duration-short: ${settle(1, 1600)}ms; }`);

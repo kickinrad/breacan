@@ -168,12 +168,14 @@ test("a mode of a material theme with no scheme of its own and no Material name 
 
 test("material publishes Material's two-layer shadow for each elevation level 0 to 5, cited", () => {
   const { tokens, mapping } = materialTokens(false);
-  const shadows = Object.entries(mapping).filter(([path, row]) => path.startsWith("md.sys.elevation.shadow.") && row.source === "published");
+  const shadows = Object.entries(mapping).filter(([path, row]) => path.startsWith("elevation.shadow.") && row.source === "published");
   console.log(`material: ${shadows.length} elevation shadows published`);
-  expect(shadows.map(([path]) => path)).toEqual([0, 1, 2, 3, 4, 5].map((level) => `md.sys.elevation.shadow.level${level}`));
+  expect(shadows.map(([path]) => path)).toEqual([0, 1, 2, 3, 4, 5].map((level) => `elevation.shadow.level${level}`));
+  // Material defines no md.sys name for them.
+  expect(Object.keys(mapping).filter((path) => path.startsWith("md.sys.elevation."))).toEqual([]);
   for (const [, row] of shadows) expect(row.cite).toContain("material-web/blob/main/elevation/internal/_elevation.scss");
   // Level 3 is 6dp, md.sys.elevation.level3, at material-web's 0 1px 3px key and 0 4px 8px 3px ambient shadows.
-  const css = (level: number) => cssValue({ type: "shadow", value: (tokens as any).md.sys.elevation.shadow[`level${level}`].$value } as Token);
+  const css = (level: number) => cssValue({ type: "shadow", value: (tokens as any).elevation.shadow[`level${level}`].$value } as Token);
   expect(css(3)).toBe("0px 1px 3px 0px rgba(0, 0, 0, 0.3), 0px 4px 8px 3px rgba(0, 0, 0, 0.15)");
   expect(new Set([0, 1, 2, 3, 4, 5].map(css)).size).toBe(6);
 });
