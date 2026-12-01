@@ -54,7 +54,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
 
   // `tolerant`: a theme that does not parse, names a base that is missing, or does not resolve (a contrast floor missed)
   // still opens, with no tokens and the first reason.
-  const snapshot = async (tolerant = false) => {
+  const take = async (tolerant: boolean) => {
     const text = await readFile(themeFile, "utf8");
     let unbuilt: string | undefined;
     const fail = (error: unknown) => {
@@ -73,11 +73,25 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     const { statesModes, bases, platformBases, kits, foundation } = chains;
     const problems: Problem[] = await context.problems();
     // Who supplied each value, from this build, so a page that opens after a later edit fails shows both together.
-    const report = unbuilt === undefined ? await context.report().catch(() => undefined) : undefined;
+    let reportError: string | undefined;
+    const report = unbuilt === undefined ? await context.report().catch((error) => { reportError = error instanceof Error ? error.message : String(error); return undefined; }) : undefined;
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, reportError, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+  };
+  // The tokens, the sources and the problems are read apart, each from the file on disk. A theme.toml that changed
+  // while they were read pairs values with sources of another build, so the snapshot is taken again.
+  const snapshot = async (tolerant = false) => {
+    for (let tries = 1; ; tries++) {
+      const taken = await take(tolerant);
+      if (await readFile(themeFile, "utf8").catch(() => taken.text) === taken.text) return taken;
+      if (tries === 3) {
+        const why = `${file} kept changing while it was read`;
+        if (!tolerant) throw new Error(why);
+        return { ...taken, unbuilt: taken.unbuilt ?? why };
+      }
+    }
   };
   let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
