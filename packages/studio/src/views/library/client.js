@@ -3,14 +3,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Library: a panel that lists the components, the screens and each output's own previews, filtered by source, and
-// a compare bar over the frames. The bar picks the columns (Yours and each adaptation), the mode (one of the theme's,
-// or all of them), the size each frame draws at (phone, tablet or desktop), and, for a component, the states and
-// variants to show. The address holds every choice (route.js), so a reload or a copied link opens the same view.
+// a compare bar over the frames. The bar picks the columns (Yours, each adaptation and Project live), whether every mode
+// shows (the header picks the one mode otherwise), the size each frame draws at (phone, tablet or desktop), and, for a
+// component, the states and variants to show. The address holds every choice (route.js), so a reload or a copied link
+// opens the same view. Below 48rem the panel is a select and the chips fold away.
 //
 // Each column holds a frame per mode shown. The frames share studio's origin, so studio pins each to its mode
-// (data-theme on its root) and hides the rest of its page, and they scroll together. A frame draws at its size's width
-// and is scaled down to fit its column. The dev frame (--dev) is another origin, so it shows its page as it is.
-// shortcut: no Project live column; it joins `columnsOf` when the Project place lands with the project's own screens.
+// (data-theme on its root) and hides the rest of its page, and they scroll together. A frame draws at its size's width,
+// scaled to fit its column down to half; past that the columns stack. Project live is the project's own pages from its
+// dev server (--dev), another origin, so it shows its page as it is.
 import { $, layerName, make, region, sourceBadge } from "/client/dom.js";
 import { go, href, moved } from "/client/route.js";
 
@@ -19,20 +20,33 @@ const HIDDEN = "data-studio-hidden";
 /** The widths a frame draws at, in CSS px: a phone's, a tablet's and a desktop's. */
 const SIZES = { phone: 390, tablet: 820, desktop: 1280 };
 const SIZE_NAMES = { phone: "Phone", tablet: "Tablet", desktop: "Desktop" };
+// The smallest scale a frame draws at before the columns stack.
+const FLOOR = 0.5;
+const NARROW = "(max-width: 48rem)";
 const VIEWS = ["component", "screen", "preview"];
 let route;
 let state;
 
-// The columns a project offers, in the bar's order: each renderer's, then the dev server's.
-const columnsOf = (current) => [...current.renderers, ...(current.dev ? ["dev"] : [])];
-// What a column is called: its design language, or Yours for the one that draws the theme with no platform applied.
-const labelOf = (column) => (column === "dev" ? "Dev server" : state.platformOf[column] ? layerName(state.platformOf[column], state.languages) : "Yours");
-/** The columns the route shows: those it names, else every renderer's. */
-export const columnsShown = (shown = route) => (shown?.cols ? shown.cols.split(",") : state.renderers);
+// The columns a project offers, in the bar's order: each renderer's, then Project live's.
+const columnsOf = (current) => [...current.renderers, ...(current.dev ? ["project"] : [])];
+// What a column is called: its design language, Yours for the one that draws the theme with no platform applied, or
+// Project live.
+const labelOf = (column) => (column === "project" ? "Project live" : state.platformOf[column] ? layerName(state.platformOf[column], state.languages) : "Yours");
+const previewOf = (name) => state.previews.find((each) => each.name === name);
+/** The columns the route shows: an output's own preview in that output's alone, else those the route names, else every renderer's. */
+export const columnsShown = (shown = route) => {
+  if (shown?.view === "preview") return [previewOf(shown.name)?.output].filter(Boolean);
+  return shown?.cols ? shown.cols.split(",") : state.renderers;
+};
 const modesShown = () => (route.modes === "all" ? state.modes.map((each) => each.name) : [route.mode]);
-const casesOf = (name) => state.cases[name] ?? { variants: [], states: [] };
-// The sources the panel filters by: Shared (the spec's own), then each output that adds previews.
-const sourcesOf = (current) => ["shared", ...new Set(current.previews.map((each) => each.output))];
+const casesOf = (name) => state.cases[name] ?? { axes: [], states: [], cases: [] };
+// Each chip a component offers: its axes' values, then its states.
+const chipsOf = (cases) => [...cases.axes.flatMap((axis) => axis.values), ...cases.states];
+// The project's own screens and previews, which the Project place adds (`state.projectItems`); until it does, the
+// Project source lists none.
+const projectItems = (current) => current.projectItems ?? [];
+// The sources the panel filters by: Shared (the spec's own), each output that adds previews, then Project.
+const sourcesOf = (current) => ["shared", ...new Set(current.previews.map((each) => each.output)), "project"];
 
 // The Library's own choices from an asked route: those it can show, with defaults left out, and what it could not.
 const settleOwn = (current) => (asked) => {
@@ -55,10 +69,9 @@ const settleOwn = (current) => (asked) => {
   }
   // A case another component has, such as one kept from the last, is no choice here, and the frames show every case.
   if (asked.show !== undefined && asked.view === "component") {
-    const { variants, states } = current.cases[asked.name] ?? { variants: [], states: [] };
     const named = asked.show.split(",");
-    const kept = [...variants, ...states].filter((each) => named.includes(each));
-    if (kept.length && kept.length < variants.length + states.length) own.show = kept.join(",");
+    const kept = chipsOf(current.cases[asked.name] ?? { axes: [], states: [] }).filter((each) => named.includes(each));
+    if (kept.length) own.show = kept.join(",");
   }
   if (asked.from !== undefined) {
     if (sourcesOf(current).includes(asked.from)) own.from = asked.from;
@@ -97,10 +110,16 @@ const documentOf = (iframe) => { try { return iframe.contentDocument?.readyState
 const sectionIn = (doc, renderer) => {
   if (route.view === "screen") return doc.querySelector(`[data-screen="${CSS.escape(route.name)}"]`);
   if (route.view === "component") return doc.querySelector(`[data-component="${CSS.escape(route.name)}"]:not([data-variant])`);
-  const preview = state.previews.find((each) => each.name === route.name);
+  const preview = previewOf(route.name);
   return preview && preview.output === renderer ? doc.getElementById(preview.id) : null;
 };
-const titleOf = () => (route.view === "preview" ? state.previews.find((each) => each.name === route.name)?.title : route.name);
+
+// Whether a case passes the chosen chips: for each axis with a value chosen, its value is one of them, and with a state
+// chosen, its state is one of them.
+const passes = (each, chosen, cases) => cases.axes.every((axis) => {
+  const picked = axis.values.filter((value) => chosen.includes(value));
+  return !picked.length || picked.includes(each.values[axis.name]);
+}) && (((picked) => !picked.length || picked.includes(each.state))(cases.states.filter((value) => chosen.includes(value))));
 
 // Shows the choice alone in one frame, pinned to the frame's mode, with only the chosen cases. A page that lacks it
 // says so in its column's caption; a renderer that failed says why in the frame itself.
@@ -119,7 +138,7 @@ const show = (iframe) => {
     figure.querySelector(".source").replaceChildren(...(badge ? [badge] : []));
     const note = figure.querySelector(".missing");
     note.hidden = Boolean(section) || doc.body.hasAttribute("data-error");
-    note.textContent = note.hidden ? "" : `No ${titleOf()} here`;
+    note.textContent = note.hidden ? "" : `No ${route.name} here`;
   }
   // A page without the choice shows nothing of its own, under its caption's note; one that failed keeps its reason.
   if (!section) {
@@ -129,9 +148,13 @@ const show = (iframe) => {
   for (let at = section; at !== doc.body && at.parentElement; at = at.parentElement) {
     for (const sibling of at.parentElement.children) if (sibling !== at) sibling.setAttribute(HIDDEN, "");
   }
-  if (route.show) {
+  if (route.show && route.view === "component") {
     const chosen = route.show.split(",");
-    for (const each of section.querySelectorAll("[data-case]")) if (!chosen.includes(each.dataset.case)) each.setAttribute(HIDDEN, "");
+    const cases = casesOf(route.name);
+    for (const each of section.querySelectorAll("[data-case]")) {
+      const known = cases.cases.find((one) => one.label === each.dataset.case);
+      if (known && !passes(known, chosen, cases)) each.setAttribute(HIDDEN, "");
+    }
   }
   iframe.contentWindow.scrollTo(0, 0);
 };
@@ -161,28 +184,37 @@ const loaded = (iframe) => {
   for (const listener of listeners) listener(iframe, doc, iframe.dataset.renderer);
 };
 
-// A frame draws at its size's width, scaled down to fit its pane, and fills the pane's height. A transform scales it, as
-// CSS zoom would, and keeps a click's point where the page's own hit testing finds it.
+// A frame draws at its size's width, scaled down to fit its pane but not below FLOOR, past which its pane scrolls, and
+// fills the pane's height. A transform scales it, as CSS zoom would, and keeps a click's point where the page's own hit
+// testing finds it.
 const fit = (iframe) => {
   const pane = iframe.parentElement;
   // A hidden pane has no room to fit; it fits when it shows.
   if (!pane.clientWidth || !pane.clientHeight) return;
   const width = SIZES[route?.size ?? "phone"];
-  const scale = Math.min(1, pane.clientWidth / width);
+  const scale = Math.max(FLOOR, Math.min(1, pane.clientWidth / width));
   iframe.style.inlineSize = `${width}px`;
   iframe.style.blockSize = `${pane.clientHeight / scale}px`;
   iframe.style.transform = scale < 1 ? `scale(${scale})` : "";
 };
 const fitting = new ResizeObserver((entries) => { for (const entry of entries) { const iframe = entry.target.querySelector("iframe[data-renderer]"); if (iframe) fit(iframe); } });
+// The columns stack as rows when side by side they would scale a frame below FLOOR.
+const stack = () => {
+  const frames = $("frames");
+  const columns = Number(frames.style.getPropertyValue("--columns")) || 1;
+  const width = SIZES[route?.size ?? "phone"];
+  frames.toggleAttribute("data-stacked", columns > 1 && frames.clientWidth / columns < width * FLOOR);
+};
+const stacking = new ResizeObserver(() => stack());
 
 // A column's figure, made the first time the bar shows it and kept after, so its frames never load again.
 const columnFigure = (column) => {
   const found = $("frames").querySelector(`figure[data-frame="${CSS.escape(column)}"]`);
   if (found) return found;
   const caption = make("figcaption", {}, make("strong", { text: labelOf(column) }),
-    ...(column === "dev" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true })]));
-  const figure = make("figure", { class: `frame${column === "dev" ? " frame--dev" : ""}`, "data-frame": column }, caption);
-  if (column === "dev") figure.append(make("div", { class: "pane" }, make("iframe", { src: state.dev, title: "The project's own pages" })));
+    ...(column === "project" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true })]));
+  const figure = make("figure", { class: `frame${column === "project" ? " frame--project" : ""}`, "data-frame": column }, caption);
+  if (column === "project") figure.append(make("div", { class: "pane" }, make("iframe", { src: state.dev, title: "Project live" })));
   $("frames").append(figure);
   return figure;
 };
@@ -198,24 +230,36 @@ const paneOf = (figure, index) => {
   return pane;
 };
 
-// The panel's lists: Components and Screens, from the spec, and each output's previews under its column's name.
-const panelLink = (view, name, text) => make("li", {}, make("a", { "data-view": view, "data-name": name, text }));
-const group = (source, heading, items) => items.length && make("section", { class: "group", "data-source": source },
-  make("h2", { text: heading }), make("ul", {}, ...items));
+// The panel's lists: Components and Screens, from the spec, each output's previews under its column's name, and the
+// project's own. Below 48rem a select stands in for them, listing the same pages.
+const groupsOf = () => {
+  const outputs = sourcesOf(state).slice(1, -1);
+  return [
+    { source: "shared", heading: "Components", items: state.components.map((name) => ({ view: "component", name, text: name })) },
+    { source: "shared", heading: "Screens", items: state.screens.map((name) => ({ view: "screen", name, text: name })) },
+    ...outputs.map((output) => ({ source: output, heading: labelOf(output), items: state.previews.filter((each) => each.output === output).map((each) => ({ view: "preview", name: each.name, text: each.title })) })),
+    { source: "project", heading: "Project", items: projectItems(state) },
+  ];
+};
 let drawnPanel;
 const drawPanel = () => {
-  const signature = JSON.stringify([state.components, state.screens, state.previews]);
+  const groups = groupsOf();
+  const signature = JSON.stringify(groups);
   if (signature === drawnPanel) return;
   drawnPanel = signature;
-  const sources = sourcesOf(state);
-  const outputs = sources.slice(1);
+  const sources = [["", "All"], ["shared", "Shared"], ...sourcesOf(state).slice(1, -1).map((output) => [output, labelOf(output)]), ["project", "Project"]];
   $("library-panel").replaceChildren(
-    sources.length > 1 && make("fieldset", { class: "segmented sources" }, make("legend", { text: "Source" }),
-      ...[["", "All"], ["shared", "Shared"], ...outputs.map((output) => [output, labelOf(output)])].map(([value, text]) => make("label", {},
+    make("fieldset", { class: "segmented sources" }, make("legend", { text: "Source" }),
+      ...sources.map(([value, text]) => make("label", {},
         make("input", { type: "radio", name: "library-from", value, onchange: () => go(route, { from: value || undefined }) }), make("span", { text })))),
-    group("shared", "Components", state.components.map((name) => panelLink("component", name, name))),
-    group("shared", "Screens", state.screens.map((name) => panelLink("screen", name, name))),
-    ...outputs.map((output) => group(output, labelOf(output), state.previews.filter((each) => each.output === output).map((each) => panelLink("preview", each.name, each.title)))));
+    ...groups.map(({ source, heading, items }) => make("section", { class: "group", "data-source": source }, make("h2", { text: heading }),
+      items.length
+        ? make("ul", {}, ...items.map(({ view, name, text }) => make("li", {}, make("a", { "data-view": view, "data-name": name, text }))))
+        : make("p", { class: "empty-group", text: "Your project adds no screens yet." }))),
+    make("label", { class: "pick" }, make("span", { text: "Show" }),
+      make("select", { id: "library-pick", onchange: (event) => { const [view, name] = event.target.value.split(" "); go(route, { view, name }); } },
+        ...groups.filter(({ items }) => items.length).map(({ heading, items }) => make("optgroup", { label: heading },
+          ...items.map(({ view, name, text }) => make("option", { value: `${view} ${name}`, text })))))));
 };
 
 // The compare bar: a fieldset for each choice. Its controls stay while the choices they offer do, so a redraw never
@@ -230,36 +274,40 @@ const drawBar = () => {
   $("compare-bar").replaceChildren(...[
     columns.length > 1 && make("fieldset", { class: "segmented", id: "bar-cols" }, make("legend", { text: "Columns" }),
       ...columns.map((column) => choice("checkbox", "library-cols", column, labelOf(column), pick))),
-    state.modes.length > 1 && make("fieldset", { class: "segmented", id: "bar-modes" }, make("legend", { text: "Mode" }),
-      ...state.modes.map((each) => choice("radio", "library-mode", each.name, each.name, () => go(route, { mode: each.name, modes: undefined }))),
-      choice("radio", "library-mode", "all", state.modes.length === 2 ? "Both" : "All", () => go(route, { modes: "all" }))),
+    make("p", { class: "only", id: "bar-only", hidden: true }),
+    // The header picks the mode; this shows every mode at once.
+    state.modes.length > 1 && make("fieldset", { class: "segmented", id: "bar-modes" }, make("legend", { text: "Modes" }),
+      choice("checkbox", "library-modes", "all", state.modes.length === 2 ? "Both modes" : "All modes", (event) => go(route, { modes: event.target.checked ? "all" : undefined }))),
     make("fieldset", { class: "segmented", id: "bar-size" }, make("legend", { text: "Size" }),
       ...Object.entries(SIZE_NAMES).map(([size, text]) => choice("radio", "library-size", size, text, () => go(route, { size: size === "phone" ? undefined : size })))),
-    make("div", { class: "cases", id: "bar-cases" })].filter(Boolean));
+    make("details", { class: "cases", id: "bar-fold", open: true }, make("summary", { text: "States and variants" }), make("div", { class: "chip-groups", id: "bar-cases" }))].filter(Boolean));
+  // Below 48rem the chips fold away, and above it they always show.
+  const fold = () => { $("bar-fold").open = !matchMedia(NARROW).matches; };
+  matchMedia(NARROW).addEventListener("change", fold);
+  fold();
 };
 let drawnCases;
-// A component's states and variants as filter chips: none pressed shows every case, and each one pressed narrows to it.
+// A component's variants, a group per axis, and its states, as filter chips: none pressed shows every case, and each
+// one pressed narrows to the cases with that value.
 const drawCases = () => {
   const key = route.view === "component" ? route.name : "";
+  $("bar-fold").hidden = !key;
   if (key === drawnCases) return;
   drawnCases = key;
-  const { variants, states } = key ? casesOf(key) : { variants: [], states: [] };
+  const { axes, states } = key ? casesOf(key) : { axes: [], states: [] };
   const toggle = (name) => () => {
     const chosen = route.show ? route.show.split(",") : [];
     const next = chosen.includes(name) ? chosen.filter((each) => each !== name) : [...chosen, name];
     go(route, { show: next.join(",") || undefined });
   };
   const chip = (name, text, onclick) => make("button", { type: "button", class: "chip", "data-case": name, "aria-pressed": "false", text, onclick });
-  // A group of chips, under its heading when the component has both variants and states.
-  const chips = (id, heading, names) => names.length && make("div", { class: "chips", role: "group", "aria-label": heading },
-    variants.length > 0 && make("span", { class: "legend", "aria-hidden": "true", text: heading }),
-    ...names.map((name) => chip(name, name, toggle(name))));
+  const chips = (heading, names) => make("div", { class: "chips", role: "group", "aria-label": heading },
+    make("span", { class: "legend", "aria-hidden": "true", text: heading }), ...names.map((name) => chip(name, name, toggle(name))));
   $("bar-cases").replaceChildren(...(key ? [
-    make("span", { class: "legend", text: "Show" }),
     chip("", "All", () => go(route, { show: undefined })),
-    chips("bar-variants", "Variants", variants),
-    chips("bar-states", "States", states),
-  ] : []).filter(Boolean));
+    ...axes.map((axis) => chips(axis.name, axis.values)),
+    chips("state", states),
+  ] : []));
 };
 
 export const draw = (next) => {
@@ -272,6 +320,7 @@ export const draw = (next) => {
       make("div", { class: "work" }, make("form", { class: "compare-bar", id: "compare-bar", "aria-label": "Compare", onsubmit: (event) => event.preventDefault() }),
         make("div", { class: "frames", id: "frames" })));
     drawBar();
+    stacking.observe($("frames"));
     if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "This project has no output with a renderer. Add one, such as breacan/web, to see the theme here." }));
   }
   section.querySelector(".kept")?.remove();
@@ -289,16 +338,23 @@ export const update = (next, page) => {
     link.href = href(moved(route, { view: link.dataset.view, name: link.dataset.name }));
     if (link.dataset.view === route.view && link.dataset.name === route.name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
-  for (const each of $("library-panel").querySelectorAll(".group")) each.hidden = Boolean(route.from) && each.dataset.source !== route.from;
+  // A source with nothing to list shows only when chosen, to say so.
+  for (const each of $("library-panel").querySelectorAll(".group")) each.hidden = route.from ? each.dataset.source !== route.from : !each.querySelector("li");
   for (const input of $("library-panel").querySelectorAll('input[name="library-from"]')) input.checked = input.value === (route.from ?? "");
+  $("library-pick").value = `${route.view} ${route.name}`;
   // The bar.
   const columns = columnsShown();
+  // An output's own preview shows in its column alone, and the bar says why in place of the columns.
+  const preview = route.view === "preview" && previewOf(route.name);
+  $("bar-cols")?.toggleAttribute("hidden", Boolean(preview));
+  $("bar-only").hidden = !preview;
+  $("bar-only").textContent = preview ? `Only ${labelOf(preview.output)} has ${preview.title}.` : "";
   for (const input of document.querySelectorAll('input[name="library-cols"]')) {
     input.checked = columns.includes(input.value);
     // The last column ticked stays: the Library always shows one.
     input.disabled = input.checked && columns.length === 1;
   }
-  for (const input of document.querySelectorAll('input[name="library-mode"]')) input.checked = route.modes === "all" ? input.value === "all" : input.value === route.mode;
+  for (const input of document.querySelectorAll('input[name="library-modes"]')) input.checked = route.modes === "all";
   for (const input of document.querySelectorAll('input[name="library-size"]')) input.checked = input.value === (route.size ?? "phone");
   drawCases();
   const chosen = route.show ? route.show.split(",") : [];
@@ -311,7 +367,7 @@ export const update = (next, page) => {
     const figure = columnFigure(column);
     figure.hidden = false;
     figure.style.order = String(order.indexOf(column));
-    if (column === "dev") continue;
+    if (column === "project") continue;
     modes.forEach((mode, index) => {
       const pane = paneOf(figure, index);
       const iframe = pane.querySelector("iframe");
@@ -324,6 +380,7 @@ export const update = (next, page) => {
   $("frames").style.setProperty("--columns", String(columns.length));
   $("frames").style.setProperty("--modes", String(modes.length));
   $("frames").dataset.size = route.size ?? "phone";
+  stack();
   for (const iframe of renderFrames()) { fit(iframe); show(iframe); }
 };
 

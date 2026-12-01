@@ -18,13 +18,19 @@ import { esc, html, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".json": "application/json" };
 
-// Each component's gallery cases, as the renderers label them: the default, each other combination of its axes by its
-// non-default values, then its own states and the interaction states. A component with one combination has no
-// variants to pick, so its default leads its states.
+// Each component's gallery cases, as the renderers label them (`data-case`): the default, each other combination of its
+// axes by its non-default values, then its own states and the interaction states. Each case carries its axis values and
+// its state ("default" for none), which the compare bar's chips match: a chip per axis value and one per state.
 const CASES = Object.fromEntries(Object.entries(SPEC.components).map(([name, component]) => {
-  const variants = ["default", ...combos(component).slice(1).map((combo) => axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" "))];
+  const all = axes(component);
+  const [first, ...rest] = combos(component);
   const states = [...Object.keys(component.states ?? {}), ...(component.interactive ? INTERACTION : [])];
-  return [name, variants.length > 1 ? { variants, states } : { variants: [], states: ["default", ...states] }];
+  const cases = [
+    { label: "default", values: first!, state: "default" },
+    ...rest.map((combo) => ({ label: all.filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" "), values: combo, state: "default" })),
+    ...states.map((state) => ({ label: state, values: first!, state })),
+  ];
+  return [name, { axes: all.filter((axis) => axis.values.length > 1), states: ["default", ...states], cases }];
 }));
 
 // A renderer page's own previews: each top-level section with an id that marks no screen or component, by its heading.

@@ -46,9 +46,9 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
       // innerText leaves out the frames, which draw the theme's own sample screens, not studio's text.
       // The check is for studio's plumbing words: the kit author's guidance ("Keep it neutral") is plain English, kept as written.
       expect(plumbingIn(await page.evaluate(() => {
-        const guidance = document.getElementById("theme-guidance");
-        const text = document.body.innerText;
-        return guidance?.checkVisibility() ? text.replace(guidance.innerText, "") : text;
+        // The Library's chips name the spec's own axis values, such as the button's neutral tone.
+        const quoted = [document.getElementById("theme-guidance"), document.getElementById("bar-cases")].filter((each) => each?.checkVisibility());
+        return quoted.reduce((text, each) => text.replace(each!.innerText, ""), document.body.innerText);
       })), each).toEqual([]);
     }
     // No studio page puts a paragraph under a component's or a screen's title: a live component's caption holds its

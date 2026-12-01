@@ -20,8 +20,9 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 let state;
 let route;
 let shown = false;
-// The parts one spot holds, while the person picks one: [{ path, part }].
+// The parts one spot holds, while the person picks one: [{ path, part }], and the mode of the frame they sit in.
 let choices;
+let choicesMode;
 // The last answer from /api/inspect, and the number of the request that gets to draw.
 let details;
 let asked = 0;
@@ -152,11 +153,12 @@ const frameShown = () => {
 // A frame as the Library names it: by its platform, or as the frame that draws the theme with no platform.
 const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name], state.languages)}` : `your theme's ${name}`);
 
-// Opens a part; the same part from another frame reads that frame's values.
-const open = (path) => {
+// Opens a part in a mode, the route's unless a frame of another mode was clicked; the same part from another frame
+// reads that frame's values.
+const open = (path, mode = route.mode) => {
   choices = undefined;
-  if (hashPart(path) === route.part) return load();
-  go(route, { part: hashPart(path) });
+  if (hashPart(path) === route.part && mode === route.mode) return load();
+  go(route, { part: hashPart(path), mode });
 };
 const close = () => {
   const part = details?.part;
@@ -170,7 +172,7 @@ const close = () => {
 
 // The number of the click that gets to act: a close, or a later click, drops one still reading its anatomy table.
 let picked = 0;
-const pick = async (target, renderer) => {
+const pick = async (target, renderer, mode) => {
   if (!shown) return;
   clicked = renderer;
   const number = ++picked;
@@ -185,8 +187,9 @@ const pick = async (target, renderer) => {
   if (number !== picked) return;
   const found = partsAt(target, anatomy);
   if (!found.length) return;
-  if (found.length === 1) { focusOnOpen = true; return open(found[0].path); }
+  if (found.length === 1) { focusOnOpen = true; return open(found[0].path, mode); }
   choices = found;
+  choicesMode = mode;
   paint();
   const first = $("inspector").querySelector(".choices button");
   first?.scrollIntoView({ block: "nearest" });
@@ -199,10 +202,11 @@ onFrameLoad((iframe, doc, renderer) => {
   // The inspected frame drew again, after a build: show the values it draws now.
   if (shown && details && !details.error && details.frame === renderer) keeping(paint);
   // In the frames a click inspects, so a frame's own links and controls do not act.
-  doc.addEventListener("click", (event) => { if (!shown) return; event.preventDefault(); event.stopPropagation(); pick(event.target, renderer); }, true);
+  // The frame's own mode, read at the click: a column shows a frame per mode, and a pane's frame can change mode.
+  doc.addEventListener("click", (event) => { if (!shown) return; event.preventDefault(); event.stopPropagation(); pick(event.target, renderer, iframe.dataset.mode); }, true);
   doc.addEventListener("keydown", (event) => {
     if (!shown) return;
-    if (event.key === "Enter") { event.preventDefault(); pick(event.target, renderer); }
+    if (event.key === "Enter") { event.preventDefault(); pick(event.target, renderer, iframe.dataset.mode); }
     if (event.key === "Escape" && (route.part || choices)) close();
   }, true);
 });
@@ -378,7 +382,7 @@ const paint = () => {
     })))));
   const pickFrom = choices && make("section", { class: "choices", "aria-label": "Parts here" },
     make("p", { text: `This spot holds ${choices.length} parts. Pick one.` }),
-    make("ul", {}, ...choices.map((each) => make("li", {}, make("button", { type: "button", id: `inspect-choice-${each.part}`, "data-part": each.part, text: each.part, onclick: () => { focusOnOpen = true; open(each.path); } })))));
+    make("ul", {}, ...choices.map((each) => make("li", {}, make("button", { type: "button", id: `inspect-choice-${each.part}`, "data-part": each.part, text: each.part, onclick: () => { focusOnOpen = true; open(each.path, choicesMode); } })))));
   const body = details?.error || (details && details.path === fullPath()) ? detailsOf()
     : route.part ? []
       : [make("p", { class: "hint", text: "Click a part in a frame, or pick one from the list." })];

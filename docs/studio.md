@@ -14,16 +14,14 @@ The navigator lists six places: Theme, Library, Adaptations, Outputs, Project an
 
 Adaptations, Outputs, Project and Tokens each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
 
-The Library opens on the first component. A panel beside the navigator lists the spec's components and screens, and each output's own previews, such as Material's elevation levels. A preview is a section of a renderer's page with an `id` that marks no component or screen, named by its heading. The panel filters by source: All, Shared (the spec's own) or an output that adds previews.
+The Library opens on the first component. A panel beside the navigator lists the spec's components and screens, and each output's own previews, such as Material's elevation levels. A preview is a section of a renderer's page with an `id` that marks no component or screen, named by its heading. The panel filters by source: All, Shared (the spec's own), an output that adds previews, or Project, which lists the project's own screens once the Project place adds them. Below 48rem a select stands in for the panel's lists.
 
 The compare bar above the frames picks four things:
 
-- **Columns:** Yours and each adaptation, one column per output that has a renderer (see [Renderers](addons.md#renderers)), in the config's order. The column of an output that serves no platform reads "Yours", since it draws the theme with no platform applied. Each other column reads its design language's name, such as "Material 3". One column always stays ticked.
-- **Mode:** one of the theme's modes, or Both (All past two), which gives each column a frame per mode. A theme with one mode offers no choice.
-- **Size:** Phone (390 px wide), Tablet (820 px) or Desktop (1280 px). Each frame draws at that width and is scaled down to fit its column.
-- **States and variants:** for a component, a chip for each case the renderers' galleries draw (`data-case`). With no chip pressed, the frames show every case; each chip pressed narrows them to the cases chosen, and All clears them.
-
-`shortcut: there is no Project live column. Upgrade when the Project place lands with the project's own screens.`
+- **Columns:** Yours, each adaptation and Project live. There is one column per output that has a renderer (see [Renderers](addons.md#renderers)), in the config's order. The column of an output that serves no platform reads "Yours", since it draws the theme with no platform applied. Each other column reads its design language's name, such as "Material 3". One column always stays ticked. An output's own preview shows in its column alone, and the bar says the others lack it.
+- **Both modes:** a frame per mode in each column. The header's switch picks the one mode otherwise. A theme with one mode offers no choice.
+- **Size:** Phone (390 px wide), Tablet (820 px) or Desktop (1280 px). Each frame draws at that width, scaled to fit its column down to half. Past that the columns stack as rows.
+- **States and variants:** for a component, a chip group for each variant axis (such as emphasis and tone) and one for its states. With no chip pressed, the frames show every case the renderers' galleries draw (`data-case`). A chip narrows them to the cases with that value, and All clears them. Below 48rem the chips fold away.
 
 The frames are `web` from `breacan/web`, `material` from `@breacan/material` and `apple` from `@breacan/apple` when the project lists those addons. Each frame shows only the chosen screen's section (`data-screen`), component's section (`data-component` with no `data-variant`) or preview, at its top, and the frames scroll together. A frame whose page has no such section says so in its column's caption.
 
@@ -33,7 +31,7 @@ Each frame is the page the core's `render(name)` returns, drawn from theme.toml 
 
 A renderer that fails gets a frame that shows its message, and the other frames still draw. While theme.toml does not build, each frame keeps the last page it drew, and a note above the frames says so. A project with no renderer gets a line that says to add one.
 
-The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. `--dev <url>` adds a Dev server column with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
+The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. `--dev <url>` adds the Project live column, with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
 
 The address's hash holds the view, the name and the inspected part. It also holds every choice the Library makes, so a reload or a copied link opens the same view. An example is `#view=component&name=switch&cols=web,material&mode=day&modes=all&size=tablet&show=selected&from=shared`. A choice left at its default stays out of the hash.
 

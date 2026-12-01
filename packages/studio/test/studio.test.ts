@@ -585,19 +585,19 @@ test("a project with no renderer says how to get one", async () => {
   await page.close();
 }, 60_000);
 
-test("--dev adds a frame of the project's own pages; a bad flag fails naming it", async () => {
+test("--dev adds a Project live column of the project's own pages; a bad flag fails naming it", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("<!doctype html><title>site</title><h1 id=live>The project's page</h1>", { headers: { "Content-Type": "text/html" } }) });
   try {
     const { url } = await studio(dir, "--dev", `http://localhost:${site.port}/`);
     const page = await open(`${url}#view=screen`);
-    // The dev frame is a column of its own, off until ticked; it is another origin, so it shows its page as it is.
-    expect(await page.$('[data-frame="dev"]')).toBeNull();
-    expect(await page.textContent('#bar-cols label:has(input[value="dev"])')).toBe("Dev server");
-    await page.click('#bar-cols label:has(input[value="dev"])');
-    await page.waitForSelector('[data-frame="dev"]:not([hidden])');
-    const frame = await (await page.$('[data-frame="dev"] iframe'))!.contentFrame();
+    // Project live is a column of its own, off until ticked; it is another origin, so it shows its page as it is.
+    expect(await page.$('[data-frame="project"]')).toBeNull();
+    expect(await page.textContent('#bar-cols label:has(input[value="project"])')).toBe("Project live");
+    await page.click('#bar-cols label:has(input[value="project"])');
+    await page.waitForSelector('[data-frame="project"]:not([hidden])');
+    const frame = await (await page.$('[data-frame="project"] iframe'))!.contentFrame();
     await frame!.waitForSelector("#live");
     expect(await frame!.textContent("#live")).toBe("The project's page");
     await page.close();
