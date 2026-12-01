@@ -5,7 +5,7 @@
 // `breacan studio` on a fixture project, run by the real CLI and driven in Chrome through playwright-core. The fixture
 // lists the real renderers: the core's web, and the workspace's @breacan/material and @breacan/apple.
 import { expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import type { Frame } from "playwright-core";
@@ -520,6 +520,22 @@ test("on a theme whose modes come from its kit, an edit in another mode goes to 
   expect(read(dir, "theme.toml")).toContain('[modes.night.palette]\nsea = "#5ba4ef"');
   expect(read(dir, "styles/tokens.css")).toMatch(/\[data-theme="night"\] \{[^}]*--palette-sea: #5ba4ef;/);
   expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("an edit to a symlinked theme.toml keeps the link and the file's mode, and leaves no temporary file", async () => {
+  const dir = project();
+  // theme.toml is a link to a file in another folder, readable by its group only.
+  mkdirSync(join(dir, "shared"));
+  renameSync(join(dir, "theme.toml"), join(dir, "shared/theme.toml"));
+  symlinkSync("shared/theme.toml", join(dir, "theme.toml"));
+  chmodSync(join(dir, "shared/theme.toml"), 0o640);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  expect(await (await post(url, { mode: "day", table: "palette", key: "sea", value: "#0a4f96" })).json()).toEqual({ saved: "palette.sea" });
+  expect(lstatSync(join(dir, "theme.toml")).isSymbolicLink()).toBe(true);
+  expect(read(dir, "shared/theme.toml")).toContain('sea = "#0a4f96" # the accent');
+  expect(statSync(join(dir, "shared/theme.toml")).mode & 0o777).toBe(0o640);
+  expect([...readdirSync(dir), ...readdirSync(join(dir, "shared"))].filter((file) => file.endsWith(".tmp"))).toEqual([]);
 });
 
 test("a length typed another way, such as .5rem, saves as the value it is", async () => {

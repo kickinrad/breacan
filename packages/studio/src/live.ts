@@ -7,7 +7,7 @@
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
 import { watch } from "node:fs";
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
 import { NO_STORE } from "./respond.ts";
@@ -103,13 +103,21 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
 
   // The text studio last wrote or built from: a change on disk to anything else rebuilds.
   let known: string | undefined = current.text;
-  // Atomic: the text goes to a file beside theme.toml, which then replaces it, so a crash mid-write never leaves it
-  // empty or half written.
+  // Atomic: the text goes to a file beside theme.toml's real path, with its mode, which then replaces it, so a crash
+  // mid-write never leaves it empty or half written. A symlinked theme.toml stays a link: the file it names is replaced.
   const write = async (text: string) => {
     known = text;
-    const temporary = join(dirname(themeFile), `.${basename(themeFile)}.${process.pid}.tmp`);
-    await writeFile(temporary, text);
-    await rename(temporary, themeFile);
+    const real = await realpath(themeFile);
+    const temporary = join(dirname(real), `.${basename(real)}.${process.pid}.tmp`);
+    try {
+      await writeFile(temporary, text);
+      // Set after the write, since the umask narrows a mode given at creation.
+      await chmod(temporary, (await stat(real)).mode & 0o7777);
+      await rename(temporary, real);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
   };
 
   // theme.toml changed by hand: rebuild and reload, or say why it does not build.
