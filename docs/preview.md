@@ -39,7 +39,7 @@ Run `bun update` and commit `bun.lock`.
 
 The lockfile records each tarball's checksum. When a package changes on `main`, its asset gets new bytes, and `bun install`, with or without `--frozen-lockfile`, stops with `Integrity check failed for tarball` until `bun update` runs. An asset whose package did not change keeps its bytes, so its lockfile entry stays valid.
 
-GitHub serves a replaced asset's old bytes for a few minutes. A `bun update` straight after a push to `main` can record the old checksum; run it again after 10 minutes.
+GitHub serves a replaced asset's old bytes for a few minutes, about 3 when measured. A `bun update` straight after a push to `main` can record the old checksum; run it again after 5 minutes.
 
 ## How the preview is built
 
