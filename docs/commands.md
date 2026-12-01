@@ -18,6 +18,7 @@ The core's command line and its lint rules.
 | `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
 | `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
 | `check` | Fails when a file differs from the receipt. `--json` prints the result as data (see [check --json](commands.md#check---json)). |
+| `review` | Lists each problem the check finds with its ways out, and fixes or approves one (see [Review](commands.md#review)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`). It also takes `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
@@ -59,16 +60,41 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | Field | Holds |
 | --- | --- |
 | `ok` | Whether the check passes. |
-| `problems` | Each problem as `{ kind, message, token?, file?, mode?, platform? }`, as a command's [`problems()`](addons.md#addons-and-parts) gives it. |
+| `problems` | Each problem as `{ kind, id, message, … }`, as a command's [`problems()`](addons.md#problems) gives it. |
 | `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
 | `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
 | `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
+| `theme.pending` | Each exception with no `why`, as `{ name, fg, bg, min }`, when there is one. |
 
 A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `yours` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
 
 A source is `{ "source": "yours" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
 
-`theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. When the build fails before either, its problem says why.
+`theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. A mode whose own tables fail, such as `[modes.dark.roles]` naming no role, has no sources, and the other modes keep theirs. When the build fails before either, its problem says why. A `breacan.config.ts` that does not load prints `{ "ok": false, "problems": [...] }` with its one `build` problem.
+
+## Review
+
+`breacan review` lists every problem `breacan check` finds, each under its `id` with three ways out:
+
+| Way out | Does |
+| --- | --- |
+| fix | `breacan review --fix <id>` sets the nearest value that passes in theme.toml, then builds. |
+| edit | Names the theme.toml key to change by hand or with the agent, or the file the problem names. |
+| approve | `breacan review --approve <pair> --reason "…"` records the role pair in `[contrast.exceptions]`, then builds. |
+
+It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor. Review fails with a conflict, and writes nothing, if the file changed since it was read before the check. It takes no lock, so an edit saved in the instant between that last read and the write is still lost. A theme.toml that does not read stops `--fix` and `--approve` with its build problem, before any write.
+
+The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode. When the theme gives the colour as a palette name, the fix changes that palette entry and keeps the name. The listing names every role and derived colour that moves with it.
+
+A drawn component pair that draws its roles' own colours is fixed on the role. Review offers a fix only when the theme, resolved again with it set, loses the problem and gains none in any mode or family.
+
+An approval names a role pair, as `pair:<fg>:<bg>`, and the exception it records holds in every mode and family. So the listing shows every problem the pair clears and the `min` it records: the lowest ratio the pair reads in any of them. A problem's own id is refused, with the pair that covers it.
+
+Only a role pair, or a component pair that draws its roles' own colours, takes an approval. A required pair in `[[contrast.pairs]]` changes its own `min` instead. The exception takes the name of the pair's existing one, or one made from the two roles, such as `text-inverse-on-surface-inverse`. When another pair's exception, a kit's included, has that name, it takes the first free name with `-2`, `-3` and on.
+
+An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the pair stays pending, and `breacan check` still fails. `--fix` runs with `--yes`.
+
+An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). `check --json` lists it under `theme.pending`, review shows its pair as pending, and an approval adds the reason to it.
 
 ## Lint
 
