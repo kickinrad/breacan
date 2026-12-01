@@ -1493,7 +1493,7 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
       problems.push({
         kind: "contrast", check: "role", token: role.path, bg: on, reads: Math.floor(reads * 100) / 100, needs, pair: { fg: role.path, bg: on },
         ...(exception && { exception: exception.name, ...(waiting && { pending: true }) }),
-        message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}${waiting ? `; [contrast.exceptions.${waiting}] has no why, so it lowers nothing until a person approves it` : ""}`,
+        message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the ${excepted} exception` : ""}${waiting ? `; approval pending: add a reason for the ${waiting} exception, which lowers nothing until a person gives one` : ""}`,
       });
     }
   }

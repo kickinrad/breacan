@@ -182,12 +182,12 @@ test("[contrast] lowers one pair's floor with a reason, and the build, the check
 test("[contrast] holds the pair to its min, and fails on a pair the build does not check, or a min at the floor, and leaves one with no why pending", () => {
   const exception = (fields: string) => breacan(tokyo(`${DERIVED}\n[contrast.exceptions.x]\n${fields}\n`), "build").stderr;
   const pair = 'fg = "color.on-accent-2.default"\nbg = "color.accent-2.default"';
-  expect(exception(`${pair}\nmin = 4.45\nwhy = "y"`)).toContain("below the 4.45:1 it needs with the [contrast.exceptions.x] exception");
+  expect(exception(`${pair}\nmin = 4.45\nwhy = "y"`)).toContain("below the 4.45:1 it needs with the x exception");
   expect(exception(`fg = "color.on-accent-2.default"\nbg = "color.surface.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.exceptions.x] color.on-accent-2.default on color.surface.default is not a pair the build checks; color.on-accent-2.default reads on color.accent-2.default");
   expect(exception(`fg = "color.surface.default"\nbg = "color.text.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.exceptions.x] fg color.surface.default is not a role the build holds to a ratio");
   expect(exception(`${pair}\nmin = 4.5\nwhy = "y"`)).toContain("[contrast.exceptions.x] min 4.5 is not below the 4.5:1 floor of color.on-accent-2.default, so it excepts nothing; remove it");
   // No reason: it lowers nothing, so the pair fails at its own floor and the problem says the exception waits.
-  expect(exception(`${pair}\nmin = 4.3`)).toContain("below the 4.5:1 it needs; [contrast.exceptions.x] has no why, so it lowers nothing until a person approves it");
+  expect(exception(`${pair}\nmin = 4.3`)).toContain("below the 4.5:1 it needs; approval pending: add a reason for the x exception, which lowers nothing until a person gives one");
   expect(exception(`${pair}\nmin = 4.3\nwhy = 1`)).toContain("[contrast.exceptions.x] why must say why the exception is safe");
   expect(exception(`${pair}\nmin = 4.3\nwhy = "y"\nmode = "day"`)).toContain('[contrast.exceptions.x] has an unknown key "mode" (expected fg, bg, min, why, or drop = true alone)');
 });

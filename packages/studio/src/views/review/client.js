@@ -48,15 +48,20 @@ const editWay = (problem) => {
   return make("span", { text: file ? `Edit ${file}` : "Edit by hand" });
 };
 
+// Why a way out is not there, for a problem that lacks it.
+const noFix = (problem) => (problem.kind === "contrast" ? "No value passes in every mode" : "No automatic fix");
+const noApproval = (problem) => (problem.kind === "contrast" ? "No exception covers this pair" : "This check can't be approved");
+
+// Every problem shows Fix, Edit and Approve; one it lacks shows disabled, with its reason.
 const item = (problem, index) => {
   const answer = make("p", { class: "answer", role: "alert" });
   const { fix, approve } = problem;
-  const fixButton = fix && make("button", { type: "button", class: "button", text: "Fix" });
-  if (fixButton) fixButton.addEventListener("click", act(fixButton, answer, { fix: problem.id }, "Fixed."));
-  const reason = approve && make("input", { type: "text", name: "reason", id: `review-reason-${index}`, required: true, autocomplete: "off", placeholder: "Why it is safe to keep", "aria-label": `Why ${problem.id} is safe to keep` });
-  const approveButton = approve && make("button", { type: "submit", class: "button", text: "Approve" });
-  const form = approve && make("form", { class: "approve" }, reason, approveButton);
-  if (form) form.addEventListener("submit", act(approveButton, answer, { approve: approve.id, get reason() { return reason.value; } }, "Approved."));
+  const fixButton = make("button", { type: "button", class: "button", text: "Fix", disabled: !fix });
+  if (fix) fixButton.addEventListener("click", act(fixButton, answer, { fix: problem.id }, "Fixed."));
+  const reason = make("input", { type: "text", name: "reason", id: `review-reason-${index}`, required: true, autocomplete: "off", disabled: !approve, placeholder: "Why it is safe to keep", "aria-label": `Why ${problem.id} is safe to keep` });
+  const approveButton = make("button", { type: "submit", class: "button", text: "Approve", disabled: !approve });
+  const form = make("form", { class: "approve" }, reason, approveButton);
+  if (approve) form.addEventListener("submit", act(approveButton, answer, { approve: approve.id, get reason() { return reason.value; } }, "Approved."));
   const others = approve ? approve.covers.length - 1 : 0;
   return make("li", { class: "problem", "data-id": problem.id, "data-kind": problem.kind },
     make("div", { class: "chips" },
@@ -65,11 +70,11 @@ const item = (problem, index) => {
       approve?.state === "pending" && make("span", { class: "chip pending", text: "Pending" })),
     make("p", { class: "message", text: plain(problem.message) }),
     make("div", { class: "ways" },
-      fix && make("div", { class: "way", "data-way": "fix" }, fixButton,
-        make("span", { class: "hint", text: `Sets ${named(fix.key)} to ${fix.value}${fix.moves?.length ? `, and moves ${fix.moves.join(", ")}` : ""}` })),
+      make("div", { class: "way", "data-way": "fix" }, fixButton,
+        make("span", { class: "hint", text: fix ? `Sets ${named(fix.key)} to ${fix.value}${fix.moves?.length ? `, and moves ${fix.moves.join(", ")}` : ""}` : noFix(problem) })),
       make("div", { class: "way", "data-way": "edit" }, editWay(problem)),
-      approve && make("div", { class: "way", "data-way": "approve" }, form,
-        make("span", { class: "hint", text: `${approve.state === "pending" ? "Recorded with no reason yet. " : ""}${others > 0 ? `Also clears ${others} more.` : ""}`.trim() }))),
+      make("div", { class: "way", "data-way": "approve" }, form,
+        make("span", { class: "hint", text: approve ? `${approve.state === "pending" ? "Recorded with no reason yet. " : ""}${others > 0 ? `Also clears ${others} more.` : ""}`.trim() : noApproval(problem) }))),
     answer);
 };
 

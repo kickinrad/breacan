@@ -23,31 +23,43 @@ const results = new Map();
 
 const addressOf = (route) => `/${route.view === "project-screen" ? "screen" : "panel"}/${encodeURIComponent(route.name)}/?mode=${encodeURIComponent(route.mode)}`;
 
-// The question an action asks, put to the person in a modal dialog: Escape or Cancel runs nothing.
-const confirm = (action) => new Promise((resolve) => {
-  const dialog = make("dialog", { class: "ask", "aria-labelledby": "ask-title" },
-    make("form", { method: "dialog" },
-      make("h2", { id: "ask-title", text: `Run ${action.name}?` }),
-      make("p", { text: action.summary }),
-      make("div", { class: "row" },
-        make("button", { type: "submit", value: "no", class: "button", text: "Cancel", autofocus: true }),
-        make("button", { type: "submit", value: "yes", class: "button primary", text: "Run" }))));
-  dialog.addEventListener("close", () => { resolve(dialog.returnValue === "yes"); dialog.remove(); });
-  document.body.append(dialog);
-  dialog.showModal();
-});
+const post = async (path, body) => {
+  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+};
+
+// The question an action asks, put to the person in a modal dialog: Escape or Cancel runs nothing. Asking is a request, and
+// its answer is the single-use token that running spends.
+const confirm = async (action) => {
+  const { token, summary } = await post("/api/ask", { name: action.name });
+  const yes = await new Promise((resolve) => {
+    const dialog = make("dialog", { class: "ask", "aria-labelledby": "ask-title" },
+      make("form", { method: "dialog" },
+        make("h2", { id: "ask-title", text: `Run ${action.name}?` }),
+        make("p", { text: summary }),
+        make("div", { class: "row" },
+          make("button", { type: "submit", value: "no", class: "button", text: "Cancel", autofocus: true }),
+          make("button", { type: "submit", value: "yes", class: "button primary", text: "Run" }))));
+    dialog.addEventListener("close", () => { resolve(dialog.returnValue === "yes"); dialog.remove(); });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  return yes ? token : undefined;
+};
 
 const run = async (action, button, answer) => {
-  if (!(await confirm(action))) return;
   button.disabled = true;
-  answer.textContent = "Running.";
   try {
-    const response = await fetch("/api/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: action.name, asked: action.summary }) });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error);
-    results.set(action.name, body.ran ? body.result ?? "Done." : "Not run.");
+    const token = await confirm(action);
+    if (token) {
+      answer.textContent = "Running.";
+      const body = await post("/api/act", { name: action.name, token });
+      results.set(action.name, body.ran ? body.result ?? "Done." : "Not run.");
+    }
   } catch (error) { results.set(action.name, error.message); }
-  answer.textContent = results.get(action.name);
+  answer.textContent = results.get(action.name) ?? "";
   button.disabled = false;
 };
 

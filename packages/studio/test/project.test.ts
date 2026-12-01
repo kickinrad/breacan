@@ -6,7 +6,7 @@
 // and panel under Project, its check in Review beside a failing contrast pair, its action that asks before it runs, and
 // a pair that a person fixes or approves with a reason, which `breacan check` then accepts.
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { breacan, open, project, read, setup, studio } from "./harness.ts";
@@ -51,6 +51,9 @@ export default defineAddon({
             approve: { file: "brand.toml", key: "approvals." + key, record: { was: brand[key] } },
           }));
         },
+      }, {
+        name: "named",
+        run: async ({ read }) => (Bun.TOML.parse(await read("brand.toml")).name ? [] : [{ message: "brand.toml has no name", file: "brand.toml" }]),
       }],
       actions: [{
         name: "push-brand",
@@ -68,7 +71,7 @@ export const own = (pair = false) => {
   const dir = project(CONFIG);
   mkdirSync(join(dir, "design"));
   writeFileSync(join(dir, "design/addon.ts"), ADDON);
-  writeFileSync(join(dir, "brand.toml"), 'accent = "#c0392b"\n');
+  writeFileSync(join(dir, "brand.toml"), 'accent = "#c0392b"\nname = "app"\n');
   if (pair) {
     const theme = read(dir, "theme.toml").replace('corner.control = "6px"', 'corner.control = "6px"\ncolor.surface.inverse = "clay"\ncolor.text.inverse = "sand"').replace('sea = "#0b5cad" # the accent', 'sea = "#0b5cad" # the accent\nsand = "#f4cfae"\nclay = "#c9a68a"');
     writeFileSync(join(dir, "theme.toml"), theme);
@@ -107,15 +110,32 @@ test("a project's own addon shows its screen and panel under Project, and its ac
   await page.close();
 }, 60_000);
 
-test("a request to run an action that skips the question runs nothing", async () => {
+test("an action runs only with a fresh token its question issued, and the token is spent by one run", async () => {
   const dir = own();
   breacan(dir, "build");
   const { url } = await studio(dir);
-  const act = (body: unknown) => fetch(`${url}api/act`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  expect(await (await act({ name: "push-brand" })).json()).toEqual({ ran: false });
-  expect(existsSync(join(dir, "pushed.txt"))).toBe(false);
-  const other = await fetch(`${url}api/act`, { method: "POST", headers: { Origin: "http://evil.example", "Content-Type": "application/json" }, body: JSON.stringify({ name: "push-brand", asked: "x" }) });
-  expect(other.status).toBe(403);
+  const send = (path: string, body: unknown, origin = url.slice(0, -1)) => fetch(`${url}api/${path}`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const ran = () => existsSync(join(dir, "pushed.txt"));
+  // No token, a made-up token, and the question's own text all run nothing.
+  for (const body of [{ name: "push-brand" }, { name: "push-brand", token: "nope" }, { name: "push-brand", asked: "Write the theme's accent to pushed.txt, as a design tool push would." }]) {
+    expect((await send("act", body)).status).toBe(400);
+  }
+  expect(ran()).toBe(false);
+  // A token for the question runs it once; the same request again, replayed, runs nothing.
+  const { token } = await (await send("ask", { name: "push-brand" })).json() as { token: string };
+  expect(await (await send("act", { name: "push-brand", token })).json()).toEqual({ ran: true, result: "Pushed the brand colour." });
+  expect(ran()).toBe(true);
+  rmSync(join(dir, "pushed.txt"));
+  expect((await send("act", { name: "push-brand", token })).status).toBe(400);
+  expect(ran()).toBe(false);
+  // A token spent on a wrong action, or asked for another, runs nothing, and an unknown action cannot be asked.
+  expect((await send("ask", { name: "pull" })).status).toBe(400);
+  const again = await (await send("ask", { name: "push-brand" })).json() as { token: string };
+  expect((await send("act", { name: "pull", token: again.token })).status).toBe(400);
+  expect((await send("act", { name: "push-brand", token: again.token })).status).toBe(400);
+  expect(ran()).toBe(false);
+  // Only the studio page asks or runs.
+  expect((await send("ask", { name: "push-brand" }, "http://evil.example")).status).toBe(403);
 }, 60_000);
 
 test("Review lists a failing pair with its ways out, a person fixes it, and the addon's check then shows beside it and is fixed too", async () => {
@@ -143,7 +163,7 @@ test("Review lists a failing pair with its ways out, a person fixes it, and the 
 
 test("a person approves a pair with a reason, and a pair recorded with no reason shows as pending", async () => {
   const dir = own(true);
-  writeFileSync(join(dir, "brand.toml"), `accent = "#0b5cad"\n`);
+  writeFileSync(join(dir, "brand.toml"), `accent = "#0b5cad"\nname = "app"\n`);
   // An exception recorded with no reason approves nothing, and Review says it waits.
   const theme = read(dir, "theme.toml");
   writeFileSync(join(dir, "theme.toml"), `${theme}\n[contrast.exceptions.inverse]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 1\n`);
@@ -151,6 +171,11 @@ test("a person approves a pair with a reason, and a pair recorded with no reason
   const page = await open(`${url}#view=review`);
   await page.waitForSelector('#review .problem .chip.pending');
   expect(await page.$$eval("#review .chip.pending", (chips) => chips.map((each) => each.textContent))).toContain("Pending");
+  // The pending exception is said in plain words, with the pair named as roles and no theme.toml section name.
+  const said = await page.$$eval("#review .problem .message", (items) => items.map((each) => each.textContent!));
+  expect(said[0]).toContain("color.text.inverse");
+  expect(said[0]).toContain("approval pending: add a reason for the inverse exception, which lowers nothing until a person gives one");
+  expect(said.join(" ")).not.toMatch(/\[|theme\.toml/);
   // An approval needs a reason: the form will not send an empty one, and nothing is written.
   await page.click('#review .problem [data-way="approve"] button');
   expect(await page.$$eval('#review .problem [data-way="approve"] input:invalid', (inputs) => inputs.length)).toBeGreaterThan(0);
@@ -161,5 +186,22 @@ test("a person approves a pair with a reason, and a pair recorded with no reason
   await page.waitForFunction(() => !document.querySelector("#review .problem"));
   expect(read(dir, "theme.toml")).toContain(REASON);
   expect(breacan(dir, "check").exitCode).toBe(0);
+  await page.close();
+}, 60_000);
+
+test("a way out a problem lacks shows disabled with its reason, and the others stay on", async () => {
+  const dir = own();
+  writeFileSync(join(dir, "brand.toml"), 'accent = "#0b5cad"\n');
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=review`);
+  await page.waitForSelector('#review .problem[data-kind="app/named"]');
+  const way = (name: string) => `#review .problem[data-kind="app/named"] [data-way="${name}"]`;
+  expect(await page.$$eval('#review .problem[data-kind="app/named"] [data-way]', (ways) => ways.map((each) => each.getAttribute("data-way")))).toEqual(["fix", "edit", "approve"]);
+  expect(await page.isDisabled(`${way("fix")} button`)).toBe(true);
+  expect(await page.textContent(`${way("fix")} .hint`)).toBe("No automatic fix");
+  expect(await page.isDisabled(`${way("approve")} button`)).toBe(true);
+  expect(await page.isDisabled(`${way("approve")} input`)).toBe(true);
+  expect(await page.textContent(`${way("approve")} .hint`)).toBe("This check can't be approved");
+  expect(await page.textContent(way("edit"))).toBe("Edit brand.toml");
   await page.close();
 }, 60_000);
