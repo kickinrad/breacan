@@ -27,7 +27,7 @@ const options = {
 /** The import line for a stylesheet in the folder `from`: fonts.css in `path`, relative to it. */
 export const importLine = ({ path, from }: { path: string; from: string }) => {
   const at = relative(from, join(path, "fonts.css")).replaceAll("\\", "/");
-  return `@import "${at.startsWith(".") ? at : `./${at}`}";`;
+  return `@import "${at.startsWith("../") ? at : `./${at}`}";`;
 };
 
 export default defineAddon({

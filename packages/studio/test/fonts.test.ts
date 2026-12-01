@@ -74,7 +74,7 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
   // The theme's own frame draws its icon set, the base's Lucide, as strokes.
   expect(await web.evaluate(() => document.querySelector(".bc-icon")!.tagName.toLowerCase())).toBe("svg");
 
-  // A font file is served beside the page; the written pages name none, since an output writes text only.
+  // A font file is served beside the framed page; the written pages name none, since each is one inlined file.
   const file = await page.evaluate(async () => {
     const response = await fetch("/frame/material/fonts/material-symbols-outlined-latin-wght-normal.woff2");
     return { status: response.status, type: response.headers.get("content-type") };

@@ -78,3 +78,18 @@ test("the snippet imports fonts.css from the folder of the stylesheet that loads
   }
   expect(snippet!({ path: "src/styles/fonts", from: "src/styles" } as never)).toBe('@import "./fonts/fonts.css";');
 });
+
+test("a theme naming only Inter writes Inter's files alone", () => {
+  const dir = project('body = ["Inter", "sans-serif"]\ndisplay = ["Inter", "sans-serif"]\nmono = ["Inter", "monospace"]');
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const written = [...new Bun.Glob("**/*").scanSync(join(dir, "src/styles/fonts"))];
+  expect(written.length).toBeGreaterThan(2);
+  expect(written.filter((path) => !/(^|\/)inter[-.]/.test(path) && path !== "fonts.css")).toEqual([]);
+  expect(readFileSync(join(dir, "src/styles/fonts/fonts.css"), "utf8")).not.toMatch(/Roboto|Google Sans|Material Symbols/);
+});
+
+test("the import line keeps ./ for a folder whose name starts with a dot, and climbs with ../", async () => {
+  const { importLine } = await import("../src/index.ts");
+  expect(importLine({ path: "src/styles/.fonts", from: "src/styles" })).toBe('@import "./.fonts/fonts.css";');
+  expect(importLine({ path: "assets/fonts", from: "src/styles" })).toBe('@import "../../assets/fonts/fonts.css";');
+});
