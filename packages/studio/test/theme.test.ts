@@ -8,8 +8,8 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { attempt, readGuidance } from "../src/views/theme/server.ts";
-import { breacan, open, project, read, route, setup, studio } from "./harness.ts";
+import themeView, { attempt, readGuidance } from "../src/views/theme/server.ts";
+import { breacan, browser, here, open, project, read, route, setup, studio } from "./harness.ts";
 
 setup();
 
@@ -121,6 +121,84 @@ test("a palette colour opens its editor in the header's mode, says what it reach
   await page.close();
 }, 60_000);
 
+test("a new palette colour added on the Theme page writes its one line of theme.toml and shows in the palette", async () => {
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme&mode=day`);
+  await page.waitForSelector("#palette-new-name");
+  await page.fill("#palette-new-name", "foam");
+  await page.fill("#palette-new-text", "#e0f2f1");
+  await page.click('#theme-palette form.add button[type="submit"]');
+  await page.waitForSelector("#status:text('Saved foam and rebuilt')");
+  expect(read(dir, "theme.toml").replace('foam = "#e0f2f1"\n', "")).toBe(before);
+  expect(Bun.TOML.parse(read(dir, "theme.toml")).palette).toMatchObject({ foam: "#e0f2f1" });
+  // The new colour shows in the palette, among the colours no role uses, with its source.
+  await page.waitForSelector('[data-palette="foam"]');
+  expect(await page.$eval('[data-palette="foam"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("unused");
+  expect(await page.textContent('[data-palette="foam"] small')).toBe("Yours");
+  // A colour with no name is refused before it is sent, and theme.toml stays.
+  const after = read(dir, "theme.toml");
+  await page.fill("#palette-new-text", "#112233");
+  await page.click('#theme-palette form.add button[type="submit"]');
+  await page.waitForSelector("#status.problem:text('A new colour needs a name')");
+  expect(read(dir, "theme.toml")).toBe(after);
+  await page.close();
+}, 60_000);
+
+test("each spacing sample is as wide as its token and its own height, at 1440 and 390 wide", async () => {
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const css = read(dir, "styles/tokens.css");
+  const { url } = await studio(dir);
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${url}#view=theme`);
+    await page.waitForSelector("#theme-spacing li");
+    // A sample is 0.625rem high, its own height, not a row's.
+    const high = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.625);
+    const samples = await page.$$eval("#theme-spacing li", (list) => list.map((each) => {
+      const box = each.querySelector(".space-sample")!.getBoundingClientRect();
+      return [each.getAttribute("data-space"), box.width, box.height];
+    }));
+    expect(samples.length, String(width)).toBe(9);
+    for (const [name, wide, tall] of samples) {
+      const token = css.match(new RegExp(`--space-${name}: (\\d+(?:\\.\\d+)?)px;`))![1];
+      expect([width, name, wide, tall]).toEqual([width, name, Number(token), high]);
+    }
+    await page.close();
+  }
+}, 60_000);
+
+test("a source report that fails says why beside the specimen, which still shows its values", async () => {
+  // The server: a report that fails gives the specimen a reason of its own, not values with no source.
+  const view = themeView({
+    context: { root: here, report: () => Promise.reject(new Error("the sea is dry")), theme: async () => ({ kits: [] }), renderers: () => [], parts: () => [] },
+    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "breacan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
+  } as never);
+  const answer = await (await view.route!(new Request("http://127.0.0.1/api/theme"), new URL("http://127.0.0.1/api/theme")))!.json();
+  expect(answer.specimen.sourcesError).toBe("the sea is dry");
+  expect(answer.specimen.foundationName).toBeUndefined();
+  // The page: the reason shows above the colour roles, which still draw.
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.route("**/api/theme", async (request) => {
+    const response = await request.fetch();
+    const body = await response.json();
+    body.specimen.sourcesError = "the sea is dry";
+    await request.fulfill({ response, json: body });
+  });
+  await page.goto(`${url}#view=theme`);
+  await page.waitForSelector("#theme-sources-error");
+  expect(await page.textContent("#theme-sources-error")).toBe("Where each value comes from cannot be read: the sea is dry");
+  expect(await page.$("#theme-colours .count")).toBeNull();
+  expect(await page.$$eval('#theme-colours [data-mode="day"] .chip', (list) => list.length)).toBeGreaterThan(20);
+  await page.close();
+}, 60_000);
+
 test("a theme with no notes.md says where its guidance goes, and one on Breacán's foundation draws its live components in the theme as it is", async () => {
   const dir = project(CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -147,7 +225,9 @@ test("when theme.toml stops building, the Theme page says why and keeps the last
   await page.waitForSelector("#theme-check pre.build");
   expect(await page.textContent("#theme-check pre.build")).toContain("does not build");
   expect(await page.textContent("#theme-verdict strong")).toBe("Build fails");
-  // The specimen still draws, from the last build that worked.
+  // The specimen still draws, from the last build that worked, and its sources wait for a build without saying the message again.
+  await page.waitForSelector("#theme-sources-error");
+  expect(await page.textContent("#theme-sources-error")).toBe("Where each value comes from is not read while theme.toml does not build.");
   expect(await page.$$eval('#theme-colours [data-mode="day"] .chip', (list) => list.length)).toBeGreaterThan(20);
   await page.close();
 }, 60_000);

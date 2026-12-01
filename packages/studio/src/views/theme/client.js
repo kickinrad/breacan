@@ -6,7 +6,7 @@
 // foundation and kits, the check, each mode's colour roles drawn in that mode, the palette (a colour opens an editor
 // that writes it in the header's mode), the type scale in its real faces, corners, spacing, live components with
 // their source badges, and the kit's guidance from notes.md. /api/theme holds the facts; the shell's state the rest.
-import { layerName, make, region, sourceBadge } from "/client/dom.js";
+import { layerName, make, region, sourceBadge, status } from "/client/dom.js";
 import { colourPair, edit, list, reachOf, refusal } from "/views/editor/client.js";
 
 export const order = 10;
@@ -165,8 +165,14 @@ const sourceCounts = (mode) => {
   return [...tally].sort(([a], [b]) => (a === "Yours" ? -1 : b === "Yours" ? 1 : 0)).map(([source, number]) => `${number} ${source === "Yours" ? "yours" : `from ${source}`}`).join(" · ");
 };
 
+// Where the values come from, or why that cannot be read: the values still show without it.
 const colours = () => section("colours", "Colour roles",
-  make("p", { class: "count", text: sourceCounts(facts.specimen.modes[0]) }),
+  facts.specimen.sourcesError
+    ? make("p", { class: "build", id: "theme-sources-error", role: "alert", text: state.problem
+      // The check above already gives the build's message, so it is said once.
+      ? "Where each value comes from is not read while theme.toml does not build."
+      : `Where each value comes from cannot be read: ${facts.specimen.sourcesError}` })
+    : make("p", { class: "count", text: sourceCounts(facts.specimen.modes[0]) }),
   make("div", { class: "mode-panels" }, ...facts.specimen.modes.map(colourMode)));
 
 // The palette: each colour in every mode, side by side, and its source. Picking one opens its editor, which writes
@@ -198,7 +204,20 @@ const palette = () => {
   const groups = PALETTE_GROUPS.map(([key, heading]) => [key, heading, names.filter((name) => groupFor(uses(name)) === key)]).filter(([, , rows]) => rows.length);
   return section("palette", "Palette",
     make("p", { class: "note", text: `Each colour shows ${list(modes.map((each) => each.name))} side by side. Pick one to edit it in ${current.name}, the mode the header shows.` }),
-    ...groups.map(([key, heading, rows]) => make("div", { class: "group", "data-group": key }, make("h4", { text: heading }), make("ul", { class: "palette" }, ...rows.map(swatch)))));
+    ...groups.map(([key, heading, rows]) => make("div", { class: "group", "data-group": key }, make("h4", { text: heading }), make("ul", { class: "palette" }, ...rows.map(swatch)))),
+    addColour(current, names));
+};
+// A new colour, named and picked here, written in the mode the header shows; a refusal shows beside the form.
+const addColour = (current, names) => {
+  const name = make("input", { type: "text", id: "palette-new-name", placeholder: "name", "aria-label": "New colour's name", size: 10, spellcheck: "false" });
+  const [picker, text] = colourPair("palette-new", "New colour", undefined, () => {});
+  const failed = refused && refused.mode === current.name && !names.includes(refused.name);
+  return make("form", { class: "colour-editor add", "aria-label": `Add a colour in ${current.name}`, onsubmit: (event) => {
+    event.preventDefault();
+    if (!name.value.trim()) return status("A new colour needs a name", true);
+    send(name.value.trim(), (/^#[0-9a-fA-F]{6}$/.test(text.value) ? text.value : picker.value).toLowerCase());
+  } }, make("label", { for: "palette-new-name", text: `Add a colour in ${current.name}` }), name, picker, text, make("button", { type: "submit", class: "button", text: "Add" }),
+  ...(failed ? [refusal("palette-new-refusal", refused.value, refused.outcome)] : []));
 };
 const send = async (name, hex) => {
   const mode = route.mode;
@@ -218,7 +237,7 @@ const shapes = () => make("div", { class: "shapes" },
     make("span", { class: "tile", style: `border-start-start-radius: min(${each.value}, 100%)`, "aria-hidden": "true" }),
     make("span", {}, make("b", { text: each.name }), make("code", { text: each.value })))))),
   section("spacing", "Spacing", make("ul", { class: "space" }, ...facts.specimen.spacing.map((each) => make("li", { "data-space": each.name },
-    make("b", { text: each.name }), make("span", { class: "bar", style: `inline-size: min(${each.value}, 100%)`, "aria-hidden": "true" }), make("code", { text: each.value }))))));
+    make("b", { text: each.name }), make("span", { class: "space-sample", style: `inline-size: min(${each.value}, 100%)`, "aria-hidden": "true" }), make("code", { text: each.value }))))));
 
 // The live components: each in its own frame of the output that draws the theme on its foundation, pinned to the
 // header's mode, with its source as a badge from the frame's section.

@@ -107,17 +107,18 @@ export default ({ context, live }: Studio): View => {
     return undefined;
   };
 
-  // Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name.
+  // Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name. A
+  // report with no sources fails, so no value reads as the foundation's for want of one.
   const sources = async () => {
     const report = await context.report();
-    if (!report.theme) return undefined;
+    if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
     const kits = new Map(report.theme.kits.map((kit) => [kit.file, kit.name]));
     const foundation = languageName(report.theme.foundation);
     const words = (all: Sources[string] = {}) => (path: string) => {
       const source = all[path];
       return !source ? foundation : source.source === "yours" ? "Yours" : kits.get(source.kit) ?? source.kit;
     };
-    return { foundation, of: (mode: string) => words(report.theme!.sources?.[mode]) };
+    return { foundation, of: (mode: string) => words(report.theme!.sources![mode]) };
   };
 
   // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
@@ -125,9 +126,9 @@ export default ({ context, live }: Studio): View => {
     const { permutations, unbuilt } = live.current();
     // With no build yet, there are no values to show.
     if (unbuilt !== undefined) throw new Error(unbuilt);
-    // A theme whose sources cannot be read still shows its values.
+    // A theme whose sources cannot be read still shows its values, and says why it has no sources beside them.
     const said = await attempt(sources);
-    const from = said && !("error" in said) ? said : undefined;
+    const from = "error" in said ? undefined : said;
     const tokenMap = (tokens: Token[]) => new Map(tokens.map((token) => [token.path, token]));
     const modes = permutations.map(({ mode, tokens }) => {
       const at = tokenMap(tokens);
@@ -148,7 +149,7 @@ export default ({ context, live }: Studio): View => {
       return { name: role.path.split(".").slice(1).join("."), job: role.job, font: cssValue(token), tracking: String(fields.letterSpacing), size: String(fields.fontSize), weight: String(fields.fontWeight), lineHeight: String(fields.lineHeight) };
     });
     const sizes = (paths: string[]) => paths.filter((path) => first.has(path)).map((path) => ({ name: path.split(".").slice(1).join("."), value: cssValue(first.get(path)!) }));
-    return { modes, type, corners: sizes(byGroup("corner")), spacing: sizes(byGroup("space")), ...(from && { foundationName: from.foundation }) };
+    return { modes, type, corners: sizes(byGroup("corner")), spacing: sizes(byGroup("space")), ...(from ? { foundationName: from.foundation } : { sourcesError: (said as { error: string }).error }) };
   };
 
   // The faces the type scale names that studio can load, from the first mode's type styles.

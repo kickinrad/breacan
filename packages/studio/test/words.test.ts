@@ -51,8 +51,8 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
       await page.goto(`${url}${each}`);
       await page.waitForSelector("body[data-ready]");
       await page.waitForTimeout(300);
-      // innerText leaves out the frames, which draw the theme's own sample screens, not studio's text. The kit's
-      // guidance is the kit author's own words, so it may say "neutral" as plain English.
+      // innerText leaves out the frames, which draw the theme's own sample screens, not studio's text.
+      // The check is for studio's plumbing words: the kit author's guidance ("Keep it neutral") is plain English, kept as written.
       expect(plumbingIn(await page.evaluate(() => {
         const guidance = document.getElementById("theme-guidance");
         const text = document.body.innerText;
