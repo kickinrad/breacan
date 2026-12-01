@@ -3,16 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // DESIGN.md in Google's format (github.com/google-labs-code/design.md): the theme's neutral roles as front matter,
-// a component for each colour pair the component spec draws, and a body that states the usage rules. The colours are
-// the core's colour roles by name (`surface-default`, `on-accent-default`, and `primary` for `color.accent.default`), the typography the type roles, the
-// corners and spacing the corner and space roles. The rules come from each role's contrast data in `breacan`'s roles.
-import { defineAddon, defineOutput, ROLES, roleAt, type OutputContext, type OutputFile, type PanelContext, type Token } from "breacan";
+// a component for each colour pair the component spec draws, and a body of the kit's guidance. The colours are the
+// core's colour roles by name (`surface-default`, `on-accent-default`, and `primary` for `color.accent.default`), the
+// typography the type roles, the corners and spacing the corner and space roles. The tokens live only in the front
+// matter; the body is the kit's notes.md by section, plus the contrast pairs from each role's contrast data.
+import { defineAddon, defineOutput, ROLES, type OutputContext, type OutputFile, type PanelContext, type Token } from "breacan";
 import { drawnPairs, INTERACTION } from "breacan/components";
 
 const options = {
   path: { type: "string", description: "The DESIGN.md file, from the project root.", default: "DESIGN.md" },
-  body: { type: "string", description: "A Markdown file whose text replaces the generated body, from the project root." },
+  notes: { type: "string", description: "The kit's guidance (notes.md), whose sections become the body, from the project root." },
 } as const;
+type Options = { path: string; notes?: string };
 
 // A role path without its property: `color.on-accent.default` is `on-accent-default`. The format wants a color named
 // `primary`, so the accent's fill takes that name.
@@ -64,52 +66,77 @@ const components = (colors: Record<string, string>) => {
   return found;
 };
 
-const body = (name: string, front: ReturnType<typeof groups>) => {
-  const rules = ROLES.filter((role) => role.contrast).map((role) => `- Do put \`${slug(role.path)}\` only on ${role.contrast!.on.map((on) => `\`${slug(on)}\``).join(", ")}, at ${role.contrast!.ratio}:1 or better.`);
-  const list = (record: Record<string, string>) => Object.entries(record).map(([key, value]) => `${key}: ${value}`).join(", ");
-  return `
-## Overview
+// The guidance sections, in order. The kit's notes.md holds the author's text under these headings; Breacán adds
+// only what it derives from the theme: the contrast pairs under Colour use, and the token rules under Do and Don't.
+const SECTIONS = ["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"] as const;
+type Section = (typeof SECTIONS)[number];
 
-${name}, built by Breacán on its neutral roles. Each role names a job, such as \`surface-default\` for the page or \`text-muted\` for secondary text; use the role, never its value.
+// notes.md as its lead (the text before the first section, such as the "Not reviewed" line) and its sections. The title
+// and HTML comments (the template's prompts) are dropped; a section left empty is left out. A heading outside SECTIONS
+// fails, naming the file, so a typo never drops the author's text.
+const parseNotes = (file: string, text: string) => {
+  const [lead = "", ...parts] = text.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*# .*\n/, "").split(/^## +(.+?) *$/m);
+  const sections = new Map<Section, string>();
+  for (let index = 0; index < parts.length; index += 2) {
+    const heading = parts[index]!;
+    if (!(SECTIONS as readonly string[]).includes(heading)) throw new Error(`design-md: ${file} has the section "${heading}"; its sections are ${SECTIONS.join(", ")}`);
+    if (sections.has(heading as Section)) throw new Error(`design-md: ${file} has the section "${heading}" twice`);
+    const content = parts[index + 1]!.trim();
+    if (content) sections.set(heading as Section, content);
+  }
+  return { lead: lead.trim(), sections };
+};
 
-## Colors
+// The pairs the theme's contrast data holds, as a table by fill: fills that take the same colours share a row.
+const pairs = (colors: Record<string, string>) => {
+  const byFill = new Map<string, Map<number, string[]>>();
+  for (const role of ROLES) {
+    if (!role.contrast || !colors[slug(role.path)]) continue;
+    for (const on of role.contrast.on.filter((fill) => colors[slug(fill)])) {
+      const ratios = byFill.get(slug(on)) ?? byFill.set(slug(on), new Map()).get(slug(on))!;
+      ratios.set(role.contrast.ratio, [...(ratios.get(role.contrast.ratio) ?? []), slug(role.path)]);
+    }
+  }
+  const ratios = [...new Set([...byFill.values()].flatMap((each) => [...each.keys()]))].sort((a, b) => b - a);
+  const rows = new Map<string, string[]>();
+  for (const [fill, each] of byFill) {
+    const cells = ratios.map((ratio) => (each.get(ratio) ?? []).map((name) => `\`${name}\``).join(", ") || "None");
+    const key = cells.join(" | ");
+    rows.set(key, [...(rows.get(key) ?? []), `\`${fill}\``]);
+  }
+  return `### Colours on each fill
 
-${ROLES.filter((role) => role.type === "color" && front.colors[slug(role.path)]).map((role) => `- \`${slug(role.path)}\` (${front.colors[slug(role.path)]}): ${role.job}`).join("\n")}
+\`breacan check\` holds each colour to its ratio on the fills in its row.
 
-## Typography
+| Fill | ${ratios.map((ratio) => `At ${ratio}:1`).join(" | ")} |
+| --- | ${ratios.map(() => "---").join(" | ")} |
+${[...rows].map(([cells, fills]) => `| ${fills.join(", ")} | ${cells} |`).join("\n")}`;
+};
 
-${Object.keys(front.typography).map((role) => `- \`${role}\`: ${roleAt(`type.${role}`)!.job}`).join("\n")}
+const RULES = `- Do use a role by its name, such as \`surface-default\`, in place of its value.
+- Don't hand-type a colour, size, radius or duration the theme defines; \`breacan lint\` flags it.`;
 
-## Layout
-
-Space comes from the spacing scale (${list(front.spacing)}); never a value between its steps.
-
-## Shapes
-
-Corners are ${list(front.rounded)}. A component takes the corner its kind uses, never a radius of its own.
-
-## Components
-
-Each component below is a colour pair the component spec draws: the background it sits on and the text or icon colour on it.
-
-## Do's and Don'ts
-
-${rules.join("\n")}
-- Don't hand-type a colour, size, radius or duration the theme defines; \`breacan lint\` flags it.
-`;
+const body = (notes: ReturnType<typeof parseNotes> | undefined, colors: Record<string, string>) => {
+  const sections = new Map(notes?.sections);
+  const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join("\n\n");
+  sections.set("Colour use", join(sections.get("Colour use"), pairs(colors)));
+  // The token rules continue the author's list when the section ends with one.
+  const dos = sections.get("Do and Don't");
+  sections.set("Do and Don't", dos?.split("\n").at(-1)!.startsWith("- ") ? `${dos}\n${RULES}` : join(dos, RULES));
+  return `\n${join(notes?.lead, ...SECTIONS.filter((name) => sections.has(name)).map((name) => `## ${name}\n\n${sections.get(name)}`))}\n`;
 };
 
 // The DESIGN.md of one resolution: its front matter's groups, and the text with its header.
-const designMdOf = async ({ theme: { name, version }, options, read }: OutputContext<{ path: string; body?: string }>, tokens: Token[]) => {
+const designMdOf = async ({ theme: { name, version }, options, read }: OutputContext<Options>, tokens: Token[]) => {
   const front = groups(tokens);
-  const text = options.body === undefined ? body(name, front) : `\n${(await read(options.body)).trim()}\n`;
+  const text = body(options.notes === undefined ? undefined : parseNotes(options.notes, await read(options.notes)), front.colors);
   const yaml = Bun.YAML.stringify({ name, colors: front.colors, typography: front.typography, rounded: front.rounded, spacing: front.spacing, components: components(front.colors) }, null, 2);
   // The header sits inside the front matter, which a DESIGN.md reader needs on line 1, as a YAML comment.
   return { front, text, content: `---\n# Generated by Breacán from ${name}${version ? ` ${version}` : ""}, output design-md: do not edit; change the kit's inputs and rebuild.\n${yaml}\n---\n${text}` };
 };
 
 // shortcut: the default mode only, since a DESIGN.md holds one set of colours; the other modes' values are in the theme, and the panel shows each.
-const write = async (context: OutputContext<{ path: string; body?: string }>): Promise<OutputFile[]> =>
+const write = async (context: OutputContext<Options>): Promise<OutputFile[]> =>
   [{ path: context.options.path, content: (await designMdOf(context, context.permutations[0]!.tokens)).content }];
 
 const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -121,7 +148,7 @@ const table = (head: string[], rows: string[][]) => `<table><thead><tr>${head.ma
 const cell = (value: unknown) => `<td>${esc(String(value))}</td>`;
 const panel = {
   title: "DESIGN.md",
-  async page(context: PanelContext<{ path: string; body?: string }>) {
+  async page(context: PanelContext<Options>) {
     const { mode } = context;
     const found = context.permutations.find((each) => each.mode.name === mode.name);
     if (!found) throw new Error(`design-md: the theme has no resolution for the mode ${mode.name}`);
