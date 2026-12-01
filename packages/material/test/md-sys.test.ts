@@ -207,7 +207,7 @@ test("[platform.material.roles] sets the parts of a style no role carries, per m
 
 test("a part of a style a role carries, set under [platform.material.roles], fails naming the role to set", () => {
   const built = project((text) => text.replace("[platform.material.roles]\n", '[platform.material.roles]\nmd.sys.typescale.body-large.size = "1rem"\n'));
-  expect(built.stderr).toContain("[platform.material.roles] md.sys.typescale.body-large.size is part of md.sys.typescale.body-large, which the core role type.body carries; set type.body.size under [roles]");
+  expect(built.stderr).toContain("platform.material.roles md.sys.typescale.body-large.size is part of md.sys.typescale.body-large, which the core role type.body carries; set type.body.size under roles");
 });
 
 test("a list base starts from Material, then a kit: the same files as the one-file theme, so Material's shape, motion and md.sys colours reach every output", () => {
@@ -236,5 +236,5 @@ test("a rem line height round-trips, a platform part's size or line height is ab
   for (const part of ['size = "0rem"', 'line-height = "-1rem"']) {
     expect(project((text) => text.replace("[platform.material.roles]\n", `[platform.material.roles]\nmd.sys.typescale.label-small.${part}\n`)).stderr).toContain("must be a px or rem length above 0");
   }
-  expect(project((text) => text.replace("[platform.material.roles]\n", '[platform.material.roles]\nmd.sys.typescale.body-large.font = "mono"\n')).stderr).toContain("which the core role type.body carries; set type.body.family under [roles]");
+  expect(project((text) => text.replace("[platform.material.roles]\n", '[platform.material.roles]\nmd.sys.typescale.body-large.font = "mono"\n')).stderr).toContain("which the core role type.body carries; set type.body.family under roles");
 });

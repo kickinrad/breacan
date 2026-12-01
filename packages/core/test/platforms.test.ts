@@ -137,7 +137,7 @@ test("an error inside a platform's family names the platform, whatever the error
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("[platform.pear] names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
+  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("the platform pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
   expect(Object.keys(dump(project('name = "bare"\n\n[platform.mint]\n')).platforms)).toEqual(["mint"]);
@@ -186,7 +186,7 @@ scheme = "dark"
 "kit.spacing.1" = "0.5rem"
 `;
 
-test("a theme's [tokens] reach every permutation of every output: the css, the dtcg files and an output's tokens", () => {
+test("a theme's tokens reach every permutation of every output: the css, the dtcg files and an output's tokens", () => {
   const dir = project(TOKENS.replace('"kit.count" = 3', '"kit.count" = 3\n"kit.spacing.2" = "1rem"'));
   const out = dump(dir);
   const light = out.own[0].tokens;
@@ -219,15 +219,15 @@ test("the dtcg output writes the theme's tokens, with their description", () => 
   expect(file.kit.easing.land).toMatchObject({ $type: "cubicBezier", $value: [0.25, 1, 0.5, 1], $description: "one long ease-out" });
 });
 
-test("a bad [tokens] entry fails, naming the table and the path", () => {
-  expect(says('[tokens]\n"color.surface.default" = "#ffffff"\n')).toContain("[tokens] color.surface.default is a core role; set it under [roles]");
-  expect(says('[tokens]\n"comp.chip.root.height" = "9px"\n')).toContain("[tokens] comp.chip.root.height is a component token; set it under [components]");
-  expect(says('[tokens]\n"palette.x" = "#ffffff"\n')).toContain("[tokens] palette.x is in the palette group");
-  expect(says('[tokens]\n"kit.x" = "wide"\n')).toContain('[tokens] kit.x = "wide" is not a palette colour');
-  expect(says('[tokens]\n"kit.x" = { value = [1, 2] }\n')).toContain("[tokens] kit.x needs a type, since its value is not a string or a number");
-  expect(says('[tokens]\n"kit.x" = { value = "4px", type = "color" }\n')).toContain("[tokens] kit.x is a color, but its value reads as a dimension");
-  expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "8px" }\n')).toContain('[tokens] kit.x has a value and the key "colour"; a token takes only value, type and description');
-  expect(says('[tokens]\n"kit.x" = true\n')).toContain("[tokens] kit.x must be a value, or a table with a value");
+test("a bad tokens entry fails, naming the table and the path", () => {
+  expect(says('[tokens]\n"color.surface.default" = "#ffffff"\n')).toContain("tokens color.surface.default is a core role; set it under roles");
+  expect(says('[tokens]\n"comp.chip.root.height" = "9px"\n')).toContain("tokens comp.chip.root.height is a component token; set it under components");
+  expect(says('[tokens]\n"palette.x" = "#ffffff"\n')).toContain("tokens palette.x is in the palette group");
+  expect(says('[tokens]\n"kit.x" = "wide"\n')).toContain('tokens kit.x = "wide" is not a palette colour');
+  expect(says('[tokens]\n"kit.x" = { value = [1, 2] }\n')).toContain("tokens kit.x needs a type, since its value is not a string or a number");
+  expect(says('[tokens]\n"kit.x" = { value = "4px", type = "color" }\n')).toContain("tokens kit.x is a color, but its value reads as a dimension");
+  expect(says('[tokens]\n"kit.x" = { value = "4px", colour = "8px" }\n')).toContain('tokens kit.x has a value and the key "colour"; a token takes only value, type and description');
+  expect(says('[tokens]\n"kit.x" = true\n')).toContain("tokens kit.x must be a value, or a table with a value");
 });
 
 test("every family has the theme's own modes, the platform base asked by scheme only", () => {
@@ -273,11 +273,11 @@ test("each token's setBy names where its value came from, an alias's included, a
   expect(Object.entries(light.sets).some(([path, set]) => path.startsWith("comp.") && set === "comp")).toBe(true);
 });
 
-test("a [tokens] path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
-  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('[tokens] fruit.tint is a token of the platform base fruit; set it under [platform.fruit.roles]');
-  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('[modes.dark.tokens] mint.tint is a token of the platform base mint; set it under [modes.dark.platform.mint.roles]');
+test("a tokens path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
+  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the platform base fruit; set it under platform.fruit.roles');
+  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the platform base mint; set it under modes.dark.platform.mint.roles');
   // A platform token the base sets in one mode only is still the platform's, whichever mode comes first.
-  expect(says(`${BOTH}\n[platform.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("[tokens] late.x is a token of the platform base late; set it under [platform.late.roles]");
+  expect(says(`${BOTH}\n[platform.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the platform base late; set it under platform.late.roles");
   // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
   expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
 });
@@ -311,7 +311,7 @@ test("a contrast failure in a platform's family names the platform and keeps the
 });
 
 test("a theme token keeps the type of a token a base sets, and a typed table may carry a literal string", () => {
-  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = 5\n')).toContain("[tokens] kit.gap is a number, but the base kitbase sets it as a dimension");
+  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = 5\n')).toContain("tokens kit.gap is a number, but the base kitbase sets it as a dimension");
   expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n')).toBe("");
   const dir = project('name = "t"\n\n[tokens]\n"kit.face" = { value = "Acme Sans", type = "fontFamily" }\n"kit.label" = { value = "Station", type = "string" }\n');
   expect(breacan(dir, "build").stderr).toBe("");

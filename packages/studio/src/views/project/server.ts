@@ -35,7 +35,9 @@ export default ({ context }: Studio): View => {
           asked.set(fresh, { name, until: Date.now() + OPEN_FOR });
           return json({ token: fresh, summary: action.summary });
         }
-        // The token is spent here, before anything runs.
+        // The token is spent here, before anything runs. It guards against another website and against a replayed request,
+        // not against local code: a process running as the same user can already run `breacan action --yes`, so it is inside
+        // the boundary this dialog keeps.
         const held = typeof token === "string" ? asked.get(token) : undefined;
         if (typeof token === "string") asked.delete(token);
         if (!held || held.name !== name || held.until < Date.now()) throw new Error(`${name} runs only after its question is asked, once for each run`);

@@ -205,3 +205,21 @@ test("a way out a problem lacks shows disabled with its reason, and the others s
   expect(await page.textContent(way("edit"))).toBe("Edit brand.toml");
   await page.close();
 }, 60_000);
+
+test("a build that fails on a malformed exception shows its message in Review with no section name, and the review route refuses a value that is not text", async () => {
+  const dir = own();
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n[contrast.exceptions.bad]\nfg = "palette.sea"\nbg = "color.surface.default"\nmin = 3\nwhy = "a test"\n`);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=review`);
+  await page.waitForSelector('#review .problem[data-kind="build"]');
+  const text = (await page.textContent("#review"))!;
+  expect(text).toContain("the bad exception fg palette.sea is not a role the build holds to a ratio");
+  expect(text).not.toContain("[");
+  const send = (body: unknown) => fetch(`${url}api/review`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  for (const [body, said] of [[{ approve: 7, reason: "x" }, "approve must be text, not 7"], [{ fix: ["a"] }, 'fix must be text, not ["a"]'], [{ approve: "a", reason: { x: 1 } }, 'reason must be text, not {"x":1}'], [null, "a review is"]] as const) {
+    const answer = await send(body);
+    expect(answer.status).toBe(400);
+    expect(((await answer.json()) as { error: string }).error).toContain(said);
+  }
+  await page.close();
+}, 60_000);

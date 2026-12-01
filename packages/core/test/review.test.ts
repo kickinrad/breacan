@@ -134,7 +134,7 @@ test("a pending or approved exception whose pair passes excepts nothing, and fai
   for (const why of ["", `\nwhy = "${REASON}"`]) {
     const [problem] = report(passing(why)).problems;
     expect(problem).toMatchObject({ kind: "build", id: "build" });
-    expect(problem!.message).toContain("[contrast.exceptions.inverse-label] color.text.inverse on color.surface.inverse reads");
+    expect(problem!.message).toContain("the inverse-label exception color.text.inverse on color.surface.inverse reads");
     expect(problem!.message).toContain("so it excepts nothing; remove it");
   }
 });

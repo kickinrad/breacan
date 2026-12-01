@@ -15,11 +15,13 @@ export default ({ context, live }: Studio): View => ({
     if (request.method !== "POST") return undefined;
     if (!fromPage(request)) return json({ error: "A review comes from a page this server serves" }, 403);
     try {
-      const { fix, approve, reason } = await request.json() as { fix?: unknown; approve?: unknown; reason?: unknown };
-      const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+      const body = await request.json() as Record<string, unknown> | null;
+      if (body === null || typeof body !== "object") throw new Error("a review is { fix: <id> } or { approve: <id>, reason }");
+      for (const key of ["fix", "approve", "reason"]) if (body[key] !== undefined && typeof body[key] !== "string") throw new Error(`${key} must be text, not ${JSON.stringify(body[key])}`);
+      const { fix, approve, reason } = body as { fix?: string; approve?: string; reason?: string };
       if ((fix === undefined) === (approve === undefined)) throw new Error("review a problem by its fix or by its approval, one at a time");
       const lines = await live.serial(async () => {
-        const written = await applyReview(context, { fix: text(fix), approve: text(approve), reason: text(reason) });
+        const written = await applyReview(context, { fix, approve, reason });
         await live.adopt();
         // A build that still fails leaves the write, as `breacan review` does, and says why.
         await live.built().catch((error) => { live.fail(`${live.file} does not build, so the outputs are as they were: ${(error as Error).message}`); });
