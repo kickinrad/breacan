@@ -10,6 +10,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Problem, Talk, ThemeMode } from "./addon.ts";
+import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
@@ -116,7 +117,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
 };
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
-  const { theme, inputs, permutations, parts, files, contrast } = await machine(project, say, prepared);
+  const { theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
   const outputs: OutputFile[] = [];
   // The output that wrote each file, for the receipt.
   const owners = new Map<OutputFile, string>();
@@ -126,7 +127,8 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   const realRoot = await realpath(project.root);
   for (const output of parts) {
     const own = await files(output);
-    for (const { path } of own) {
+    for (const { path, content } of own) {
+      if (typeof content !== "string" && !(content instanceof Uint8Array)) throw new Error(`output ${output.name} writes ${path} with content that is neither text nor bytes`);
       const at = relative(project.root, resolve(project.root, path));
       if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
       // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
@@ -146,7 +148,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
   for (const { fg, bg, min, from, kit, why } of lowered) say.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
-  return { inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered };
+  return { inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered, contextFor, modes: theme.modes as ThemeMode[], written: new Set(writers.keys()) };
 };
 
 // One [contrast] exception as the build and the check print it: never silent.
@@ -170,7 +172,7 @@ export const build = async (project: Project) => {
     await unlink(path);
     console.log(`removed ${path}, which the build no longer writes`);
   }
-  await save(await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
+  await save(await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => typeof output.content === "string" && wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
   return outputs;
 };
 
@@ -180,9 +182,16 @@ const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.b
 export const check = async (project: Project, say: Say = LOUD, again = true, prepared?: Prepared): Promise<void> => {
   // Before the outputs run: no writer is asked to answer for a tree a build is rewriting.
   marked(await readReceipt().catch(() => undefined));
-  const { inputs, outputs } = await run(project, say, prepared);
+  const { inputs, outputs, contextFor, modes, written } = await run(project, say, prepared);
+  // The addons' checks run on the theme the outputs were written from; their problems join the receipt's, so the list is whole.
+  const found = await addonProblems(project, contextFor as (part: Part) => ReturnType<typeof contextFor>, modes, written);
+  for (const line of found.approved) say.log(line);
+  const failed = (stale?: Stale) => {
+    if (!found.problems.length) { if (stale) throw stale; return; }
+    throw new Unheld([...found.problems.map((each) => each.message), ...(stale ? [stale.message] : [])].join("\n"), [...found.problems, ...(stale ? receiptProblems(stale) : [])]);
+  };
   const held = await readReceipt();
-  if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
+  if (held === undefined) return failed(new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]));
   marked(held);
   try {
     await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
@@ -192,9 +201,14 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
     const after = await readReceipt().catch(() => undefined);
     marked(after);
     if (again && JSON.stringify(after) !== JSON.stringify(held)) return check(project, say, false);
+    if (error instanceof Stale) return failed(error);
     throw error;
   }
+  failed();
 };
+
+// A file out of step with the receipt, as a problem each.
+const receiptProblems = (stale: Stale): Problem[] => stale.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", id: problemId({ kind: "receipt", file, message }), file, message }));
 
 /** A build that fails, or a config that does not load, as the one problem `check` reports. */
 export const buildProblem = (error: unknown): Problem => ({ kind: "build", id: "build", message: error instanceof Error ? error.message : String(error) });
@@ -203,7 +217,7 @@ export const buildProblem = (error: unknown): Problem => ({ kind: "build", id: "
 // own error, each with the text the CLI prints.
 const problemsOf = (error: unknown): Problem[] => {
   if (error instanceof Unheld) return error.problems;
-  if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", id: problemId({ kind: "receipt", file, message }), file, message }));
+  if (error instanceof Stale) return receiptProblems(error);
   return [buildProblem(error)];
 };
 
@@ -301,7 +315,10 @@ const withFixes = async (project: Project, prepared: Prepared, problems: Problem
     }
     return after.get(`${key}=${value}`)!;
   };
-  return Promise.all(problems.map(async ({ fix, ...problem }) => {
+  return Promise.all(problems.map(async (whole) => {
+    // An addon check's fix is its own claim; only the core's contrast fix is resolved again.
+    if (whole.kind !== "contrast") return whole;
+    const { fix, ...problem } = whole;
     const key = fix && fixTarget(prepared.theme, fix.key);
     if (!fix || key === undefined) return problem;
     const ids = await idsWith(key, fix.value);
@@ -350,6 +367,18 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
       checkAnatomy(name, page.anatomy);
       checkMarks(name, page.html);
       return page;
+    },
+    actions: () => project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map(({ name, summary }) => ({ name, summary, addon: addon.name })))),
+    act: async (name, confirm) => {
+      const all = project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map((action) => ({ action, part: each }))));
+      const found = all.find((each) => each.action.name === name);
+      if (!found) throw new Error(`there is no action "${name}" (actions: ${all.map((each) => each.action.name).join(", ") || "none"})`);
+      // The confirm step: nothing runs until the person, or --yes for them, says yes.
+      if (!(await confirm(found.action.summary))) return false;
+      await Promise.resolve().then(() => found.action.run(commandContext(project, found.part, []))).catch((error) => {
+        throw new Error(`the action "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      });
+      return true;
     },
     panels: () => partsOf(project, "output").flatMap((output) => (output.panel === undefined ? [] : [{ name: output.name, title: output.panel.title }])),
     panel: async (name, mode) => {

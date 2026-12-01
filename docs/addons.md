@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Addons
 
-How an addon adds parts to the core, and which parts the core ships.
+How an addon adds parts to the core, how a project adds its own, and which parts the core ships.
 
 ## Addons and parts
 
@@ -18,14 +18,18 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page, and `panel` a panel's page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
+| `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
 Its `tokens` are a token tree of primitives that join the resolution as a set named after the part, after the bases and before the theme. An input's name cannot be a base's or `theme`.
 
-Any part may also carry `rules`, which `breacan lint` adds to its own (see [Lint](commands.md#lint)). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
+Any part may also carry `rules`, which `breacan lint` adds to its own (see [Lint](commands.md#lint)), `checks`, which `breacan check` adds to its own (see [Checks](addons.md#checks)), and `actions` (see [Actions](addons.md#actions)). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
+
+An output's `snippet(options)` returns how an app uses what the output writes, such as the line that imports its stylesheet. Studio shows it beside the output. It gets the output's options as `outputs()` lists them, so the paths it names are the project's own.
+
+A file an output writes holds text or bytes (`Uint8Array`), such as a font. Only a text file gets the generated header, and the receipt holds both kinds by their sha256. A `content` that is neither fails the build, naming the output and the file.
 
 A base declares the modes it builds, each with its scheme, as `modes` on the part (`{ light: "light", dark: "dark" }`, or a function of the base's options). It is asked for each mode of the theme by `scheme`. A base reads the scheme. Material builds its dark values for any mode whose scheme is dark.
 
@@ -79,9 +83,22 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 | `mode`, `platform` | The mode a token problem is in, and the platform when it is in a platform's family. |
 | `file` | The file a receipt problem names. |
 | `reads`, `needs` | A contrast pair's ratio, rounded down to two places, and the ratio it must reach. |
-| `pair` | The approval that covers the problem, when one can: `{ id, fg, bg, min, covers }`, the role pair, its id for `--approve`, the `min` it would record, and the id of every problem it clears in any mode or family. |
-| `exception`, `pending` | The pair's `[contrast.exceptions]` entry, when the theme has one, and `true` when that entry has no `why` yet. |
-| `fix` | The nearest passing value, as `{ key, value, moves? }`: the theme.toml key, such as `palette.sand` or `modes.night.roles.color.text.accent`, and the hex. A palette fix lists in `moves` each table key and derived colour that names the entry. It is there only when the theme, resolved again with it set, gains no problem. `report()` gives it, and `problems()` leaves it out. |
+| `approve` | The approval that clears the problem, when it takes one (see the next table). |
+| `fix` | The value that fixes it, as `{ key, value, file?, moves? }`: the key to set in the TOML file `file`, theme.toml when unset. `report()` gives it, and `problems()` leaves it out. |
+
+The core's fix is the nearest passing colour. Its key is a theme.toml key, such as `palette.sand` or `modes.night.roles.color.text.accent`, and its value a hex. A palette fix lists in `moves` each table key and derived colour that names the entry. It is there only when the theme, resolved again with it set, gains no problem. An addon check's fix is its own claim.
+
+`approve` is one object for every check, so studio and review read any approval the same way:
+
+| Field | Holds |
+| --- | --- |
+| `id` | What `breacan review --approve` takes. |
+| `state` | `open` while nothing approves the problem, or what is recorded lowers too little. `pending` while `key` is recorded with no `why`, which approves nothing until a person gives one. |
+| `key`, `file` | The store key the reason goes under, in the TOML file `file`, theme.toml when unset. |
+| `record` | The values the approval writes under `key` beside the reason. |
+| `covers` | The id of every problem the approval clears. |
+
+A contrast pair's approval is the role pair's `[contrast.exceptions.<name>]`. Its `id` is `pair:<fg>:<bg>`. Its `record` is `{ fg, bg, min }`, where `min` is the lowest ratio the pair reads in any mode or family, so it clears the pair everywhere. Its name is the pair's own exception's, or a new one that no other pair's exception has, a kit's included. An addon check's approval clears its one problem, and its `id` is the problem's.
 
 | Kind | Problem | Names |
 | --- | --- | --- |
@@ -90,8 +107,45 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 | `scheme` | A mode's colours contradict the scheme it states | `token`, `color.surface.default` |
 | `receipt` | The tree no longer matches `breacan.receipt.json` | `file`, the file that differs or the receipt |
 | `build` | The build itself fails, such as on a theme.toml error or a config that does not load | Nothing |
+| `<addon>/<check>` | An addon's check finds a problem (see [Checks](addons.md#checks)) | What the check gives |
 
 A pair one check measures twice in one place, such as a component part drawn in two variants, is one problem. Two checks of one pair, a role's floor and a required pair, are two. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
+
+### Checks
+
+Any part may carry `checks`, each `{ name, run(context) }`. `breacan check` runs every check once the theme holds and the outputs have run, in addon and part order. A check gets the context an output's `write` gets. Its `read(path)` is not a build input, since a check runs on every check and the receipt has nothing to hold. `breacan build` runs no check.
+
+`run` returns what it finds, an empty list when it passes. Each finding is `{ message, token?, file?, mode?, platform?, bg?, fix?, approve? }`. The core places it as a problem:
+
+- Its kind is `<addon>/<check>`, such as `app/brand`, and its message is prefixed with the kind.
+- The core mints its id, as it does a core problem's, from the kind, the mode, and the token or file. A second problem of one check in one place takes `:2`, then `:3` and on, in the order the check gives them. A problem with none of these has the bare kind as its id. An addon never sets a kind or an id.
+- `fix` is `{ key, value, file? }`.
+- `approve` is `{ key, file, record? }`. It names its own `file`, since theme.toml holds no addon's table. The core reads `key` there. A `why` under it clears the problem, and `breacan check` prints the approval with its reason. A key with no `why` makes the approval pending.
+
+A finding with a field outside that list fails the check as a `build` problem, naming the check and the field. So does a field of the wrong type, and a `mode` the theme lacks.
+
+A `fix` or `approve` file fails the same way unless it is a TOML file in the project. It cannot be the receipt or a file an output writes. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
+
+### Actions
+
+Any part may carry `actions`, each `{ name, summary, run(context) }`: something an addon does when a person asks, such as pushing the theme to a design tool. The core asks before it runs one, showing its `summary`. `run` gets the context a command gets. An action's name is letters, digits and `-`, and unique across the project.
+
+A command reaches actions through its context. `actions()` lists `{ name, summary, addon }` and runs none. `act(name, confirm)` calls `confirm(summary)` and runs the action only when it returns `true`, and returns whether it ran. It fails for an unknown action, naming the ones there are, and for one that throws, naming it. On the command line, [`breacan action`](commands.md#action) asks on the terminal.
+
+`shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer (Figma push, #228) lands.`
+
+### A project's own addon
+
+A project extends Breacán in the same shape as an npm addon. It writes an addon file, such as `design/addon.ts`, that exports `defineAddon({ name, parts })`, and lists it in `breacan.config.ts`:
+
+```ts
+import { defineConfig } from "breacan";
+import app from "./design/addon.ts";
+
+export default defineConfig({ addons: [app] });
+```
+
+Its parts, checks, actions and options work as any addon's do. Checks and actions sit on a part. A project with nothing to write still needs one, such as an output that writes the app's own constants.
 
 ### Renderers
 
@@ -159,11 +213,11 @@ A value of the wrong type fails, naming the addon and the option. So does an opt
 
 ### Reserved names
 
-The verbs `init`, `add`, `build`, `check` and `lint` belong to the core. `studio` belongs to `@breacan/studio`. A command part of another addon with one of these names fails.
+The verbs `init`, `add`, `build`, `check`, `review`, `action` and `lint` belong to the core. `studio` belongs to `@breacan/studio`. A command part of another addon with one of these names fails.
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output and the `build` and `check` commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
+The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
 
 ### Colour helpers
 

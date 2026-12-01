@@ -17,8 +17,9 @@ The core's command line and its lint rules.
 | `init` | Sets up the current folder, which has no project yet. |
 | `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
 | `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
-| `check` | Fails when a file differs from the receipt. `--json` prints the result as data (see [check --json](commands.md#check---json)). |
+| `check` | Fails when a file differs from the receipt, or an addon's check finds a problem (see [Checks](addons.md#checks)). `--json` prints the result as data (see [check --json](commands.md#check---json)). |
 | `review` | Lists each problem the check finds with its ways out, and fixes or approves one (see [Review](commands.md#review)). |
+| `action [<name>]` | Lists the project's actions, or runs one once a person says yes (see [Action](commands.md#action)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`). It also takes `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
@@ -78,11 +79,13 @@ A source is `{ "source": "yours" }` for a value from the project's own theme.tom
 
 | Way out | Does |
 | --- | --- |
-| fix | `breacan review --fix <id>` sets the nearest value that passes in theme.toml, then builds. |
-| edit | Names the theme.toml key to change by hand or with the agent, or the file the problem names. |
-| approve | `breacan review --approve <pair> --reason "…"` records the role pair in `[contrast.exceptions]`, then builds. |
+| fix | `breacan review --fix <id>` sets the value the problem's fix names in its file, theme.toml unless the fix names another, then builds. |
+| edit | Names the key to change by hand or with the agent, or the file the problem names. |
+| approve | `breacan review --approve <id> --reason "…"` records the reason under the approval's store key, then builds. |
 
-It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor. Review fails with a conflict, and writes nothing, if the file changed since it was read before the check. It takes no lock, so an edit saved in the instant between that last read and the write is still lost. A theme.toml that does not read stops `--fix` and `--approve` with its build problem, before any write.
+It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write goes through the same write-back as studio's editor.
+
+Review fails with a conflict, and writes nothing, if theme.toml changed since it was read before the check. An addon's store file is read once the check names it. It takes no lock, so an edit saved in the instant between that last read and the write is still lost. A theme.toml that does not read stops `--fix` and `--approve` with its build problem, before any write.
 
 The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode. When the theme gives the colour as a palette name, the fix changes that palette entry and keeps the name. The listing names every role and derived colour that moves with it.
 
@@ -92,9 +95,17 @@ An approval names a role pair, as `pair:<fg>:<bg>`, and the exception it records
 
 Only a role pair, or a component pair that draws its roles' own colours, takes an approval. A required pair in `[[contrast.pairs]]` changes its own `min` instead. The exception takes the name of the pair's existing one, or one made from the two roles, such as `text-inverse-on-surface-inverse`. When another pair's exception, a kit's included, has that name, it takes the first free name with `-2`, `-3` and on.
 
-An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the pair stays pending, and `breacan check` still fails. `--fix` runs with `--yes`.
+An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the problem stays, and `breacan check` still fails. `--fix` runs with `--yes`.
+
+An addon check's problem takes the fix and the approval its check gives (see [Checks](addons.md#checks)). Its approval writes the `record` and the reason under its key, in the file the check names, and clears that one problem.
 
 An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). `check --json` lists it under `theme.pending`, review shows its pair as pending, and an approval adds the reason to it.
+
+## Action
+
+`breacan action` lists each action the project's addons add, a line each of name, summary and addon. `breacan action <name>` shows the action's summary and asks before it runs it, and prints `ran <name>` or `did not run <name>`.
+
+With `--yes`, it runs without asking, for a person who has already said yes. With no terminal to ask on and no `--yes`, it runs nothing and fails, naming the flag. An unknown action fails, naming the ones there are.
 
 ## Lint
 

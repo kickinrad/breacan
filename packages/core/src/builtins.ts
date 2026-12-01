@@ -19,6 +19,10 @@ const CHECK_FLAGS = {
   json: { type: "boolean", description: "Print the result as JSON: whether it passes, each problem, and the theme's foundation, kits and the source of each value (docs/commands.md#check---json)." },
 } as const;
 
+const ACTION_FLAGS = {
+  yes: { type: "boolean", description: "Run the action without asking, for a person who has already said yes." },
+} as const;
+
 const LINT_FLAGS = {
   rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as the agent-plugin's breacan.rules.json. Repeat it for each file." },
 } as const;
@@ -103,6 +107,27 @@ export const builtins = defineAddon({
       summary: "List each problem the check finds with its fixes, and fix or approve one.",
       help: REVIEW_HELP,
       run: review,
+    }),
+    defineCommand({
+      name: "action",
+      summary: "List the project's actions, or run one once you say yes.",
+      help: `breacan action [<name>] [--yes]\n\nWith no name, lists each action an addon adds. With one, shows what it does and asks before it runs it.\n\n${describeFlags(ACTION_FLAGS)}`,
+      run: async ({ args, actions, act }) => {
+        const { flags, positionals } = readFlags("action", args, ACTION_FLAGS);
+        if (positionals.length > 1) throw new Error(`action: give one action, not ${positionals.join(", ")}`);
+        const [name] = positionals;
+        if (name === undefined) {
+          const listed = actions();
+          return console.log(listed.length ? listed.map((each) => `${each.name}  ${each.summary} (${each.addon})`).join("\n") : "no addon adds an action");
+        }
+        // The confirm step: the person answers on the terminal, or --yes answers for them; with neither, nothing runs.
+        const ran = await act(name, (summary) => {
+          if (flags.yes) return true;
+          if (!process.stdin.isTTY) throw new Error(`action: ${name} asks before it runs, and there is no terminal to ask on; give --yes to answer for the person`);
+          return /^y(es)?$/i.test(prompt(`${summary} Run ${name}? [y/N]`)?.trim() ?? "");
+        });
+        console.log(ran ? `ran ${name}` : `did not run ${name}`);
+      },
     }),
     defineCommand({
       name: "lint",
