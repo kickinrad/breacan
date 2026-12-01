@@ -1,0 +1,32 @@
+{
+  "name": "@breacan/fonts",
+  "version": "0.0.0",
+  "description": "Breacán output: the font files and @font-face rules for the faces the theme names.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "William Tierney <wils@bestfootforward.business>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kickinrad/breacan.git",
+    "directory": "packages/fonts"
+  },
+  "homepage": "https://github.com/kickinrad/breacan#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "peerDependencies": {
+    "breacan": "*"
+  },
+  "exports": "./src/index.ts",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@fontsource-variable/google-sans-flex": "latest",
+    "@fontsource-variable/inter": "latest",
+    "@fontsource-variable/material-symbols-outlined": "latest",
+    "@fontsource-variable/roboto-flex": "latest"
+  }
+}

@@ -454,8 +454,8 @@ export const iconSet = (tokens: Token[]): string | undefined => {
 
 // The page inlines the css output's stylesheet, so it opens from disk with nothing beside it. `render` is the same page
 // studio frames, from the same context as `write`, drawing its icons in the theme's icon set, whose face studio loads.
-// shortcut: the page `write` writes draws plain strokes, since it has no face beside it and an output writes text
-// only; upgrade when an output file can carry bytes.
+// shortcut: the page `write` writes draws plain strokes, since the core ships no font to put beside it; upgrade when
+// the page moves out of the core or loads the fonts output's files.
 const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
   const variables = (await output("css")).map((file) => file.content).join("\n");
   const [{ components }] = permutations;
