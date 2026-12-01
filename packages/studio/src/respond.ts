@@ -15,6 +15,12 @@ export const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
 export const html = (body: string) => new Response(body, { headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors 'self'" } });
 
+/**
+ * A write from the studio page only: the browser sends Origin on a cross-site POST, and a JSON body needs a preflight
+ * this server never grants, so no other site can write.
+ */
+export const fromPage = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
+
 /** What a view's server part is made from: the command's context, the live project and studio's flags. */
 export interface Studio {
   context: CommandContext<Record<string, never>>;

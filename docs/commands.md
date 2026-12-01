@@ -102,7 +102,7 @@ An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md
 
 ## Action
 
-`breacan action` lists each action the project's addons add, a line each of name, summary and addon. `breacan action <name>` shows the action's summary and asks before it runs it, and prints `ran <name>` or `did not run <name>`.
+`breacan action` lists each action the project's addons add, a line each of name, summary and addon. `breacan action <name>` shows the action's summary and asks before it runs it, and prints `ran <name>`, followed by the line the action returned, or `did not run <name>`.
 
 With `--yes`, it runs without asking, for a person who has already said yes. With no terminal to ask on and no `--yes`, it runs nothing and fails, naming the flag. An unknown action fails, naming the ones there are.
 

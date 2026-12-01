@@ -6,7 +6,7 @@
 // loads the project from disk, as the CLI does, and answers with the panel's page or the reason it failed.
 declare const self: Worker;
 
-self.onmessage = async ({ data }: MessageEvent<{ root: string; name: string; mode?: string }>) => {
+self.onmessage = async ({ data }: MessageEvent<{ root: string; field: "panel" | "screen"; name: string; mode?: string }>) => {
   try {
     // The core's own project loader, found beside its entry: the package's exports do not name it.
     const src = new URL("./", import.meta.resolve("breacan"));
@@ -15,7 +15,7 @@ self.onmessage = async ({ data }: MessageEvent<{ root: string; name: string; mod
     const project = await loadProject(data.root);
     const part = partsOf(project, "command").find((each: { name: string }) => each.name === "studio");
     if (!part) throw new Error("the project has no studio command");
-    const page = await commandContext(project, part, []).panel(data.name, data.mode);
+    const page = await commandContext(project, part, [])[data.field](data.name, data.mode);
     postMessage({ page });
   } catch (error) {
     postMessage({ error: error instanceof Error ? error.message : String(error) });

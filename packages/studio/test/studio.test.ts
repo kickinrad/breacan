@@ -191,7 +191,7 @@ test("the navigator lists studio's six places, and the inspector shows beside th
   await page.click('#tabs a[data-tab="apple"]');
   await page.waitForSelector('#tabs a[data-tab="apple"][aria-current]');
   expect(await visible()).toBe(true);
-  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "place-adaptations"], ["outputs", "place-outputs"], ["project", "place-project"], ["tokens", "place-tokens"]]) {
+  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "place-adaptations"], ["outputs", "place-outputs"], ["project-actions", "actions"], ["tokens", "place-tokens"]]) {
     await page.goto(`${url}#view=${view}`);
     await page.waitForSelector(`#${region}:not([hidden])`);
     expect(await visible(), view).toBe(false);
