@@ -25,6 +25,7 @@ export default defineAddon({
           return ["accent", "link"].filter((key) => brand[key] !== accent).map((key) => ({
             message: `brand.toml ${key} is ${brand[key]}, not the theme's accent ${accent}`,
             file: "brand.toml",
+            at: key,
             fix: { file: "brand.toml", key, value: accent },
             approve: { file: "brand.toml", key: `approvals.${key}`, record: { was: brand[key]! } },
           }));

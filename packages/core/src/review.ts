@@ -4,19 +4,26 @@
 
 // `breacan review`: every problem the check finds, each with its ways out. Fix sets the value its problem names, edit
 // points at the file and key, and approve records the reason under the approval's store key: a contrast pair's in
-// [contrast.exceptions], an addon check's in the file it names. Only a person approves: `--yes`, an agent with no
-// person, leaves an approval pending, so the check still fails.
+// [contrast.exceptions], an addon check's in the file it names. Only a person approves: with `--yes`, an agent with no
+// person, nothing is written, so the approval's state stays as it was and the check still fails.
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { CommandContext, Problem } from "./addon.ts";
 import { describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { writable } from "./checks.ts";
 import { setValue } from "./toml-edit.ts";
+
+// A store's text: empty while the file does not exist yet, which the write creates. Any other failure is the file's.
+const readStore = (root: string, file: string) => readFile(resolve(root, file), "utf8").catch((error: NodeJS.ErrnoException) => {
+  if (error.code === "ENOENT") return "";
+  throw new Error(`review: ${file} cannot be read (${error.message})`, { cause: error });
+});
 
 export const REVIEW_FLAGS = {
   fix: { type: "string", value: "id", description: "Set the value the problem's fix names, such as its nearest passing colour in theme.toml, then build." },
   approve: { type: "string", value: "id", description: "Record an approval, by the id the listing gives (a role pair's covers it in every mode and family), then build. It needs --reason." },
   reason: { type: "string", value: "text", description: "Why the approved problem is safe to keep." },
-  yes: { type: "boolean", description: "Run with no person to ask, as an agent working alone does: a fix runs, and an approval stays pending." },
+  yes: { type: "boolean", description: "Run with no person to ask, as an agent working alone does: a fix runs, and an approval writes nothing, so its state stays as it was." },
 } satisfies Record<string, FlagSpec>;
 export const REVIEW_HELP = `usage: breacan review [--fix <id> | --approve <id> --reason "…"] [--yes]
 
@@ -82,13 +89,13 @@ const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string;
   const problem = problems.find((each) => each.approve?.id === asked);
   if (!problem) {
     const named = problems.find((each) => each.id === asked);
-    if (named?.approve) throw new Error(`review: an approval names its pair: ${named.id} is covered by ${named.approve.id}, which also clears ${named.approve.covers.filter((id) => id !== named.id).join(", ") || "nothing else"}`);
+    if (named?.approve) throw new Error(`review: an approval names its ${named.kind === "contrast" ? "pair" : "id"}: ${named.id} is covered by ${named.approve.id}, which also clears ${named.approve.covers.filter((id) => id !== named.id).join(", ") || "nothing else"}`);
     if (named) throw new Error(`review: ${named.id} cannot be approved: ${approveOf(named, theme)}`);
     const ids = [...new Set(problems.flatMap((each) => (each.approve ? [each.approve.id] : [])))];
     throw new Error(`review: there is no approval ${JSON.stringify(asked)}; ${ids.length ? `the approvals are ${ids.join(", ")}` : "no problem takes an approval"}`);
   }
   const { id, key, file = theme, record = {} } = problem.approve!;
-  if (flags.yes) throw new Error(`review: only a person approves, so ${id} stays pending and breacan check still fails; a person runs breacan review --approve ${id} --reason "…" without --yes`);
+  if (flags.yes) throw new Error(`review: only a person approves, so nothing was written for ${id} and breacan check still fails; a person runs breacan review --approve ${id} --reason "…" without --yes`);
   return { file, writes: [...Object.entries(record).map(([name, value]): [string, string | number] => [`${key}.${name}`, value]), [`${key}.why`, flags.reason!.trim()]] };
 };
 
@@ -110,10 +117,12 @@ export const review = async (context: CommandContext<Record<string, unknown>>) =
     // writers share a project.
     const own = await readFile(resolve(context.root, theme), "utf8");
     const { file, writes } = writesFor((await context.report()).problems, flags, theme);
-    const read = file === theme ? own : await readFile(resolve(context.root, file), "utf8").catch(() => "");
+    // An addon's store is checked where it really is, at the write: a link there may lead out of the project or onto an output.
+    if (file !== theme) await writable(context.root, new Set((await context.outputs()).flatMap((each) => each.files ?? [])), "review: the", file);
+    const read = file === theme ? own : await readStore(context.root, file);
     let text = read;
     for (const [key, value] of writes) text = setValue(text, key, value);
-    if (await readFile(resolve(context.root, file), "utf8").catch(() => "") !== read) throw new Error(`review: ${file} changed while review read it, so nothing was written; run breacan review again`);
+    if (await readStore(context.root, file) !== read) throw new Error(`review: ${file} changed while review read it, so nothing was written; run breacan review again`);
     await writeFile(resolve(context.root, file), text);
     console.log(writes.map(([key, value]) => `set ${key} = ${JSON.stringify(value)} in ${file}`).join("\n"));
     // A build that still fails leaves its problems to the list below.

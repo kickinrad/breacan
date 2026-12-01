@@ -99,21 +99,20 @@ test("an approval names its pair and shows every place it covers, with the lowes
   expect(theme(dir)).toContain("min = 1.33\n");
 });
 
-test("with --yes no approval is recorded: the pair stays pending and the check still fails", () => {
+test("with --yes no approval is recorded: the pair stays open and the check still fails", () => {
   const dir = project();
   const before = theme(dir);
   const agent = breacan(dir, "review", "--approve", PAIR, "--reason", "an agent's guess", "--yes");
   expect(agent.exitCode).toBe(1);
-  expect(agent.stderr).toContain(`only a person approves, so ${PAIR} stays pending and breacan check still fails`);
+  expect(agent.stderr).toContain(`only a person approves, so nothing was written for ${PAIR} and breacan check still fails`);
   expect(theme(dir)).toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(1);
 });
 
-test("an exception with no why is pending: it lowers nothing, the report lists it, and a person's approval fills in the reason", () => {
+test("an exception with no why is pending: it lowers nothing, its approval says so, and a person's approval fills in the reason", () => {
   const dir = project(`\n[contrast.exceptions.inverse-label]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 1.5\n`);
   expect(breacan(dir, "build").exitCode).toBe(1);
-  const { problems, theme: layers } = report(dir);
-  expect(layers!.pending).toEqual([{ name: "inverse-label", fg: "color.text.inverse", bg: "color.surface.inverse", min: 1.5 }]);
+  const { problems } = report(dir);
   expect(problems[0]).toMatchObject({ id: ID, approve: { state: "pending", key: "contrast.exceptions.inverse-label" }, needs: 4.5 });
   expect(problems[0]!.message).toContain("[contrast.exceptions.inverse-label] has no why, so it lowers nothing until a person approves it");
   expect(breacan(dir, "review").stdout).toContain(`approve  pending: [contrast.exceptions.inverse-label] in theme.toml has no why; a person approves it with breacan review --approve ${PAIR} --reason "…"`);
@@ -121,7 +120,7 @@ test("an exception with no why is pending: it lowers nothing, the report lists i
   expect(theme(dir)).toContain("[contrast.exceptions.inverse-label]");
   expect(theme(dir)).toContain(`why = "${REASON}"`);
   expect(theme(dir)).not.toContain("text-inverse-on-surface-inverse");
-  expect(report(dir).theme!.pending).toBeUndefined();
+  expect(report(dir).problems).toEqual([]);
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 

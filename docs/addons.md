@@ -98,7 +98,7 @@ The core's fix is the nearest passing colour. Its key is a theme.toml key, such 
 | `record` | The values the approval writes under `key` beside the reason. |
 | `covers` | The id of every problem the approval clears. |
 
-A contrast pair's approval is the role pair's `[contrast.exceptions.<name>]`. Its `id` is `pair:<fg>:<bg>`. Its `record` is `{ fg, bg, min }`, where `min` is the lowest ratio the pair reads in any mode or family, so it clears the pair everywhere. Its name is the pair's own exception's, or a new one that no other pair's exception has, a kit's included. An addon check's approval clears its one problem, and its `id` is the problem's.
+A contrast pair's approval is the role pair's `[contrast.exceptions.<name>]`. Its `id` is `pair:<fg>:<bg>`. Its `record` is `{ fg, bg, min }`, where `min` is the lowest ratio the pair reads in any mode or family, so it clears the pair everywhere. Its name is the pair's own exception's, or a new one that no other pair's exception has, a kit's included. An addon check's approval clears every problem of its check that names the same store, and its `id` is the first one's.
 
 | Kind | Problem | Names |
 | --- | --- | --- |
@@ -115,16 +115,16 @@ A pair one check measures twice in one place, such as a component part drawn in 
 
 Any part may carry `checks`, each `{ name, run(context) }`. `breacan check` runs every check once the theme holds and the outputs have run, in addon and part order. A check gets the context an output's `write` gets. Its `read(path)` is not a build input, since a check runs on every check and the receipt has nothing to hold. `breacan build` runs no check.
 
-`run` returns what it finds, an empty list when it passes. Each finding is `{ message, token?, file?, mode?, platform?, bg?, fix?, approve? }`. The core places it as a problem:
+`run` returns what it finds, an empty list when it passes. Each finding is `{ message, token?, file?, mode?, platform?, bg?, at?, fix?, approve? }`. The core places it as a problem:
 
 - Its kind is `<addon>/<check>`, such as `app/brand`, and its message is prefixed with the kind.
-- The core mints its id, as it does a core problem's, from the kind, the mode, and the token or file. A second problem of one check in one place takes `:2`, then `:3` and on, in the order the check gives them. A problem with none of these has the bare kind as its id. An addon never sets a kind or an id.
+- The core mints its id, as it does a core problem's, from the kind, the mode, and the token or file. `at`, such as a key or a line, joins the id when a check finds more than one problem in one place, so `app/brand:brand.toml:accent`. A problem with none of these has the bare kind as its id. Two problems of one check with one id fail the check, naming the id. An addon never sets a kind or an id.
 - `fix` is `{ key, value, file? }`.
-- `approve` is `{ key, file, record? }`. It names its own `file`, since theme.toml holds no addon's table. The core reads `key` there. A `why` under it clears the problem, and `breacan check` prints the approval with its reason. A key with no `why` makes the approval pending.
+- `approve` is `{ key, file, record? }`. It names its own `file`, since theme.toml holds no addon's table. The core reads `key` there. A `why` under it clears the problem while each `record` entry stored beside it matches the finding's, and `breacan check` prints the approval with its reason. When the facts change, the record no longer matches, and the problem returns as `open`. A key with no `why` makes the approval pending. Problems of one check that name the same store share one approval, which must record the same facts for each.
 
 A finding with a field outside that list fails the check as a `build` problem, naming the check and the field. So does a field of the wrong type, and a `mode` the theme lacks.
 
-A `fix` or `approve` file fails the same way unless it is a TOML file in the project. It cannot be the receipt or a file an output writes. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
+A `fix` or `approve` file fails the same way unless it is a TOML file in the project. It cannot be the receipt or a file an output writes, by its name or through a link. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
 
 ### Actions
 
@@ -132,7 +132,7 @@ Any part may carry `actions`, each `{ name, summary, run(context) }`: something 
 
 A command reaches actions through its context. `actions()` lists `{ name, summary, addon }` and runs none. `act(name, confirm)` calls `confirm(summary)` and runs the action only when it returns `true`, and returns whether it ran. It fails for an unknown action, naming the ones there are, and for one that throws, naming it. On the command line, [`breacan action`](commands.md#action) asks on the terminal.
 
-`shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer (Figma push, #228) lands.`
+`shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer (Penpot push, #229) lands.`
 
 ### A project's own addon
 

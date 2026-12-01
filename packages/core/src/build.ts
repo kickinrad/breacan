@@ -296,9 +296,8 @@ const reportOf = async (project: Project): Promise<CheckReport> => {
   const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (failed) return undefined; throw error; });
   const theme = await settle(() => themeOf(project));
   const sources = theme && !("error" in prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
-  const pending = "error" in prepared ? [] : Object.values(prepared.theme.contrast ?? {}).filter((each) => each.why === undefined).map(({ name, fg, bg, min }) => ({ name, fg, bg, min }));
   const fixed = "error" in prepared ? problems : await withFixes(project, prepared, problems);
-  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }), ...(pending.length && { pending }) } }) };
+  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
 };
 
 // Each problem with its fix only where the fix holds: set where the theme keeps the value (a palette entry the value

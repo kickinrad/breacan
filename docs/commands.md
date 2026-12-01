@@ -65,7 +65,6 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
 | `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
 | `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
-| `theme.pending` | Each exception with no `why`, as `{ name, fg, bg, min }`, when there is one. |
 
 A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `yours` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
 
@@ -95,11 +94,11 @@ An approval names a role pair, as `pair:<fg>:<bg>`, and the exception it records
 
 Only a role pair, or a component pair that draws its roles' own colours, takes an approval. A required pair in `[[contrast.pairs]]` changes its own `min` instead. The exception takes the name of the pair's existing one, or one made from the two roles, such as `text-inverse-on-surface-inverse`. When another pair's exception, a kit's included, has that name, it takes the first free name with `-2`, `-3` and on.
 
-An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the problem stays, and `breacan check` still fails. `--fix` runs with `--yes`.
+An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the approval's state stays as it was, and `breacan check` still fails. `--fix` runs with `--yes`.
 
-An addon check's problem takes the fix and the approval its check gives (see [Checks](addons.md#checks)). Its approval writes the `record` and the reason under its key, in the file the check names, and clears that one problem.
+An addon check's problem takes the fix and the approval its check gives (see [Checks](addons.md#checks)). Its approval writes the `record` and the reason under its key, in the file the check names, and clears every problem it covers. Before it writes, review follows any link to that file. A link that leads out of the project or onto an output is refused.
 
-An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). `check --json` lists it under `theme.pending`, review shows its pair as pending, and an approval adds the reason to it.
+An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). Its problems' `approve.state` is `pending`, review shows its pair as pending, and an approval adds the reason to it.
 
 ## Action
 

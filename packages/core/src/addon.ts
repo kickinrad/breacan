@@ -94,16 +94,13 @@ export type Sources = Record<string, Record<string, Source>>;
 
 /**
  * What `breacan check --json` prints: whether it passes, its problems, and the theme's layers. `theme` is there whenever
- * theme.toml reads, `theme.sources` whenever the theme's tables compile, and `theme.pending` whenever it has a pending exception.
+ * theme.toml reads, and `theme.sources` whenever the theme's tables compile.
  */
 export interface CheckReport {
   ok: boolean;
   problems: Problem[];
-  theme?: ThemeLayers & { sources?: Sources; pending?: PendingException[] };
+  theme?: ThemeLayers & { sources?: Sources };
 }
-
-/** A `[contrast.exceptions]` entry with no `why`: it lowers nothing until a person approves it. */
-export interface PendingException { name: string; fg: string; bg: string; min: number }
 
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
  * tokens, and the component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
@@ -455,10 +452,12 @@ export interface Problem {
 
 /**
  * One problem an addon check finds. The core places it: its kind is `<addon>/<check>`, and the core mints its id as it
- * does a core problem's, from the mode and the token or file, adding `:2`, `:3` and on for a second problem of one
- * check in one place. `mode` is one of the theme's modes. A `fix` or `approve` names a TOML file in the project, never
+ * does a core problem's, from the mode and the token or file, then `at`. Two problems of one check with one id fail the
+ * check. `mode` is one of the theme's modes. A `fix` or `approve` names a TOML file in the project, never
  * the receipt or a file an output writes. `approve` names its `file`, since theme.toml holds no addon's table; the
- * core reads `key` there to give the approval its state, and a `why` there clears the problem.
+ * core reads `key` there to give the approval its state: a `why` there clears the problem while each `record` entry
+ * stored beside it matches the finding's, so an approval lapses when its facts change. Problems of one check that
+ * share a store share one approval.
  */
 export interface Finding {
   message: string;
@@ -467,6 +466,8 @@ export interface Finding {
   mode?: string;
   platform?: string;
   bg?: string;
+  /** Where in its file or token the problem is, such as the key or the line, when the check finds more than one there: it joins the id. */
+  at?: string;
   fix?: Omit<Fix, "moves">;
   approve?: { key: string; file: string; record?: Record<string, string | number> };
 }
@@ -488,7 +489,7 @@ export interface Check<O> {
  * the context a command gets.
  *
  * shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer
- * (Figma push, #228) lands.
+ * (Penpot push, #229) lands.
  */
 export interface Action<O> {
   /** Unique across the project's actions. Letters, digits and `-`. */
@@ -613,7 +614,7 @@ export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends Pa
 export type Part = InputPart<any> | BasePart<any> | OutputPart<any> | CommandPart<any>;
 
 export interface Addon {
-  /** The npm package name, such as `@breacan/tailwind`; the config keys the addon's options by it. */
+  /** An npm package name, such as `@breacan/tailwind`, or a project's own addon's name; the config keys the addon's options by it. */
   name: string;
   /** The contract version the addon was written for. */
   contract?: number;
