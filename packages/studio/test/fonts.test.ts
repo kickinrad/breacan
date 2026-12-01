@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The frames draw in their real faces: through the real CLI and `breacan studio` on the fixture, each frame loads the
+// faces its stylesheets name, served beside the page, and keeps each text style's tracking as letter-spacing. The
+// Material frame draws its icons as Material Symbols glyphs. Apple's frame stands Inter in for SF Pro off Apple devices.
+import { expect, test } from "bun:test";
+import { appendFileSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Frame } from "playwright-core";
+import { breacan, frameOf, open, project, setup, studio } from "./harness.ts";
+
+setup();
+
+// Each text style's tracking as the theme sets it, and an element of every frame that draws in that style. The body
+// style is left to each frame's base, so the frames differ there: the neutral base's 0px (which Chrome reports as
+// normal), Material's body-large 0.5px (TypeScaleTokens.kt, material/material.tokens.json) and Apple's Body -0.43pt
+// (HIG Typography, tracking values).
+const TRACKING: Record<string, string> = { display: "-1px", title: "-0.5px", label: "1px", caption: "0.75px" };
+const BODY: Record<string, string> = { web: "normal", material: "0.5px", apple: "-0.43px" };
+const DRAWN: Record<string, Record<string, string>> = {
+  web: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },
+  material: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },
+  apple: { display: "h1", title: "h2", body: "body", label: ".ios-button", caption: "figcaption" },
+};
+
+// The faces the frame's stylesheets declare, and those of them that load from the page's files and parse.
+const faces = (frame: Frame) => frame.evaluate(async () => {
+  await document.fonts.ready;
+  const declared = [...new Set([...document.fonts].map((face) => face.family.replace(/^"|"$/g, "")))];
+  const loaded = [];
+  for (const family of declared) if ((await document.fonts.load(`16px "${family}"`, "Aa")).length) loaded.push(family);
+  return { declared, loaded };
+});
+
+test("each frame loads its faces, keeps each style's tracking, and Material draws Material Symbols glyphs", async () => {
+  const dir = project();
+  // The display face is the theme's; the body style stays the base's, which Apple's frame draws in SF Pro, or Inter.
+  appendFileSync(join(dir, "theme.toml"), `${Object.entries(TRACKING).map(([style, tracking]) => `type.${style}.tracking = "${tracking}"`).join("\n")}\n\n[fonts]\ndisplay = ["Google Sans Flex", "sans-serif"]\n`);
+  expect(breacan(dir, "build").out).toContain("wrote");
+  const { url } = await studio(dir);
+  const page = await open(url);
+
+  const web = await frameOf(page, "web");
+  const material = await frameOf(page, "material");
+  const apple = await frameOf(page, "apple");
+  expect((await faces(web)).loaded).toContain("Google Sans Flex");
+  expect((await faces(material)).loaded).toEqual(expect.arrayContaining(["Google Sans Flex", "Roboto", "Material Symbols Outlined"]));
+  expect((await faces(apple)).loaded).toEqual(expect.arrayContaining(["Google Sans Flex", "Inter"]));
+  // Inter follows -apple-system, so an Apple device still draws SF Pro.
+  expect(await apple.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/-apple-system, Inter, system-ui/);
+  expect(await web.evaluate(() => getComputedStyle(document.querySelector("h1")!).fontFamily)).toMatch(/^"Google Sans Flex"/);
+
+  for (const [name, frame] of [["web", web], ["material", material], ["apple", apple]] as const) {
+    for (const [style, selector] of Object.entries(DRAWN[name]!)) {
+      const spacing = await frame.evaluate((selector) => getComputedStyle(document.querySelector(selector)!).letterSpacing, selector);
+      expect(spacing, `${name} ${style} (${selector})`).toBe(style === "body" ? BODY[name]! : TRACKING[style]!);
+    }
+  }
+
+  // Each Material icon is one Material Symbols glyph: its ligature draws one icon-wide shape, not the name's letters.
+  const icons = await material.evaluate(() => [...document.querySelectorAll<HTMLElement>(".bc-icon")].map((icon) => {
+    const range = document.createRange();
+    range.selectNodeContents(icon);
+    return { tag: icon.tagName, family: getComputedStyle(icon).fontFamily, name: icon.textContent, wide: range.getBoundingClientRect().width, size: parseFloat(getComputedStyle(icon).fontSize) };
+  }));
+  expect(icons.length).toBeGreaterThan(0);
+  for (const icon of icons) {
+    expect(icon.tag, icon.name!).toBe("SPAN");
+    expect(icon.family).toBe('"Material Symbols Outlined"');
+    expect(icon.wide, icon.name!).toBeLessThanOrEqual(icon.size);
+  }
+  // The theme's own frame draws its icon set, the base's Lucide, as strokes.
+  expect(await web.evaluate(() => document.querySelector(".bc-icon")!.tagName.toLowerCase())).toBe("svg");
+
+  // A font file is served beside the page; the written pages name none, since an output writes text only.
+  const file = await page.evaluate(async () => {
+    const response = await fetch("/frame/material/fonts/material-symbols-outlined-latin-wght-normal.woff2");
+    return { status: response.status, type: response.headers.get("content-type") };
+  });
+  expect(file).toEqual({ status: 200, type: "font/woff2" });
+  for (const written of ["ports/web/index.html", "ports/material/index.html", "ports/apple/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
+  await page.close();
+}, 60_000);

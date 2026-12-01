@@ -7,11 +7,11 @@
 // Material's own values for those tokens (components.json), so the shapes, sizes, states and motion are Material's.
 // This file adds what a token cannot say, Material 3's anatomy, as one stylesheet layer: the pressed shape morph,
 // the filter chip's check, the checkbox and radio halos, the outlined field's notched label and focus border, and
-// the primary tab's indicator. Each rule cites the Material 3 token or page it follows. The page marks each component
-// with its row in the spec's coverage table: published, derived from Material's pieces, or kept (Material has none,
-// so the spec's own design is drawn in Material's tokens).
+// the primary tab's indicator. Each rule cites the Material 3 token or page it follows. Each component's section
+// carries its row in the spec's coverage table as data: published, derived from Material's pieces, or kept (Material
+// has none, so the spec's own design is drawn in Material's tokens).
 import { SPEC } from "breacan/components";
-import { cssValue, cssVar } from "breacan/css";
+import { cssFont, cssValue, cssVar, withTracking } from "breacan/css";
 import { componentCss as webCss, anatomyTable, page as webPage, renderComponent, renderScreen, type ComponentMode } from "breacan/web";
 import type { Permutation, Token } from "breacan";
 
@@ -33,15 +33,13 @@ export const LAYER = `/* Material 3 anatomy */
 .bc-radio .bc-radio__control:active:not(:disabled), .bc-radio .bc-radio__control.is-pressed { background-image: none; box-shadow: 0 0 0 calc((40px - var(--comp-radio-control-size)) / 2) color-mix(in srgb, var(--color-accent-default) calc(var(--state-pressed) * 100%), transparent); }
 /* An outlined field's label sits on its top border, over a notch the colour of the surface behind (--bc-notch); focus thickens the outline to 2px in the accent colour, md.comp.outlined-text-field.focus-outline-width. */
 .bc-text-field { position: relative; padding-block-start: 8px; }
-.bc-text-field__label { position: absolute; inset-block-start: 8px; inset-inline-start: var(--space-sm); z-index: 1; translate: 0 -50%; padding-inline: var(--space-2xs); background: var(--bc-notch, var(--color-surface-default)); font: var(--type-caption); pointer-events: none; }
+.bc-text-field__label { position: absolute; inset-block-start: 8px; inset-inline-start: var(--space-sm); z-index: 1; translate: 0 -50%; padding-inline: var(--space-2xs); background: var(--bc-notch, var(--color-surface-default)); ${cssFont("type.caption")}; pointer-events: none; }
 .bc-card { --bc-notch: var(--comp-card-root-background); }
 .bc-dialog { --bc-notch: var(--comp-dialog-root-background); }
 .bc-stage { --bc-notch: var(--color-surface-sunken); }
 .bc-text-field__input:focus-visible, .bc-text-field__input.is-focus, .bc-select__field:focus-visible, .bc-select__field.is-focus { outline: none; border-color: var(--color-accent-default); box-shadow: inset 0 0 0 1px var(--color-accent-default); }
 /* The primary tab's indicator rounds its top corners: md.comp.primary-navigation-tab.active-indicator-shape. */
 .bc-tabs__tab::after { border-radius: 3px 3px 0 0; }
-.bc-coverage { margin: 0; }
-.bc-coverage a { color: var(--color-text-accent); }
 `;
 
 /**
@@ -50,7 +48,9 @@ export const LAYER = `/* Material 3 anatomy */
  * mode pinned by `[data-theme="<mode>"]` on any element. A block holds every variable that differs between modes,
  * and resets (`initial`) one that a mode lacks, as the core's css output does.
  */
-export const variables = (permutations: Permutation[]): string => {
+export const variables = (resolved: Permutation[]): string => {
+  // Each text style's tracking is a variable of its own beside it, as the css output writes it (`withTracking`).
+  const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
   const [first, ...rest] = permutations;
   if (!first) throw new Error("material: the renderer has no resolution to draw");
   const each = permutations.map(({ tokens }) => new Map(tokens.map((token) => [token.path, token])));
@@ -76,26 +76,21 @@ export const variables = (permutations: Permutation[]): string => {
 export const componentCss = (components: Token[], modes: ComponentMode[] = []): string => `${webCss(components, SPEC, modes)}\n${LAYER}`;
 
 const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
-// What each coverage status says about how the page draws the component.
-const HOW = {
-  published: "Material 3 has this component; drawn to its spec.",
-  derived: "Material 3 builds this from its own pieces.",
-  kept: "Material 3 has no such component; the spec's own design is drawn in Material's tokens.",
-  none: "Left out.",
-};
 
-/** The static page: the gallery and the screens drawn as Material 3, each component marked with its coverage row. */
-export const page = ({ name, variables, components, modes = [] }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[] }): string => {
-  let html = webPage({ name, variables, components, modes }).replace("</style>", `${LAYER}</style>`);
+/**
+ * The static page: the gallery and the screens drawn as Material 3. Each component's section carries its row in the
+ * spec's coverage table as data, for studio's source badge: `data-source` (published, derived, kept or none),
+ * `data-source-name` (Material's name for it, when it has one) and `data-source-cite` (its Material 3 page). `icons`
+ * is the web renderer's (`breacan/web`).
+ */
+export const page = ({ name, variables, components, modes = [], icons }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string }): string => {
+  let html = webPage({ name, variables, components, modes, icons }).replace("</style>", `${LAYER}</style>`);
   if (!html.includes(LAYER)) throw new Error("material: the web renderer's page has no stylesheet to add the Material layer to");
   for (const [component, { platforms: { material } }] of Object.entries(SPEC.components)) {
-    const open = `<section class="bc-specimen" id="component-${component}" data-component="${component}"><h2>${component}</h2><p>`;
-    const at = html.indexOf(open);
-    if (at < 0) throw new Error(`material: the web renderer's page has no section for ${component}`);
-    const end = html.indexOf("</p>", at) + "</p>".length;
-    const source = material.name ? `<a href="${esc(material.cite)}">${esc(material.name)}</a>` : `<a href="${esc(material.cite)}">Material 3 components</a>`;
-    const line = `<p class="bc-coverage" data-coverage="${material.status}">Material: ${material.status}, ${source}. ${esc(material.note ?? HOW[material.status])}</p>`;
-    html = html.slice(0, end) + line + html.slice(end);
+    const open = `<section class="bc-specimen" id="component-${component}" data-component="${component}">`;
+    if (!html.includes(open)) throw new Error(`material: the web renderer's page has no section for ${component}`);
+    const source = ` data-source="${material.status}"${material.name ? ` data-source-name="${esc(material.name)}"` : ""} data-source-cite="${esc(material.cite)}"`;
+    html = html.replace(open, open.replace(">", `${source}>`));
   }
   return html;
 };

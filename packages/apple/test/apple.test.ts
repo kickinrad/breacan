@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple output: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
-// parsed in happy-dom, the coverage marker each component gets from the spec's Apple row, and the dial's four levels
+// parsed in happy-dom, the source each section carries from the spec's Apple row, and the dial's four levels
 // over a theme with its own look.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -82,21 +82,22 @@ test("the page draws every component and screen, each from the spec's Apple row"
   for (const section of sections) {
     const name = section.getAttribute("data-component")!;
     const status = SPEC.components[name]!.platforms.apple.status;
-    expect(section.querySelector("[data-coverage]")?.getAttribute("data-coverage"), name).toBe(status);
+    expect(section.getAttribute("data-source"), name).toBe(status);
     expect(section.querySelectorAll(`[data-apple="${status}"]`).length, `${name} draws`).toBeGreaterThan(0);
   }
   expect([...document(base.html).querySelectorAll("[data-screen]")].map((each) => each.getAttribute("data-screen"))).toEqual(Object.keys(SPEC.screens));
 });
 
-test("a component Apple lacks carries the no-native-control marker, and one it has names its control", () => {
+test("each section carries Apple's control as data, under no description line", () => {
   const doc = document(base.html);
-  const marker = (name: string) => doc.querySelector(`#component-${name} .ios-native`)!.textContent!;
-  for (const name of ["chip", "banner"]) expect(marker(name), name).toContain("No native control");
-  expect(marker("switch")).toContain("Apple: Toggle (switch style)");
-  expect(marker("tabs")).toContain("Derived from Apple's Segmented control");
+  const section = (name: string) => doc.querySelector(`#component-${name}`)!;
+  for (const name of ["chip", "banner"]) expect(section(name).getAttribute("data-source-name"), name).toBeNull();
+  expect(section("switch").getAttribute("data-source-name")).toBe("Toggle (switch style)");
+  expect(section("tabs").getAttribute("data-source")).toBe("derived");
+  expect(section("tabs").getAttribute("data-source-name")).toBe("Segmented control");
   const lacking = Object.entries(SPEC.components).filter(([, each]) => ["kept", "none"].includes(each.platforms.apple.status)).map(([name]) => name);
   expect(lacking).toEqual(["chip", "banner"]);
-  expect([...doc.querySelectorAll(".ios-native strong")].filter((each) => each.textContent!.includes("No native control")).length).toBe(lacking.length);
+  expect(doc.querySelectorAll("section > h2 + p").length).toBe(0);
 });
 
 test("the real controls are real elements, and the page is a static specimen: no tab roles, aria-pressed, dead links or script", () => {

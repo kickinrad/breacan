@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { ROLES, type ContrastException, type ContrastPair, type Mapping, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
 import { contrast } from "breacan/color";
-import { cssValue, cssVar } from "breacan/css";
+import { cssValue, cssVar, withTracking } from "breacan/css";
 import { anatomyTable, page, type Change } from "./render.ts";
 
 export const LEVELS = ["native", "tinted", "branded", "signature"] as const;
@@ -118,8 +118,9 @@ export const readsProblems = (tokens: Token[], mode: string, at: string, excepti
 
 // A mode's variables as CSS custom properties, in the form the css output writes: the default mode on :root, each other
 // mode under its media query and pinned by [data-theme]. Each block holds every variable, so a later query wins whole.
+// Each text style's tracking is a variable of its own beside it, as the css output writes it (`withTracking`).
 const variables = (modes: { permutation: Permutation; tokens: Token[] }[]) => {
-  const block = ({ permutation, tokens }: (typeof modes)[number]) => `color-scheme: ${permutation.mode.scheme};\n${tokens.map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}`;
+  const block = ({ permutation, tokens }: (typeof modes)[number]) => `color-scheme: ${permutation.mode.scheme};\n${withTracking(tokens).map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}`;
   const [first, ...rest] = modes;
   return [
     `:root {\n  ${block(first!)}\n}`,
@@ -127,6 +128,18 @@ const variables = (modes: { permutation: Permutation; tokens: Token[] }[]) => {
     ...modes.map((each) => `[data-theme="${each.permutation.mode.name}"] {\n  ${block(each)}\n}`),
   ].join("\n");
 };
+
+// Inter stands in for SF Pro off Apple devices, where `-apple-system` finds no face: SF Pro's licence allows it only in
+// mockups of Apple's platforms, not served on the web (https://developer.apple.com/fonts/). A face stack that names
+// `-apple-system` takes Inter after it, so an Apple device still draws SF Pro.
+const STAND_IN = "Inter";
+const standIn = (family: unknown) => (Array.isArray(family) && family.includes("-apple-system") && !family.includes(STAND_IN)
+  ? family.flatMap((face) => (face === "-apple-system" ? [face, STAND_IN] : [face])) : family);
+const withStandIn = (tokens: Token[]): Token[] => tokens.map((token) => {
+  if (token.type === "fontFamily") return { ...token, value: standIn(token.value) as Token["value"] };
+  if (token.type === "typography") return { ...token, value: { ...(token.value as object), fontFamily: standIn((token.value as { fontFamily: unknown }).fontFamily) } };
+  return token;
+});
 
 type Context = OutputContext<{ path: string; dial: string; keep: string; take: string }>;
 
@@ -142,7 +155,8 @@ const html = ({ theme, permutations, platforms, options }: Context): RenderedPag
   if (problems.length) throw new Error(`apple: ${problems.join("; ")}. Keep colour from the theme with dial tinted, or set the theme's roles to read on Apple's.`);
   const taking = Object.entries(takes).filter(([, takes]) => takes).map(([name]) => name);
   const note = `Dial ${level}: Apple's ${taking.length ? taking.join(", ") : "nothing"}, the theme's ${Object.keys(FOUNDATIONS).filter((name) => !takes[name]).join(", ") || "nothing"}. It changes only values the base chain gave, never one the theme set.`;
-  return { html: page({ name: theme.name, variables: variables(modes), note, changes: modes.flatMap(({ changes }) => changes) }), anatomy: anatomyTable() };
+  const drawn = modes.map((each) => ({ ...each, tokens: withStandIn(each.tokens) }));
+  return { html: page({ name: theme.name, variables: variables(drawn), note, changes: modes.flatMap(({ changes }) => changes) }), anatomy: anatomyTable() };
 };
 const fail = (message: string): never => { throw new Error(`apple: ${message}`); };
 

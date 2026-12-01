@@ -132,7 +132,7 @@ export const expected = (addon: string, kit: string): Record<string, string> | u
  * tests/kits/golden/new/ that is also in the old golden and is not here fails tests/kits.test.ts. */
 export const MOVES: Record<string, string> = {
   "css/boombox-design/docs/playground/boombox-design.css": "The new core's stylesheet is the neutral roles and the kit's own tokens (theme.toml's [tokens]), night and day; the old one is Material's --md-sys-* variables in both modes. The Material output (task 14) brings them back.",
-  "css/tokyo-material/docs/playground/tokyo-material.css": "The new core's stylesheet is the neutral roles in one :root block; the old one is Material's --md-sys-* variables and a light-dark() for each colour. The Material output (task 14) brings them back.",
+  "css/tokyo-material/docs/playground/tokyo-material.css": "The new core's stylesheet is the neutral roles in one :root block; the old one is Material's --md-sys-* variables and a light-dark() for each colour. The Material output (task 14) brings them back. Each text style's tracking is a variable of its own beside it (--type-body-tracking), since the font shorthand cannot carry letter-spacing.",
   "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json": "The new core writes the neutral roles; the old file holds Material's md.sys.* tokens and a file per mode. The Material output (task 14) brings them back.",
   "dtcg/tokyo-material/ports/tokens/tokyo-material.resolver.json": "The resolver names the tokens file, which differs, and holds no mode file yet.",
   "react-native/boombox-design/ports/react-native/tokens.ts": "Both files have night and day, and neither has platform themes. The old one's boombox-design group holds 36 values (the kit's 20 tokens, its palette and its typefaces) and its md group 381 (night) and 2505 (day) of Material's, with 15 Material text styles. The new core's holds the same 20 kit tokens (from theme.toml's [tokens]), the palette under palette, and 91 neutral values per mode (111 in all), with 6 text styles. The typefaces need [fonts], and Material's values need the Material output (task 14).",
@@ -156,7 +156,7 @@ function agentMoves(): Record<string, string> {
     [`${design}/README.md`]: "the 'Exceptions to Material 3' section is gone, since it lists Material tokens the neutral base does not set",
     [`${design}/tokens.json`]: "the colour, type, corner, space and state roles by neutral name, with a value per mode",
     [`${design}/tokens.css`]: "the neutral roles' variables, with a [data-theme] block per mode, and the type styles as classes",
-    [`${design}/components/bundle.css`]: "the theme's stylesheet and the web renderer's component CSS, where the old one held Beer CSS",
+    [`${design}/components/bundle.css`]: "the theme's stylesheet and the web renderer's component CSS, where the old one held Beer CSS; each text style sets its letter-spacing from its tracking variable",
     [`${design}/components/Cover/preview.html`]: "drawn from the accent and corner roles by their neutral variables, not the md-sys ones",
   };
   const components = ["Button", "Card", "Checkbox", "Chip", "Dialog", "IconButton", "Progress", "Radio", "Select", "Slider", "Switch", "Tabs", "TextField"];

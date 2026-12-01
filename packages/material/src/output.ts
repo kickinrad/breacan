@@ -6,6 +6,7 @@
 // component spec (render.ts).
 import { join } from "node:path";
 import { defineOutput, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
+import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
@@ -42,24 +43,27 @@ export const mdSysOutput = defineOutput({
   },
 });
 
-// The page inlines the role variables and the md.sys ones, so it opens from disk with nothing beside it.
-const html = (context: OutputContext<{ webPath: string }>): RenderedPage => {
+// The page inlines the role variables and the md.sys ones, so it opens from disk with nothing beside it. The page studio
+// frames draws its icons in its icon set (Material Symbols, unless the theme sets another), whose face studio loads.
+// shortcut: the written page draws plain strokes, as in breacan/web.
+const html = (context: OutputContext<{ webPath: string }>, framed = true): RenderedPage => {
   const permutations = family(context);
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return { html: page({ name: context.theme.name, variables: [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n"), components: permutations[0]!.components, modes }), anatomy: anatomyTable() };
+  const styles = [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n");
+  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined }), anatomy: anatomyTable() };
 };
 
 export const materialWebOutput = defineOutput({
   name: "material",
   platform: "material",
   options: webOptions,
-  render: html,
+  render: (context) => html(context),
   write: (context: OutputContext<{ webPath: string }>): OutputFile[] => {
     const permutations = family(context);
     const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
     return [
       { path: join(context.options.webPath, "components.css"), content: componentCss(permutations[0]!.components, modes) },
-      { path: join(context.options.webPath, "index.html"), content: html(context).html },
+      { path: join(context.options.webPath, "index.html"), content: html(context, false).html },
     ];
   },
 });

@@ -6,7 +6,7 @@
 // commands. Every project has it, first, and its options block in the config is `breacan`.
 import { defineAddon, defineBase, defineCommand, defineOutput, type Token } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
-import { cssValue, cssVar } from "./css.ts";
+import { cssValue, cssVar, withTracking } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
@@ -32,7 +32,9 @@ export const builtins = defineAddon({
       // `:root:not([data-theme])`, and each mode is a [data-theme="<mode>"] block that pins it on the root or any element.
       // A block holds every token that differs between modes, as that mode resolves it, so when two queries match at once
       // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
-      write: ({ permutations, options }) => {
+      // Each text style's tracking is a variable of its own beside it (`withTracking`).
+      write: ({ permutations: resolved, options }) => {
+        const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
         const [first, ...rest] = permutations;
         // A token the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
         const every = new Map(permutations.flatMap((each) => each.tokens).map((token) => [token.path, token]));

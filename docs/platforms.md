@@ -41,7 +41,7 @@ Apple has no status colours of success, warning and info, and no inverse surface
 
 The `apple` output (options `path`, default `ports/apple`, `dial`, `keep` and `take`) writes `index.html` and renders the same page for studio (`render`). It draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
 
-It marks each gallery card from the spec's Apple row. A `published` card draws the control and names it. A `derived` card names the control it is derived from. A `kept` or `none` card draws the spec's design under a "No native control" marker.
+Each section has the spec's Apple row as data: `data-source` and, for a `published` or `derived` control, `data-source-name`, such as "Segmented control". A `kept` or `none` component draws the spec's design.
 
 It shows the component's states and axes like the web page does, then the 4 screens. They are static specimens: no script, no tab roles, no `aria-pressed` and no dead links. It honours `data-theme` for every mode.
 
