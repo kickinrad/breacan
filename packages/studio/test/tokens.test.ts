@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 import type { Page } from "playwright-core";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { breacan, open, project, setup, studio, tokyo } from "./harness.ts";
+import { breacan, browser, open, project, setup, studio, tokyo } from "./harness.ts";
 
 setup();
 
@@ -157,25 +157,49 @@ for (const name of ["Yours", "Colour", "a-kit-whose-name-runs-on-and-on-past-the
   }, 90_000);
 }
 
-test("a theme that stops building keeps the last good build's values and sources together, and says so in plain words", async () => {
+test("a theme that stops building keeps the last good build's rows for a page opened after it, and says so", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
+  // The first page never opens Tokens: the rows come from the build, not from a page that was open.
+  const first = await open(`${url}#view=theme`);
+  await first.waitForSelector("#theme-colours");
+  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
+  await first.waitForSelector('#check[data-count="build"]');
   const page = await open(`${url}#view=tokens`);
   await page.waitForSelector("#tokens .token");
+  expect(await page.textContent("#tokens .build")).toBe("The theme does not build. Showing the last good build.");
+  const rowsNow = await rows(page);
+  expect(rowsNow.length).toBeGreaterThan(20);
+  expect(rowsNow.every((row) => row.badges.length === 1)).toBe(true);
+  expect(await page.$('#tokens [role="alert"]')).toBeNull();
+  await first.close();
+  await page.close();
+}, 60_000);
+
+test("an older request that fails leaves the newer rows as they are", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // Hold the first request for the tokens; every later one goes through.
+  let held: (() => Promise<void>) | undefined;
+  let count = 0;
+  await page.route("**/api/tokens", async (route) => {
+    if (++count === 1) held = () => route.abort();
+    else await route.continue();
+  });
+  await page.goto(`${url}#view=tokens`);
+  await page.waitForSelector("body[data-ready]");
+  while (!held) await page.waitForTimeout(50);
+  // A rebuild redraws the page, which asks again: the newer request answers.
+  writeFileSync(join(dir, "theme.toml"), `${readFileSync(join(dir, "theme.toml"), "utf8")}\n# touched\n`);
+  await page.waitForSelector("#tokens .token");
   const before = await rows(page);
-  const text = readFileSync(join(dir, "theme.toml"), "utf8");
-  writeFileSync(join(dir, "theme.toml"), text.replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
-  await page.waitForSelector('#check[data-count="build"]');
-  await page.waitForSelector("#tokens .build");
-  expect(await page.textContent("#tokens .build")).toBe("The theme does not build, so this page shows the last good build.");
+  await held();
+  await page.waitForTimeout(300);
+  expect(await page.$('#tokens [role="alert"]')).toBeNull();
   expect(await rows(page)).toEqual(before);
-  // A page opened after the failure shows the same.
-  const later = await open(`${url}#view=tokens`);
-  await later.waitForSelector("#tokens .token");
-  expect(await later.textContent("#tokens .build")).toBe("The theme does not build, so this page shows the last good build.");
-  expect(await rows(later)).toEqual(before);
-  await later.close();
   await page.close();
 }, 60_000);
 

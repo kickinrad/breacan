@@ -44,7 +44,7 @@ const show = () => {
   const focused = chip && [chip.closest("[role=group]").id, chip.dataset.value];
   here.replaceChildren(
     heading(make("span", { class: "count", role: "status", text: `${shown.length} of ${mode.tokens.length}` })),
-    ...(facts.stale ? [make("p", { class: "build", role: "status", text: "The theme does not build, so this page shows the last good build." })] : []),
+    ...(facts.stale ? [make("p", { class: "build", role: "status", text: "The theme does not build. Showing the last good build." })] : []),
     choices("token-kinds", "Kind", facts.kinds.map((name) => [name, name]), kind, (value) => { kind = value; source = ""; show(); }, (name) => ofKind(name).length),
     choices("token-sources", "Source", [["", "All"], ...sources.map((each) => [each.id, each.label])], source, (value) => { source = value; show(); }, (id) => inKind.filter((token) => !id || token.source.id === id).length),
     shown.length

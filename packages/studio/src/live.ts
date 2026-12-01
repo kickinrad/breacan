@@ -72,10 +72,12 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     try { chains = await context.theme(); } catch (error) { fail(error); }
     const { statesModes, bases, platformBases, kits, foundation } = chains;
     const problems: Problem[] = await context.problems();
+    // Who supplied each value, from this build, so a page that opens after a later edit fails shows both together.
+    const report = unbuilt === undefined ? await context.report().catch(() => undefined) : undefined;
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.

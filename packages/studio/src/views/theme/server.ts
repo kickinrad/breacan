@@ -30,16 +30,17 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
  * report with no sources fails, so no value reads as the foundation's for want of one. `identify` also gives each
  * source's identity, which two sources never share: a kit named "Yours" reads "Yours (kit)", beside the project's own.
  */
-export const sourceWords = async (context: Studio["context"]) => {
-  const report = await context.report();
+export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined) => {
+  if (!report) throw new Error("the check gave no sources");
   if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
   const foundation = languageName(report.theme.foundation);
   const named = [["yours", "Yours"], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
   const labels = new Map<string, string>();
   for (const [id, name] of named) {
     const clash = named.some(([other, same]) => other !== id && same === name);
-    let label = clash && id !== "yours" ? `${name} (${id === "foundation" ? "foundation" : "kit"})` : name;
-    for (let n = 2; [...labels.values()].includes(label); n++) label = `${name} (${id === "foundation" ? "foundation" : "kit"} ${n})`;
+    const what = id === "foundation" ? "foundation" : "kit";
+    let label = clash && id !== "yours" ? `${name} (${what})` : name;
+    for (let n = 2; [...labels.values()].includes(label); n++) label = `${name} (${what} ${n})`;
     labels.set(id, label);
   }
   const identify = (mode: string) => (path: string) => {
@@ -132,7 +133,7 @@ export default ({ context, live }: Studio): View => {
     return undefined;
   };
 
-  const sources = () => sourceWords(context);
+  const sources = async () => sourceWords(await context.report());
 
   // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
   const specimen = async () => {
