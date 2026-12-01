@@ -1304,7 +1304,7 @@ const unheld = (errors: Unheld[]) => new Unheld(errors.map((each) => each.messag
 
 // What a mode's resolved tokens must be: a scheme that matches the colours, and every contrast pair the roles and the
 // drawn components need. A mode that breaks either fails, naming it, the pair and the ratio.
-const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): Problem[] => {
+export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): Problem[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   const problems: Problem[] = [];
   // A colour the checks read must be opaque and in a shape with a hex; one that is not cannot be held to a ratio, so it fails.

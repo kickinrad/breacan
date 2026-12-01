@@ -6,7 +6,7 @@
 // the vendored tokens, the fill order runs published, then derived, then kept, and a theme sets Material's own
 // roles under [platform.material.roles].
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROLES, type BasePart, type Token } from "breacan";
@@ -250,17 +250,27 @@ const built = (edit: (theme: string) => string, config?: string) => {
   return { dir, exitCode: run.exitCode, stderr: run.stderr.toString() };
 };
 
-test("a harmonized pair that drops below its floor anywhere, a role a status colour reaches by alias included, fails the build before it writes", () => {
+test("a status whose harmonized colours would break a pair keeps the theme's own in that mode, and the build goes on and says so", () => {
   // A plum danger reads on every surface as the theme sets it; harmonized toward the rust primary, the error text it
-  // aliases drops to 4.47:1 on the sunken surface.
+  // aliases would drop to 4.47:1 on the sunken surface in light. So light keeps the plum, and dark harmonizes.
   const { dir, exitCode, stderr } = built((theme) => theme
     .replace("[palette]\n", '[palette]\nplum = "#69597f"\n')
     .replace("[modes.dark.palette]\n", '[modes.dark.palette]\nplum = "#e0c8ff"\n')
     .replace("[roles]\n", '[roles]\ncolor.status.danger.default = "plum"\n'));
-  expect(exitCode).not.toBe(0);
-  expect(stderr).toContain("material: harmonizing the status colours to the primary (#9c3a15) in the mode light breaks a contrast floor:");
-  expect(stderr).toContain("color.text.danger (#72577a) reads 4.47:1 on color.surface.sunken (#ded8e1), below 4.5:1");
-  expect(existsSync(join(dir, "src")) || existsSync(join(dir, "ports"))).toBe(false);
+  expect(exitCode).toBe(0);
+  expect(stderr).toContain("warning: material: kept the theme's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (#72577a) reads 4.47:1 on color.surface.sunken (#ded8e1), below the 4.5:1 it needs");
+  expect(stderr).not.toContain("in the mode dark");
+  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
+  expect(page.light!.get("color-status-danger-default")).toBe("#69597f");
+  expect(page.light!.get("color-text-danger")).toBe(theme.light!.get("color-text-danger"));
+  expect(page.dark!.get("color-status-danger-default")).not.toBe("#e0c8ff");
+  // The other statuses still harmonize in light.
+  expect(page.light!.get("color-status-success-default")).not.toBe(theme.light!.get("color-status-success-default"));
+  for (const mode of ["light", "dark"]) for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
+    const [fg, bg] = [page[mode]!.get(variable(path)), page[mode]!.get(variable(on))];
+    if (fg && bg) expect(contrast(fg, bg), `${path} on ${on} in ${mode}`).toBeGreaterThanOrEqual(pairs!.ratio);
+  }
 });
 
 test("a base that gives the primary as sRGB components with no hex still harmonizes, through the CLI", () => {

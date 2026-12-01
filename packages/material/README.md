@@ -75,7 +75,7 @@ The layer sets no colour of its own. It reads the core's role variables and `--m
 
 Both outputs harmonize the status colours to the theme's primary, as Material does on Android. These are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities).
 
-The harmonized colours are held to the build's contrast rules. These are every role pair at its floor or its exception's, the theme's `[[contrast.pairs]]`, and every pair a component draws. A pair that misses one fails the build before it writes, naming the pair and the mode. The theme's own stylesheet keeps its colours unharmonized. Material has no names for success, warning and info, so the md-sys files hold none of them.
+Harmonizing is polish, so it never fails a theme that passes. The harmonized colours are held to the build's contrast rules (`problemsIn` in the core). If a status's harmonized colours would break a pair in a mode, it keeps the theme's own there. The build warns, naming the pair. The theme's own stylesheet keeps its colours unharmonized. Material has no names for success, warning and info, so the md-sys files hold none of them.
 
 Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
 
