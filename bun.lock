@@ -43,23 +43,22 @@
         "@material/material-color-utilities": "latest",
         "magicast": "latest",
       },
+      "peerDependencies": {
+        "@fontsource-variable/google-sans-flex": "*",
+        "@fontsource-variable/inter": "*",
+        "@fontsource-variable/material-symbols-outlined": "*",
+        "@fontsource-variable/roboto-flex": "*",
+      },
+      "optionalPeers": [
+        "@fontsource-variable/google-sans-flex",
+        "@fontsource-variable/inter",
+        "@fontsource-variable/material-symbols-outlined",
+        "@fontsource-variable/roboto-flex",
+      ],
     },
     "packages/design-md": {
       "name": "@breacan/design-md",
       "version": "0.0.0",
-      "peerDependencies": {
-        "breacan": "*",
-      },
-    },
-    "packages/fonts": {
-      "name": "@breacan/fonts",
-      "version": "0.0.0",
-      "dependencies": {
-        "@fontsource-variable/google-sans-flex": "latest",
-        "@fontsource-variable/inter": "latest",
-        "@fontsource-variable/material-symbols-outlined": "latest",
-        "@fontsource-variable/roboto-flex": "latest",
-      },
       "peerDependencies": {
         "breacan": "*",
       },
@@ -110,7 +109,10 @@
       "name": "@breacan/studio",
       "version": "0.0.0",
       "dependencies": {
-        "@breacan/fonts": "*",
+        "@fontsource-variable/google-sans-flex": "latest",
+        "@fontsource-variable/inter": "latest",
+        "@fontsource-variable/material-symbols-outlined": "latest",
+        "@fontsource-variable/roboto-flex": "latest",
       },
       "devDependencies": {
         "playwright-core": "latest",
@@ -161,8 +163,6 @@
     "@breacan/claude-design": ["@breacan/claude-design@workspace:packages/claude-design"],
 
     "@breacan/design-md": ["@breacan/design-md@workspace:packages/design-md"],
-
-    "@breacan/fonts": ["@breacan/fonts@workspace:packages/fonts"],
 
     "@breacan/image": ["@breacan/image@workspace:packages/image"],
 

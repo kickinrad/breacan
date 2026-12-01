@@ -4,12 +4,12 @@
 
 // The compare row's server part: the screens and components to pick from, and the frames. A frame is the page an
 // output part with `render` draws from theme.toml as it holds it now, at /frame/<output>/, with the files it names
-// beside it under that folder, with the faces it names loaded (`withFaces` from @breacan/fonts). When theme.toml stops building, a frame keeps
+// beside it under that folder, with the faces it names loaded (`withFaces` from breacan/fonts). When theme.toml stops building, a frame keeps
 // the last page that drew, so the row still shows the last good build.
 import { extname } from "node:path";
 import type { RenderedPage } from "breacan";
 import { SPEC } from "breacan/components";
-import { withFaces } from "@breacan/fonts";
+import { withFaces } from "breacan/fonts";
 import { esc, html, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".json": "application/json" };
@@ -22,7 +22,7 @@ export default ({ context, live, dev }: Studio): View => {
   const lastGood = new Map<string, RenderedPage>();
   const page = async (name: string) => {
     try {
-      const drawn = withFaces(await context.render(name));
+      const drawn = withFaces(await context.render(name), import.meta.dir);
       lastGood.set(name, drawn);
       return drawn;
     } catch (error) {

@@ -2,28 +2,33 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The fonts output on the tracer fixture: a real build writes the faces the theme names as font files, byte for byte as
+// The core's fonts output on the tracer fixture: a real build writes the faces the theme names as font files, byte for byte as
 // their @fontsource packages hold them, with @font-face rules that name each file beside them, and the check holds both.
 import { afterAll, expect, test } from "bun:test";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FACES, importLine } from "../src/fonts.ts";
+import { builtins } from "../src/builtins.ts";
 
 const here = import.meta.dir;
-const core = join(here, "../../core");
+const core = join(here, "..");
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-// The tracer project with the fonts addon listed and `fonts` as its [fonts] table.
-const project = (fonts: string) => {
+// The tracer project with `fonts` as its [fonts] table, and the @fontsource packages installed in it unless `installed` is false.
+const project = (fonts: string, installed = true) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-fonts-"));
   dirs.push(dir);
   cpSync(join(core, "test/fixtures/tracer"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
-  symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/fonts"));
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport fonts from "@breacan/fonts";\nexport default defineConfig({ addons: [fonts], options: { breacan: { path: "styles/tokens.css" } } });\n');
+  if (installed) {
+    mkdirSync(join(dir, "node_modules/@fontsource-variable"), { recursive: true });
+    for (const pkg of new Set(Object.values(FACES))) symlinkSync(dirname(fileURLToPath(import.meta.resolve(`${pkg}/package.json`))), join(dir, "node_modules", pkg));
+  }
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [], options: { breacan: { path: "styles/tokens.css", fontFiles: true } } });\n');
   appendFileSync(join(dir, "theme.toml"), `\n[fonts]\n${fonts}\n`);
   return dir;
 };
@@ -57,26 +62,26 @@ test("the build writes each face the theme names, as bytes, with @font-face rule
   expect(breacan(dir, "check").stderr).toContain("src/styles/fonts/files/inter-latin-wght-normal.woff2 was edited by hand");
 });
 
-test("a face the addon does not ship is the viewer's own, and the build says so", () => {
+test("a face Breacán does not serve is the viewer's own, and the build says so", () => {
   const dir = project('body = ["Comic Neue", "sans-serif"]');
   const built = breacan(dir, "build");
   expect(built.exitCode).toBe(0);
-  expect(built.stderr).toContain("warning: fonts: Comic Neue is not a face @breacan/fonts ships");
+  expect(built.stderr).toContain("warning: fonts: Comic Neue is not a face Breacán serves");
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });
 
 test("the snippet imports fonts.css from the folder of the stylesheet that loads it", async () => {
-  const { default: fonts, importLine } = await import("../src/index.ts");
   const dir = project('body = ["Inter", "sans-serif"]');
   expect(breacan(dir, "build").exitCode).toBe(0);
-  const snippet = fonts.parts[0]!.kind === "output" ? fonts.parts[0]!.snippet! : undefined;
-  for (const options of [{ path: "src/styles/fonts", from: "src/styles" }, { path: "src/styles/fonts", from: "app/css" }]) {
+  const part = builtins.parts.find((each) => each.kind === "output" && each.name === "fonts");
+  const snippet = part?.kind === "output" ? part.snippet : undefined;
+  for (const options of [{ fonts: "src/styles/fonts", fontsFrom: "src/styles" }, { fonts: "src/styles/fonts", fontsFrom: "app/css" }]) {
     const line = snippet!(options as never);
-    expect(line).toBe(importLine(options));
+    expect(line).toBe(importLine({ path: options.fonts, from: options.fontsFrom }));
     const [, at] = line.match(/^@import "([^"]+)";$/)!;
-    expect(existsSync(resolve(dir, options.from, at!))).toBe(true);
+    expect(existsSync(resolve(dir, options.fontsFrom, at!))).toBe(true);
   }
-  expect(snippet!({ path: "src/styles/fonts", from: "src/styles" } as never)).toBe('@import "./fonts/fonts.css";');
+  expect(snippet!({ fonts: "src/styles/fonts", fontsFrom: "src/styles" } as never)).toBe('@import "./fonts/fonts.css";');
 });
 
 test("a theme naming only Inter writes Inter's files alone", () => {
@@ -89,7 +94,14 @@ test("a theme naming only Inter writes Inter's files alone", () => {
 });
 
 test("the import line keeps ./ for a folder whose name starts with a dot, and climbs with ../", async () => {
-  const { importLine } = await import("../src/index.ts");
   expect(importLine({ path: "src/styles/.fonts", from: "src/styles" })).toBe('@import "./.fonts/fonts.css";');
   expect(importLine({ path: "assets/fonts", from: "src/styles" })).toBe('@import "../../assets/fonts/fonts.css";');
+});
+
+test("a face whose package is not installed is warned about by package, and writes nothing", () => {
+  const dir = project('body = ["Inter", "sans-serif"]', false);
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(0);
+  expect(built.stderr).toContain("warning: fonts: @fontsource-variable/inter is not installed, so its faces are not written; add it to the project");
+  expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });

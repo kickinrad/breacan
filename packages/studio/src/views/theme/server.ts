@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { ROLES, type Problem, type Sources, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
-import { facesOf } from "@breacan/fonts";
+import { facesOf } from "breacan/fonts";
 import { languageName } from "../../names.ts";
 import { json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
@@ -157,7 +157,7 @@ export default ({ context, live }: Studio): View => {
     const families = (live.current().permutations[0]?.tokens ?? []).filter((token) => token.type === "typography")
       .flatMap((token) => { const family = (token.value as TokenValues["typography"]).fontFamily; return Array.isArray(family) ? family : [family]; })
       .map(String);
-    return facesOf(families, "fonts");
+    return facesOf(families, "fonts", import.meta.dir);
   };
 
   // The frame the live components draw in: the output that draws the theme on its foundation, else the one that

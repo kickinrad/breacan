@@ -32,12 +32,6 @@
       "package-name": "@breacan/design-md",
       "initial-version": "0.1.0"
     },
-    "packages/fonts": {
-      "release-type": "node",
-      "component": "fonts",
-      "package-name": "@breacan/fonts",
-      "initial-version": "0.1.0"
-    },
     "packages/image": {
       "release-type": "node",
       "component": "image",

@@ -60,6 +60,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | exception | An approved `[contrast.exceptions]` entry that lowers one pair's floor, with a reason. One with no reason is pending and lowers nothing. | |
 | fill order | How a role gets its value: published first, then derived, then kept from the base. See [theme.toml](theme.md#fill-order-and-mapping-tables). | |
 | mapping table | A table that says which role fills which platform name, with the page that backs it. | |
+| served face | A face the core ships as files (Google Sans Flex, Roboto Flex, Inter, Material Symbols Outlined), read from the project's @fontsource package. Any other face is the viewer's own. | [Build](build.md#limits) |
 
 ## Commands
 

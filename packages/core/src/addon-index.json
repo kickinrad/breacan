@@ -31,15 +31,6 @@
     "parts": []
   },
   {
-    "name": "@breacan/fonts",
-    "type": "official",
-    "description": "Font files and @font-face rules for the faces the theme names.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "output:fonts"
-    ]
-  },
-  {
     "name": "@breacan/image",
     "type": "official",
     "description": "Input: a starting palette from an image.",

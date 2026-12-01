@@ -27,6 +27,9 @@
     "playwright-core": "latest"
   },
   "dependencies": {
-    "@breacan/fonts": "*"
+    "@fontsource-variable/google-sans-flex": "latest",
+    "@fontsource-variable/inter": "latest",
+    "@fontsource-variable/material-symbols-outlined": "latest",
+    "@fontsource-variable/roboto-flex": "latest"
   }
 }

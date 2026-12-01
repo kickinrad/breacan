@@ -7,6 +7,7 @@
 import { defineAddon, defineBase, defineCommand, defineOutput, type Token } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
 import { cssValue, cssVar, withTracking } from "./css.ts";
+import { fontFiles, importLine } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
@@ -69,6 +70,18 @@ export const builtins = defineAddon({
         const pins = permutations.map((each) => block(`[data-theme="${each.mode.name}"]`, each, varying));
         return [{ path: options.path, content: [block(":root", first), ...media, ...pins].join("") }];
       },
+    }),
+    // The faces the theme names that Breacán serves, written as files beside the stylesheet: see ./fonts.ts. The packages
+    // resolve from the project, which is the cwd of a build.
+    defineOutput({
+      name: "fonts",
+      options: {
+        fontFiles: { type: "boolean", description: "Whether the project has the fonts output, which writes the font files of the faces the theme names; false leaves it out.", default: false },
+        fonts: { type: "string", description: "The folder fonts.css and its font files go in, from the project root.", default: "src/styles/fonts" },
+        fontsFrom: { type: "string", description: "The folder of the stylesheet that imports fonts.css, from the project root, for the usage snippet.", default: "src/styles" },
+      },
+      write: ({ permutations, options: { fonts }, warn }) => fontFiles(permutations.flatMap((each) => each.tokens), fonts, process.cwd(), warn),
+      snippet: ({ fonts, fontsFrom }) => importLine({ path: fonts, from: fontsFrom }),
     }),
     defineCommand({
       name: "init",
