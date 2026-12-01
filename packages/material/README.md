@@ -45,7 +45,7 @@ It writes the `md.sys.*` names Material consumers read, as the 0.x CLI wrote the
 | --- | --- | --- |
 | `sysPath` | `ports/md-sys` | `md-sys.css` (`--md-sys-*`) and `md-sys.tokens.json` (`md.sys.*`, DTCG 2025.10) |
 
-The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. `md-sys` writes the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
+The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them harmonized to the primary, in each mode. `md-sys` writes the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
 
 The css file needs the css output's variables, which every build writes. In the DTCG file a name a core role carries refers to it. A curly reference stands for a whole role (`{corner.control}`). A JSON Pointer `$ref` stands for one field of a type style (`#/type/body/$value/fontSize`).
 
@@ -69,9 +69,9 @@ It reuses the core's web renderer for the markup and the token rules, since the 
 
 A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels. Transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one.
 
-The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too.
+The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too. `components.css` sets `--md-sys-color-shadow` from the Material family in each mode, so the shadows draw beside a theme on any base.
 
-Both outputs harmonize the status colours to the theme's primary, as Material does on Android. These are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities). A pair that would drop below its floor fails the build. The theme's own stylesheet keeps its colours unharmonized.
+Both outputs harmonize the status colours to the theme's primary, as Material does on Android. These are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities). The harmonized colours are held to the build's contrast rules: every role pair at its floor or its exception's, the theme's `[[contrast.pairs]]`, and every pair a component draws. A pair that misses one fails the build before it writes, naming the pair and the mode. The theme's own stylesheet keeps its colours unharmonized. Material has no names for success, warning and info, so the md-sys files hold none of them.
 
 Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
 

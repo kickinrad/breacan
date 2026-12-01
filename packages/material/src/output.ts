@@ -16,12 +16,22 @@ const sysOptions = { sysPath: { type: "string", description: "The folder the md.
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" } } as const;
 
 // The Material family of the project: the theme's resolutions over Material's own base, which the core builds for an
-// output that names the platform, with its status colours harmonized to the theme's primary.
-const family = ({ platforms }: OutputContext<unknown>): Permutation[] => {
+// output that names the platform, with its status colours harmonized to the theme's primary and held to the theme's
+// contrast rules.
+const family = ({ platforms, theme }: OutputContext<unknown>): Permutation[] => {
   const material = platforms.material;
   if (!material) throw new Error("material: the core gave this output no Material resolution");
-  return harmonize(material.permutations);
+  return harmonize(material.permutations, theme);
 };
+
+// The shadow colour the Material layer draws in, by mode: a theme on another base has no --md-sys-color-shadow in its
+// own stylesheet, so components.css carries the Material family's.
+const SHADOW = "md.sys.color.shadow";
+const shadowVariables = (permutations: Permutation[]) => variables(permutations.map((each) => {
+  const tokens = each.tokens.filter((token) => token.path === SHADOW);
+  if (!tokens.length) throw new Error(`material: the mode ${each.mode.name} has no ${SHADOW} for the elevation shadows`);
+  return { ...each, tokens };
+}));
 
 export const mdSysOutput = defineOutput({
   name: "md-sys",
@@ -63,7 +73,7 @@ export const materialWebOutput = defineOutput({
     const permutations = family(context);
     const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
     return [
-      { path: join(context.options.webPath, "components.css"), content: componentCss(permutations[0]!.components, modes) },
+      { path: join(context.options.webPath, "components.css"), content: `${shadowVariables(permutations)}\n${componentCss(permutations[0]!.components, modes)}` },
       { path: join(context.options.webPath, "index.html"), content: html(context, false).html },
     ];
   },

@@ -1,4 +1,5 @@
 {
+  "--md-sys-color-error": "harmonized",
   "--md-sys-color-error-container": "kit-derived",
   "--md-sys-color-on-error-container": "kit-derived",
   "--md-sys-color-on-primary-container": "kit-derived",

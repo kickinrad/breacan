@@ -8,7 +8,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { breacan, frameOf, open, project, setup, studio } from "./harness.ts";
+import { breacan, browser, frameOf, open, project, setup, studio } from "./harness.ts";
 
 setup();
 
@@ -52,4 +52,18 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   expect(drawn.thumb).not.toBe(drawn.easing);
   expect(Math.max(...stops(drawn.easing))).toBe(1);
   expect(Math.max(...stops(drawn.thumb))).toBeGreaterThan(1);
+}, 60_000);
+
+test("the standalone Material stylesheet raises a card on a theme with no Material base: components.css carries the shadow colour", async () => {
+  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow.
+  const dir = project();
+  expect(breacan(dir, "build").out).toContain("wrote");
+  const [tokens, components] = ["styles/tokens.css", "ports/material/components.css"].map((path) => readFileSync(join(dir, path), "utf8"));
+  expect(tokens).not.toContain("--md-sys-color-shadow");
+  const page = await browser.newPage();
+  await page.setContent(`<!doctype html><style>${tokens}\n${components}</style><article class="bc-card">Card</article>`);
+  const shadow = await page.evaluate(() => getComputedStyle(document.querySelector(".bc-card")!).boxShadow);
+  // Material's shadow, black at 30% and 15%, at level 1: the neutral base's raised height is 1px.
+  expect(shadow).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 2px 0px, color(srgb 0 0 0 / 0.15) 0px 1px 3px 1px");
+  await page.close();
 }, 60_000);
