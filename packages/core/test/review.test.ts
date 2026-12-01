@@ -59,7 +59,7 @@ test("check --json gives the failing pair as data: its id, check, background, ra
   expect(problems).toHaveLength(1);
   expect(problems[0]).toMatchObject({
     id: ID, kind: "contrast", check: "role", token: "color.text.inverse", bg: "color.surface.inverse", mode: "default", reads: 1.54, needs: 4.5,
-    pair: { id: PAIR, fg: "color.text.inverse", bg: "color.surface.inverse", min: 1.54, covers: [ID] },
+    approve: { id: PAIR, state: "open", key: "contrast.exceptions.text-inverse-on-surface-inverse", record: { fg: "color.text.inverse", bg: "color.surface.inverse", min: 1.54 }, covers: [ID] },
   });
   // The role names the palette's sand, so the fix changes sand and keeps the name.
   expect(problems[0]!.fix!.key).toBe("palette.sand");
@@ -91,7 +91,7 @@ test("an approval names its pair and shows every place it covers, with the lowes
   const dir = project(MODES);
   const { problems } = report(dir);
   expect(problems.map((each) => each.id)).toEqual([ID, NIGHT]);
-  for (const problem of problems) expect(problem.pair).toEqual({ id: PAIR, fg: "color.text.inverse", bg: "color.surface.inverse", min: 1.33, covers: [ID, NIGHT] });
+  for (const problem of problems) expect(problem.approve).toEqual({ id: PAIR, state: "open", key: "contrast.exceptions.text-inverse-on-surface-inverse", record: { fg: "color.text.inverse", bg: "color.surface.inverse", min: 1.33 }, covers: [ID, NIGHT] });
   expect(breacan(dir, "review").stdout).toContain(`read down to 1.33:1 in every mode and family, clearing ${ID}, ${NIGHT}`);
   // A problem's id is not an approval: it names the pair, and what else the pair clears.
   expect(breacan(dir, "review", "--approve", NIGHT, "--reason", REASON).stderr).toContain(`review: an approval names its pair: ${NIGHT} is covered by ${PAIR}, which also clears ${ID}`);
@@ -99,29 +99,28 @@ test("an approval names its pair and shows every place it covers, with the lowes
   expect(theme(dir)).toContain("min = 1.33\n");
 });
 
-test("with --yes no approval is recorded: the pair stays pending and the check still fails", () => {
+test("with --yes no approval is recorded: the pair stays open and the check still fails", () => {
   const dir = project();
   const before = theme(dir);
   const agent = breacan(dir, "review", "--approve", PAIR, "--reason", "an agent's guess", "--yes");
   expect(agent.exitCode).toBe(1);
-  expect(agent.stderr).toContain(`only a person approves, so ${PAIR} stays pending and breacan check still fails`);
+  expect(agent.stderr).toContain(`only a person approves, so nothing was written for ${PAIR} and breacan check still fails`);
   expect(theme(dir)).toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(1);
 });
 
-test("an exception with no why is pending: it lowers nothing, the report lists it, and a person's approval fills in the reason", () => {
+test("an exception with no why is pending: it lowers nothing, its approval says so, and a person's approval fills in the reason", () => {
   const dir = project(`\n[contrast.exceptions.inverse-label]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 1.5\n`);
   expect(breacan(dir, "build").exitCode).toBe(1);
-  const { problems, theme: layers } = report(dir);
-  expect(layers!.pending).toEqual([{ name: "inverse-label", fg: "color.text.inverse", bg: "color.surface.inverse", min: 1.5 }]);
-  expect(problems[0]).toMatchObject({ id: ID, exception: "inverse-label", pending: true, needs: 4.5 });
+  const { problems } = report(dir);
+  expect(problems[0]).toMatchObject({ id: ID, approve: { state: "pending", key: "contrast.exceptions.inverse-label" }, needs: 4.5 });
   expect(problems[0]!.message).toContain("[contrast.exceptions.inverse-label] has no why, so it lowers nothing until a person approves it");
-  expect(breacan(dir, "review").stdout).toContain(`approve  pending: [contrast.exceptions.inverse-label] has no why; a person approves it with breacan review --approve ${PAIR} --reason "…"`);
+  expect(breacan(dir, "review").stdout).toContain(`approve  pending: [contrast.exceptions.inverse-label] in theme.toml has no why; a person approves it with breacan review --approve ${PAIR} --reason "…"`);
   expect(breacan(dir, "review", "--approve", PAIR, "--reason", REASON).exitCode).toBe(0);
   expect(theme(dir)).toContain("[contrast.exceptions.inverse-label]");
   expect(theme(dir)).toContain(`why = "${REASON}"`);
   expect(theme(dir)).not.toContain("text-inverse-on-surface-inverse");
-  expect(report(dir).theme!.pending).toBeUndefined();
+  expect(report(dir).problems).toEqual([]);
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
@@ -166,7 +165,7 @@ test("a required pair on a role's own pair is a problem of its own, and ids hold
   const required = project(`\n[[contrast.pairs]]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 7\n`);
   const { problems } = report(required);
   expect(problems.map(({ id, needs }) => [id, needs])).toEqual([[ID, 4.5], ["contrast:required:default:color.text.inverse:color.surface.inverse", 7]]);
-  expect(problems[1]!.pair).toBeUndefined();
+  expect(problems[1]!.approve).toBeUndefined();
   expect(report(project(MODES)).problems[0]!.id).toBe(ID);
 });
 
@@ -177,7 +176,7 @@ test("in a platform's family the pair is a problem of its own, the approval cove
   const PLAT = "contrast:role:plat/default:color.text.inverse:color.surface.inverse";
   const { problems } = report(dir);
   expect(problems.map((each) => each.id)).toEqual([ID, PLAT]);
-  expect(problems[1]).toMatchObject({ platform: "plat", pair: { id: PAIR, covers: [ID, PLAT] } });
+  expect(problems[1]).toMatchObject({ platform: "plat", approve: { id: PAIR, covers: [ID, PLAT] } });
   expect(problems[1]!.fix).toEqual(problems[0]!.fix!);
   expect(breacan(dir, "review", "--fix", PLAT).exitCode).toBe(0);
   expect(breacan(dir, "check").exitCode).toBe(0);
@@ -202,7 +201,7 @@ export default defineConfig({ addons: [touch], options: { breacan: { path: "styl
 test("review refuses an unknown id, and a problem no exception covers", () => {
   const dir = project();
   expect(breacan(dir, "review", "--fix", "contrast:night:x").stderr).toContain(`review: there is no problem "contrast:night:x"; the problems are ${ID}`);
-  expect(breacan(dir, "review", "--approve", "pair:x:y", "--reason", "r").stderr).toContain(`review: there is no pair "pair:x:y" to approve; the pairs are ${PAIR}`);
+  expect(breacan(dir, "review", "--approve", "pair:x:y", "--reason", "r").stderr).toContain(`review: there is no approval "pair:x:y"; the approvals are ${PAIR}`);
   const receipt = project();
   writeFileSync(join(receipt, "theme.toml"), theme(receipt).replace('clay = "#c9a68a"', 'clay = "#3a2a1c"'));
   expect(breacan(receipt, "build").exitCode).toBe(0);
@@ -210,7 +209,7 @@ test("review refuses an unknown id, and a problem no exception covers", () => {
   const [stale] = report(receipt).problems;
   expect(stale).toMatchObject({ kind: "receipt", id: "receipt:styles/tokens.css", file: "styles/tokens.css" });
   expect(breacan(receipt, "review").stdout).toContain("fix      no automatic fix; edit styles/tokens.css");
-  expect(breacan(receipt, "review", "--approve", stale!.id, "--reason", "r").stderr).toContain(`review: ${stale!.id} cannot be approved: only a contrast pair takes an exception`);
+  expect(breacan(receipt, "review", "--approve", stale!.id, "--reason", "r").stderr).toContain(`review: ${stale!.id} cannot be approved: its check takes no approval`);
 });
 
 test("review on a theme.toml that does not read lists its build problem", () => {
@@ -218,7 +217,7 @@ test("review on a theme.toml that does not read lists its build problem", () => 
   const listed = breacan(dir, "review");
   expect(listed.exitCode).toBe(1);
   expect(listed.stdout).toContain("build\n  theme.toml: not valid TOML");
-  expect(listed.stdout).toContain("approve  only a contrast pair takes an exception");
+  expect(listed.stdout).toContain("approve  its check takes no approval");
   const fix = breacan(dir, "review", "--fix", ID);
   expect(fix.exitCode).toBe(1);
   expect(fix.stderr).toContain("review: nothing was written, since the theme does not read: theme.toml: not valid TOML");
@@ -232,5 +231,5 @@ test("an approval never takes the name of another pair's exception", () => {
   expect(approved.stdout).toContain("set contrast.exceptions.text-inverse-on-surface-inverse-2.fg");
   expect(theme(dir)).toContain('[contrast.exceptions.text-inverse-on-surface-inverse]\nfg = "color.on-accent.default"\nbg = "color.accent.default"\nmin = 3\n');
   expect(theme(dir)).toContain(`[contrast.exceptions.text-inverse-on-surface-inverse-2]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 1.54\nwhy = "${REASON}"\n`);
-  expect(report(dir).problems.some((each) => each.pair?.id === PAIR)).toBe(false);
+  expect(report(dir).problems.some((each) => each.approve?.id === PAIR)).toBe(false);
 });

@@ -92,7 +92,7 @@ test("check --json on a failing contrast pair keeps the foundation, the kits and
   const { exitCode, report } = checkJson(dir);
   expect(exitCode).toBe(1);
   const failing = report.problems.find((each) => each.id === "contrast:role:default:color.text.default:color.surface.default");
-  expect(failing).toMatchObject({ kind: "contrast", token: "color.text.default", bg: "color.surface.default", mode: "light", check: "role", needs: 4.5, pair: expect.objectContaining({ id: "pair:color.text.default:color.surface.default", fg: "color.text.default", bg: "color.surface.default" }) });
+  expect(failing).toMatchObject({ kind: "contrast", token: "color.text.default", bg: "color.surface.default", mode: "light", check: "role", needs: 4.5, approve: expect.objectContaining({ id: "pair:color.text.default:color.surface.default", record: expect.objectContaining({ fg: "color.text.default", bg: "color.surface.default" }) }) });
   expect(failing!.reads).toBeLessThan(4.5);
   // Every problem has its own id, though one token fails on several backgrounds in one mode.
   expect(new Set(report.problems.map((each) => each.id)).size).toBe(report.problems.length);

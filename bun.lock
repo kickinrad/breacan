@@ -97,10 +97,10 @@
       "name": "@breacan/studio",
       "version": "0.0.0",
       "dependencies": {
-        "@fontsource-variable/google-sans-flex": "^5.3.2",
-        "@fontsource-variable/inter": "^5.3.0",
-        "@fontsource-variable/material-symbols-outlined": "^5.3.9",
-        "@fontsource-variable/roboto-flex": "^5.3.0",
+        "@fontsource-variable/google-sans-flex": "latest",
+        "@fontsource-variable/inter": "latest",
+        "@fontsource-variable/material-symbols-outlined": "latest",
+        "@fontsource-variable/roboto-flex": "latest",
       },
       "devDependencies": {
         "playwright-core": "latest",

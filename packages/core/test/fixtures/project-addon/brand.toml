@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# The app's brand file, which its marketing site reads. Both colours drifted from the theme's accent.
+accent = "#c0392b"
+link = "#2e86de"

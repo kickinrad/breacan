@@ -404,8 +404,9 @@ export const hexOf = (token: Token | undefined): string | undefined => {
   if (value.colorSpace !== "srgb" || !Array.isArray(parts) || parts.length !== 3 || parts.some((each) => typeof each !== "number" || !Number.isFinite(each))) return undefined;
   return `#${parts.map((each) => Math.round(Math.min(1, Math.max(0, each as number)) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
-/** A problem as a check finds it, before the build places it: no id yet, and only the role pair an approval would cover. */
-export type FoundProblem = Omit<Problem, "id" | "pair"> & { pair?: { fg: string; bg: string } };
+/** A problem as a check finds it, before the build places it: no id or approval yet, only the role pair an approval
+ * would cover, the `[contrast.exceptions]` entry the theme has for it, and whether that entry is pending. */
+export type FoundProblem = Omit<Problem, "id" | "approve"> & { pair?: { fg: string; bg: string }; exception?: string; pending?: boolean };
 /** One pair a contrast check measured: its foreground's path and colour, its background's colour, and the ratio it needs. */
 export interface Measured { fg: string; fgHex: string; bgHex: string; needs: number }
 /** What the drawn pairs are held to beyond their roles' ratios: a theme's floor for a role pair, the exception it has for

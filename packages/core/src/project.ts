@@ -17,7 +17,9 @@ const CONFIG_KEYS = ["addons", "paths", "options"];
 const PATH_KEYS = ["theme", "version"];
 const KINDS = ["input", "base", "output", "command"];
 // The core's verbs, and the one addon each may come from.
-const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, lint: builtins.name, studio: "@breacan/studio" };
+const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, review: builtins.name, action: builtins.name, lint: builtins.name, studio: "@breacan/studio" };
+// A check's or an action's name: it is a word of a problem's kind, or of the command line.
+const WORD = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 
 /** A loaded project. Internal: commands get a narrower context. */
 export interface Project {
@@ -64,7 +66,10 @@ const checkAddons = (addons: Addon[]) => {
   // Each part name, the addon that has it, and the kinds it has there: one addon may give a base and an output one name.
   const owners = new Map<string, { addon: string; kinds: Set<string> }>();
   const names = new Set<string>();
+  // Each action's name, and its addon: an action is run by name alone.
+  const actions = new Map<string, string>();
   for (const addon of addons) {
+    const checks = new Set<string>();
     if (names.has(addon.name)) throw new Error(`the addon ${addon.name} is listed twice`);
     names.add(addon.name);
     const contract = addon.contract ?? CONTRACT;
@@ -78,6 +83,19 @@ const checkAddons = (addons: Addon[]) => {
       if (held?.kinds.has(part.kind)) throw new Error(`${addon.name} has two ${part.kind} parts named "${part.name}"`);
       if (held) held.kinds.add(part.kind); else owners.set(part.name, { addon: addon.name, kinds: new Set([part.kind]) });
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
+      if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);
+      if (part.checks !== undefined && !Array.isArray(part.checks)) throw new Error(`${addon.name}: the checks of the part "${part.name}" must be a list of { name, run }`);
+      for (const check of part.checks ?? []) {
+        if (typeof check?.name !== "string" || !WORD.test(check.name) || typeof check.run !== "function") throw new Error(`${addon.name}: a check of the part "${part.name}" must be { name, run }, its name letters, digits and "-" (${JSON.stringify(check?.name)})`);
+        if (checks.has(check.name)) throw new Error(`${addon.name} has two checks named "${check.name}", and a check's name is its problems' kind, ${addon.name}/${check.name}`);
+        checks.add(check.name);
+      }
+      if (part.actions !== undefined && !Array.isArray(part.actions)) throw new Error(`${addon.name}: the actions of the part "${part.name}" must be a list of { name, summary, run }`);
+      for (const action of part.actions ?? []) {
+        if (typeof action?.name !== "string" || !WORD.test(action.name) || typeof action.summary !== "string" || !action.summary.trim() || typeof action.run !== "function") throw new Error(`${addon.name}: an action of the part "${part.name}" must be { name, summary, run }, its name letters, digits and "-" and its summary the question asked before it runs (${JSON.stringify(action?.name)})`);
+        if (actions.has(action.name)) throw new Error(actions.get(action.name) === addon.name ? `${addon.name} has two actions named "${action.name}"` : `${addon.name} and ${actions.get(action.name)} both provide an action named "${action.name}"`);
+        actions.set(action.name, addon.name);
+      }
     }
   }
 };
