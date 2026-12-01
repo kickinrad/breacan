@@ -19,7 +19,7 @@ The old dtcg output's `md.sys` type scale, shape, motion, state and elevation to
 - `faces` (30 names, every `--md-sys-typescale-*-font`): the kit's faces (`Google Sans Flex, Roboto, sans-serif`) have no theme.toml section yet, so the fixture's type scale takes the font roles' `Roboto, sans-serif`.
 - `kit-derived` (20 colours): the 0.x CLI derived the kit's containers, fixed colours and their on-colours from its palette (`[derived]`). The fixture states none, so they hold Material's baseline. A theme sets one under `[platform.material.roles]`, or its core role under `[roles]`.
 - `contrast` (4 colours: Day's `secondary`, `tertiary`, `on-secondary` and `surface-dim`): the kit passed Day's teal and purple at 4.3:1 under a contrast exception. It held a `#d1d1d1` sunken surface. The core has no contrast exceptions. It holds every accent to 4.5:1 under its on-colour and 3:1 on each surface. So the fixture darkens Day's teal and purple and leaves Day's sunken surface at Material's value.
-- `harmonized` (1 colour, `error`): the `md-sys` file harmonizes Material's error roles to the theme's primary, as Material does on Android, so the kit's error turns toward its primary. Its error container and on-colours are `kit-derived` already.
+- `harmonized` (1 colour, `error`): the `md-sys` file harmonizes Material's error roles to the theme's primary, as Material does on Android. So the kit's error turns toward its primary. Its error container and on-colours are `kit-derived` already.
 
 ## Limits
 
