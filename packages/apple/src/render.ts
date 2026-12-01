@@ -378,7 +378,7 @@ export interface Change { mode: string; path: string; from: string; to: string; 
 const changed = (changes: Change[]) => `<details class="ios-changes" data-dial-changes="${changes.length}"><summary>Dial changed ${changes.length} value${changes.length === 1 ? "" : "s"}</summary><ul>${changes.map((each) =>
   `<li data-changed="${esc(each.path)}" data-mode="${esc(each.mode)}"><code>${esc(each.path)}</code> (${esc(each.mode)}): ${esc(each.from)} to ${esc(each.to)}${each.symbol ? ` <code>${esc(each.symbol)}</code>` : ""}</li>`).join("")}</ul></details>`;
 
-export const page = ({ name, variables, note, changes = [] }: { name: string; variables: string; note?: string; changes?: Change[] }): string => {
+export const page = ({ name, variables, changes = [] }: { name: string; variables: string; changes?: Change[] }): string => {
   serial = 0;
   const screens = Object.entries(SPEC.screens).map(([screen, each]) =>
     `<section class="ios-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2>${renderScreen(each)}</section>`).join("\n");
@@ -397,7 +397,6 @@ ${FRAME}
 <body>
 <main>
 <h1>${esc(name)}</h1>
-${note ? `<p class="ios-dial">${esc(note)}</p>` : ""}
 ${changed(changes)}
 ${gallery()}
 ${screens}

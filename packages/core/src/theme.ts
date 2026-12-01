@@ -324,7 +324,7 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
 const readFoundation = (value: unknown, bases?: string[]) => {
   if (value === undefined) return undefined;
   if (typeof value !== "string" || !value) fail(`foundation must name one, "${BREACAN}" or a platform base such as "material", not ${JSON.stringify(value)}`);
-  if (value !== BREACAN && bases && !bases.includes(value as string)) fail(`foundation "${value}" is not a base this project has (bases: ${bases.join(", ")}); name "${BREACAN}", or add the addon that gives it`);
+  if (value !== BREACAN && bases && !bases.includes(value as string)) fail(`foundation "${value}" is not one this project has; name "${BREACAN}", or add the addon that gives "${value}"`);
   return value as string;
 };
 
@@ -1078,7 +1078,7 @@ export const loadBases = async (
       loaded.push({ name: base.name, tree: result.tokens });
     }
     const missing = ROLES.filter((role) => !loaded.some(({ tree }) => lookup(tree, role.path))).map((role) => role.path);
-    if (missing.length) throw new Error(`the base chain ${loaded.map(({ name }) => name).join(" → ")} gives no value to ${missing.join(", ")} in the mode ${mode.name}`);
+    if (missing.length) throw new Error(`no value for ${missing.join(", ")} in the mode ${mode.name}: ${loaded.map(({ name }) => name).join(", ")} set none`);
     for (const { name, tree } of loaded) if (Object.hasOwn(tree, mode.name)) fail(`the mode name "${mode.name}" is a token group the base ${name} sets; name the mode otherwise`);
     byMode[mode.name] = loaded;
   }

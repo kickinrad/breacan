@@ -140,6 +140,21 @@ export const MOVES: Record<string, string> = {
   ...agentMoves(),
 };
 
+// Tokyo Material states its foundation, Material 3, so each value the kit does not set is Material 3's where it was the
+// neutral base's: these files moved again for that.
+for (const key of [
+  "css/tokyo-material/docs/playground/tokyo-material.css",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json",
+  "tailwind/tokyo-material/ports/tailwind/tokyo-material.css",
+  "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/breacan.rules.json",
+  "claude-design/tokyo-material/ports/claude-design/project/components/bundle.css",
+  "claude-design/tokyo-material/ports/claude-design/project/tokens.css",
+  "claude-design/tokyo-material/ports/claude-design/project/tokens.json",
+]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += " The kit states foundation = \"material\", so each value it does not set is Material 3's, status colours harmonized toward its primary.";
+}
+
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
 // the component spec, so each file below differs for the reason beside it. Removed and added paths need none.
 function agentMoves(): Record<string, string> {

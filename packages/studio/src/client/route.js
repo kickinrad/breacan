@@ -8,7 +8,8 @@
 // - mode: the mode every frame is pinned to;
 // - part: the part of the component the inspector shows.
 //
-// A view declares its pages as `{ view, names?, label?, heading?, noun?, tabs?, defaultTab? }`: `names` when the page
+// A view declares its pages as `{ view, place, names?, label?, heading?, noun?, tabs?, defaultTab? }`: `place`, the
+// navigator's place it sits in (navigator.js), `names` when the page
 // takes a name (and `noun`, what one is, such as "component"), `label` or `heading` for the navigator, and `tabs` when
 // it shows the platform tabs (`knownTabs` when it also takes, without a note, tabs it shows as its default).
 const KEYS = ["view", "name", "tab", "mode", "part"];

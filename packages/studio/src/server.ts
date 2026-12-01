@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page, the shell's client (client/), the shell's
-// state (the theme's name, base chain, modes and check problems), an event stream, and every view in views/.
+// state (the theme's name, foundation and kits, modes and check problems), an event stream, and every view in views/.
 //
 // A view is a folder, views/<view>/, found by listing that folder, so a new view changes no file outside its own. It
 // may hold server.ts (a default export that takes the `Studio` and returns a `View`: its share of /api/state and its
@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import type { CommandContext } from "breacan";
 import { openLive } from "./live.ts";
+import { LANGUAGES, languageName } from "./names.ts";
 import { esc, html, json, NO_STORE, type Studio, type View } from "./respond.ts";
 
 export interface StudioOptions { port: number; dev?: string }
@@ -42,7 +43,10 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     const current = live.current();
     return {
       name: current.name,
-      bases: current.bases,
+      // The foundation and the kits by name, for the header; none while theme.toml does not read.
+      ...(current.foundation !== undefined && { foundation: { base: current.foundation, name: languageName(current.foundation) } }),
+      kits: current.kits.map((kit) => kit.name),
+      languages: LANGUAGES,
       problems,
       modes: current.permutations.map(({ mode }) => mode),
       views: clients,
@@ -81,8 +85,8 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   });
 };
 
-// The studio page: the header, the navigator, the views' column and the side column, which the views fill from
-// /api/state.
+// The studio page: the header, the navigator of places, the views' column and the side column, which the views fill
+// from /api/state.
 const shell = (name: string, styles: string[]) => `<!doctype html>
 <html lang="en">
 <head>
@@ -93,14 +97,16 @@ ${styles.map((style) => `<link rel="stylesheet" href="/${style}">`).join("\n")}
 </head>
 <body>
 <header class="bar">
-<h1>${esc(name)} <span>studio</span></h1>
-<p class="chain" id="chain"></p>
+<a class="brand" href="#view=theme">Breacán <span>studio</span></a>
+<div class="project"><h1 id="project-name">${esc(name)}</h1><span class="foundation" id="foundation"></span></div>
+<div class="tools">
 <fieldset class="modes" id="modes"><legend>Mode</legend></fieldset>
 <a class="check" id="check" href="#view=theme"></a>
+</div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 </header>
 <div class="studio">
-<nav class="navigator" id="navigator" aria-label="Views"></nav>
+<nav class="navigator" id="navigator" aria-label="Places"></nav>
 <main class="views" id="views"></main>
 <div class="side" id="side"></div>
 </div>

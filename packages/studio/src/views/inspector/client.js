@@ -7,12 +7,12 @@
 // holds several parts, such as a slider's track, fill and thumb, lists them to pick from. For a keyboard, it lists the
 // chosen component's parts: Enter on one opens it, and Esc closes it. It shows each property's component token, role,
 // value and origin, and the part's contrast pair, and edits a role through the Palette page's `edit`, saying first
-// which table it writes, the modes that read it and how many parts use the role. In the frames it marks the part and
+// the modes it reaches and how many parts use the role. In the frames it marks the part and
 // outlines the other parts that use the role being edited. The part sits in the hash as `part`.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
 import { onFrameLoad } from "/views/compare/client.js";
-import { edit, keeping, reachOf, reachText, refusal } from "/views/editor/client.js";
+import { edit, keeping, list, reachOf, refusal } from "/views/editor/client.js";
 
 export const order = 80;
 
@@ -141,7 +141,7 @@ let focusOnOpen = false;
 let clicked;
 const frameShown = () => (state.renderers.includes(route.tab) ? route.tab : state.renderers.includes(clicked) ? clicked : state.renderers[0]);
 // A frame as the compare row names it: by its platform, or as the frame that draws the theme with no platform.
-const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name])}` : `your theme's ${name}`);
+const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name], state.languages)}` : `your theme's ${name}`);
 
 // Opens a part; the same part from another frame reads that frame's values.
 const open = (path) => {
@@ -217,12 +217,22 @@ document.addEventListener("focusin", (event) => {
   }
 });
 
+// Who set a property's value, in the words studio's sources use: the theme's own file or an input it runs is Yours, a
+// kit by its name, a base by its design language's name, and a value no role gives is the component's own default.
 const ORIGIN = {
-  theme: () => "theme.toml",
-  kit: () => "a kit theme.toml starts from",
-  base: (set) => `the base ${set}`,
-  input: (set) => `the input ${set}`,
-  spec: () => "the component spec",
+  theme: () => "Yours",
+  kit: () => (state.kits.length === 1 ? state.kits[0] : "A kit your theme uses"),
+  // A base's set is named for its mode, as `neutral.day`.
+  base: (set) => layerName(set.split(".")[0], state.languages),
+  input: () => "Yours",
+  spec: () => "The component's default",
+};
+// A base's own source for a role, from its mapping table, in the same words.
+const SOURCE = {
+  published: (base) => `From ${layerName(base, state.languages)}`,
+  derived: () => "Computed",
+  judged: () => "Our pick",
+  kept: (base) => `From ${layerName(base, state.languages)}`,
 };
 
 // A role's edit: what saving writes and the modes that read it, its field, Save, and Reset when the theme sets the role
@@ -274,12 +284,12 @@ const editor = (row) => {
     }
     send(typed(given));
   } },
-  make("p", { class: "writes", id: `${id}-writes`, text: `Saving writes ${row.role} in ${row.writes}, which ${reachText(reach)}. ${row.uses === 1 ? "1 part uses" : `${row.uses} parts use`} this role.` }),
+  make("p", { class: "writes", id: `${id}-writes`, text: `Saving sets ${row.role} in ${list(reach)}. ${row.uses === 1 ? "1 part uses" : `${row.uses} parts use`} this role.` }),
   make("label", { for: id, text: colour ? "A palette name or a hex" : row.type === "number" ? "A number" : "A length in px or rem" }),
   field,
   colour && make("datalist", { id: `${id}-palette` }, ...Object.keys(mode?.palette ?? {}).map((name) => make("option", { value: name }))),
   make("button", { type: "submit", id: `${id}-save`, text: "Save" }),
-  own !== undefined && make("button", { type: "button", id: `${id}-reset`, text: "Reset", title: `Removes ${row.role} from ${row.writes}, so the inherited value returns.`, onclick: () => send(null) }),
+  own !== undefined && make("button", { type: "button", id: `${id}-reset`, text: "Reset", title: `Removes your value for ${row.role}, so the value it starts from returns.`, onclick: () => send(null) }),
   reason);
 };
 
@@ -299,14 +309,14 @@ const property = (row) => {
   make("h4", { id: `inspect-${row.property}-heading`, text: row.property }),
   make("dl", {},
     make("dt", { text: "Token" }), make("dd", {}, make("code", { text: row.token })),
-    make("dt", { text: "Role" }), make("dd", { class: "role", "data-role": row.role }, row.role ? make("code", { text: row.role }) : "None: the spec sets the value"),
+    make("dt", { text: "Role" }), make("dd", { class: "role", "data-role": row.role }, row.role ? make("code", { text: row.role }) : "None: the component's default"),
     make("dt", { text: "Value" }), make("dd", { class: "value" }, drawn && HEX.test(drawn) && make("span", { class: "swatch", style: `background: ${drawn}`, "aria-hidden": "true" }), make("code", { text: drawn ?? "Not a single value" })),
     own && make("dd", { class: "platform-value" }, `${frameName(details.frame).replace(/^the /, "The ")} resolution's own value is `, make("code", { text: own }), ". The frame draws another."),
     make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) }),
-    // The base's own source for the role, from the frame's base chain: published, derived, judged or kept.
+    // The frame's design language's own source for the role: published, derived, judged or kept.
     row.source && make("dt", { text: "Source" }),
     row.source && make("dd", { class: "source", "data-source": row.source.source, title: row.source.note },
-      `${row.source.source} by the ${row.source.base} base`, row.source.token && ", as ", row.source.token && make("code", { text: row.source.token }))),
+      SOURCE[row.source.source](row.source.base), row.source.token && ", as ", row.source.token && make("code", { text: row.source.token }))),
   row.writes && editor(row));
 };
 

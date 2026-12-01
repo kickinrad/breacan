@@ -2,12 +2,12 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The project as studio holds it: theme.toml's text and tables, each mode's resolution, the base chains, each
+// The project as studio holds it: theme.toml's text and tables, each mode's resolution, the foundation and kits, the chains, each
 // platform's resolution, the bases' mapping tables and what
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
 import { watch } from "node:fs";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
 import { NO_STORE } from "./respond.ts";
@@ -67,14 +67,15 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     let permutations: Permutation[] = [];
     try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> = { statesModes: false, bases: [], platformBases: {}, kits: [] };
+    // A theme that does not read has no foundation to name.
+    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [] };
     try { chains = await context.theme(); } catch (error) { fail(error); }
-    const { statesModes, bases, platformBases, kits } = chains;
+    const { statesModes, bases, platformBases, kits, foundation } = chains;
     const problems: Problem[] = await context.problems();
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
@@ -102,7 +103,22 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
 
   // The text studio last wrote or built from: a change on disk to anything else rebuilds.
   let known: string | undefined = current.text;
-  const write = async (text: string) => { known = text; await writeFile(themeFile, text); };
+  // Atomic: the text goes to a file beside theme.toml's real path, with its mode, which then replaces it, so a crash
+  // mid-write never leaves it empty or half written. A symlinked theme.toml stays a link: the file it names is replaced.
+  const write = async (text: string) => {
+    known = text;
+    const real = await realpath(themeFile);
+    const temporary = join(dirname(real), `.${basename(real)}.${process.pid}.tmp`);
+    try {
+      await writeFile(temporary, text);
+      // Set after the write, since the umask narrows a mode given at creation.
+      await chmod(temporary, (await stat(real)).mode & 0o7777);
+      await rename(temporary, real);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
+  };
 
   // theme.toml changed by hand: rebuild and reload, or say why it does not build.
   let pending: ReturnType<typeof setTimeout> | undefined;

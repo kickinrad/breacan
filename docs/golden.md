@@ -27,7 +27,7 @@ An addon's name is the name of its output part. `tests/golden.ts` (`owner`) says
 
 ## Fixture inputs
 
-Each Tokyo kit holds its project: `theme.toml` and, for Tokyo Material, `breacan.config.ts` and the `design/` files its config names. Boombox's inputs stay private, so the harness migrates them each run: `tests/migrate-theme.ts` makes its `theme.toml` from `design/theme.toml`.
+Each Tokyo kit holds its project: `theme.toml` and, for Tokyo Material, `breacan.config.ts` and the `design/` files its config names. Tokyo Material states `foundation = "material"`, and its config lists the material addon's base alone, so it writes no Material web files. Boombox's inputs stay private, so the harness migrates them each run: `tests/migrate-theme.ts` makes its `theme.toml` from `design/theme.toml`.
 
 ## Limits
 
