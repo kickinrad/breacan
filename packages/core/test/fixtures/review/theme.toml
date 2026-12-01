@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# A theme whose inverse text, a sand, reads below its 4.5:1 floor on the inverse surface, a pale clay.
+name = "review"
+base = "neutral"
+
+[palette]
+paper = "#fbf7f0"
+ink = "#2b2118"
+rust = "#b4441c"
+sand = "#f4cfae"
+clay = "#c9a68a"
+
+[roles]
+color.surface.default = "paper"
+color.text.default = "ink"
+color.accent.default = "rust"
+color.surface.inverse = "clay"
+color.text.inverse = "sand"

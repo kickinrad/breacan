@@ -14,7 +14,7 @@ What a build does, and the limits the core holds on purpose.
 
 Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`.
 
-The receipt's `contrast` lists the theme's contrast exceptions, when it has any. The receipt's `writers` lists every output that ran, and each file in its `outputs` names the output that wrote it. A receipt from an older engine has neither, and `breacan check` still reads it.
+The receipt's `contrast` lists the theme's approved contrast exceptions, when it has any. The receipt's `writers` lists every output that ran, and each file in its `outputs` names the output that wrote it. A receipt from an older engine has neither, and `breacan check` still reads it.
 
 Before it writes any output the build marks the receipt `building`, keeping the rest of it, and its last write is the receipt without the mark. `breacan check` fails on a marked receipt, saying a build is running or the last one stopped partway. It does not call a half-written file a hand edit. The next build goes on and clears the mark. The receipt is written to a file of its own and renamed, so a reader never sees half of it.
 
@@ -83,7 +83,7 @@ The build removes a file inside the project that the last receipt lists as an ou
 - The `dtcg` output writes `tokens` only, so a kit's published DTCG files hold no component decisions yet.
 - The contrast checks read opaque colours only, and they fail on one they cannot read. A role or a drawn component colour with alpha (a scrim over text, say) cannot be held to a ratio. A theme that sets one where a pair is checked fails and names it. Computing a ratio over a stated background would lift this.
 - The dial is applied in the `apple` output, over each mode's resolved tokens, not as resolver sets. The dial stays alias-only over the mode contexts, as the Limit above has it. A theme's `[platform.apple]` table reaches the platform family and not the dial; the `dtcg` output writes no platform file of what the dial changes.
-- The Apple renderer reads the core roles and no component tokens, so `[components]` and `[platform.apple.components]` do not reach the iOS controls. Its control sizes (a 56 pt row, a 51 by 31 switch, a 28 pt slider thumb, a 4 pt track) imitate iOS by eye. Apple publishes the 44 pt minimum and no other control geometry. The switch and slider thumbs are white in both schemes, as iOS draws them.
+- The Apple renderer reads the core roles and no component tokens, so `[components]` and `[platform.apple.components]` do not reach the iOS controls. Its control sizes (a 56 pt row, a 51 by 31 switch, a 28 pt slider thumb, a 4 pt track) imitate iOS by eye. Apple publishes the 44 pt default control size and no other control geometry. The switch and slider thumbs are white in both schemes, as iOS draws them.
 - The Apple renderer draws tabs as a static specimen of a segmented control, with no tab roles and no tabindex. The WAI-ARIA tabs keyboard pattern (arrow keys, Home and End, roving focus) is not built.
 - The renderer's glyphs are plain strokes. SF Symbols is Apple's licensed set and cannot ship in a page.
 - SF Pro's licence does not allow it on the web, so the Apple frame's face stack puts Inter after `-apple-system`. An Apple device draws SF Pro, and any other draws Inter.

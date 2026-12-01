@@ -226,7 +226,10 @@ test("the facts call gives the base chains, and every problem breacan check prin
   expect(headers).toEqual(families.map(({ mode, platform }) => `the mode "${mode}"${platform ? ` of the platform ${platform}` : ""} does not hold:`));
   const { problems } = last(breacan(dir, "facts").stdout);
   expect(problems.map((each: { message: string }) => each.message)).toEqual(printed.filter((line) => !headers.includes(line)));
-  expect(problems).toEqual(families.map((family) => ({ kind: "contrast", token: "color.text.default", ...family, message: expect.stringMatching(/^color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.default/) })));
+  expect(problems).toEqual(families.map((family) => expect.objectContaining({
+    kind: "contrast", id: `contrast:required:${family.platform ? `${family.platform}/` : ""}${family.mode === "day" ? "default" : family.mode}:color.text.default:color.surface.default`, check: "required", token: "color.text.default", bg: "color.surface.default", needs: 20, ...family,
+    message: expect.stringMatching(/^color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.default/),
+  })));
 });
 
 test("the facts call names every file that no longer matches the receipt", () => {
@@ -234,7 +237,7 @@ test("the facts call names every file that no longer matches the receipt", () =>
   for (const file of ["styles/tokens.css", "ports/web/index.html"]) writeFileSync(join(dir, file), "edited\n");
   const printed = breacan(dir, "check").stderr.trim().split("\n").filter((line) => !line.startsWith("warning: ")).map((line) => line.replace(/^breacan: /, ""));
   expect(printed).toHaveLength(2);
-  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/index.html", "styles/tokens.css"].map((file) => ({ kind: "receipt", file, message: printed.find((line) => line.startsWith(file)) })));
+  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/index.html", "styles/tokens.css"].map((file) => ({ kind: "receipt", id: `receipt:${file}`, file, message: printed.find((line) => line.startsWith(file)) })));
 });
 
 test("the facts call waits for a build asked for before it, and reads the tree afresh on each call", () => {
@@ -242,7 +245,7 @@ test("the facts call waits for a build asked for before it, and reads the tree a
   // The build warns once; the checks problems() runs print nothing.
   expect(said.stderr).toBe("warning: loud: loud warned\n");
   const { cached, during, kept } = last(said.stdout);
-  expect(cached).toEqual([{ kind: "receipt", file: "styles/tokens.css", message: expect.stringContaining("styles/tokens.css") }]);
+  expect(cached).toEqual([{ kind: "receipt", id: "receipt:styles/tokens.css", file: "styles/tokens.css", message: expect.stringContaining("styles/tokens.css") }]);
   expect(during).toEqual([]);
   expect(kept).toEqual(cached);
 });

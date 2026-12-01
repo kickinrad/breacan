@@ -109,7 +109,9 @@ min = 4.3
 why = "Day's teal reaches 4.41 with any palette neutral; a filled secondary carries a label, not body text"
 ```
 
-`fg` must be a role with a `contrast`, `bg` one of the roles it reads on, and `min` below the role's ratio. `why` is required. The pair then fails below `min`, in every mode and every platform family. An exception whose pair reads at its floor or above in every mode and family excepts nothing, and fails.
+`fg` must be a role with a `contrast`, `bg` one of the roles it reads on, and `min` below the role's ratio. The pair then fails below `min`, in every mode and every platform family. `breacan review --approve` writes this table (see [Review](commands.md#review)).
+
+An exception with no `why`, or an empty one, is pending: it lowers nothing, so the pair still fails at its own floor. Its problem says the exception waits for a person's approval, and the check fails until one gives the reason. An exception whose pair reads at its floor or above in every mode and family excepts nothing, and fails.
 
 The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The `apple` output's check after the dial takes the exception too.
 

@@ -201,7 +201,7 @@ const gallery = () => Object.entries(SPEC.components).map(([name, component]: [s
 }).join("\n");
 
 // Each rule below is a part of an iOS control: sizes follow the platform's own (a 44 pt row, a 51 by 31 switch) and are
-// our imitation, since Apple publishes the 44 pt minimum and no other control geometry. Colours, type, corners and
+// our imitation, since Apple publishes the 44 pt default control size and no other control geometry. Colours, type, corners and
 // spacing are the core roles, so a theme and the dial reach every control.
 export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-l-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
@@ -267,14 +267,16 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-slider__input::-webkit-slider-thumb { appearance: none; inline-size: 28px; block-size: 28px; margin-block-start: -12px; border: 0; border-radius: var(--corner-full); background: #fff; /* lint: own */ box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 3) color-mix(in srgb, var(--color-text-default) 30%, transparent); }
 .ios-slider__input::-moz-range-thumb { inline-size: 28px; block-size: 28px; border: 0; border-radius: var(--corner-full); background: #fff; /* lint: own */ box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 3) color-mix(in srgb, var(--color-text-default) 30%, transparent); }
 
-/* Chip: Apple has none, so this is a capsule button. */
-.ios-chip { display: inline-flex; align-items: center; justify-content: center; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: var(--corner-full); background-color: var(--color-fill-default); color: var(--color-text-default); ${cssFont("type.label")}; }
+/* Chip: Apple has none, so this is a capsule button at iOS's 44 pt default control size (HIG Accessibility). */
+.ios-chip { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--size-touch); padding-inline: var(--space-sm); border-radius: var(--corner-full); background-color: var(--color-fill-default); color: var(--color-text-default); ${cssFont("type.label")}; }
 .ios-chip[data-selected] { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
 
-/* Tabs: a segmented control. */
+/* Tabs: a segmented control. Each segment draws shorter than the control size, by eye, as iOS's does; Apple publishes no
+   segment height. A transparent ::before stretches its hit area to the 44 pt default control size (HIG Accessibility). */
 .ios-tabs { display: grid; gap: var(--space-sm); }
 .ios-tabs__list { display: flex; gap: 2px; padding: 2px; border-radius: var(--corner-control); background: var(--color-fill-default); }
-.ios-tabs__tab { display: grid; place-items: center; flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); ${cssFont("type.caption")}; }
+.ios-tabs__tab { position: relative; display: grid; place-items: center; flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); ${cssFont("type.caption")}; }
+.ios-tabs__tab::before { content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--size-touch)) / 2)); }
 .ios-tabs__tab[data-selected] { background-color: var(--color-surface-default); ${cssFont("type.label")}; box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 2) color-mix(in srgb, var(--color-text-default) 25%, transparent); }
 .ios-tabs__panel { color: var(--color-text-default); ${cssFont("type.body")}; }
 
@@ -327,7 +329,34 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-button:focus-visible, .ios-button.is-focus, .ios-icon-button:focus-visible, .ios-icon-button.is-focus, .ios-chip:focus-visible, .ios-chip.is-focus, .ios-list-item:focus-visible, .ios-list-item.is-focus, .ios-tabs__tab:focus-visible, .ios-tabs__tab.is-focus,
 .ios-text-field__input:focus-visible, .ios-text-field__input.is-focus, .ios-select__field:focus-visible, .ios-select__field.is-focus, .ios-checkbox input:focus-visible, .ios-checkbox input.is-focus, .ios-switch input:focus-visible, .ios-switch input.is-focus, .ios-slider__input:focus-visible, .ios-slider__input.is-focus, .ios-dialog__action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .ios-radio:has(input:focus-visible), .ios-radio:has(input.is-focus) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.ios-button:disabled, .ios-icon-button:disabled, .ios-chip:disabled, .ios-tabs__tab[data-disabled], .ios-list-item[aria-disabled="true"], .ios-text-field:has(:disabled), .ios-select:has(:disabled), .ios-checkbox:has(:disabled), .ios-radio:has(:disabled), .ios-switch:has(:disabled), .ios-slider:has(:disabled) { opacity: var(--state-disabled); cursor: not-allowed; }`;
+.ios-button:disabled, .ios-icon-button:disabled, .ios-chip:disabled, .ios-tabs__tab[data-disabled], .ios-list-item[aria-disabled="true"], .ios-text-field:has(:disabled), .ios-select:has(:disabled), .ios-checkbox:has(:disabled), .ios-radio:has(:disabled), .ios-switch:has(:disabled), .ios-slider:has(:disabled) { opacity: var(--state-disabled); cursor: not-allowed; }
+
+/* Liquid Glass on the bars and sheets: the segmented control's bar and the alert sit on a translucent surface that
+   blurs what is behind it (HIG Materials, https://developer.apple.com/design/human-interface-guidelines/materials). The
+   surface keeps 90% of its colour: the text on it reads at its role's ratio over the scrim on the page's surface, which
+   is what the alert sits on here. The opaque surface above stays
+   where the browser cannot blur, and under Reduce Transparency and Increase Contrast, the settings HIG Materials says
+   glass adapts to. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .ios-tabs__list, .ios-dialog { -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
+  .ios-tabs__list { background: color-mix(in srgb, var(--color-fill-default) 90%, transparent); }
+  .ios-dialog { background: color-mix(in srgb, var(--color-surface-overlay) 90%, transparent); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ios-tabs__list, .ios-dialog { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ios-tabs__list { background: var(--color-fill-default); }
+  .ios-dialog { background: var(--color-surface-overlay); }
+}
+
+/* Continuous corners: SwiftUI rounds a rectangle's corners continuously (RoundedCornerStyle.continuous,
+   https://developer.apple.com/documentation/swiftui/roundedcornerstyle/continuous). CSS's squircle is the nearest
+   curve, where the browser draws it; elsewhere the corner is the plain radius. A capsule's ends stay circular. */
+@supports (corner-shape: squircle) {
+  .ios-button, .ios-text-field__input, .ios-select, .ios-radio, .ios-tabs__list, .ios-tabs__tab, .ios-card, .ios-list, .ios-list-item, .ios-dialog, .ios-banner { corner-shape: squircle; }
+}
+
+/* Reduce Motion: the switch moves at once, with no slide (HIG Accessibility, "Motion"). */
+@media (prefers-reduced-motion: reduce) { .ios-switch input, .ios-switch input::after { transition: none; } }`;
 
 // The page's own frame, outside the spec: a column, the gallery's cases and the screens' layouts.
 const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); ${cssFont("type.body")}; }

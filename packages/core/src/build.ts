@@ -15,7 +15,7 @@ import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, foundationOf, loadInputs, platformsFor, readTheme, resolveAll, sourcesFor, THEME, Unheld } from "./theme.ts";
+import { chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -196,12 +196,15 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
   }
 };
 
+/** A build that fails, or a config that does not load, as the one problem `check` reports. */
+export const buildProblem = (error: unknown): Problem => ({ kind: "build", id: "build", message: error instanceof Error ? error.message : String(error) });
+
 // What `check` failed on, as data: a mode's problems one by one, a file out of step with the receipt, or the build's
 // own error, each with the text the CLI prints.
 const problemsOf = (error: unknown): Problem[] => {
   if (error instanceof Unheld) return error.problems;
-  if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", file, message }));
-  return [{ kind: "build", message: error instanceof Error ? error.message : String(error) }];
+  if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", id: problemId({ kind: "receipt", file, message }), file, message }));
+  return [buildProblem(error)];
 };
 
 // Each output with the files the last build's receipt says it wrote, read from the receipt and the tree: no output
@@ -279,7 +282,33 @@ const reportOf = async (project: Project): Promise<CheckReport> => {
   const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (failed) return undefined; throw error; });
   const theme = await settle(() => themeOf(project));
   const sources = theme && !("error" in prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
-  return { ok: !problems.length, problems, ...(theme && { theme: { foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
+  const pending = "error" in prepared ? [] : Object.values(prepared.theme.contrast ?? {}).filter((each) => each.why === undefined).map(({ name, fg, bg, min }) => ({ name, fg, bg, min }));
+  const fixed = "error" in prepared ? problems : await withFixes(project, prepared, problems);
+  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }), ...(pending.length && { pending }) } }) };
+};
+
+// Each problem with its fix only where the fix holds: set where the theme keeps the value (a palette entry the value
+// names), it resolves the theme again, in every mode and family, and the problem is gone and no other is new. Each
+// distinct fix resolves once.
+const withFixes = async (project: Project, prepared: Prepared, problems: Problem[]): Promise<Problem[]> => {
+  const before = new Set(problems.map((problem) => problem.id));
+  const after = new Map<string, Promise<Set<string> | undefined>>();
+  const idsWith = (key: string, value: string) => {
+    if (!after.has(`${key}=${value}`)) {
+      const work = resolveAll(withValue(prepared.theme, key, value), partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded, neededPlatforms(project))
+        .then(() => new Set<string>(), (error) => (error instanceof Unheld ? new Set(error.problems.map((problem) => problem.id)) : undefined));
+      after.set(`${key}=${value}`, work);
+    }
+    return after.get(`${key}=${value}`)!;
+  };
+  return Promise.all(problems.map(async ({ fix, ...problem }) => {
+    const key = fix && fixTarget(prepared.theme, fix.key);
+    if (!fix || key === undefined) return problem;
+    const ids = await idsWith(key, fix.value);
+    const holds = ids !== undefined && !ids.has(problem.id) && [...ids].every((id) => before.has(id));
+    const moves = movedBy(prepared.theme, key);
+    return holds ? { ...problem, fix: { key, value: fix.value, ...(moves.length && { moves }) } } : problem;
+  }));
 };
 
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
@@ -301,7 +330,8 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     reload: () => serial(async () => { project = await loadProject(project.root, ++loads); }),
     build: () => serial(() => build(project)),
     check: () => serial(() => check(project)),
-    problems: () => serial(() => check(project, QUIET).then(() => [], problemsOf)),
+    // A fix is checked by a full resolve, which report() runs; problems() gives none.
+    problems: () => serial(() => check(project, QUIET).then(() => [], (error) => problemsOf(error).map(({ fix: _fix, ...problem }) => problem))),
     tokens: async () => (await resolveTheme(project)).permutations,
     report: () => serial(() => reportOf(project)),
     theme: () => themeOf(project),
