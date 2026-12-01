@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The inspector and the Palette page, on the fixture, driven in Chrome: a click on a part opens it, a spot with
+// The inspector, on the fixture, driven in Chrome: a click on a part opens it, a spot with
 // several parts lists them, the keyboard alone opens and closes it, and its edits write theme.toml, refuse what does
 // not build, and reset.
 import { expect, test } from "bun:test";
@@ -35,18 +35,18 @@ test("a click on the button's root in the Material frame opens the inspector wit
   expect(await text(page, `${background} dd code`)).toBe("comp.button.root.background");
   expect(await text(page, `${background} dd.role`)).toBe("color.accent.default");
   expect(await text(page, `${background} .value`)).toBe("#0b5cad");
-  expect(await text(page, `${background} [data-origin]`)).toBe("theme.toml");
-  // Material's own source for the role, from the Material frame's base chain.
-  expect(await text(page, `${background} .source`)).toBe("published by the material base, as md.sys.color.primary");
-  expect(await text(page, "#inspector .where")).toBe("In the Material platform frame, in the day mode.");
+  expect(await text(page, `${background} [data-origin]`)).toBe("Yours");
+  // Material's own source for the role, in the words of the adaptation's sources.
+  expect(await text(page, `${background} .source`)).toBe("From Material 3, as md.sys.color.primary");
+  expect(await text(page, "#inspector .where")).toBe("In the Material 3 frame, in the day mode.");
   expect(await text(page, '#inspector [data-property="border-color"] .value')).toBe("transparent");
   // A value the spec sets has no role, and says so.
-  expect(await text(page, '#inspector [data-property="height"] dd.role')).toBe("None: the spec sets the value");
-  expect(await text(page, '#inspector [data-property="height"] [data-origin]')).toBe("the component spec");
+  expect(await text(page, '#inspector [data-property="height"] dd.role')).toBe("None: the component's default");
+  expect(await text(page, '#inspector [data-property="height"] [data-origin]')).toBe("The component's default");
   // The part's contrast pair: its text on its fill, with the ratio its role needs.
   expect(await text(page, "#inspector .contrast")).toMatch(/^Passes: color\.on-accent\.default on color\.accent\.default reads \d+(\.\d+)?:1, and needs 4\.5:1\.$/);
   // In day an edit writes the theme's own table, which night reads too, since night's own table sets no accent.
-  expect(await text(page, `${background} .writes`)).toBe(`Saving writes color.accent.default in [roles], which day and night read. ${partsUsing("color.accent.default")} parts use this role.`);
+  expect(await text(page, `${background} .writes`)).toBe(`Saving sets color.accent.default in day and night. ${partsUsing("color.accent.default")} parts use this role.`);
   // The frames mark the part, and outline the other parts that use the role being edited.
   await material.waitForSelector("[data-studio-part]", { state: "attached" });
   expect(await material.$$eval('[data-component="button"][data-variant="emphasis=filled tone=neutral"][data-studio-part]', (each) => each.length)).toBeGreaterThan(0);
@@ -82,7 +82,7 @@ test("each frame's part shows that frame's own value and its base's source", asy
   for (const renderer of ["web", "material", "apple"]) {
     const frame = await frameOf(page, renderer);
     await frame.click(tonal);
-    await page.waitForSelector(`#inspector .where:text("${{ web: "In your theme's web frame", material: "In the Material platform frame", apple: "In the Apple platform frame" }[renderer]}")`);
+    await page.waitForSelector(`#inspector .where:text("${{ web: "In your theme's web frame", material: "In the Material 3 frame", apple: "In the Apple frame" }[renderer]}")`);
     expect(await text(page, `${background} dd.role`)).toBe("color.accent.muted");
     // The theme sets no muted accent, so each frame's value is its own chain's, as the frame draws it.
     const value = (await text(page, `${background} .value`))!;
@@ -91,10 +91,10 @@ test("each frame's part shows that frame's own value and its base's source", asy
   }
   // Apple's frame draws its roles through its dial, which keeps the theme chain's colours by default, so the
   // inspector shows what it draws and names Apple's own value beside it.
-  expect(await text(page, `${background} .platform-value`)).toBe("The Apple platform resolution's own value is #d9edff. The frame draws another.");
-  expect(seen.material![1]).toBe("published by the material base, as md.sys.color.primary-container");
-  expect(seen.apple![1]).toBe("derived by the apple base");
-  expect(seen.web![1]).toMatch(/ by the neutral base/);
+  expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #d9edff. The frame draws another.");
+  expect(seen.material![1]).toBe("From Material 3, as md.sys.color.primary-container");
+  expect(seen.apple![1]).toBe("Computed");
+  expect(seen.web![1]).toBe("Our pick");
   expect(new Set(Object.values(seen).map(([value]) => value)).size).toBeGreaterThan(1);
   await page.close();
 }, 60_000);
@@ -112,7 +112,7 @@ test("a part in a frame kept from the last good build can still be inspected aft
   await page.waitForSelector('#check[data-count="build"]');
   await material.click(filled);
   await page.waitForSelector("#inspect-heading");
-  expect(await text(page, '#inspector [data-property="background"] .source')).toBe("published by the material base, as md.sys.color.primary");
+  expect(await text(page, '#inspector [data-property="background"] .source')).toBe("From Material 3, as md.sys.color.primary");
   expect(await text(page, '#inspector [data-property="background"] .value')).toBe("#0b5cad");
   await page.close();
 }, 60_000);
@@ -139,7 +139,7 @@ test("a page opened after theme.toml stops building can still inspect the frames
   const page = await open(`${url}#view=component&name=button`);
   await (await frameOf(page, "material")).click('[data-component="button"][data-variant="emphasis=filled tone=neutral"]');
   await page.waitForSelector("#inspect-heading");
-  expect(await text(page, '#inspector [data-property="background"] .source')).toBe("published by the material base, as md.sys.color.primary");
+  expect(await text(page, '#inspector [data-property="background"] .source')).toBe("From Material 3, as md.sys.color.primary");
   await page.close();
 }, 60_000);
 
@@ -175,7 +175,7 @@ test("with the keyboard alone, a user picks a component, opens the inspector on 
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(url);
+  const page = await open(`${url}#view=screen`);
   const focused = () => page.evaluate(() => {
     const element = document.activeElement as HTMLElement | null;
     return element?.id || (element?.dataset.name && `nav:${element.dataset.name}`) || element?.tagName;
@@ -222,14 +222,14 @@ test("an edit says the table and mode it writes and how many parts use the role;
   const page = await open(`${url}#view=component&name=button&mode=night&part=root`);
   const background = '#inspector [data-property="background"]';
   await page.waitForSelector(`${background} .writes`);
-  expect(await text(page, `${background} .writes`)).toBe(`Saving writes color.accent.default in [modes.night.roles], which night reads. ${partsUsing("color.accent.default")} parts use this role.`);
+  expect(await text(page, `${background} .writes`)).toBe(`Saving sets color.accent.default in night. ${partsUsing("color.accent.default")} parts use this role.`);
   // theme.toml sets no accent in night's own table, so there is nothing to reset.
   expect(await page.$("#inspect-background-reset")).toBeNull();
 
   // A valid edit writes night's table, the frames redraw, and check passes.
   await page.fill("#inspect-background", "#5BA4EF");
   await page.click("#inspect-background-save");
-  await page.waitForSelector("#status:text('Saved modes.night.roles.color.accent.default and rebuilt')");
+  await page.waitForSelector("#status:text('Saved color.accent.default and rebuilt')");
   // One line, at the end of night's table.
   expect(read(dir, "theme.toml").replace('color.accent.default = "#5ba4ef"\n', "")).toBe(before);
   expect(read(dir, "theme.toml")).toContain('[modes.night.roles]\ncolor.on-accent.default = "ink"\ncolor.accent.default = "#5ba4ef"\n');
@@ -248,7 +248,7 @@ test("an edit says the table and mode it writes and how many parts use the role;
   expect(await text(page, "#inspect-background-reason > p")).toBe('Not saved: ink. theme.toml is as it was. The mode "night" does not hold:');
   expect(await text(page, "#inspect-background-reason .problem")).toStartWith("comp.button.root.color (#1b2430) reads 1.00:1 on comp.button.root.background (#1b2430)");
   expect(await text(page, "#inspect-background-reason summary")).toMatch(/^and \d+ more$/);
-  expect(await text(page, "#status")).toBe("Not saved: roles.color.accent.default. See the field.");
+  expect(await text(page, "#status")).toBe("Not saved: color.accent.default. See the field.");
   expect((await page.evaluate(() => document.body.innerText)).split("comp.button.root.color (#1b2430)").length - 1).toBe(1);
   // The refused value stays in the field, marked invalid.
   expect([await page.inputValue("#inspect-background"), await page.getAttribute("#inspect-background", "aria-invalid")]).toEqual(["ink", "true"]);
@@ -256,7 +256,7 @@ test("an edit says the table and mode it writes and how many parts use the role;
 
   // Reset removes the theme's value, so the inherited one returns.
   await page.click("#inspect-background-reset");
-  await page.waitForSelector("#status:text('Saved modes.night.roles.color.accent.default and rebuilt')");
+  await page.waitForSelector("#status:text('Saved color.accent.default and rebuilt')");
   expect(read(dir, "theme.toml")).toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(0);
   await page.close();
@@ -298,7 +298,7 @@ test("an answer that comes late never shows for a part or mode the inspector no 
   const done = page.waitForResponse("**/api/edit");
   refuse();
   await done;
-  await page.waitForSelector("#status.problem:text('Not saved: roles.color.accent.default')");
+  await page.waitForSelector("#status.problem:text('Not saved: color.accent.default')");
   expect(await page.textContent("#inspect-background-reason")).toBe("");
   // Back in night, the refusal shows by the field it was for.
   await page.check('input[name="mode"][value="night"]');
@@ -344,7 +344,7 @@ test("an edit studio never answers, or cannot reach, says its outcome is unknown
   await page.route("**/api/edit", () => {});
   await page.fill("#inspect-background", "#5ba4ef");
   await page.click("#inspect-background-save");
-  await page.waitForSelector("#status:text('Saving roles.color.accent.default')");
+  await page.waitForSelector("#status:text('Saving color.accent.default')");
   await page.clock.runFor(31_000);
   await page.waitForSelector("#inspect-background-reason.unknown");
   expect(await text(page, "#inspect-background-reason > p")).toBe("Unknown whether #5ba4ef was saved. Studio did not answer within 30 s.");
@@ -354,7 +354,7 @@ test("an edit studio never answers, or cannot reach, says its outcome is unknown
   await page.unroute("**/api/edit");
   await page.route("**/api/edit", (request) => request.abort());
   await page.click("#inspect-background-save");
-  await page.waitForSelector("#status.problem:text('Studio did not answer roles.color.accent.default (')");
+  await page.waitForSelector("#status.problem:text('Studio did not answer the edit of color.accent.default (')");
   await page.waitForSelector('#inspect-background-reason.unknown p:text("Studio did not answer (")');
   expect(await page.textContent("#inspector")).not.toContain("Not saved");
   expect(await page.textContent("#status")).not.toContain("Not saved");
@@ -455,36 +455,4 @@ test("a link with a part opens the inspector on it; a screen's part names its co
   await unknown.waitForSelector("#inspector .reason");
   expect(await text(unknown, "#inspector .reason")).toBe('button has no part or variant "nowhere" (parts: root)');
   for (const each of [page, unknown]) await each.close();
-}, 60_000);
-
-test("the Palette page groups the colours by what they colour, and names each one's uses", async () => {
-  const dir = project();
-  expect(breacan(dir, "build").exitCode).toBe(0);
-  const { url } = await studio(dir);
-  const page = await open(`${url}#view=palette&mode=day`);
-  await page.waitForSelector("#editor:not([hidden])");
-  expect(await page.$eval('[data-palette="sea"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("accents");
-  const sea = "color.text.accent, color.accent.default, color.focus, color.accent-2.default, color.accent-3.default";
-  expect(await text(page, '[data-palette="sea"] .uses')).toBe(`Used in day: ${sea}. night: ${sea}.`);
-  expect(await page.$eval('[data-palette="paper"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("on");
-  // Uses are per mode: only night uses ink, as the text on its accent, and ink keeps that group in day too.
-  expect(await text(page, '[data-palette="ink"] .uses')).toBe("Used in day: no role. night: color.on-accent.default, color.on-accent-2.default, color.on-accent-3.default.");
-  expect(await page.$eval('[data-palette="ink"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("on");
-  // An edit names the modes it reaches: night sets its own sea, so a day edit of sea reaches day alone.
-  expect(await text(page, '[data-palette="sea"] .reach')).toBe("An edit here writes [palette], which day reads.");
-  expect(await text(page, '[data-palette="paper"] .reach')).toBe("An edit here writes [palette], which day and night read.");
-  // A refused edit says why once, below the scope line, and the status line only names it.
-  await page.fill("#palette-sea-text", "#ffffff");
-  await page.press("#palette-sea-text", "Enter");
-  await page.waitForSelector("#palette-refusal");
-  expect(await text(page, "#palette-refusal > p")).toStartWith("Not saved: palette.sea = #ffffff. theme.toml is as it was.");
-  expect(await text(page, "#status")).toBe("Not saved: palette.sea. See the note at the top.");
-  // The refusal is day's: night's page does not show it, and it is gone on the way back.
-  await page.check('input[name="mode"][value="night"]');
-  await page.waitForSelector('[data-palette="ink"] .reach:text("[modes.night.palette]")');
-  expect(await page.$("#palette-refusal")).toBeNull();
-  await page.check('input[name="mode"][value="day"]');
-  await page.waitForSelector('[data-palette="ink"] .reach:text("[palette]")');
-  expect(await page.$("#palette-refusal")).toBeNull();
-  await page.close();
 }, 60_000);

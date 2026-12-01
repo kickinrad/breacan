@@ -19,10 +19,31 @@ export const make = (tag, attributes = {}, ...children) => {
 };
 
 /**
- * What a column, a tab or a group is called for a platform: the platform's own name, or "Your theme" for what no platform
- * is applied to. A base is never called a platform.
+ * What a column, a tab or a group is called for an adaptation: its design language's name from `languages` (the
+ * state's), or "Your theme" for a frame that draws the theme as it is.
  */
-export const layerName = (platform) => (platform ? `${platform.charAt(0).toUpperCase()}${platform.slice(1)} platform` : "Your theme");
+export const layerName = (platform, languages = {}) => (platform ? languages[platform] ?? platform : "Your theme");
+
+// A component's source, as a frame's section carries it (data-source, data-source-name, data-source-cite), in words.
+const SOURCE = {
+  published: (language, name) => `From ${language}${name ? ` · ${name}` : ""}`,
+  derived: (language, name) => `Computed from ${language}${name ? ` · ${name}` : ""}`,
+  kept: () => "Our pick",
+  none: () => "Our pick",
+};
+/**
+ * The badge that says where a frame's component comes from, such as "From Material 3 · Radio button", linked to its
+ * spec when the section cites one; undefined when the section carries no source.
+ */
+export const sourceBadge = (section, language) => {
+  const said = section && SOURCE[section.dataset.source];
+  if (!said) return undefined;
+  const text = said(language, section.dataset.sourceName);
+  const cite = section.dataset.sourceCite;
+  return cite
+    ? make("a", { class: "badge", "data-source": section.dataset.source, href: cite, target: "_blank", rel: "noopener", text })
+    : make("span", { class: "badge", "data-source": section.dataset.source, text });
+};
 
 /** The header's status line: what happened last, marked when it is a problem. */
 export const status = (message, problem = false) => {

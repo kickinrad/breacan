@@ -4,31 +4,109 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* The Theme page. */
-.theme { padding: 0.5rem 1.5rem 2rem; }
-.theme section { margin-block: 1.5rem; }
-.theme table { border-collapse: collapse; max-inline-size: 100%; }
-.theme th, .theme td { padding: 0.25rem 0.75rem 0.25rem 0; text-align: start; vertical-align: top; }
-.theme td, .theme li, .theme summary { overflow-wrap: break-word; }
-.theme th { font-weight: 600; white-space: nowrap; }
-.theme h3, .theme h4 { overflow-wrap: normal; word-break: normal; }
-.theme .legend { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
-.theme .legend dd { margin: 0; }
-.theme details.contrast { margin-block: 0.5rem; }
-.theme ul { padding-inline-start: 1.25rem; }
-.theme .outputs { list-style: none; padding: 0; }
-.theme .outputs > li { margin-block-end: 0.75rem; }
-.theme .build { white-space: pre-wrap; }
-@media (max-width: 40rem) { .theme { padding-inline: 1rem; } .theme section { overflow-x: auto; } }
-.theme caption { text-align: start; font-weight: 600; padding-block-end: 0.25rem; }
-/* The hint is for a screen reader; the line above the list says it once for the eye. */
-.theme .hint { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* The layers: three steps in a row, joined by arrows; they stack on a narrow screen. */
-.theme .layers { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; list-style: none; margin: 1rem 0; padding: 0; }
-.theme .layers > li { position: relative; flex: 1 1 14rem; padding: 0.5rem 0.75rem; border: 1px solid GrayText; border-radius: 0.25rem; }
-.theme .layers > li + li::before { content: "\2192"; position: absolute; inset-inline-start: -1.5rem; inset-block-start: 0.5rem; inline-size: 1rem; text-align: center; color: var(--muted); }
-.theme .layers h3 { margin-block: 0 0.25rem; }
-.theme .layers p { margin-block: 0.25rem; }
-.theme .layers ul { padding-inline-start: 1rem; margin-block: 0.25rem; }
-.theme .group h4 { margin-block: 0.75rem 0.25rem; }
-@media (max-width: 40rem) { .theme .layers > li + li::before { content: "\2193"; inset-inline-start: 0.75rem; inset-block-start: -1.25rem; } }
+/* The Theme page: a specimen of the theme. Studio's chrome frames it; every colour, face and size inside the specimen
+   blocks is the theme's own. */
+.theme { display: grid; gap: 2.5rem; align-content: start; padding: 2rem 2.5rem 5rem; max-inline-size: 90rem; }
+.theme h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.theme h4 { margin: 0; font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); }
+.theme p { margin: 0; }
+.theme ul { margin: 0; padding: 0; list-style: none; }
+.theme .block { display: grid; gap: 1rem; align-content: start; min-inline-size: 0; }
+.theme .note, .theme .count { color: var(--ink-2); max-inline-size: 70ch; }
+.theme .count { font-size: 0.8125rem; margin-block-start: -0.5rem; }
+.theme .build { white-space: pre-wrap; color: var(--ink); }
+
+/* The head: the name in the theme's display face, the foundation and kits, and the check's verdict. */
+.specimen-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 2rem; align-items: end; }
+.specimen-head h2 { margin: 0 0 0.5rem; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; overflow-wrap: anywhere; }
+.specimen-head .lede { display: flex; flex-wrap: wrap; gap: 0 0.5rem; color: var(--ink-2); font-size: 0.9375rem; }
+.verdict { display: grid; gap: 0.25rem; justify-items: end; text-align: end; color: var(--ink-2); }
+.verdict strong { color: var(--good); font-weight: 600; }
+.verdict.problem strong { color: var(--bad); }
+
+/* The check's problems, under the head when there are any. */
+#theme-check { padding: 1rem 1.25rem; border: 1px solid var(--bad); border-radius: 10px; background: var(--bad-soft); }
+#theme-check h4 { margin-block: 0.5rem 0.25rem; color: var(--ink); }
+#theme-check ul.problems, #theme-check .pairs { display: grid; gap: 0.25rem; padding-inline-start: 1.25rem; list-style: disc; }
+#theme-check li, #theme-check summary { overflow-wrap: break-word; }
+#theme-check details { margin-block: 0.25rem; }
+#theme-check summary { cursor: pointer; }
+#theme-check pre { margin: 0; font: inherit; }
+#theme-check .rebuild { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-block-start: 0.5rem; }
+
+/* Colour roles: each mode on its own surface, side by side. */
+.theme .mode-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.theme .mode { display: grid; gap: 1rem; align-content: start; padding: 1.25rem; }
+.theme .mode > h4 { display: flex; justify-content: space-between; gap: 1rem; color: inherit; font-size: 0.875rem; }
+.theme .mode > h4 .name { text-transform: capitalize; font-weight: 600; }
+.theme .mode .group { display: grid; gap: 0.5rem; }
+.theme .mode h5 { margin: 0; font-size: 0.75rem; font-weight: 500; }
+.theme .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; }
+.theme .chip { display: grid; grid-template-rows: 3rem auto; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.theme .chip .sample { display: grid; place-items: center; font-size: 1.125rem; font-weight: 500; }
+.theme .chip .label { display: grid; padding: 0.3rem 0.5rem; font-size: 0.75rem; line-height: 1.35; }
+.theme .chip a { color: inherit; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.theme .chip a:hover { text-decoration: underline; }
+.theme .chip code { font-size: 0.6875rem; }
+
+/* The palette: each colour's modes side by side; picking one opens its editor below the row. */
+.theme .palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
+.theme .palette > li:has(.colour-editor) { display: contents; }
+.theme .colour { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0.6rem; align-items: center; inline-size: 100%; padding: 0.4rem; text-align: start; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); transition: border-color 0.2s var(--ease); }
+.theme .colour:hover { border-color: var(--line-strong); }
+.theme .colour[aria-expanded="true"] { border-color: var(--mark); }
+.theme .colour .halves { display: grid; grid-auto-flow: column; block-size: 2.25rem; overflow: hidden; border-radius: 5px; box-shadow: inset 0 0 0 1px oklch(50% 0 0 / 0.25); }
+.theme .colour .label { display: grid; min-inline-size: 0; }
+.theme .colour b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme .colour small { color: var(--ink-3); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.theme .colour-editor { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 0.75rem 1rem; border: 1px solid var(--mark); border-radius: 8px; background: var(--panel); box-shadow: var(--shadow); }
+.theme .colour-editor label { font-weight: 500; }
+.theme .colour-editor input[type="color"] { inline-size: 2.5rem; block-size: 2rem; padding: 2px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg); }
+.theme .colour-editor input[type="text"] { font: 0.8125rem var(--mono); inline-size: 7rem; }
+.theme .colour-editor .reach { flex: 1 1 16rem; color: var(--ink-2); }
+.theme .colour-editor .refusal { flex-basis: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--bad); border-radius: 6px; background: var(--bad-soft); }
+.theme .colour-editor .refusal p { overflow-wrap: anywhere; }
+.theme .colour-editor .refusal ul { padding-inline-start: 1.25rem; list-style: disc; }
+.theme .group { display: grid; gap: 0.5rem; }
+
+/* Type, corners and spacing. */
+.foundations { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 2.5rem; }
+.typescale { display: grid; border-block-start: 1px solid var(--line); }
+.typescale li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; align-items: baseline; padding-block: 0.75rem; border-block-end: 1px solid var(--line); }
+.typescale .meta { display: grid; color: var(--ink-3); font-size: 0.75rem; }
+.typescale .meta b { color: var(--ink-2); font-weight: 500; }
+.typescale .sample { color: var(--ink); overflow-wrap: break-word; }
+.shapes { display: grid; gap: 2rem; align-content: start; }
+.corners { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.corners li { display: grid; gap: 0.4rem; font-size: 0.75rem; color: var(--ink-2); }
+.corners li > span:last-child { display: grid; }
+.corners .tile { aspect-ratio: 1; border: 1.5px solid var(--ink-2); border-inline-end: 0; border-block-end: 0; background: var(--raise); }
+.space { display: grid; gap: 0.35rem; }
+.space li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 3rem; gap: 0.75rem; align-items: center; font-size: 0.75rem; color: var(--ink-2); }
+.space b { font-weight: 500; }
+.space .bar { block-size: 0.625rem; min-inline-size: 2px; border-radius: 2px; background: var(--mark); }
+.space code { text-align: end; }
+
+/* Live components, each in its own frame with its source badge. */
+.theme .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; align-items: start; }
+.live-frame { display: grid; gap: 0.5rem; margin: 0; min-inline-size: 0; }
+.live-frame figcaption { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
+.live-frame iframe { display: block; inline-size: 100%; block-size: 16rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); transition: block-size 0.4s var(--ease); }
+
+/* Guidance: the kit's own rules. */
+#theme-guidance { max-inline-size: 72ch; }
+#theme-guidance .rule { display: grid; gap: 0.4rem; }
+#theme-guidance h4 { color: var(--ink); font-size: 0.875rem; font-weight: 600; }
+#theme-guidance .rule ul { display: grid; gap: 0.25rem; padding-inline-start: 1.25rem; list-style: disc; }
+#theme-guidance .rule p, #theme-guidance .rule li { color: var(--ink-2); }
+
+@media (max-width: 64rem) {
+  .foundations { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 48rem) {
+  .theme { gap: 2rem; padding: 1.25rem 1rem 4rem; }
+  .specimen-head { grid-template-columns: minmax(0, 1fr); }
+  .verdict { justify-items: start; text-align: start; }
+  .typescale li { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  .corners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

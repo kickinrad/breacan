@@ -40,7 +40,7 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
   appendFileSync(join(dir, "theme.toml"), `${Object.entries(TRACKING).map(([style, tracking]) => `type.${style}.tracking = "${tracking}"`).join("\n")}\n\n[fonts]\ndisplay = ["Google Sans Flex", "sans-serif"]\n`);
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
-  const page = await open(url);
+  const page = await open(`${url}#view=screen`);
 
   const web = await frameOf(page, "web");
   const material = await frameOf(page, "material");

@@ -78,7 +78,8 @@ const studio = async (dir: string) => {
 };
 const open = async (url: string) => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  await page.goto(url);
+  // The panels sit under Outputs.
+  await page.goto(`${url}#view=outputs`);
   await page.waitForSelector("body[data-ready]");
   return page;
 };

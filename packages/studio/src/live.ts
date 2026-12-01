@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The project as studio holds it: theme.toml's text and tables, each mode's resolution, the base chains, each
+// The project as studio holds it: theme.toml's text and tables, each mode's resolution, the foundation and kits, the chains, each
 // platform's resolution, the bases' mapping tables and what
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
@@ -67,14 +67,15 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     let permutations: Permutation[] = [];
     try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> = { statesModes: false, bases: [], platformBases: {}, kits: [] };
+    // A theme that does not read has no foundation to name.
+    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [] };
     try { chains = await context.theme(); } catch (error) { fail(error); }
-    const { statesModes, bases, platformBases, kits } = chains;
+    const { statesModes, bases, platformBases, kits, foundation } = chains;
     const problems: Problem[] = await context.problems();
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
   };
   let current = await snapshot(true);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.

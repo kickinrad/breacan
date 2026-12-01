@@ -46,6 +46,12 @@ const load = (family: string) => {
 const named = (styles: string, family: string) =>
   new RegExp(`(^|[\\s,:])(["']?)${family.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\2(?=\\s*[,;}!]|\\s*$)`, "m").test(styles);
 
+/** The `@font-face` rules and font files of the faces among `families` that studio knows, for studio's own page. */
+export const faceSheet = (families: string[]) => {
+  const faces = Object.keys(FACES).filter((family) => families.includes(family)).map(load);
+  return { css: faces.map((each) => each.css).join("\n"), files: faces.flatMap((each) => each.files) };
+};
+
 /** The page with the faces its stylesheets name loaded: their `@font-face` rules at the end of its head, and their
  * font files beside its own. */
 export const withFaces = <P extends Page>(page: P): P => {

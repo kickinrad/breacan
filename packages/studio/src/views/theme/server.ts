@@ -2,29 +2,25 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Theme page's server part: GET /api/theme, the theme's facts that the shell's state lacks, and GET /file/<path>,
-// which opens a file an output wrote. Each fact is read from the command context on its own, so one that fails says so
-// and the others still show.
+// The Theme page's server part. GET /api/theme gives the specimen: the foundation and the kits, each mode's colour
+// roles and palette, where each value comes from, the type scale, corners and spacing, the kit's guidance from its
+// notes.md, the frame that draws the live components, and the check's problems grouped by role. GET /fonts.css and
+// /fonts/<file> load the faces the type scale names. POST /api/rebuild builds again. GET /file/<path> opens a file an
+// output wrote. Each fact is read on its own, so one that fails says so and the others still show.
 import { readFile, realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, relative } from "node:path";
-import { ROLES, type Problem } from "breacan";
+import { dirname, isAbsolute, join, relative } from "node:path";
+import { ROLES, type Problem, type Sources, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
-import { cssValue } from "breacan/css";
-import { flatten, tableFor } from "../editor/server.ts";
+import { cssTypography, cssValue } from "breacan/css";
+import { faceSheet } from "../../fonts.ts";
+import { languageName } from "../../names.ts";
 import { json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
-/** The roles a platform base's mapping table is held to, as the coverage tests count them. */
-const COLOURS = ROLES.filter((role) => role.type === "color" && !role.optional);
-const SOURCES = ["published", "derived", "judged", "kept"] as const;
-/** The apple output's options that say how much of the theme's look it keeps. */
-const DIAL = ["dial", "keep", "take"];
-/** The tables of theme.toml whose values the theme sets over its base, in a scope and under each platform. */
-const TABLES = ["palette", "roles", "components", "tokens", "fonts", "derived"];
-const PLATFORM_TABLES = ["roles", "components", "tokens"];
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
+const COLOURS = ROLES.filter((role) => role.type === "color").map((role) => role.path);
+const byGroup = (group: string) => ROLES.filter((role) => role.path.startsWith(`${group}.`) && role.type === "dimension").map((role) => role.path);
 
-const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: string }> => {
   try { return await work(); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 };
@@ -37,10 +33,10 @@ const partLink = (token: string, mode: string) => {
   return part ? { view: "component", name: component!, part, mode } : undefined;
 };
 
-/** The contrast problems as one row per role pair, with the places each fails and the component parts it reaches. */
 // A path as `path.relative` gives it that leaves the project: the folder above, under it, or absolute; `..x.txt` is inside.
 const leaves = (at: string) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
 
+/** The contrast problems as one row per role pair, with the places each fails and the component parts it reaches. */
 export const grouped = (problems: Problem[]) => {
   // Each place a pair fails in (a mode, a platform's mode) has its own ratio.
   type Place = { at: string; reads: number };
@@ -65,67 +61,112 @@ export const grouped = (problems: Problem[]) => {
   };
 };
 
+/**
+ * notes.md as the page shows it: a section per `## ` heading, each a list of paragraphs and bulleted lists. The `# `
+ * title is the kit's name, which the page already shows.
+ * shortcut: reads headings, paragraphs and `- ` lists only; upgrade to a Markdown parser when guidance needs more.
+ */
+export const readGuidance = (text: string) => {
+  const sections: { heading: string; blocks: ({ kind: "p"; text: string } | { kind: "ul"; items: string[] })[] }[] = [];
+  let paragraph: string[] = [];
+  const flush = () => {
+    if (paragraph.length) sections.at(-1)?.blocks.push({ kind: "p", text: paragraph.join(" ") });
+    paragraph = [];
+  };
+  for (const line of text.split(/\r?\n/)) {
+    if (/^#\s/.test(line)) { flush(); continue; }
+    const heading = /^##\s+(.+)$/.exec(line);
+    if (heading) { flush(); sections.push({ heading: heading[1]!.trim(), blocks: [] }); continue; }
+    if (!sections.length) continue;
+    const item = /^[-*]\s+(.+)$/.exec(line);
+    if (item) {
+      flush();
+      const last = sections.at(-1)!.blocks.at(-1);
+      if (last?.kind === "ul") last.items.push(item[1]!.trim());
+      else sections.at(-1)!.blocks.push({ kind: "ul", items: [item[1]!.trim()] });
+      continue;
+    }
+    if (!line.trim()) { flush(); continue; }
+    paragraph.push(line.trim());
+  }
+  flush();
+  return sections.filter((section) => section.blocks.length);
+};
+
 export default ({ context, live }: Studio): View => {
   const outputs = () => context.outputs();
 
-  // Every value the theme's own file sets, mode by mode, with the table it sits in: the plain tables hold for the default
-  // mode, and a mode's own tables add to them. A value reads as the build resolved it when the build has a token for it.
-  const overrides = () => {
-    const { toml, permutations, statesModes } = live.current();
-    const first = permutations[0]?.mode.name;
-    const scopes = (mode: string): [string, Record<string, unknown>][] => {
-      const own = isTable(toml.modes) && isTable(toml.modes[mode]) ? toml.modes[mode] as Record<string, unknown> : undefined;
-      const at = (scope: Record<string, unknown>, prefix: (table: string) => string): [string, Record<string, unknown>][] => [
-        ...TABLES.map((table): [string, Record<string, unknown>] => [prefix(table), table === "derived" && isTable(scope.derived) ? scope.derived : flatten(scope[table])]),
-        ...Object.entries(isTable(scope.platform) ? scope.platform : {}).flatMap(([name, value]) => PLATFORM_TABLES.map((table): [string, Record<string, unknown>] => [prefix(`platform.${name}.${table}`), flatten(isTable(value) ? value[table] : undefined)])),
-      ];
-      return [...at(toml, (table) => table), ...(statesModes && mode !== first && own ? at(own, (table) => tableFor(live, mode, table as "roles")) : [])];
-    };
-    return permutations.map(({ mode, tokens, components }) => {
-      const palette = { ...(isTable(toml.palette) ? toml.palette : {}), ...(isTable(toml.modes) && isTable(toml.modes[mode.name]) && isTable((toml.modes[mode.name] as Record<string, unknown>).palette) ? (toml.modes[mode.name] as Record<string, Record<string, unknown>>).palette : {}) };
-      const resolved = new Map([...tokens, ...components].map((token) => [token.path, token]));
-      // A mode's own value replaces the default mode's for the same path in the same kind of table.
-      const rows = new Map<string, { table: string; path: string; value: string; palette?: string; link?: { view: string; name?: string; part?: string; mode: string }; focus?: { role?: string; id?: string } }>();
-      for (const [table, values] of scopes(mode.name)) {
-        const kind = table.replace(/^modes\.[^.]+\./, "");
-        for (const [path, written] of Object.entries(values)) {
-          // A palette colour and a derived one are tokens of the palette; the rest are tokens by their own path.
-          const token = resolved.get(kind === "palette" || kind === "derived" ? `palette.${path}` : path);
-          let value = typeof written === "string" ? written : Array.isArray(written) ? written.join(", ") : isTable(written) ? JSON.stringify(written) : String(written);
-          if (token) { try { value = cssValue(token); } catch { /* a composite shows as written */ } }
-          rows.set(`${kind}\0${path}`, {
-            table, path, value, ...(typeof written === "string" && kind === "roles" && written in palette && { palette: written }),
-            ...(kind === "roles" ? { link: { view: "palette", mode: mode.name }, focus: { role: path } }
-              : kind === "palette" ? { link: { view: "palette", mode: mode.name }, focus: { id: `palette-${path}` } }
-                : kind === "components" ? ((link) => (link ? { link } : {}))(partLink(path, mode.name)) : {}),
-          });
-        }
-      }
-      return { mode: mode.name, values: [...rows.values()] };
-    });
+  // The kit's guidance: notes.md beside theme.toml, else beside the nearest kit's theme.toml that has one.
+  const guidance = async () => {
+    const { kits } = await context.theme();
+    for (const at of [relative(context.root, live.themeFile), ...kits.map((kit) => kit.file)]) {
+      const file = join(dirname(at), "notes.md");
+      const text = await readFile(join(context.root, file), "utf8").catch(() => undefined);
+      if (text !== undefined) return { file, sections: readGuidance(text) };
+    }
+    return undefined;
   };
 
-  const coverage = async () => {
-    const theme = await context.theme();
-    const mappings = await context.mappings();
-    const found = await outputs();
-    return Object.entries(theme.platformBases).map(([platform, chain]) => {
-      const mapping = mappings[platform];
-      const count = (source: string) => COLOURS.filter((role) => mapping?.[role.path]?.source === source).length;
-      const options = found.find((each) => each.platform === platform && DIAL.some((key) => key in each.options))?.options;
+  // Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name.
+  const sources = async () => {
+    const report = await context.report();
+    if (!report.theme) return undefined;
+    const kits = new Map(report.theme.kits.map((kit) => [kit.file, kit.name]));
+    const foundation = languageName(report.theme.foundation);
+    const words = (all: Sources[string] = {}) => (path: string) => {
+      const source = all[path];
+      return !source ? foundation : source.source === "yours" ? "Yours" : kits.get(source.kit) ?? source.kit;
+    };
+    return { foundation, of: (mode: string) => words(report.theme!.sources?.[mode]) };
+  };
+
+  // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
+  const specimen = async () => {
+    const { permutations, unbuilt } = live.current();
+    // With no build yet, there are no values to show.
+    if (unbuilt !== undefined) throw new Error(unbuilt);
+    // A theme whose sources cannot be read still shows its values.
+    const said = await attempt(sources);
+    const from = said && !("error" in said) ? said : undefined;
+    const tokenMap = (tokens: Token[]) => new Map(tokens.map((token) => [token.path, token]));
+    const modes = permutations.map(({ mode, tokens }) => {
+      const at = tokenMap(tokens);
+      const source = from?.of(mode.name);
+      const value = (path: string) => { const token = at.get(path); return token && cssValue(token); };
       return {
-        platform, chain, total: COLOURS.length,
-        ...(mapping ? Object.fromEntries(SOURCES.map((source) => [source, count(source)])) : { error: `the base ${platform} returns no mapping table` }),
-        ...(mapping && { resolved: COLOURS.filter((role) => mapping[role.path]?.resolved).length }),
-        ...(options && { dial: Object.fromEntries(DIAL.filter((key) => key in options).map((key) => [key, options[key]])) }),
+        name: mode.name,
+        scheme: mode.scheme,
+        roles: Object.fromEntries(COLOURS.flatMap((path) => (at.has(path) ? [[path, { value: value(path), ...(source && { source: source(path) }) }]] : []))),
+        palette: Object.fromEntries(tokens.filter((token) => token.segments[0] === "palette" && token.type === "color")
+          .map((token) => [token.segments.slice(1).join("."), { value: cssValue(token), ...(source && { source: source(token.path) }) }])),
       };
     });
+    const first = tokenMap(permutations[0]?.tokens ?? []);
+    const type = ROLES.filter((role) => role.type === "typography" && first.has(role.path)).map((role) => {
+      const token = first.get(role.path)!;
+      const fields = cssTypography(token.value as TokenValues["typography"]);
+      return { name: role.path.split(".").slice(1).join("."), job: role.job, font: cssValue(token), tracking: String(fields.letterSpacing), size: String(fields.fontSize), weight: String(fields.fontWeight), lineHeight: String(fields.lineHeight) };
+    });
+    const sizes = (paths: string[]) => paths.filter((path) => first.has(path)).map((path) => ({ name: path.split(".").slice(1).join("."), value: cssValue(first.get(path)!) }));
+    return { modes, type, corners: sizes(byGroup("corner")), spacing: sizes(byGroup("space")), ...(from && { foundationName: from.foundation }) };
   };
 
-  // The theme's [contrast] exceptions and the kit pairs it lowers, as the last build measured them.
-  const contrast = async () => {
-    const held = JSON.parse(await readFile(join(context.root, "breacan.receipt.json"), "utf8")) as { contrast?: unknown[]; lowered?: unknown[] };
-    return { exceptions: held.contrast ?? [], lowered: held.lowered ?? [] };
+  // The faces the type scale names that studio can load, from the first mode's type styles.
+  const faces = () => {
+    const families = (live.current().permutations[0]?.tokens ?? []).filter((token) => token.type === "typography")
+      .flatMap((token) => { const family = (token.value as TokenValues["typography"]).fontFamily; return Array.isArray(family) ? family : [family]; })
+      .map(String);
+    return faceSheet(families);
+  };
+
+  // The frame the live components draw in: the output that draws the theme on its foundation, else the one that
+  // draws it as it is, else the first.
+  const liveFrame = () => {
+    const renderers = context.renderers();
+    const foundation = live.current().foundation;
+    const outputs = context.parts("output").filter((output) => renderers.includes(output.name));
+    const chosen = outputs.find((output) => output.platform && output.platform === foundation) ?? outputs.find((output) => !output.platform) ?? outputs[0];
+    return chosen && { renderer: chosen.name, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
   };
 
   // The real path of a file inside the project, or undefined: a path that leads out of it, by `..` or by a link, opens nothing.
@@ -141,20 +182,8 @@ export default ({ context, live }: Studio): View => {
   // needs a preflight this server never grants.
   const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
 
-  // Where the core roles' values come from in the default mode, as the build resolved them: each role the build gives a token
-  // is the theme's when theme.toml's [roles] or [tokens] states it and the build took the value as the theme's, and the base
-  // chain's (or a kit's it starts from) otherwise. Palette colours are not roles: they are counted apart, from [palette] and [derived].
-  const roleOrigins = () => {
-    const { permutations, toml } = live.current();
-    const tokens = new Map((permutations[0]?.tokens ?? []).map((token) => [token.path, token]));
-    const stated = new Set([...Object.keys(flatten(toml.roles)), ...Object.keys(flatten(toml.tokens))]);
-    const roles = ROLES.filter((role) => tokens.has(role.path));
-    const set = roles.filter((role) => stated.has(role.path) && tokens.get(role.path)!.setBy === "theme").length;
-    return { total: roles.length, set, fromBase: roles.length - set, palette: Object.keys(flatten(toml.palette)).length + (isTable(toml.derived) ? Object.keys(toml.derived).length : 0) };
-  };
-
   return {
-    // Whether theme.toml parses: the modes and values the page lists come from its text, so they are not read when it does not.
+    // Whether theme.toml parses: the specimen comes from its build, so it is not read when it does not.
     state: () => ({ themeParsed: live.current().parsed }),
     async route(request, url) {
       // Builds again, as `breacan build` does, so outputs edited by hand, or out of date, match the theme again.
@@ -164,8 +193,16 @@ export default ({ context, live }: Studio): View => {
         catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
       }
       if (url.pathname === "/api/theme") {
-        const [theme, found, platforms, exceptions, problems] = await Promise.all([attempt(() => context.theme()), attempt(outputs), attempt(coverage), attempt(contrast), live.fresh()]);
-        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), roles: roleOrigins(), check: grouped(problems) });
+        const [shown, notes, problems] = await Promise.all([attempt(specimen), attempt(guidance), live.fresh()]);
+        return json({ specimen: shown, guidance: notes ?? null, live: liveFrame() ?? null, check: grouped(problems) });
+      }
+      if (url.pathname === "/fonts.css") {
+        return new Response(faces().css, { headers: { ...NO_STORE, "Content-Type": "text/css; charset=utf-8" } });
+      }
+      const font = url.pathname.match(/^\/fonts\/([\w.-]+\.woff2)$/);
+      if (font) {
+        const file = faces().files.find((each) => each.path === `fonts/${font[1]}`);
+        return file ? new Response(file.content, { headers: { ...NO_STORE, "Content-Type": "font/woff2" } }) : new Response("Not found", { status: 404 });
       }
       const opened = url.pathname.match(/^\/file\/(.+)$/);
       if (!opened) return undefined;

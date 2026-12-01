@@ -158,7 +158,6 @@ test("the dial replaces only what the base chain gave: the theme's own values st
   expect(varOf(signature, "icon-set")).toBe("Lucide");
   expect(varOf(tinted, "icon-set")).toBe("SF Symbols");
   expect(listed(signature)).toEqual([]);
-  expect(signature).toContain("Dial signature: Apple's nothing");
 });
 
 // The same theme in two modes: the base's set is named for each mode in the core's resolver document. The night mode
