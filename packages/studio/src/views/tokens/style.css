@@ -5,12 +5,15 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 /* The Tokens page: two rows of filters over one list. */
+/* A chip's edge reads at 3:1 on the page's surface in both schemes. */
+.tokens { --chip-line: oklch(50% 0.012 80); }
+:root[data-scheme="dark"] .tokens { --chip-line: oklch(62% 0.012 80); }
 .tokens { display: grid; gap: 1rem; align-content: start; padding: 1.5rem; }
 .tokens h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin: 0; font-size: 1.5rem; }
 .tokens .count { color: var(--ink-3); font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .tokens .build { white-space: pre-wrap; }
 .tokens .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.tokens .choices button { display: inline-flex; gap: 0.5rem; align-items: center; min-block-size: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.tokens .choices button { display: inline-flex; gap: 0.5rem; align-items: center; min-block-size: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--chip-line); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
 .tokens .choices button:hover { border-color: var(--mark); }
 .tokens .choices button[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); font-weight: 600; }
 .tokens .choices .n { color: var(--ink-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
@@ -22,8 +25,12 @@ SPDX-License-Identifier: Apache-2.0
 .tokens .token code { color: var(--ink-2); overflow-wrap: anywhere; }
 .tokens .token .badge { justify-self: end; }
 .tokens .swatch { flex: none; inline-size: 1.5rem; block-size: 1.5rem; border: 1px solid var(--line-strong); border-radius: 6px; }
+.tokens .token .badge { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; padding-block: 0.125rem; text-align: start; }
 @media (max-width: 40rem) {
   .tokens { padding: 1rem; }
-  .tokens .token { grid-template-columns: minmax(0, 1fr) auto; }
-  .tokens .name { grid-column: 1 / -1; }
+  /* The value keeps its line; the badge sits beside it when it fits, and under it when it does not. */
+  .tokens .token { display: flex; flex-wrap: wrap; align-items: center; }
+  .tokens .name { flex: 1 1 100%; }
+  .tokens .token code { flex: 1 1 8rem; min-inline-size: 0; }
+  .tokens .token .badge { flex: 0 1 auto; max-inline-size: 100%; }
 }

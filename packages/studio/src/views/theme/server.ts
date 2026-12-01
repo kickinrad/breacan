@@ -9,7 +9,7 @@
 // output wrote. Each fact is read on its own, so one that fails says so and the others still show.
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
-import { ROLES, type Problem, type Sources, type Token, type TokenValues } from "breacan";
+import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { faceSheet } from "../../fonts.ts";
@@ -27,18 +27,27 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
 
 /**
  * Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name. A
- * report with no sources fails, so no value reads as the foundation's for want of one.
+ * report with no sources fails, so no value reads as the foundation's for want of one. `identify` also gives each
+ * source's identity, which two sources never share: a kit named "Yours" reads "Yours (kit)", beside the project's own.
  */
 export const sourceWords = async (context: Studio["context"]) => {
   const report = await context.report();
   if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
-  const kits = new Map(report.theme.kits.map((kit) => [kit.file, kit.name]));
   const foundation = languageName(report.theme.foundation);
-  const words = (all: Sources[string] = {}) => (path: string) => {
-    const source = all[path];
-    return !source ? foundation : source.source === "yours" ? "Yours" : kits.get(source.kit) ?? source.kit;
+  const named = [["yours", "Yours"], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
+  const labels = new Map<string, string>();
+  for (const [id, name] of named) {
+    const clash = named.some(([other, same]) => other !== id && same === name);
+    let label = clash && id !== "yours" ? `${name} (${id === "foundation" ? "foundation" : "kit"})` : name;
+    for (let n = 2; [...labels.values()].includes(label); n++) label = `${name} (${id === "foundation" ? "foundation" : "kit"} ${n})`;
+    labels.set(id, label);
+  }
+  const identify = (mode: string) => (path: string) => {
+    const source = report.theme!.sources![mode]?.[path];
+    const id = !source ? "foundation" : source.source === "yours" ? "yours" : `kit:${source.kit}`;
+    return { id, label: labels.get(id) ?? (source?.source === "kit" ? source.kit : id) };
   };
-  return { foundation, of: (mode: string) => words(report.theme!.sources![mode]) };
+  return { foundation, identify, of: (mode: string) => (path: string) => identify(mode)(path).label };
 };
 
 /** Where a part of a component is in studio: the component's page and the part the inspector opens. */

@@ -30,25 +30,29 @@ const show = () => {
   const here = root();
   const heading = (...rest) => make("h2", { id: "tokens-heading" }, "Tokens", ...rest);
   if (!facts) { here.replaceChildren(heading(), make("p", { text: "Reading the theme." })); return; }
-  if (facts.error) { here.replaceChildren(heading(), make("p", { class: "build", role: "alert", text: state.problem ? "Not read while theme.toml does not build." : facts.error })); return; }
+  if (facts.error) { here.replaceChildren(heading(), make("p", { class: "build", role: "alert", text: facts.error })); return; }
   const mode = facts.modes.find((each) => each.name === route.mode) ?? facts.modes[0];
   const ofKind = (name) => mode.tokens.filter((token) => token.kind === name);
   const inKind = ofKind(kind);
   // The sources the kind holds, "Yours" first, then the rest in the order they appear.
-  const sources = [...new Set(inKind.map((token) => token.source))].sort((a, b) => (b === "Yours") - (a === "Yours"));
-  if (source && !sources.includes(source)) source = "";
-  const shown = inKind.filter((token) => !source || token.source === source);
-  const focused = document.activeElement?.closest?.(`#${ID}`) && document.activeElement.closest("[data-value]")?.dataset.value;
+  // A source is told by its id; two can share a label's words, so the label is only what the chip says.
+  const sources = [...new Map(inKind.map((token) => [token.source.id, token.source])).values()].sort((a, b) => (b.id === "yours") - (a.id === "yours"));
+  if (source && !sources.some((each) => each.id === source)) source = "";
+  const shown = inKind.filter((token) => !source || token.source.id === source);
+  // The focus returns to the same chip: its group and its value, since a kit can be named like a kind.
+  const chip = document.activeElement?.closest?.(`#${ID} [data-value]`);
+  const focused = chip && [chip.closest("[role=group]").id, chip.dataset.value];
   here.replaceChildren(
     heading(make("span", { class: "count", role: "status", text: `${shown.length} of ${mode.tokens.length}` })),
+    ...(facts.stale ? [make("p", { class: "build", role: "status", text: "The theme does not build, so this page shows the last good build." })] : []),
     choices("token-kinds", "Kind", facts.kinds.map((name) => [name, name]), kind, (value) => { kind = value; source = ""; show(); }, (name) => ofKind(name).length),
-    choices("token-sources", "Source", [["", "All"], ...sources.map((name) => [name, name])], source, (value) => { source = value; show(); }, (name) => inKind.filter((token) => !name || token.source === name).length),
+    choices("token-sources", "Source", [["", "All"], ...sources.map((each) => [each.id, each.label])], source, (value) => { source = value; show(); }, (id) => inKind.filter((token) => !id || token.source.id === id).length),
     shown.length
       ? make("ul", { class: "token-list" }, ...shown.map((token) => make("li", { class: "token", "data-path": token.path },
         make("span", { class: "name" }, kind === "Colour" ? make("span", { class: "swatch", style: `background: ${token.value}`, "aria-hidden": "true" }) : undefined, make("b", { text: token.path })),
-        make("code", { text: token.value }), make("span", { class: "badge", text: token.source }))))
+        make("code", { text: token.value }), make("span", { class: "badge", text: token.source.label }))))
       : make("p", { text: "No tokens match." }));
-  if (focused !== undefined && focused !== false) here.querySelector(`[data-value="${CSS.escape(focused)}"]`)?.focus();
+  if (focused) here.querySelector(`#${focused[0]} [data-value="${CSS.escape(focused[1])}"]`)?.focus();
 };
 
 const load = async () => {
@@ -61,8 +65,11 @@ const load = async () => {
     if (asked !== version) return;
     facts = answer;
   } catch (error) {
+    // An older request that fails leaves the newer rows as they are.
+    if (asked !== version) return;
+    console.error("studio: the tokens cannot be read", error);
     fetched = -1;
-    facts = { error: `Cannot read the tokens (${error.message}).` };
+    facts = { error: "The tokens cannot be read from studio right now." };
   }
   show();
 };
