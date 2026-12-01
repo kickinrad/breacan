@@ -12,6 +12,7 @@ import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
 import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
+import { review, REVIEW_HELP } from "./review.ts";
 import { loadRules } from "./rules.ts";
 
 const CHECK_FLAGS = {
@@ -96,6 +97,12 @@ export const builtins = defineAddon({
         console.log(JSON.stringify(found));
         if (!found.ok) throw new Error(`check found ${found.problems.length} problem${found.problems.length === 1 ? "" : "s"}`);
       },
+    }),
+    defineCommand({
+      name: "review",
+      summary: "List each problem the check finds with its fixes, and fix or approve one.",
+      help: REVIEW_HELP,
+      run: review,
     }),
     defineCommand({
       name: "lint",

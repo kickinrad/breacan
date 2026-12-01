@@ -374,22 +374,38 @@ export interface CommandContext<O> {
 }
 
 /**
- * One problem `breacan check` reports. Its `message` is the line the CLI prints for it. Its `kind` is one of:
+ * One problem `breacan check` reports. Its `message` is the line the CLI prints for it, and its `id` names it to
+ * `breacan review`: the same problem in the same place has the same id on every run. Its `kind` is a string; the
+ * core's own are:
  * - `contrast`: a colour pair reads below its floor;
  * - `opaque`: a colour the contrast checks read has alpha, or no hex, so no ratio can be measured;
  * - `scheme`: a mode's colours contradict the scheme it states;
  * - `receipt`: the tree no longer matches `breacan.receipt.json`;
- * - `build`: the build itself fails, such as on a theme.toml error.
+ * - `build`: the build itself fails, such as on a theme.toml error or a config that does not load.
  * A token problem names its `token` (a pair's foreground), the `mode` it is in, and the `platform` when it is in a
  * platform's family. A receipt problem names its `file`.
  */
 export interface Problem {
-  kind: "contrast" | "opaque" | "scheme" | "receipt" | "build";
+  kind: string;
+  id: string;
   message: string;
   token?: string;
   file?: string;
   mode?: string;
   platform?: string;
+  /** A pair problem's background. */
+  bg?: string;
+  /** A contrast problem's ratio, rounded down to two places, and the ratio it must reach. */
+  reads?: number;
+  needs?: number;
+  /** The role pair a `[contrast.exceptions]` entry would cover, when an approval can cover the problem. */
+  pair?: { fg: string; bg: string };
+  /** The `[contrast.exceptions]` entry for the pair, when the theme has one: one that lowers too little, or a pending one. */
+  exception?: string;
+  /** True when that exception has no reason yet, so it lowers nothing until a person approves it. */
+  pending?: boolean;
+  /** The nearest value that passes, as the theme.toml key to set and its value, when one exists. */
+  fix?: { key: string; value: string };
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */

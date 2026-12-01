@@ -18,6 +18,7 @@ The core's command line and its lint rules.
 | `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
 | `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
 | `check` | Fails when a file differs from the receipt. `--json` prints the result as data (see [check --json](commands.md#check---json)). |
+| `review` | Lists each problem the check finds with its ways out, and fixes or approves one (see [Review](commands.md#review)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`). It also takes `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
@@ -59,7 +60,7 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | Field | Holds |
 | --- | --- |
 | `ok` | Whether the check passes. |
-| `problems` | Each problem as `{ kind, message, token?, file?, mode?, platform? }`, as a command's [`problems()`](addons.md#addons-and-parts) gives it. |
+| `problems` | Each problem as `{ kind, id, message, … }`, as a command's [`problems()`](addons.md#problems) gives it. |
 | `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
 | `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
 | `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
@@ -68,7 +69,27 @@ A source names who supplied the value, not who bound the role to it. The check f
 
 A source is `{ "source": "yours" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
 
-`theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. When the build fails before either, its problem says why.
+`theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. A mode whose own tables fail, such as `[modes.dark.roles]` naming no role, has no sources, and the other modes keep theirs. When the build fails before either, its problem says why. A `breacan.config.ts` that does not load prints `{ "ok": false, "problems": [...] }` with its one `build` problem.
+
+## Review
+
+`breacan review` lists every problem `breacan check` finds, each under its `id` with three ways out:
+
+| Way out | Does |
+| --- | --- |
+| fix | `breacan review --fix <id>` sets the nearest value that passes in theme.toml, then builds. |
+| edit | Names the theme.toml key to change by hand or with the agent, or the file the problem names. |
+| approve | `breacan review --approve <id> --reason "…"` records the pair in `[contrast.exceptions]`, then builds. |
+
+It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor.
+
+The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode, the passing ones included. A drawn component pair that draws its roles' own colours is fixed on the role. A pair with no such tone has no fix.
+
+Only a contrast pair of roles takes an approval: a role pair, or a component pair that draws its roles' own colours. The exception lets the pair read down to the lowest ratio it reads in any mode or family. It takes the name of the pair's existing exception, or one made from the two roles, such as `text-inverse-on-surface-inverse`. A required pair in `[[contrast.pairs]]` changes its own `min` instead.
+
+An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the pair stays pending, and `breacan check` still fails. `--fix` runs with `--yes`.
+
+An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). Review shows it as pending, and an approval adds the reason to it.
 
 ## Lint
 

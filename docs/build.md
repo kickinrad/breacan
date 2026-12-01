@@ -14,7 +14,7 @@ What a build does, and the limits the core holds on purpose.
 
 Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`.
 
-The receipt's `contrast` lists the theme's contrast exceptions, when it has any. The receipt's `writers` lists every output that ran, and each file in its `outputs` names the output that wrote it. A receipt from an older engine has neither, and `breacan check` still reads it.
+The receipt's `contrast` lists the theme's approved contrast exceptions, when it has any. The receipt's `writers` lists every output that ran, and each file in its `outputs` names the output that wrote it. A receipt from an older engine has neither, and `breacan check` still reads it.
 
 Before it writes any output the build marks the receipt `building`, keeping the rest of it, and its last write is the receipt without the mark. `breacan check` fails on a marked receipt, saying a build is running or the last one stopped partway. It does not call a half-written file a hand edit. The next build goes on and clears the mark. The receipt is written to a file of its own and renamed, so a reader never sees half of it.
 

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Sets or removes one value in theme.toml's text in place, so a studio edit changes that value's line and nothing
-// else: every other line, comment and blank stays as written. `path` is the value's full key, such as
+// Sets or removes one value in theme.toml's text in place, so a studio edit or a `breacan review` write changes that
+// value's line and nothing else: every other line, comment and blank stays as written. `path` is the value's full key, such as
 // `palette.sea`, `roles.color.accent.default` or `modes.night.palette.sea`. A key already set keeps its line, its
 // spelling and its comment. A new key joins its table, in the spelling the table's keys already use, or a new table
 // after the tables it sits beside. The result is parsed back, and an edit that does not land fails.
@@ -104,7 +104,7 @@ export const setValue = (text: string, path: string, value: Value): string => {
   if (found !== -1) {
     const { pair } = scanned[found]!;
     const rest = pair![4]!;
-    if (/^[[{]/.test(rest)) throw new Error(`theme.toml: ${path} is written as a list or inline table, which studio cannot edit`);
+    if (/^[[{]/.test(rest)) throw new Error(`theme.toml: ${path} is written as a list or inline table, which cannot be edited in place`);
     lines[found] = pair![1]! + pair![2]! + pair![3]! + literal(value) + rest.slice(valueEnd(rest));
     return verify(file.text(), path, value);
   }

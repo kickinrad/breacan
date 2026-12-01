@@ -57,25 +57,40 @@ A command's `reload()` reads `breacan.config.ts` again, because a process holds 
 
 `shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.` So a change inside an addon's own file needs a new process.
 
-A command's `problems()` runs `check()` and returns every problem it found as a list, empty when the check passes. It prints nothing. It waits for a `build()` the command started, and it reads the tree afresh on each call. Each problem is `{ kind, message, token?, file?, mode?, platform? }`, and its `message` is the line `breacan check` prints for it:
+A command's `report()` gives what [`breacan check --json`](commands.md#check---json) prints: the [problems](addons.md#problems), and the theme's foundation, kits and sources. One run of the inputs serves the check and the sources, so a live input gives the report one theme. The sources come from the compiled theme with no check run, so a theme that fails a contrast pair keeps them.
 
-| Kind | Problem | Names |
-| --- | --- | --- |
-| `contrast` | A colour pair reads below its floor | `token`, the pair's foreground |
-| `opaque` | A colour the contrast checks read has alpha or no hex, so no ratio can be measured | `token` |
-| `scheme` | A mode's colours contradict the scheme it states | `token`, `color.surface.default` |
-| `receipt` | The tree no longer matches `breacan.receipt.json` | `file`, the file that differs or the receipt |
-| `build` | The build itself fails, such as on a theme.toml error | Nothing |
-
-A token problem names its `mode`, and its `platform` when it is in a platform's family. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
-
-A command's `report()` gives what [`breacan check --json`](commands.md#check---json) prints: the problems, and the theme's foundation, kits and sources. One run of the inputs serves the check and the sources, so a live input gives the report one theme. The sources come from the compiled theme with no check run, so a theme that fails a contrast pair keeps them.
-
-`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
+`theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's approved contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
 
 `permutations` lists each resolution of the theme's resolver document, as `{ input, mode, tokens, components }`. `mode` is that resolution's `{ name, scheme, media? }`. A theme with one mode has one resolution, with an empty `input`. Otherwise there is one per mode, the default first, each with `input: { mode }`.
 
 `components` holds the component tokens (`comp.*`, see [Components](components.md)) apart from `tokens`, so an output that draws no components never sees them, and the renderers read them there. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
+
+### Problems
+
+A command's `problems()` runs `check()` and returns every problem it found as a list, empty when the check passes. It prints nothing. It waits for a `build()` the command started, and it reads the tree afresh on each call. Each problem is an object, and its `message` is the line `breacan check` prints for it:
+
+| Field | Holds |
+| --- | --- |
+| `kind` | What failed, as a string. The core's kinds are in the next table. |
+| `id` | The name [`breacan review`](commands.md#review) takes: the kind, then the place (`<platform>/<mode>` or the mode), the token or file, and the background. The same problem in the same place has the same id on every run, such as `contrast:night:color.text.default:color.surface.default`. |
+| `message` | The line the CLI prints. |
+| `token`, `bg` | A pair's foreground and background, or the one token a problem names. |
+| `mode`, `platform` | The mode a token problem is in, and the platform when it is in a platform's family. |
+| `file` | The file a receipt problem names. |
+| `reads`, `needs` | A contrast pair's ratio, rounded down to two places, and the ratio it must reach. |
+| `pair` | The role pair `{ fg, bg }` an approval records an exception for, when one can cover the problem. |
+| `exception`, `pending` | The pair's `[contrast.exceptions]` entry, when the theme has one, and `true` when that entry has no `why` yet. |
+| `fix` | The nearest passing value, as `{ key, value }`: the theme.toml key, such as `modes.night.roles.color.text.accent`, and the hex. |
+
+| Kind | Problem | Names |
+| --- | --- | --- |
+| `contrast` | A colour pair reads below its floor | `token`, the pair's foreground, and `bg` |
+| `opaque` | A colour the contrast checks read has alpha or no hex, so no ratio can be measured | `token`, and `bg` for a pair |
+| `scheme` | A mode's colours contradict the scheme it states | `token`, `color.surface.default` |
+| `receipt` | The tree no longer matches `breacan.receipt.json` | `file`, the file that differs or the receipt |
+| `build` | The build itself fails, such as on a theme.toml error or a config that does not load | Nothing |
+
+A pair that two checks measure in one place, such as a component part drawn in two variants, is one problem. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
 
 ### Renderers
 

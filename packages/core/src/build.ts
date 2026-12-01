@@ -15,7 +15,7 @@ import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, foundationOf, loadInputs, platformsFor, readTheme, resolveAll, sourcesFor, THEME, Unheld } from "./theme.ts";
+import { chain, chainFor, type ContrastRead, foundationOf, loadInputs, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -196,12 +196,15 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
   }
 };
 
+/** A build that fails, or a config that does not load, as the one problem `check` reports. */
+export const buildProblem = (error: unknown): Problem => ({ kind: "build", id: "build", message: error instanceof Error ? error.message : String(error) });
+
 // What `check` failed on, as data: a mode's problems one by one, a file out of step with the receipt, or the build's
 // own error, each with the text the CLI prints.
 const problemsOf = (error: unknown): Problem[] => {
   if (error instanceof Unheld) return error.problems;
-  if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", file, message }));
-  return [{ kind: "build", message: error instanceof Error ? error.message : String(error) }];
+  if (error instanceof Stale) return error.stale.map(({ file, message }: { file: string; message: string }) => ({ kind: "receipt", id: problemId({ kind: "receipt", file, message }), file, message }));
+  return [buildProblem(error)];
 };
 
 // Each output with the files the last build's receipt says it wrote, read from the receipt and the tree: no output

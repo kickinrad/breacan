@@ -10,7 +10,7 @@ import { ROLES } from "breacan";
 import { cssValue } from "breacan/css";
 import type { Live } from "../../live.ts";
 import { json, type Studio, type View } from "../../respond.ts";
-import { removeValue, setValue } from "../../toml-edit.ts";
+import { removeValue, setValue } from "breacan/toml-edit";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;

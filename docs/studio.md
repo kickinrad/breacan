@@ -84,7 +84,7 @@ The Palette page groups the palette colours by what their roles colour: accents,
 
 Every edit, from the inspector or the Palette page, is in the chosen mode. It writes the theme's plain tables for the default mode, or `[modes.<mode>.palette]` and `[modes.<mode>.roles]` for another. A theme with no `[modes]` of its own has one set of tables for every mode. A role set back to "From the base" loses its line.
 
-Each edit changes one line of theme.toml (`packages/studio/src/toml-edit.ts`). A key already set keeps its spelling and comment. A new key joins its own table in the spelling the table uses, or a new table beside its kin. Then studio builds, as `breacan build` does, and every open page reloads its frames. An edit whose build fails puts theme.toml back as it was and shows the build's message.
+Each edit changes one line of theme.toml (`packages/core/src/toml-edit.ts`, which `breacan review` shares). A key already set keeps its spelling and comment. A new key joins its own table in the spelling the table uses, or a new table beside its kin. Then studio builds, as `breacan build` does, and every open page reloads its frames. An edit whose build fails puts theme.toml back as it was and shows the build's message.
 
 A change to theme.toml on disk also rebuilds and reloads. One that does not build, or a file that cannot be read, shows why and writes nothing. The problem stays on screen until a build succeeds, in a page opened later too. If an edit's build fails after theme.toml changed on disk, studio leaves the file as it is and builds it in turn. An edit that cannot reach the server, or a page that loses it, says so in the status line.
 
