@@ -34,3 +34,7 @@ run = "uvx reuse lint"
 [tasks.license]
 # Fails when a production dependency, transitive ones included, is copyleft or has no readable license.
 run = "bun scripts/license-audit.mjs"
+
+[tasks.preview-release]
+# Packs every public package and uploads each one that changed to the rolling `preview` prerelease on GitHub.
+run = "scripts/preview-release.sh"
