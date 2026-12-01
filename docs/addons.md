@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page, and `panel` a panel's page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `layers()`, `sources()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -35,7 +35,7 @@ Each token also says where its value came from, as `setBy`. Its value is `"theme
 
 An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So an output that adapts values, as the dial will, leaves alone any value the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
-A command's `theme()` gives theme.toml's path from the root (`file`) and the kits it starts from (`kits`). It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
+A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`. It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
 
 A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
 
@@ -69,7 +69,7 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 
 A token problem names its `mode`, and its `platform` when it is in a platform's family. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
 
-A command's `layers()` gives the theme's `foundation` and `kits`, and `sources()` the source of each value, as the `theme` field of [`breacan check --json`](commands.md#check---json) holds them. `layers()` reads theme.toml and the project's parts and runs no base. `sources()` runs the inputs and bases and compiles the theme but runs no check, so a theme that fails a contrast pair still has its sources.
+A command's `report()` gives what [`breacan check --json`](commands.md#check---json) prints: the problems, and the theme's foundation, kits and sources. One run of the inputs serves the check and the sources, so a live input gives the report one theme. The sources come from the compiled theme with no check run, so a theme that fails a contrast pair keeps them.
 
 `theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
 

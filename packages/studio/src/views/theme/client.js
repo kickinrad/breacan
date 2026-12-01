@@ -130,7 +130,7 @@ const layers = () => {
 
 const bases = () => section("bases", "Bases",
   make("p", { id: "theme-chain", text: state.bases.join(" ← ") }),
-  facts.theme.error ? failure(facts.theme) : make("p", { text: facts.theme.kits.length ? `Kits: ${facts.theme.kits.join(", ")}` : "No kits." }));
+  facts.theme.error ? failure(facts.theme) : make("p", { text: facts.theme.kits.length ? `Kits: ${facts.theme.kits.map((kit) => kit.name).join(", ")}` : "No kits." }));
 
 // What a section says when theme.toml does not parse: its modes and values come from the text, which has none to read.
 const unparsed = () => make("p", { class: "build", text: "Not read while theme.toml does not parse." });

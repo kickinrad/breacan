@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# A theme on the plat foundation and a kit, setting the ink the kit binds the text to, the accent, darker in dark mode, the body size and one of the platform's own tokens.
+# A theme on the plat foundation and a kit, setting the ink the kit binds the text to, the accent, darker in dark mode, the body size and face, and one of the platform's own tokens.
 name = "foundation"
 foundation = "plat"
 base = "./kit/theme.toml"
@@ -17,6 +17,9 @@ color.accent.default = "#e07850"
 [roles]
 color.accent.default = "rust"
 type.body.size = "17px"
+
+[fonts]
+body = ["Fixture Sans", "sans-serif"]
 
 [platform.plat.roles]
 plat.radius = "10px"

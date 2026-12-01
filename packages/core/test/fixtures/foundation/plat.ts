@@ -2,12 +2,17 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The project's own platform base, a stand-in for Material or Apple: it sets two tokens of its own, a corner and the body text style.
-import { defineAddon, defineBase } from "breacan";
+// The project's own platform base, a stand-in for Material or Apple: it sets two tokens of its own, a corner and the
+// body text style. Beside it, an input that gives a palette colour and a token of its own.
+import { defineAddon, defineBase, defineInput } from "breacan";
 
 export default defineAddon({
   name: "plat",
   parts: [
+    defineInput({
+      name: "swatch",
+      load: () => ({ palette: { "swatch-1": "#3355aa" }, tokens: { swatch: { gap: { $type: "dimension", $value: { value: 4, unit: "px" } } } } }),
+    }),
     defineBase({
       name: "plat",
       base: "neutral",

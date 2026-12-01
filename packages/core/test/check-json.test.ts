@@ -60,10 +60,16 @@ test("check --json reports the foundation, the kits and who supplied each value,
   // The foundation's values have no entry: the platform's corner, and the neutral surface under it.
   expect(light["corner.control"]).toBeUndefined();
   expect(light["color.surface.default"]).toBeUndefined();
-  expect(Object.values(light).every((each) => each.source !== ("foundation" as string))).toBe(true);
+  expect(new Set(Object.values(light).map((each) => each.source))).toEqual(new Set(["yours", "kit"]));
   // The platform's own tokens: one the theme sets in [platform.plat.roles], one it leaves.
   expect(light["plat.radius"]).toEqual({ source: "yours" });
   expect(light["plat.gap"]).toBeUndefined();
+  // An input's palette colour and its own token are yours, as is the display face, which follows the body face the
+  // theme sets alone.
+  expect(light["palette.swatch-1"]).toEqual({ source: "yours" });
+  expect(light["swatch.gap"]).toEqual({ source: "yours" });
+  expect(light["font.body"]).toEqual({ source: "yours" });
+  expect(light["font.display"]).toEqual({ source: "yours" });
   // A text style has one entry per field that is not the foundation's, and none for the style as a whole.
   expect(light["type.body"]).toBeUndefined();
   expect(light["type.body.family"]).toBeUndefined();
@@ -90,6 +96,16 @@ test("check --json on a failing contrast pair keeps the foundation, the kits and
   expect(report.theme!.kits).toEqual([{ file: "kit/theme.toml", name: "kit" }]);
   expect(report.theme!.sources!.light!["color.text.default"]).toEqual({ source: "yours" });
   expect(report.theme!.sources!.dark!["color.text.default"]).toEqual(KIT);
+});
+
+test("check --json on an alias cycle fails with the build's problem, and keeps the layers but no sources", () => {
+  const dir = project(`${readFileSync(join(fixture, "theme.toml"), "utf8")}\n[tokens]\n"loop.a" = { value = "{loop.b}", type = "dimension" }\n"loop.b" = { value = "{loop.a}", type = "dimension" }\n`);
+  const { exitCode, report } = checkJson(dir);
+  expect(exitCode).toBe(1);
+  expect(report.problems.map((each) => each.kind)).toEqual(["build"]);
+  expect(report.problems[0]!.message).toContain("loop.a");
+  expect(report.theme!.foundation).toBe("plat");
+  expect(report.theme!.sources).toBeUndefined();
 });
 
 test("base alone still names the foundation, and a chain with no platform base stands on breacan", () => {

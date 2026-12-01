@@ -652,7 +652,8 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
       if (found === undefined && table === "" && path === FONTS.display && theme.fonts?.display === undefined && theme.fonts?.body !== undefined) return theme.origins?.[""]?.[FONTS.body];
       return found;
     };
-    const supplier = (path: string, field: string | undefined, seen: string[]): Source => {
+    // The source of a value, or undefined for the foundation's.
+    const supplier = (path: string, field: string | undefined, seen: string[]): Source | undefined => {
       const at = field ? `${path}.${STYLE_NAMES[field]}` : path;
       if (seen.includes(at)) fail(`${[...seen, at].join(" → ")} refers to itself`);
       for (const set of [...refs].reverse()) {
@@ -666,12 +667,12 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
         const value = field ? (isTable(whole) ? whole[field] : undefined) : whole;
         if (field && value === undefined) continue;
         if (typeof value === "string" && ALIAS_VALUE.test(value)) return supplier(value.slice(1, -1), undefined, [...seen, at]);
-        if (setBy !== "theme") return setBy === "input" ? { source: "yours" } : { source: "foundation" };
+        if (setBy !== "theme") return setBy === "input" ? { source: "yours" } : undefined;
         // A palette colour in the theme's set with no origin is an input's.
         const origin = originIn(set, at);
         return origin === undefined || origin === theme.file ? { source: "yours" } : { source: "kit", kit: origin };
       }
-      return { source: "foundation" };
+      return undefined;
     };
     // Every token the stack holds, with the $type its groups pass down.
     const types = new Map<string, unknown>();
@@ -682,11 +683,13 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
     };
     for (const set of refs) walk(document.sets[set]!.sources[0], [], undefined);
     const entries = [...types].flatMap(([path, type]) => {
-      if (type !== "typography") return [[path, supplier(path, undefined, [])] as const];
-      return Object.entries(STYLE_NAMES).map(([field, name]) => [`${path}.${name}`, supplier(path, field, [])] as const);
+      const fields = type === "typography" ? Object.entries(STYLE_NAMES).map(([field, name]) => [`${path}.${name}`, field] as const) : [[path, undefined] as const];
+      return fields.flatMap(([at, field]) => {
+        const source = supplier(path, field, []);
+        return source ? [[at, source] as const] : [];
+      });
     });
-    const found = entries.filter(([, source]) => source.source !== "foundation");
-    return [mode, Object.fromEntries(found)];
+    return [mode, Object.fromEntries(entries)];
   }));
 };
 

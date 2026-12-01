@@ -330,15 +330,13 @@ export interface CommandContext<O> {
    * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
    * whether it (or a kit) states its modes in [modes]. It reads theme.toml and the project's parts and runs no base.
    */
-  theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
-  /** The theme's foundation and kits. It reads theme.toml and the project's parts and runs no base. */
-  layers(): Promise<ThemeLayers>;
+  theme(): Promise<ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
   /**
-   * The source of each value the theme's own family resolves to, less the foundation's. It runs the inputs and bases
-   * and compiles the theme, but runs no check, so a theme that fails its contrast checks still has its sources. It
-   * fails when the theme does not compile, and reads it again on each call.
+   * What `breacan check --json` prints: `problems()`, and the theme's layers and sources from the same run of the
+   * inputs. The sources come from the compiled theme with no check run, so a theme that fails a contrast pair keeps
+   * them. It prints nothing, and waits for a `build()` of this context in progress.
    */
-  sources(): Promise<Sources>;
+  report(): Promise<CheckReport>;
   /**
    * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
    * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
