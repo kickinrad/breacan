@@ -87,13 +87,17 @@ export const builtins = defineAddon({
       name: "check",
       summary: "Fail when an output or input differs from breacan.receipt.json.",
       help: `breacan check [--json]\n\n${describeFlags(CHECK_FLAGS)}`,
-      run: async ({ args, check, problems, sources }) => {
+      run: async ({ args, check, problems, layers, sources }) => {
         const { flags } = readFlags("check", args, CHECK_FLAGS);
         if (!flags.json) return check();
         const found = await problems();
-        // A file out of step with the receipt leaves the theme resolving; any other problem is the theme's or the build's own.
-        const resolves = found.every((problem) => problem.kind === "receipt");
-        const report: CheckReport = { ok: !found.length, problems: found, ...(resolves && { theme: await sources() }) };
+        // A build that fails may stop before the layers or the sources: its problem already says why, so they are left
+        // out. Any other failure to read them is an error of its own.
+        const failed = found.some((problem) => problem.kind === "build");
+        const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (failed) return undefined; throw error; });
+        const read = await settle(layers);
+        const computed = read && await settle(sources);
+        const report: CheckReport = { ok: !found.length, problems: found, ...(read && { theme: { ...read, ...(computed && { sources: computed }) } }) };
         console.log(JSON.stringify(report));
         if (found.length) throw new Error(`check found ${found.length} problem${found.length === 1 ? "" : "s"}`);
       },

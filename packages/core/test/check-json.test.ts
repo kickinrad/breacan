@@ -5,7 +5,7 @@
 // `breacan check --json` on a project with a foundation, a kit and its own tables: the CLI run as a consumer runs it,
 // reporting the foundation and where each value comes from.
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CheckReport } from "../src/addon.ts";
@@ -35,7 +35,7 @@ const checkJson = (dir: string) => {
 };
 const KIT = { source: "kit", kit: "kit/theme.toml" };
 
-test("check --json reports the foundation, the kits and each value's source, a text style split by field", () => {
+test("check --json reports the foundation, the kits and who supplied each value, a text style split by field", () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { exitCode, report } = checkJson(dir);
@@ -43,28 +43,33 @@ test("check --json reports the foundation, the kits and each value's source, a t
   expect(report.ok).toBe(true);
   expect(report.problems).toEqual([]);
   expect(report.theme!.foundation).toBe("plat");
-  expect(report.theme!.kits).toEqual(["kit/theme.toml"]);
-  const { light, dark } = report.theme!.sources;
-  // The kit's default text colour, and its own in dark mode; the theme's accent in both modes.
-  expect(light["color.text.default"]).toEqual(KIT);
+  expect(report.theme!.kits).toEqual([{ file: "kit/theme.toml", name: "kit" }]);
+  const { light, dark } = report.theme!.sources!;
+  // The kit binds the text to ink, and the project gives ink its own colour, so the value is the project's. In dark
+  // mode the kit binds it to its own paper.
+  expect(light["color.text.default"]).toEqual({ source: "yours" });
+  expect(light["palette.ink"]).toEqual({ source: "yours" });
   expect(dark["color.text.default"]).toEqual(KIT);
   expect(dark["palette.paper"]).toEqual(KIT);
   expect(light["palette.paper"]).toBeUndefined();
   expect(light["color.accent.default"]).toEqual({ source: "yours" });
   expect(dark["color.accent.default"]).toEqual({ source: "yours" });
-  expect(light["palette.rust"]).toEqual({ source: "yours" });
-  // The platform base's corner, and the neutral base's surface under it, are the foundation's.
-  expect(light["corner.control"]).toEqual({ source: "foundation" });
-  expect(light["color.surface.default"]).toEqual({ source: "foundation" });
+  // The neutral base aliases the accent text and the focus ring to the accent, which the project sets.
+  expect(light["color.text.accent"]).toEqual({ source: "yours" });
+  expect(light["color.focus"]).toEqual({ source: "yours" });
+  // The foundation's values have no entry: the platform's corner, and the neutral surface under it.
+  expect(light["corner.control"]).toBeUndefined();
+  expect(light["color.surface.default"]).toBeUndefined();
+  expect(Object.values(light).every((each) => each.source !== ("foundation" as string))).toBe(true);
   // The platform's own tokens: one the theme sets in [platform.plat.roles], one it leaves.
   expect(light["plat.radius"]).toEqual({ source: "yours" });
-  expect(light["plat.gap"]).toEqual({ source: "foundation" });
-  // A text style has one entry per field, each with one source, and none for the style as a whole.
+  expect(light["plat.gap"]).toBeUndefined();
+  // A text style has one entry per field that is not the foundation's, and none for the style as a whole.
   expect(light["type.body"]).toBeUndefined();
-  expect(light["type.body.family"]).toEqual({ source: "foundation" });
+  expect(light["type.body.family"]).toBeUndefined();
   expect(light["type.body.size"]).toEqual({ source: "yours" });
   expect(light["type.body.weight"]).toEqual(KIT);
-  expect(light["type.body.line-height"]).toEqual({ source: "foundation" });
+  expect(light["type.body.line-height"]).toBeUndefined();
 });
 
 test("check --json without a receipt fails with the problem as data and still reports the sources", () => {
@@ -73,6 +78,18 @@ test("check --json without a receipt fails with the problem as data and still re
   expect(report.ok).toBe(false);
   expect(report.problems).toEqual([{ kind: "receipt", file: "breacan.receipt.json", message: "breacan.receipt.json is missing; run breacan build to make it, then commit it" }]);
   expect(report.theme!.foundation).toBe("plat");
+  expect(report.theme!.sources!.light!["color.accent.default"]).toEqual({ source: "yours" });
+});
+
+test("check --json on a failing contrast pair keeps the foundation, the kits and the sources", () => {
+  const dir = project(readFileSync(join(fixture, "theme.toml"), "utf8").replace(`type.body.size = "17px"`, `type.body.size = "17px"\ncolor.text.default = "#c8c8c8"`));
+  const { exitCode, report } = checkJson(dir);
+  expect(exitCode).toBe(1);
+  expect(report.problems.some((each) => each.kind === "contrast" && each.token === "color.text.default" && each.mode === "light")).toBe(true);
+  expect(report.theme!.foundation).toBe("plat");
+  expect(report.theme!.kits).toEqual([{ file: "kit/theme.toml", name: "kit" }]);
+  expect(report.theme!.sources!.light!["color.text.default"]).toEqual({ source: "yours" });
+  expect(report.theme!.sources!.dark!["color.text.default"]).toEqual(KIT);
 });
 
 test("base alone still names the foundation, and a chain with no platform base stands on breacan", () => {

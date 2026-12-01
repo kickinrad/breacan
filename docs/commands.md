@@ -44,13 +44,12 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
   "problems": [],
   "theme": {
     "foundation": "material",
-    "kits": ["design/theme.toml"],
+    "kits": [{ "file": "design/theme.toml", "name": "tokyo" }],
     "sources": {
       "night": {
         "color.text.default": { "source": "kit", "kit": "design/theme.toml" },
         "color.accent.default": { "source": "yours" },
-        "type.body.size": { "source": "yours" },
-        "type.body.family": { "source": "foundation" }
+        "type.body.size": { "source": "yours" }
       }
     }
   }
@@ -62,12 +61,14 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | `ok` | Whether the check passes. |
 | `problems` | Each problem as `{ kind, message, token?, file?, mode?, platform? }`, as a command's [`problems()`](addons.md#addons-and-parts) gives it. |
 | `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
-| `theme.kits` | Each kit's theme.toml, from the project root, nearest first. |
-| `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family. |
+| `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
+| `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
 
-A source is `{ "source": "yours" }` for a value the project's own theme.toml or an input sets, `{ "source": "kit", "kit": "<path>" }` for one a kit sets, and `{ "source": "foundation" }` for the rest. The last table that sets a value is its source. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
+A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `yours` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
 
-`theme` is there when the theme resolves: when the check passes, or when only files differ from the receipt.
+A source is `{ "source": "yours" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
+
+`theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. When the build fails before either, its problem says why.
 
 ## Lint
 

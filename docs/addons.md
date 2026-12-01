@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`; `render` returns an HTML page, and `panel` a panel's page |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `sources()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `layers()`, `sources()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()` and `panel(name, mode?)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -69,7 +69,7 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 
 A token problem names its `mode`, and its `platform` when it is in a platform's family. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
 
-A command's `sources()` gives the theme's `foundation`, its `kits` and the `sources` of its values, the `theme` field of [`breacan check --json`](commands.md#check---json). It resolves the theme on each call and fails when it does not hold.
+A command's `layers()` gives the theme's `foundation` and `kits`, and `sources()` the source of each value, as the `theme` field of [`breacan check --json`](commands.md#check---json) holds them. `layers()` reads theme.toml and the project's parts and runs no base. `sources()` runs the inputs and bases and compiles the theme but runs no check, so a theme that fails a contrast pair still has its sources.
 
 `theme.modes` lists each mode as `{ name, scheme, media? }`, the default first. `theme.contrast` lists the theme's contrast exceptions, each `{ name, fg, bg, min, why, floor, reads, mode, platform? }`, and `theme.pairs` the pairs it requires, its kits' included.
 

@@ -15,7 +15,7 @@ import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, loadInputs, platformsFor, readTheme, resolveAll, THEME, Unheld } from "./theme.ts";
+import { chain, chainFor, type ContrastRead, foundationOf, loadInputs, platformsFor, readTheme, resolveAll, sourcesFor, THEME, Unheld } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -37,8 +37,9 @@ const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
 // The platforms the project's outputs need, each with the output that needs it.
 const neededPlatforms = (project: Project) => partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : []));
 
-// The theme resolved, and the files every part read on the way.
-const resolveTheme = async (project: Project, say: Say = LOUD) => {
+// What resolving the theme starts from: theme.toml and its kits read, the version, and every input run, with the
+// files each part read on the way.
+const prepare = async (project: Project, say: Say) => {
   const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
@@ -52,12 +53,15 @@ const resolveTheme = async (project: Project, say: Say = LOUD) => {
   }
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read, say) }));
-  const resolved = await resolveAll(
-    theme, partsOf(project, "base"), (base, mode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) }),
-    (base) => project.optionsFor(base), inputsLoaded,
-    neededPlatforms(project),
-  );
-  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast, foundation: resolved.foundation, sources: resolved.sources };
+  const tokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) });
+  return { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf: (base: BasePart) => project.optionsFor(base) };
+};
+
+// The theme resolved, and the files every part read on the way.
+const resolveTheme = async (project: Project, say: Say = LOUD) => {
+  const { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf } = await prepare(project, say);
+  const resolved = await resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project));
+  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
@@ -274,9 +278,14 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     check: () => serial(() => check(project)),
     problems: () => serial(() => check(project, QUIET).then(() => [], problemsOf)),
     tokens: async () => (await resolveTheme(project)).permutations,
+    layers: async () => {
+      const bases = partsOf(project, "base");
+      const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
+      return { foundation: foundationOf(theme, bases), kits: (theme.kits ?? []).map((file) => ({ file, name: theme.kitNames![file]! })) };
+    },
     sources: async () => {
-      const { theme, foundation, sources } = await resolveTheme(project, QUIET);
-      return { foundation, kits: theme.kits ?? [], sources };
+      const { theme, inputsLoaded, tokensOf, optionsOf } = await prepare(project, QUIET);
+      return sourcesFor(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded);
     },
     theme: async () => {
       const bases = partsOf(project, "base");

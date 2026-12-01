@@ -71,28 +71,35 @@ interface TokenShape {
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
 
 /**
- * Where a resolved value comes from: "yours" is the project's own theme.toml or an input it runs, "kit" a kit it starts
- * from (`kit` is that kit's theme.toml, from the project root), and "foundation" the foundation and the bases under it.
+ * Who supplied a resolved value, found by following each alias and palette name to the table that writes it: "yours"
+ * is the project's own theme.toml or an input it runs, and "kit" a kit it starts from (`kit` is that kit's theme.toml,
+ * from the project root). A value with no source is the foundation's.
  */
-export type Source = { source: "yours" } | { source: "kit"; kit: string } | { source: "foundation" };
+export type Source = { source: "yours" } | { source: "kit"; kit: string };
 
-/**
- * A theme's layers and what each value takes from them. `foundation` is "breacan" or the platform base the chain holds,
- * such as "material"; `kits` are the kits' theme.toml paths from the root, nearest first. `sources` holds, by mode and
- * then path, each token and component token of the theme's own family, a text style split into its fields
- * (`type.body.size`) so that each value has one source.
- */
-export interface ThemeSources {
+/** A kit a theme starts from: its theme.toml from the project root, and the `name` it gives itself. */
+export interface Kit { file: string; name: string }
+
+/** A theme's foundation, "breacan" or the platform base its chain holds such as "material", and its kits, nearest first. */
+export interface ThemeLayers {
   foundation: string;
-  kits: string[];
-  sources: Record<string, Record<string, Source>>;
+  kits: Kit[];
 }
 
-/** What `breacan check --json` prints: whether it passes, its problems, and the theme's sources when the theme resolves. */
+/**
+ * By mode, then by token path, the source of each token and component token of the theme's own family that the
+ * foundation did not supply. A text style is split into its fields (`type.body.size`), so that each value has one source.
+ */
+export type Sources = Record<string, Record<string, Source>>;
+
+/**
+ * What `breacan check --json` prints: whether it passes, its problems, and the theme's layers. `theme` is there whenever
+ * theme.toml reads, and `theme.sources` whenever the theme's tables compile.
+ */
 export interface CheckReport {
   ok: boolean;
   problems: Problem[];
-  theme?: ThemeSources;
+  theme?: ThemeLayers & { sources?: Sources };
 }
 
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
@@ -324,11 +331,14 @@ export interface CommandContext<O> {
    * whether it (or a kit) states its modes in [modes]. It reads theme.toml and the project's parts and runs no base.
    */
   theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
+  /** The theme's foundation and kits. It reads theme.toml and the project's parts and runs no base. */
+  layers(): Promise<ThemeLayers>;
   /**
-   * The theme's foundation, its kits, and the source of each value it resolves to, as `breacan check --json` prints
-   * them. It fails for a theme that does not hold, and resolves it again on each call.
+   * The source of each value the theme's own family resolves to, less the foundation's. It runs the inputs and bases
+   * and compiles the theme, but runs no check, so a theme that fails its contrast checks still has its sources. It
+   * fails when the theme does not compile, and reads it again on each call.
    */
-  sources(): Promise<ThemeSources>;
+  sources(): Promise<Sources>;
   /**
    * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
    * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
