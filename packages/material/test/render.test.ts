@@ -31,20 +31,21 @@ test("the build writes the renderer's page and stylesheet, and the check holds t
   expect(Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: dir }).exitCode).toBe(0);
 });
 
-test("the page draws every component and screen, each component marked with its coverage row and its Material page", () => {
+test("the page draws every component and screen, each section carrying its coverage row and Material page as data, under no description", () => {
   const window = new Window();
   window.document.write(read("ports/material/index.html"));
   const { document } = window;
   expect([...document.querySelectorAll("section[data-component]")].map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
   expect(document.querySelectorAll("[data-screen]").length).toBe(Object.keys(SPEC.screens).length);
   for (const [name, { platforms: { material } }] of Object.entries(SPEC.components)) {
-    const line = document.querySelector(`#component-${name} .bc-coverage`)!;
-    expect(line.getAttribute("data-coverage"), name).toBe(material.status);
-    expect(line.querySelector("a")!.getAttribute("href"), name).toBe(material.cite);
+    const section = document.querySelector(`#component-${name}`)!;
+    expect(section.getAttribute("data-source"), name).toBe(material.status);
+    expect(section.getAttribute("data-source-cite"), name).toBe(material.cite);
+    expect(section.getAttribute("data-source-name") ?? undefined, name).toBe(material.name);
   }
-  // Material has no banner, so the spec's own design is drawn and the page says so.
-  expect(document.querySelector("#component-banner .bc-coverage")!.textContent).toContain("has no banner");
-  expect(document.querySelector("#component-select .bc-coverage")!.getAttribute("data-coverage")).toBe("derived");
+  expect(document.querySelector("#component-select")!.getAttribute("data-source")).toBe("derived");
+  // No section has a description line under its title: the source is data, for studio's badge.
+  expect(document.querySelectorAll("section > h2 + p").length).toBe(0);
 });
 
 test("the stylesheet and the page carry Material's anatomy over the web renderer's token rules", () => {

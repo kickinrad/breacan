@@ -77,13 +77,13 @@ A token problem names its `mode`, and its `platform` when it is in a platform's 
 
 ### Renderers
 
-An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root.
+An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face it knows (see [Build](build.md#limits)).
 
 The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and a platform output's dial applies in the page as it does in its files. The contract a page keeps:
 
 - It opens by itself, with its styles inline, and draws static specimens. It has no script, no `tablist`, `tab`, `tabpanel`, `aria-pressed` or dead `href="#"`. A specimen that looks interactive but ignores the keyboard is worse than a picture.
 - It honours `data-theme="<mode>"` on its root element for every mode of the theme (`ctx.theme.modes`), so studio shows a mode by setting the attribute. A one-mode theme needs no pin.
-- It marks each component's section with `data-component="<name>"`, so studio can find one.
+- It marks each component's section with `data-component="<name>"`, so studio can find one. A section has no description line under its title. A platform's renderer puts the component's source on the section as data, for studio's badge. `data-source` is the spec's platform row (`published`, `derived`, `kept` or `none`). `data-source-name` is the platform's name for it, and Material adds `data-source-cite`.
 - It marks each instance of a component, in the gallery and on the screens, so a click finds its component token. The instance's root element carries three attributes. `instanceMarks(name, props)` in `breacan/components` writes them.
 - It returns `anatomy`, with a selector for every part of every component in the spec, so studio can tell which part a click is on.
 
@@ -145,7 +145,7 @@ The verbs `init`, `add`, `build`, `check` and `lint` belong to the core. `studio
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output and the `build` and `check` commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`).
+The built-ins are the `neutral` base, the `css` output and the `build` and `check` commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
 
 ### Colour helpers
 

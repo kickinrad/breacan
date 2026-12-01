@@ -13,7 +13,7 @@
 import { join } from "node:path";
 import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
 import { axes, children, combos, componentTokens, instanceMarks, INTERACTION, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
-import { anatomySelector, cssValue, cssVar } from "./css.ts";
+import { anatomySelector, cssFont, cssValue, cssVar, withTracking } from "./css.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
 const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -118,7 +118,7 @@ const declare = (spec: Spec, token: ComponentToken): string => {
     case "height": return `${part.type !== undefined ? "min-block-size" : "block-size"}: ${value}`;
     case "size": return `inline-size: ${value}; block-size: ${value}`;
     case "icon-size": return `--bc-icon-size: ${value}`;
-    case "type": return `font: ${value}`;
+    case "type": return cssFont(token.path);
     case "elevation": return `box-shadow: 0 ${value} calc(${value} * 3) color-mix(in srgb, var(--color-scrim) 50%, transparent)`;
     case "target": {
       const square = sibling("size");
@@ -135,7 +135,7 @@ const declare = (spec: Spec, token: ComponentToken): string => {
 const STRUCTURE: Record<string, string> = {
   button: `.bc-button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; text-decoration: none; }`,
   "icon-button": `.bc-icon-button { display: inline-grid; place-items: center; padding: 0; border: 0; cursor: pointer; }
-.bc-icon { inline-size: var(--bc-icon-size); block-size: var(--bc-icon-size); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`,
+.bc-icon { inline-size: var(--bc-icon-size); block-size: var(--bc-icon-size); overflow: hidden; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`,
   "text-field": `.bc-text-field { display: grid; }
 .bc-text-field__input { box-sizing: border-box; inline-size: 100%; }`,
   select: `.bc-select { display: grid; }
@@ -153,7 +153,7 @@ const STRUCTURE: Record<string, string> = {
 .bc-radio__control { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; margin: 0; flex: none; cursor: pointer; }
 .bc-radio__control::before { content: ""; transition: background-color var(--motion-duration-short) var(--motion-easing-standard); }
 .bc-radio-group { display: grid; border: 0; margin: 0; padding: 0; }
-.bc-radio-group legend { padding: 0; font: var(--comp-radio-root-type); }`,
+.bc-radio-group legend { padding: 0; ${cssFont("comp.radio.root.type")}; }`,
   switch: `.bc-switch { display: flex; align-items: center; cursor: pointer; }
 .bc-switch__track { appearance: none; position: relative; box-sizing: border-box; margin: 0; flex: none; cursor: pointer; }
 .bc-switch__track::before { content: ""; position: absolute; inset-block-start: 50%; inset-inline-start: calc((var(--comp-switch-track-height) - var(--comp-switch-track-border-width) * 2 - var(--comp-switch-thumb-size)) / 2); translate: 0 -50%; transition: inset-inline-start var(--motion-duration-short) var(--motion-easing-standard), inline-size var(--motion-duration-short) var(--motion-easing-standard), block-size var(--motion-duration-short) var(--motion-easing-standard); }
@@ -210,7 +210,10 @@ export interface ComponentMode { name: string; media?: string; components: Token
  * Given every mode (the default first), each other mode also gets a `@media` block and every mode a `[data-theme]` pin,
  * each holding every token that differs between modes, so overlapping queries leave the later mode whole, as the css
  * output does. */
-export const componentCss = (components: Token[], spec: Spec = SPEC, modes: ComponentMode[] = []): string => {
+export const componentCss = (styled: Token[], spec: Spec = SPEC, styledModes: ComponentMode[] = []): string => {
+  // Each type token's tracking is a variable of its own beside it, which the `type` rules read (`cssFont`).
+  const components = withTracking(styled);
+  const modes = styledModes.map((mode) => ({ ...mode, components: withTracking(mode.components) }));
   const every = new Map(modes.flatMap((mode) => mode.components).concat(components).map((token) => [token.path, token]));
   const base = new Map(components.map((token) => [token.path, runtimeValue(token)]));
   // What varies: a token that differs from the default's, or that a mode has and the default lacks, or the reverse.
@@ -263,7 +266,19 @@ const ICONS: Record<string, string> = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
 };
-const icon = (name: string) => `<svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+// An icon set the page draws as a font's glyphs, by the spec's icon names: each glyph's ligature.
+// Material Symbols: https://fonts.google.com/icons.
+const GLYPHS: Record<string, { className: string; names: Record<string, string> }> = {
+  "Material Symbols Outlined": { className: "material-symbols-outlined", names: { search: "search", archive: "archive", delete: "delete", close: "close", chevron: "expand_more" } },
+};
+// A glyph's own styles, from Google's setup for Material Symbols (https://developers.google.com/fonts/docs/material_symbols#use_in_web):
+// the ligature names the icon, at the icon size the component sets. The page names the face; studio loads it.
+const GLYPH_CSS = `.material-symbols-outlined { font-family: "Material Symbols Outlined"; font-weight: normal; font-style: normal; font-size: var(--bc-icon-size, 24px); line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; word-wrap: normal; direction: ltr; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; }`;
+// The set the page draws its icons in, while `page` runs: strokes, or a set of `GLYPHS`.
+let glyphs: (typeof GLYPHS)[string] | undefined;
+const icon = (name: string) => (glyphs
+  ? `<span class="bc-icon ${glyphs.className}" aria-hidden="true">${glyphs.names[name]}</span>`
+  : `<svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`);
 
 // The web's emphasis and tone for each dialog action role.
 const ACTION: Record<string, Content> = { cancel: { emphasis: "text" }, confirm: {}, destructive: { tone: "danger" } };
@@ -368,20 +383,19 @@ const gallery = (spec: Spec) => Object.entries(spec.components).map(([name, comp
   }
   for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
   if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
-  return `<section class="bc-specimen" id="component-${name}" data-component="${name}"><h2>${esc(name)}</h2><p>${esc(component.job)}</p>`
+  return `<section class="bc-specimen" id="component-${name}" data-component="${name}"><h2>${esc(name)}</h2>`
     + `<div class="bc-cases">${cases.map(([label, html]) => `<figure class="bc-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
 }).join("\n");
 
 // The page's own frame, outside the spec: a column, the gallery's cases and the screens' layouts.
-const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); font: var(--type-body); }
+const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); ${cssFont("type.body")}; }
 main { display: grid; gap: var(--space-2xl); max-inline-size: 72rem; margin: 0 auto; padding: var(--space-xl) var(--space-md); }
-h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margin: 0; }
+h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; margin: 0; }
 .bc-specimen, .bc-screen { display: grid; gap: var(--space-md); }
-.bc-specimen > p, .bc-screen > p { margin: 0; color: var(--color-text-muted); }
 .bc-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-md); }
 .bc-case { display: grid; gap: var(--space-xs); align-content: start; justify-items: start; margin: 0; }
 .bc-case > div, .bc-case > article, .bc-case > label { justify-self: stretch; }
-.bc-case figcaption { font: var(--type-caption); color: var(--color-text-muted); }
+.bc-case figcaption { ${cssFont("type.caption")}; color: var(--color-text-muted); }
 .bc-stage { position: relative; padding: var(--space-lg); border: 1px solid var(--color-border-default); border-radius: var(--corner-container); background: var(--color-surface-sunken); overflow: hidden; }
 .bc-stage--overlaid { min-block-size: 28rem; }
 .bc-overlay { position: absolute; inset: 0; display: grid; }
@@ -391,13 +405,19 @@ h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margi
 .bc-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--space-lg); align-items: start; }
 .bc-center { display: grid; justify-items: center; } .bc-center > * { inline-size: min(100%, 26rem); }`;
 
-/** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
-export const page = ({ name, variables, components, modes = [] }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[] }): string => {
+/**
+ * The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. `icons` is the
+ * icon set it draws in: a set of glyphs it knows, such as Material Symbols Outlined, draws as that font's glyphs, and
+ * any other, or none, as plain strokes.
+ */
+export const page = ({ name, variables, components, modes = [], icons }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string }): string => {
   const spec = SPEC;
   serial = 0;
-  const screens = Object.entries(spec.screens).map(([screen, each]) =>
-    `<section class="bc-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2><p>${esc(each.job)}</p>${renderScreen(each)}</section>`).join("\n");
-  return `<!doctype html>
+  glyphs = icons === undefined ? undefined : GLYPHS[icons];
+  try {
+    const screens = Object.entries(spec.screens).map(([screen, each]) =>
+      `<section class="bc-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2>${renderScreen(each)}</section>`).join("\n");
+    return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -406,6 +426,7 @@ export const page = ({ name, variables, components, modes = [] }: { name: string
 <style>
 ${variables}
 ${componentCss(components, SPEC, modes)}
+${glyphs ? GLYPH_CSS : ""}
 ${FRAME}
 </style>
 </head>
@@ -418,19 +439,28 @@ ${screens}
 </body>
 </html>
 `;
+  } finally { glyphs = undefined; }
 };
 
 const options = {
   path: { type: "string", description: "The folder the web renderer's files go in, from the project root.", default: "ports/web" },
 } as const;
 
+/** The icon set a resolution names: `icon.set`, or its first family. */
+export const iconSet = (tokens: Token[]): string | undefined => {
+  const set = [tokens.find((token) => token.path === "icon.set")?.value].flat()[0];
+  return typeof set === "string" ? set : undefined;
+};
+
 // The page inlines the css output's stylesheet, so it opens from disk with nothing beside it. `render` is the same page
-// studio frames, from the same context as `write`.
-const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>): Promise<RenderedPage> => {
+// studio frames, from the same context as `write`, drawing its icons in the theme's icon set, whose face studio loads.
+// shortcut: the page `write` writes draws plain strokes, since it has no face beside it and an output writes text
+// only; upgrade when an output file can carry bytes.
+const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
   const variables = (await output("css")).map((file) => file.content).join("\n");
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return { html: page({ name, variables, components, modes }), anatomy: anatomyTable() };
+  return { html: page({ name, variables, components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined }), anatomy: anatomyTable() };
 };
 
 const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
@@ -439,9 +469,9 @@ const write = async (context: OutputContext<{ path: string }>): Promise<OutputFi
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return [
     { path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) },
-    { path: join(options.path, "index.html"), content: (await html(context)).html },
+    { path: join(options.path, "index.html"), content: (await html(context, false)).html },
   ];
 };
 
 /** The web addon: `addons: [web]` in breacan.config.ts. */
-export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", options, write, render: html })] });
+export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", options, write, render: (context) => html(context) })] });

@@ -49,8 +49,8 @@ It has none for the status colours of success, warning and info. It has none for
 
 The `apple` output writes `ports/apple/index.html` and renders the same page for studio. It is a page that draws every component and screen of the core's spec as iOS controls. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. It reads the spec's Apple row for each component:
 
-- `published` and `derived` components draw Apple's control. A derived one says which, such as "Derived from Apple's Segmented control".
-- `kept` and `none` components (the chip and the banner) draw the spec's design, under a "No native control" marker.
+- `published` and `derived` components draw Apple's control. Its name is in the section's `data-source-name`, such as "Segmented control".
+- `kept` and `none` components (the chip and the banner) draw the spec's design.
 
 iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
 

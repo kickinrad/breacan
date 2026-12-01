@@ -6,14 +6,14 @@
 // SwiftUI's, for studio and the static page. It copies the shape of the web renderer (breacan/web): read the spec, map
 // each part to the platform's own control, draw with real elements. The component x platform table in the spec says
 // what Apple has. A `published` row draws Apple's control, a `derived` one Apple's nearest control, and a `kept` or
-// `none` one draws the spec's own design with a "No native control" marker on the gallery card.
+// `none` one draws the spec's own design. Each component's section carries its coverage row as data (`source`).
 //
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
 // so it follows the theme, the mode and the dial. It reads no component tokens: Apple's controls take their look from
 // the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
 import type { AnatomyTable } from "breacan";
 import { axes, children, combos, instanceMarks, INTERACTION, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
-import { anatomySelector } from "breacan/css";
+import { anatomySelector, cssFont } from "breacan/css";
 
 type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
 
@@ -178,15 +178,15 @@ export const renderComponent = (name: string, content: Record<string, unknown>, 
 export const renderScreen = ({ layout, overlay }: { layout: ScreenNode; overlay?: ScreenNode }): string =>
   `<div class="ios-stage${overlay ? " ios-stage--overlaid" : ""}">${node(layout)}${overlay ? `<div class="ios-overlay">${scrim(node(overlay))}</div>` : ""}</div>`;
 
-/** The marker on a gallery card: what Apple has for the component, from the spec's coverage row. */
-export const marker = (name: string) => {
-  const { status, name: native, note } = coverage(name) as { status: string; name?: string; note?: string };
-  const text = status === "published" ? `Apple: ${native}` : status === "derived" ? `Derived from Apple's ${native}` : "No native control";
-  return `<p class="ios-native" data-coverage="${status}"><strong>${esc(text)}</strong>${note ? ` ${esc(note)}` : ""}</p>`;
+/** A component's source as data on its section, for studio's source badge: `data-source` (published, derived, kept or
+ * none, from the spec's Apple row) and `data-source-name`, Apple's control when it has one. */
+export const source = (name: string) => {
+  const { status, name: native } = coverage(name) as { status: string; name?: string };
+  return ` data-source="${status}"${native ? ` data-source-name="${esc(native)}"` : ""}`;
 };
 
 // The gallery: each component by default, in each other combination of its axes, in each of its own states and in
-// each interaction state, under its coverage marker.
+// each interaction state.
 const gallery = () => Object.entries(SPEC.components).map(([name, component]: [string, ComponentSpec]) => {
   const draw = (html: string) => (name === "dialog" ? scrim(html) : html);
   const cases: [string, string][] = [["default", draw(renderComponent(name, component.example))]];
@@ -196,7 +196,7 @@ const gallery = () => Object.entries(SPEC.components).map(([name, component]: [s
   }
   for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
   if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
-  return `<section class="ios-specimen" id="component-${name}" data-component="${name}"><h2>${esc(name)}</h2><p>${esc(component.job)}</p>${marker(name)}`
+  return `<section class="ios-specimen" id="component-${name}" data-component="${name}"${source(name)}><h2>${esc(name)}</h2>`
     + `<div class="ios-cases">${cases.map(([label, html]) => `<figure class="ios-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
 }).join("\n");
 
@@ -212,7 +212,7 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 
 /* Buttons: a bordered or plain SwiftUI Button. */
 .ios-button, .ios-icon-button, .ios-chip, .ios-dialog__action { font: inherit; cursor: pointer; border: 0; }
-.ios-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-block-size: var(--size-touch); padding-inline: var(--space-md); border-radius: var(--corner-control); font: var(--type-label); background-color: var(--color-accent-default); color: var(--color-on-accent-default); }
+.ios-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-block-size: var(--size-touch); padding-inline: var(--space-md); border-radius: var(--corner-control); ${cssFont("type.label")}; background-color: var(--color-accent-default); color: var(--color-on-accent-default); }
 .ios-button--tonal { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
 .ios-button--outlined { background-color: transparent; color: var(--color-text-accent); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
 .ios-button--text { background-color: transparent; color: var(--color-text-accent); padding-inline: var(--space-xs); }
@@ -224,27 +224,27 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-icon-button--filled { background-color: var(--color-accent-default); color: var(--color-on-accent-default); }
 
 /* Text field: a rounded field in a form row. */
-.ios-text-field, .ios-select, .ios-slider, .ios-progress { display: grid; gap: var(--space-2xs); color: var(--color-text-default); font: var(--type-body); }
-.ios-text-field > label, .ios-slider > label, .ios-progress > label { font: var(--type-label); }
-.ios-text-field__input { box-sizing: border-box; min-block-size: var(--size-touch); padding-inline: var(--space-sm); border: 0; border-radius: var(--corner-control); background: var(--color-fill-default); color: var(--color-text-default); font: var(--type-body); }
+.ios-text-field, .ios-select, .ios-slider, .ios-progress { display: grid; gap: var(--space-2xs); color: var(--color-text-default); ${cssFont("type.body")}; }
+.ios-text-field > label, .ios-slider > label, .ios-progress > label { ${cssFont("type.label")}; }
+.ios-text-field__input { box-sizing: border-box; min-block-size: var(--size-touch); padding-inline: var(--space-sm); border: 0; border-radius: var(--corner-control); background: var(--color-fill-default); color: var(--color-text-default); ${cssFont("type.body")}; }
 .ios-text-field__input::placeholder { color: var(--color-text-subtle); }
 .ios-text-field__input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--color-status-danger-default); }
-.ios-text-field__supporting { color: var(--color-text-muted); font: var(--type-caption); }
-.ios-text-field__error { color: var(--color-text-danger); font: var(--type-caption); }
+.ios-text-field__supporting { color: var(--color-text-muted); ${cssFont("type.caption")}; }
+.ios-text-field__error { color: var(--color-text-danger); ${cssFont("type.caption")}; }
 
 /* Select: a Picker in menu style, a form row with the choice in the tint and the up-down chevrons. */
 .ios-select { grid-template-columns: 1fr auto; align-items: center; min-block-size: var(--size-touch); padding-inline: var(--space-md); border-radius: var(--corner-control); background: var(--color-surface-raised); }
 .ios-select__control { display: inline-flex; align-items: center; gap: var(--space-2xs); color: var(--color-text-accent); }
-.ios-select__field { appearance: none; border: 0; background: transparent; color: var(--color-text-accent); font: var(--type-body); text-align: end; cursor: pointer; }
+.ios-select__field { appearance: none; border: 0; background: transparent; color: var(--color-text-accent); ${cssFont("type.body")}; text-align: end; cursor: pointer; }
 
 /* Checkbox and radio: iOS has neither, so the checkbox is a selection circle and the radio a list row with a checkmark. */
-.ios-checkbox, .ios-radio, .ios-switch { display: flex; align-items: center; min-block-size: var(--size-touch); color: var(--color-text-default); font: var(--type-body); }
+.ios-checkbox, .ios-radio, .ios-switch { display: flex; align-items: center; min-block-size: var(--size-touch); color: var(--color-text-default); ${cssFont("type.body")}; }
 .ios-checkbox { gap: var(--space-xs); }
 .ios-checkbox input { appearance: none; display: grid; place-content: center; box-sizing: border-box; inline-size: 22px; block-size: 22px; margin: 0; border: 1.5px solid var(--color-border-strong); border-radius: var(--corner-full); background: transparent; }
 .ios-checkbox input:checked { background: var(--color-accent-default); border-color: var(--color-accent-default); }
 .ios-checkbox input:checked::after { content: ""; inline-size: 5px; block-size: 10px; border: solid var(--color-on-accent-default); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
 .ios-radio-group { display: grid; gap: 1px; margin: 0; padding: 0; border: 0; }
-.ios-radio-group legend { padding: 0 0 var(--space-2xs); color: var(--color-text-muted); font: var(--type-caption); }
+.ios-radio-group legend { padding: 0 0 var(--space-2xs); color: var(--color-text-muted); ${cssFont("type.caption")}; }
 .ios-radio { position: relative; justify-content: space-between; padding-inline: var(--space-md); border-radius: var(--corner-control); background: var(--color-surface-raised); }
 .ios-radio input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .ios-radio::after { content: ""; inline-size: 6px; block-size: 12px; border: solid var(--color-text-accent); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); opacity: 0; }
@@ -259,7 +259,7 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 
 /* Slider: a 4 pt track, the fill in the tint and a white 28 pt thumb. */
 .ios-slider { grid-template-columns: 1fr auto; align-items: center; }
-.ios-slider output { color: var(--color-text-muted); font: var(--type-label); }
+.ios-slider output { color: var(--color-text-muted); ${cssFont("type.label")}; }
 .ios-slider__input { grid-column: 1 / -1; appearance: none; margin: 0; inline-size: 100%; block-size: var(--size-touch); background: transparent; }
 .ios-slider__input::-webkit-slider-runnable-track { block-size: 4px; border-radius: var(--corner-full); background: linear-gradient(var(--color-accent-default) 0 0) 0 / var(--value) 100% no-repeat, var(--color-fill-default); }
 .ios-slider__input::-moz-range-track { block-size: 4px; border-radius: var(--corner-full); background: var(--color-fill-default); }
@@ -268,20 +268,20 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-slider__input::-moz-range-thumb { inline-size: 28px; block-size: 28px; border: 0; border-radius: var(--corner-full); background: #fff; /* lint: own */ box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 3) color-mix(in srgb, var(--color-text-default) 30%, transparent); }
 
 /* Chip: Apple has none, so this is a capsule button. */
-.ios-chip { display: inline-flex; align-items: center; justify-content: center; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: var(--corner-full); background-color: var(--color-fill-default); color: var(--color-text-default); font: var(--type-label); }
+.ios-chip { display: inline-flex; align-items: center; justify-content: center; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: var(--corner-full); background-color: var(--color-fill-default); color: var(--color-text-default); ${cssFont("type.label")}; }
 .ios-chip[data-selected] { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
 
 /* Tabs: a segmented control. */
 .ios-tabs { display: grid; gap: var(--space-sm); }
 .ios-tabs__list { display: flex; gap: 2px; padding: 2px; border-radius: var(--corner-control); background: var(--color-fill-default); }
-.ios-tabs__tab { display: grid; place-items: center; flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); font: var(--type-caption); }
-.ios-tabs__tab[data-selected] { background-color: var(--color-surface-default); font: var(--type-label); box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 2) color-mix(in srgb, var(--color-text-default) 25%, transparent); }
-.ios-tabs__panel { color: var(--color-text-default); font: var(--type-body); }
+.ios-tabs__tab { display: grid; place-items: center; flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); ${cssFont("type.caption")}; }
+.ios-tabs__tab[data-selected] { background-color: var(--color-surface-default); ${cssFont("type.label")}; box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 2) color-mix(in srgb, var(--color-text-default) 25%, transparent); }
+.ios-tabs__panel { color: var(--color-text-default); ${cssFont("type.body")}; }
 
 /* Card: a GroupBox, a grouped surface with no border. */
 .ios-card { display: grid; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--corner-container); background: var(--color-surface-raised); color: var(--color-text-default); }
-.ios-card > h3 { margin: 0; font: var(--type-heading); }
-.ios-card > p { margin: 0; color: var(--color-text-muted); font: var(--type-body); }
+.ios-card > h3 { margin: 0; ${cssFont("type.heading")}; }
+.ios-card > p { margin: 0; color: var(--color-text-muted); ${cssFont("type.body")}; }
 
 /* List row: 56 pt, the headline over its supporting line, the trailing text in the secondary label colour. */
 .ios-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border-radius: var(--corner-container); background: var(--color-surface-raised); }
@@ -289,28 +289,28 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-list-item { display: flex; align-items: center; gap: var(--space-md); box-sizing: border-box; min-block-size: 56px; padding: var(--space-xs) var(--space-md); border-radius: var(--corner-container); background-color: var(--color-surface-raised); color: var(--color-text-default); }
 .ios-list .ios-list-item { border-radius: 0; }
 .ios-list-item[data-selected] { background-color: var(--color-fill-default); }
-.ios-list-item__leading { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--corner-full); background: var(--color-accent-muted); color: var(--color-on-accent-muted); font: var(--type-label); }
+.ios-list-item__leading { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--corner-full); background: var(--color-accent-muted); color: var(--color-on-accent-muted); ${cssFont("type.label")}; }
 .ios-list-item__text { display: grid; flex: 1; }
-.ios-list-item__headline { font: var(--type-body); }
-.ios-list-item__supporting { color: var(--color-text-muted); font: var(--type-caption); }
-.ios-list-item__trailing { color: var(--color-text-muted); font: var(--type-label); }
+.ios-list-item__headline { ${cssFont("type.body")}; }
+.ios-list-item__supporting { color: var(--color-text-muted); ${cssFont("type.caption")}; }
+.ios-list-item__trailing { color: var(--color-text-muted); ${cssFont("type.label")}; }
 
 /* Alert: a centred overlay card, the actions in a row under a hairline. */
 .ios-scrim { display: grid; place-items: center; padding: var(--space-lg); background: var(--color-scrim); }
 .ios-dialog { position: static; display: grid; inline-size: min(100%, 17rem); margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: var(--corner-overlay); background: var(--color-surface-overlay); color: var(--color-text-default); box-shadow: 0 var(--elevation-overlay) calc(var(--elevation-overlay) * 4) color-mix(in srgb, var(--color-text-default) 30%, transparent); }
 .ios-dialog__body { display: grid; gap: var(--space-2xs); padding: var(--space-lg) var(--space-md) var(--space-md); text-align: center; }
-.ios-dialog__body h2 { margin: 0; font: var(--type-label); }
-.ios-dialog__body p { margin: 0; color: var(--color-text-muted); font: var(--type-caption); }
+.ios-dialog__body h2 { margin: 0; ${cssFont("type.label")}; }
+.ios-dialog__body p { margin: 0; color: var(--color-text-muted); ${cssFont("type.caption")}; }
 .ios-dialog__actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-block-start: 1px solid var(--color-border-default); }
-.ios-dialog__action { min-block-size: var(--size-touch); background-color: transparent; color: var(--color-text-accent); font: var(--type-body); }
+.ios-dialog__action { min-block-size: var(--size-touch); background-color: transparent; color: var(--color-text-accent); ${cssFont("type.body")}; }
 .ios-dialog__action + .ios-dialog__action { border-inline-start: 1px solid var(--color-border-default); }
-.ios-dialog__action--confirm { font: var(--type-label); }
+.ios-dialog__action--confirm { ${cssFont("type.label")}; }
 .ios-dialog__action--destructive { color: var(--color-text-danger); }
 
 /* Banner: Apple has none, so this is a tinted box. */
-.ios-banner { display: grid; gap: var(--space-2xs); padding: var(--space-sm) var(--space-md); border-radius: var(--corner-container); background: var(--color-status-info-muted); color: var(--color-on-status-info-muted); font: var(--type-body); }
+.ios-banner { display: grid; gap: var(--space-2xs); padding: var(--space-sm) var(--space-md); border-radius: var(--corner-container); background: var(--color-status-info-muted); color: var(--color-on-status-info-muted); ${cssFont("type.body")}; }
 .ios-banner p { margin: 0; }
-.ios-banner__headline { font: var(--type-label); }
+.ios-banner__headline { ${cssFont("type.label")}; }
 .ios-banner--success { background: var(--color-status-success-muted); color: var(--color-on-status-success-muted); }
 .ios-banner--warning { background: var(--color-status-warning-muted); color: var(--color-on-status-warning-muted); }
 .ios-banner--danger { background: var(--color-status-danger-muted); color: var(--color-on-status-danger-muted); }
@@ -330,19 +330,16 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-button:disabled, .ios-icon-button:disabled, .ios-chip:disabled, .ios-tabs__tab[data-disabled], .ios-list-item[aria-disabled="true"], .ios-text-field:has(:disabled), .ios-select:has(:disabled), .ios-checkbox:has(:disabled), .ios-radio:has(:disabled), .ios-switch:has(:disabled), .ios-slider:has(:disabled) { opacity: var(--state-disabled); cursor: not-allowed; }`;
 
 // The page's own frame, outside the spec: a column, the gallery's cases and the screens' layouts.
-const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); font: var(--type-body); }
+const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); ${cssFont("type.body")}; }
 main { display: grid; gap: var(--space-2xl); max-inline-size: 72rem; margin: 0 auto; padding: var(--space-xl) var(--space-md); }
-h1 { font: var(--type-display); margin: 0; } h2 { font: var(--type-title); margin: 0; }
+h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; margin: 0; }
 .ios-dial { margin: 0; color: var(--color-text-muted); }
-.ios-changes { color: var(--color-text-muted); font: var(--type-caption); } .ios-changes code { color: var(--color-text-default); }
+.ios-changes { color: var(--color-text-muted); ${cssFont("type.caption")}; } .ios-changes code { color: var(--color-text-default); }
 .ios-specimen, .ios-screen { display: grid; gap: var(--space-md); }
-.ios-specimen > p, .ios-screen > p { margin: 0; color: var(--color-text-muted); }
-.ios-native { margin: 0; font: var(--type-caption); color: var(--color-text-muted); }
-.ios-native[data-coverage="kept"] strong, .ios-native[data-coverage="none"] strong { padding: var(--space-3xs) var(--space-xs); border-radius: var(--corner-full); background: var(--color-fill-default); color: var(--color-text-default); }
 .ios-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-md); }
 .ios-case { display: grid; gap: var(--space-xs); align-content: start; justify-items: start; margin: 0; }
 .ios-case > div, .ios-case > article, .ios-case > label, .ios-case > ul { justify-self: stretch; }
-.ios-case figcaption { font: var(--type-caption); color: var(--color-text-muted); }
+.ios-case figcaption { ${cssFont("type.caption")}; color: var(--color-text-muted); }
 .ios-stage { position: relative; padding: var(--space-lg); border-radius: var(--corner-overlay); background: var(--color-surface-default); box-shadow: inset 0 0 0 1px var(--color-border-default); overflow: hidden; }
 .ios-stage--overlaid { min-block-size: 28rem; }
 .ios-overlay { position: absolute; inset: 0; display: grid; } .ios-overlay > .ios-scrim { align-content: center; }`;
@@ -355,7 +352,7 @@ const changed = (changes: Change[]) => `<details class="ios-changes" data-dial-c
 export const page = ({ name, variables, note, changes = [] }: { name: string; variables: string; note?: string; changes?: Change[] }): string => {
   serial = 0;
   const screens = Object.entries(SPEC.screens).map(([screen, each]) =>
-    `<section class="ios-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2><p>${esc(each.job)}</p>${renderScreen(each)}</section>`).join("\n");
+    `<section class="ios-screen" id="screen-${screen}" data-screen="${screen}"><h2>${esc(screen)}</h2>${renderScreen(each)}</section>`).join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>

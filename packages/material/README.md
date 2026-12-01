@@ -69,7 +69,9 @@ It reuses the core's web renderer for the markup and the token rules, since the 
 
 The layer sets no colour of its own. It reads the core's role variables, so the contrast the build holds the roles to holds here too.
 
-The page marks each component with its row in the spec's coverage table. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens). Studio imports `@breacan/material/render` for `renderComponent`, `renderScreen`, `componentCss` and `page`.
+Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
+
+In studio the frame loads its faces and draws each icon as a Material Symbols glyph. Studio imports `@breacan/material/render` for `renderComponent`, `renderScreen`, `componentCss` and `page`.
 
 ## Limits
 
