@@ -57,7 +57,7 @@ The page follows iOS's accessibility settings through their media queries:
 - The segmented control's bar and the alert are Liquid Glass: a translucent surface that blurs what is behind it ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). They turn opaque under `prefers-reduced-transparency: reduce` and `prefers-contrast: more`, and where the browser has no `backdrop-filter`.
 - `prefers-reduced-motion: reduce` stops the switch's slide ([HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 - Corners are continuous, as SwiftUI's [`RoundedCornerStyle.continuous`](https://developer.apple.com/documentation/swiftui/roundedcornerstyle/continuous), through `corner-shape: squircle` where the browser has it. Elsewhere they are the plain radius.
-- Chips and segments are 44 pt tall, Apple's minimum control size in HIG Accessibility.
+- Chips are 44 pt tall, Apple's minimum control size in HIG Accessibility. A segment draws 32 pt tall, as iOS's does, and its hit area reaches 44 pt.
 
 
 ## Platforms

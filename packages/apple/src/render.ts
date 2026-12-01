@@ -271,10 +271,12 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-chip { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--size-touch); padding-inline: var(--space-sm); border-radius: var(--corner-full); background-color: var(--color-fill-default); color: var(--color-text-default); ${cssFont("type.label")}; }
 .ios-chip[data-selected] { background-color: var(--color-accent-muted); color: var(--color-on-accent-muted); }
 
-/* Tabs: a segmented control, each segment as tall as the 44 pt hit target (HIG Accessibility). */
+/* Tabs: a segmented control. Each segment draws 32 pt tall, as iOS's does, and a transparent ::before stretches its hit
+   area to the 44 pt minimum (HIG Accessibility). */
 .ios-tabs { display: grid; gap: var(--space-sm); }
 .ios-tabs__list { display: flex; gap: 2px; padding: 2px; border-radius: var(--corner-control); background: var(--color-fill-default); }
-.ios-tabs__tab { display: grid; place-items: center; flex: 1; min-block-size: var(--size-touch); padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); ${cssFont("type.caption")}; }
+.ios-tabs__tab { position: relative; display: grid; place-items: center; flex: 1; min-block-size: 32px; padding-inline: var(--space-sm); border-radius: calc(var(--corner-control) - 2px); background-color: transparent; color: var(--color-text-default); ${cssFont("type.caption")}; }
+.ios-tabs__tab::before { content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--size-touch)) / 2)); }
 .ios-tabs__tab[data-selected] { background-color: var(--color-surface-default); ${cssFont("type.label")}; box-shadow: 0 var(--elevation-raised) calc(var(--elevation-raised) * 2) color-mix(in srgb, var(--color-text-default) 25%, transparent); }
 .ios-tabs__panel { color: var(--color-text-default); ${cssFont("type.body")}; }
 

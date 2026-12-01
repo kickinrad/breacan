@@ -74,14 +74,23 @@ test("the Apple frame follows increased contrast, reduced transparency and reduc
   expect(await apple.evaluate(() => getComputedStyle(document.querySelector(".ios-button")!).getPropertyValue("corner-shape"))).toBe("superellipse(2)");
   await page.close();
 
-  // Chips and segments meet the 44 pt hit target, measured where each component shows alone.
-  for (const [name, selector] of [["chip", ".ios-chip"], ["tabs", ".ios-tabs__tab"]]) {
+  // Chips and segments meet the 44 pt hit target, measured where each component shows alone. The hit box is what the
+  // pointer lands on: each pixel row through the control's middle that hits it. A segment draws 32 pt and hits 44.
+  for (const [name, selector, drawn] of [["chip", ".ios-chip", 44], ["tabs", ".ios-tabs__tab", 32]] as const) {
     const alone = await open(`${url}#view=component&name=${name}`);
     const frame = await frameOf(alone, "apple");
-    const heights = await frame.evaluate((selector) => [...document.querySelectorAll<HTMLElement>(selector)]
-      .filter((each) => each.checkVisibility()).map((each) => each.getBoundingClientRect().height), selector);
-    expect(heights.length, name).toBeGreaterThan(0);
-    for (const height of heights) expect(height, name).toBeGreaterThanOrEqual(44);
+    const boxes = await frame.evaluate((selector) => [...document.querySelectorAll<HTMLElement>(selector)].filter((each) => each.checkVisibility()).map((each) => {
+      const box = each.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      let hit = 0;
+      for (let y = Math.floor(box.top) - 20; y <= box.bottom + 20; y++) if (each.contains(document.elementFromPoint(x, y))) hit++;
+      return { drawn: box.height, hit };
+    }), selector);
+    expect(boxes.length, name).toBeGreaterThan(0);
+    for (const box of boxes) {
+      expect(box.drawn, name).toBe(drawn);
+      expect(box.hit, name).toBeGreaterThanOrEqual(44);
+    }
     await alone.close();
   }
 }, 60_000);
