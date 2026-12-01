@@ -8,7 +8,7 @@ export { CONTRACT, defineAddon, defineBase, defineCommand, defineConfig, defineI
 export { paletteOf } from "./palette.ts";
 export { ROLES, roleAt, type Role } from "./roles.ts";
 export type {
-  Addon, AnatomySelector, AnatomyTable, BaseContext, BasePart, BaseResult, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, LintFinding, LintRule,
+  Addon, AnatomySelector, AnatomyTable, BaseContext, BasePart, BaseResult, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, LintFinding, LintRule,
   Mapping, MappingRow, OptionSpec, OptionsOf,
-  OptionsSchema, OutputContext, OutputFile, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, PlatformResolution, Problem, RenderedPage, Scheme, Talk, ThemeMode, Token, TokenTree, TokenValues,
+  OptionsSchema, OutputContext, OutputFile, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, PlatformResolution, Problem, RenderedPage, Scheme, Source, Talk, ThemeMode, ThemeSources, Token, TokenTree, TokenValues,
 } from "./addon.ts";

@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# A kit the project starts from: it sets the text colour in each mode and the body weight.
+name = "kit"
+
+[modes]
+default = "light"
+scheme = "light"
+
+[modes.dark]
+media = "(prefers-color-scheme: dark)"
+scheme = "dark"
+
+[modes.dark.palette]
+paper = "#fbf7f0"
+
+[modes.dark.roles]
+color.text.default = "paper"
+
+[palette]
+ink = "#2b2118"
+
+[roles]
+color.text.default = "ink"
+type.body.weight = 500

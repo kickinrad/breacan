@@ -4,7 +4,7 @@
 
 // The core's own addon, the same shape as any other: the neutral base, the css output, and the build and check
 // commands. Every project has it, first, and its options block in the config is `breacan`.
-import { defineAddon, defineBase, defineCommand, defineOutput, type Token } from "./addon.ts";
+import { type CheckReport, defineAddon, defineBase, defineCommand, defineOutput, type Token } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
 import { cssValue, cssVar } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
@@ -13,6 +13,10 @@ import { lint } from "./lint.ts";
 import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { loadRules } from "./rules.ts";
+
+const CHECK_FLAGS = {
+  json: { type: "boolean", description: "Print the result as JSON: whether it passes, each problem, and the theme's foundation, kits and the source of each value (docs/commands.md#check---json)." },
+} as const;
 
 const LINT_FLAGS = {
   rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as the agent-plugin's breacan.rules.json. Repeat it for each file." },
@@ -82,7 +86,17 @@ export const builtins = defineAddon({
     defineCommand({
       name: "check",
       summary: "Fail when an output or input differs from breacan.receipt.json.",
-      run: ({ check }) => check(),
+      help: `breacan check [--json]\n\n${describeFlags(CHECK_FLAGS)}`,
+      run: async ({ args, check, problems, sources }) => {
+        const { flags } = readFlags("check", args, CHECK_FLAGS);
+        if (!flags.json) return check();
+        const found = await problems();
+        // A file out of step with the receipt leaves the theme resolving; any other problem is the theme's or the build's own.
+        const resolves = found.every((problem) => problem.kind === "receipt");
+        const report: CheckReport = { ok: !found.length, problems: found, ...(resolves && { theme: await sources() }) };
+        console.log(JSON.stringify(report));
+        if (found.length) throw new Error(`check found ${found.length} problem${found.length === 1 ? "" : "s"}`);
+      },
     }),
     defineCommand({
       name: "lint",

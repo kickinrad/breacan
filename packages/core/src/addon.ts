@@ -70,6 +70,31 @@ interface TokenShape {
 /** One resolved token. Narrow on `type` to get its `value`'s shape. */
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
 
+/**
+ * Where a resolved value comes from: "yours" is the project's own theme.toml or an input it runs, "kit" a kit it starts
+ * from (`kit` is that kit's theme.toml, from the project root), and "foundation" the foundation and the bases under it.
+ */
+export type Source = { source: "yours" } | { source: "kit"; kit: string } | { source: "foundation" };
+
+/**
+ * A theme's layers and what each value takes from them. `foundation` is "breacan" or the platform base the chain holds,
+ * such as "material"; `kits` are the kits' theme.toml paths from the root, nearest first. `sources` holds, by mode and
+ * then path, each token and component token of the theme's own family, a text style split into its fields
+ * (`type.body.size`) so that each value has one source.
+ */
+export interface ThemeSources {
+  foundation: string;
+  kits: string[];
+  sources: Record<string, Record<string, Source>>;
+}
+
+/** What `breacan check --json` prints: whether it passes, its problems, and the theme's sources when the theme resolves. */
+export interface CheckReport {
+  ok: boolean;
+  problems: Problem[];
+  theme?: ThemeSources;
+}
+
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
  * tokens, and the component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
 export interface Permutation {
@@ -299,6 +324,11 @@ export interface CommandContext<O> {
    * whether it (or a kit) states its modes in [modes]. It reads theme.toml and the project's parts and runs no base.
    */
   theme(): Promise<{ file: string; kits: string[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
+  /**
+   * The theme's foundation, its kits, and the source of each value it resolves to, as `breacan check --json` prints
+   * them. It fails for a theme that does not hold, and resolves it again on each call.
+   */
+  sources(): Promise<ThemeSources>;
   /**
    * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
    * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It

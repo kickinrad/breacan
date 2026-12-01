@@ -17,6 +17,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
+| `foundation` | The full set the theme stands on: `"breacan"`, or a platform base the project has, such as `"material"` or `"apple"`. It roots the chain, so `base` then names only kits or Breacán's own bases. A theme with no `foundation` stands on the platform base its chain holds, kits' chains included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
 | `base` | The base the theme starts from: a base part, or a kit (see [Kits](theme.md#kits)), or a list of them in order. The default is `neutral`, the core's built-in base. |
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |

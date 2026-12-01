@@ -57,7 +57,7 @@ const resolveTheme = async (project: Project, say: Say = LOUD) => {
     (base) => project.optionsFor(base), inputsLoaded,
     neededPlatforms(project),
   );
-  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
+  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast, foundation: resolved.foundation, sources: resolved.sources };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
@@ -274,6 +274,10 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     check: () => serial(() => check(project)),
     problems: () => serial(() => check(project, QUIET).then(() => [], problemsOf)),
     tokens: async () => (await resolveTheme(project)).permutations,
+    sources: async () => {
+      const { theme, foundation, sources } = await resolveTheme(project, QUIET);
+      return { foundation, kits: theme.kits ?? [], sources };
+    },
     theme: async () => {
       const bases = partsOf(project, "base");
       const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
