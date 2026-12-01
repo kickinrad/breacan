@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { defineOutput, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
 import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
-import { harmonize } from "./harmonize.ts";
+import { harmonize, harmonizedPaths } from "./harmonize.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
 // An addon's parts share one options block, so each output names its folder option apart.
@@ -24,14 +24,18 @@ const family = ({ platforms, theme, warn }: OutputContext<unknown>): Permutation
   return harmonize(material.permutations, theme, warn);
 };
 
-// The shadow colour the Material layer draws in, by mode: a theme on another base has no --md-sys-color-shadow in its
-// own stylesheet, so components.css carries the Material family's.
+// The variables components.css carries from the Material family, by mode, so the page and the stylesheet draw the same
+// colours: the harmonized status colours and every token they move, which win over the theme's own tokens.css loaded
+// before it, and the shadow colour the Material layer draws in, which a theme on another base lacks.
 const SHADOW = "md.sys.color.shadow";
-const shadowVariables = (permutations: Permutation[]) => variables(permutations.map((each) => {
-  const tokens = each.tokens.filter((token) => token.path === SHADOW);
-  if (!tokens.length) throw new Error(`material: the mode ${each.mode.name} has no ${SHADOW} for the elevation shadows`);
-  return { ...each, tokens };
-}));
+const ownVariables = (context: OutputContext<unknown>, permutations: Permutation[]) => {
+  const carried = harmonizedPaths(context.platforms.material!.permutations, permutations).add(SHADOW);
+  return variables(permutations.map((each) => {
+    const tokens = each.tokens.filter((token) => carried.has(token.path));
+    if (!tokens.some((token) => token.path === SHADOW)) throw new Error(`material: the mode ${each.mode.name} has no ${SHADOW} for the elevation shadows`);
+    return { ...each, tokens };
+  }));
+};
 
 export const mdSysOutput = defineOutput({
   name: "md-sys",
@@ -73,7 +77,7 @@ export const materialWebOutput = defineOutput({
     const permutations = family(context);
     const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
     return [
-      { path: join(context.options.webPath, "components.css"), content: `${shadowVariables(permutations)}\n${componentCss(permutations[0]!.components, modes)}` },
+      { path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes)}` },
       { path: join(context.options.webPath, "index.html"), content: html(context, false).html },
     ];
   },

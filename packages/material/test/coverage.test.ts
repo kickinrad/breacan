@@ -166,10 +166,11 @@ test("a mode of a material theme with no scheme of its own and no Material name 
   expect(stderr).toContain('the mode "midnight" has no scheme: give it scheme = "light" or "dark", or name one of the modes the base chain declares (theme modes: midnight; chain modes: light, dark)');
 });
 
-test("material publishes Material's two-layer shadow for each elevation level 0 to 5, cited", () => {
+test("material derives Material's two-layer shadow for each elevation level 0 to 5, citing material-web", () => {
   const { tokens, mapping } = materialTokens(false);
-  const shadows = Object.entries(mapping).filter(([path, row]) => path.startsWith("elevation.shadow.") && row.source === "published");
-  console.log(`material: ${shadows.length} elevation shadows published`);
+  // Derived, not published: Material's tokens hold the heights, and material-web the layers.
+  const shadows = Object.entries(mapping).filter(([path, row]) => path.startsWith("elevation.shadow.") && row.source === "derived");
+  console.log(`material: ${shadows.length} elevation shadows derived from Material's heights and material-web's layers`);
   expect(shadows.map(([path]) => path)).toEqual([0, 1, 2, 3, 4, 5].map((level) => `elevation.shadow.level${level}`));
   // Material defines no md.sys name for them.
   expect(Object.keys(mapping).filter((path) => path.startsWith("md.sys.elevation."))).toEqual([]);
@@ -258,8 +259,9 @@ test("a status whose harmonized colours would break a pair keeps the theme's own
     .replace("[modes.dark.palette]\n", '[modes.dark.palette]\nplum = "#e0c8ff"\n')
     .replace("[roles]\n", '[roles]\ncolor.status.danger.default = "plum"\n'));
   expect(exitCode).toBe(0);
-  expect(stderr).toContain("warning: material: kept the theme's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (#72577a) reads 4.47:1 on color.surface.sunken (#ded8e1), below the 4.5:1 it needs");
-  expect(stderr).not.toContain("in the mode dark");
+  // Said once a build, by whichever Material output harmonizes the family first.
+  expect(stderr.match(/kept the theme's own/g)).toHaveLength(1);
+  expect(stderr).toContain("kept the theme's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (#72577a) reads 4.47:1 on color.surface.sunken (#ded8e1), below the 4.5:1 it needs");
   const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   expect(page.light!.get("color-status-danger-default")).toBe("#69597f");
@@ -270,6 +272,21 @@ test("a status whose harmonized colours would break a pair keeps the theme's own
   for (const mode of ["light", "dark"]) for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
     const [fg, bg] = [page[mode]!.get(variable(path)), page[mode]!.get(variable(on))];
     if (fg && bg) expect(contrast(fg, bg), `${path} on ${on} in ${mode}`).toBeGreaterThanOrEqual(pairs!.ratio);
+  }
+});
+
+test("two statuses that hold alone but break a [[contrast.pairs]] pair together keep the theme's own colours in that mode, naming the pair", () => {
+  // Info on the danger container reads 5.0585:1 or more with either harmonized alone, and 5.0515:1 with both, in light.
+  const { dir, exitCode, stderr } = built((theme) => `${theme}\n[[contrast.pairs]]\nfg = "color.status.info.default"\nbg = "color.status.danger.muted"\nmin = 5.055\nwhy = "an info badge on an error banner"\n`);
+  expect(exitCode).toBe(0);
+  expect(stderr.match(/kept the theme's own/g)).toHaveLength(1);
+  expect(stderr).toContain("kept the theme's own status colours in the mode light: harmonized together (danger, success, warning, info), color.status.info.default (");
+  expect(stderr).toContain("on color.status.danger.muted (");
+  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
+  for (const path of ["color.status.info.default", "color.status.danger.muted", "color.status.success.default"]) {
+    expect(page.light!.get(variable(path)), path).toBe(theme.light!.get(variable(path)));
+    expect(page.dark!.get(variable(path)), path).not.toBe(theme.dark!.get(variable(path)));
   }
 });
 

@@ -62,6 +62,11 @@ ${raised.join("\n")}
 /* Transitions take M3 Expressive's springs (ExpressiveMotionTokens.kt): a colour change the default effects spring, md.sys.motion.spring.expressive.default.effects; the switch's thumb the fast spatial one, md.sys.motion.spring.expressive.fast.spatial. */
 :where([class^="bc-"], [class*=" bc-"]) { ${spring("md.sys.motion.spring.expressive.default.effects")} }
 .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.fast.spatial")} }
+/* Reduced motion: every change lands at once, and the thumb drops its overshooting spring (prefers-reduced-motion, https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion). */
+@media (prefers-reduced-motion: reduce) {
+  :where([class^="bc-"], [class*=" bc-"]) { --motion-duration-short: 0ms; }
+  .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.default.effects")} --motion-duration-short: 0ms; }
+}
 `;
 
 // Material's six elevation levels side by side, each at its height from md.sys.elevation.level0 to level5.

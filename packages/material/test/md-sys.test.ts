@@ -84,8 +84,8 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
   }
   expect(Object.keys(differ).sort()).toEqual(Object.keys(differences).sort());
   expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast", "harmonized"]));
-  // The md-sys file harmonizes Material's error roles to the primary; the kit's error is the only one it sets.
-  for (const [name, reason] of Object.entries(differences)) if (reason === "harmonized") expect(name).toBe("--md-sys-color-error");
+  // The md-sys file harmonizes Material's error roles to the primary; on-error is near-white or near-black, so it holds.
+  expect(Object.keys(differences).filter((name) => differences[name] === "harmonized").sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error-container"]);
   // A face differs because the fixture states none, so the name is a font and the value is a family list.
   for (const [name, reason] of Object.entries(differences)) if (reason === "faces") expect(name).toMatch(/^--md-sys-typescale-[a-z-]+-font$/);
   // The same names, the same values: the type scale, shape, motion, state and elevation are Material's own in both.

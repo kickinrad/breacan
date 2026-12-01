@@ -54,16 +54,39 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   expect(Math.max(...stops(drawn.thumb))).toBeGreaterThan(1);
 }, 60_000);
 
-test("the standalone Material stylesheet raises a card on a theme with no Material base: components.css carries the shadow colour", async () => {
-  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow.
+test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
+  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow and its own red.
   const dir = project();
   expect(breacan(dir, "build").out).toContain("wrote");
-  const [tokens, components] = ["styles/tokens.css", "ports/material/components.css"].map((path) => readFileSync(join(dir, path), "utf8"));
+  const [tokens, components, sys, html] = ["styles/tokens.css", "ports/material/components.css", "ports/md-sys/md-sys.css", "ports/material/index.html"].map((path) => readFileSync(join(dir, path), "utf8"));
   expect(tokens).not.toContain("--md-sys-color-shadow");
+  // The page's default mode, on :root.
+  const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
+  const red = root("color-status-danger-default")!;
+  expect(red).toMatch(/^#[0-9a-f]{6}$/);
+  expect(tokens).not.toContain(`--color-status-danger-default: ${red};`);
   const page = await browser.newPage();
-  await page.setContent(`<!doctype html><style>${tokens}\n${components}</style><article class="bc-card">Card</article>`);
-  const shadow = await page.evaluate(() => getComputedStyle(document.querySelector(".bc-card")!).boxShadow);
+  await page.setContent(`<!doctype html><style>${tokens}\n${components}\n${sys}</style><button class="bc-button bc-button--danger">Delete</button><article class="bc-card">Card</article><label class="bc-switch"><input class="bc-switch__track" type="checkbox" role="switch"></label>`);
+  const drawn = () => page.evaluate(() => {
+    const hex = (rgb: string) => `#${rgb.match(/\d+/g)!.slice(0, 3).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+    const thumb = getComputedStyle(document.querySelector(".bc-switch__track")!, "::before");
+    return {
+      button: hex(getComputedStyle(document.querySelector(".bc-button")!).backgroundColor),
+      error: getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-error").trim(),
+      card: getComputedStyle(document.querySelector(".bc-card")!).boxShadow,
+      duration: thumb.transitionDuration, easing: thumb.transitionTimingFunction,
+    };
+  });
+  const normal = await drawn();
+  expect(normal.button).toBe(red);
+  expect(normal.error).toBe(root("md-sys-color-error"));
   // Material's shadow, black at 30% and 15%, at level 1: the neutral base's raised height is 1px.
-  expect(shadow).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 2px 0px, color(srgb 0 0 0 / 0.15) 0px 1px 3px 1px");
+  expect(normal.card).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 2px 0px, color(srgb 0 0 0 / 0.15) 0px 1px 3px 1px");
+  expect(normal.duration).not.toMatch(/^0s/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reduced = await drawn();
+  expect(reduced.duration).toMatch(/^0s, 0s, 0s$/);
+  const stops = reduced.easing.match(/^linear\(([^)]+)\)/)![1]!.split(", ").map((stop) => Number.parseFloat(stop));
+  expect(Math.max(...stops)).toBe(1);
   await page.close();
 }, 60_000);

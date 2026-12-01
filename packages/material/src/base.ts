@@ -145,7 +145,8 @@ export const materialTokens = (dark: boolean) => {
   for (const { level } of LEVELS) {
     const value = shadowValue(level, colour(scheme.shadow));
     put(tokens, `${ELEVATION}level${level}`, { $type: "shadow", $value: value });
-    mapping[`${ELEVATION}level${level}`] = { source: "published", value, cite: ELEVATION_SOURCE, note: `md.sys.elevation.level${level}'s key and ambient shadows, in md.sys.color.shadow` };
+    // Derived, not published: Material's tokens give the heights only; the layers are material-web's.
+    mapping[`${ELEVATION}level${level}`] = { source: "derived", value, cite: ELEVATION_SOURCE, note: `md.sys.elevation.level${level}'s height, drawn as material-web's key and ambient shadows in md.sys.color.shadow` };
   }
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };

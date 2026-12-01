@@ -57,11 +57,26 @@ const harmonized = (each: Permutation, { contrast, pairs }: Checks, warn: (messa
   });
   const result = turn(kept);
   // Two statuses that hold alone could only clash in a pair that reads both; then none is harmonized in the mode.
-  if (!problems(result).length) return result;
-  warn(`kept the theme's own status colours in the mode ${each.mode.name}: harmonized together, they break a contrast pair`);
+  const together = problems(result);
+  if (!together.length) return result;
+  warn(`kept the theme's own status colours in the mode ${each.mode.name}: harmonized together (${kept.join(", ")}), ${together[0]!.message}`);
   return each;
 };
 
+// Each build's family, harmonized once: the md-sys and material outputs and studio's render all read it.
+const done = new WeakMap<Permutation[], Permutation[]>();
+
 /** Each resolution with its status colours harmonized to its own primary, wherever the theme's contrast rules hold. */
-export const harmonize = (permutations: Permutation[], checks: Checks, warn: (message: string) => void): Permutation[] =>
-  permutations.map((each) => harmonized(each, checks, warn));
+export const harmonize = (permutations: Permutation[], checks: Checks, warn: (message: string) => void): Permutation[] => {
+  const cached = done.get(permutations);
+  if (cached) return cached;
+  const result = permutations.map((each) => harmonized(each, checks, warn));
+  done.set(permutations, result);
+  return result;
+};
+
+/** The paths harmonizing may move: every status role, and each token that harmonizing changed in some mode. */
+export const harmonizedPaths = (before: Permutation[], after: Permutation[]): Set<string> => new Set(after.flatMap((each, at) => {
+  const was = new Map(before[at]!.tokens.map((token) => [token.path, JSON.stringify(token.value)]));
+  return each.tokens.filter((token) => STATUS.test(token.path) || was.get(token.path) !== JSON.stringify(token.value)).map((token) => token.path);
+}));
