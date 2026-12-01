@@ -215,11 +215,22 @@ test("each platform's theme takes its own Look: androidLook colour takes Materia
   };
   const branded = await built("{}");
   expect(branded.themes.android.light.tokens.color.accent.default).toBe("#1d4ed8");
-  const material = await built('{ androidLook: "colour" }');
+  const material = await built('{ androidLook: "yours, colour=material" }');
   const accent = material.themes.android.light.tokens.color.accent.default;
   expect(accent).not.toBe("#1d4ed8");
   // A token that aliases the accent follows it, and the theme's own tokens and the other platform keep yours.
   expect(material.themes.android.light.tokens.md.sys.color.primary).toBe(accent);
   expect(material.tokens.light.color.accent.default).toBe("#1d4ed8");
   expect(material.themes.ios.light.tokens.color.accent.default).toBe("#1d4ed8");
+});
+
+test("a misspelled Look fails naming its option, and one set for a platform the theme does not declare fails saying so", () => {
+  const bad = breacan(project('{ iosLook: "tinted, colur=apple" }'), "build");
+  expect(bad.exitCode).toBe(1);
+  expect(bad.stderr).toContain('output react-native: the option iosLook: "colur=apple" is not a preset');
+  const undeclared = breacan(project('{ iosLook: "apple" }'), "build");
+  expect(undeclared.exitCode).toBe(1);
+  expect(undeclared.stderr).toContain("output react-native: the option iosLook sets a Look in apple, which this theme does not declare; add a [platform.apple] table to theme.toml, or remove the option");
+  // Left at its default, the same Look is no error.
+  expect(breacan(project(), "build").exitCode).toBe(0);
 });

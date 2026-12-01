@@ -294,7 +294,7 @@ test("the Look takes each part it names from Apple, even where the theme set its
     expect(varOf(html, "corner-control")).toBe("2px");
   }
   // Only the parts it names: Apple's colour, the theme's corner.
-  const colour = looked(BRAND, "colour");
+  const colour = looked(BRAND, "yours, colour=apple");
   expect(varOf(colour, "color-accent-default")).toBe("#0088ff");
   expect(varOf(colour, "corner-control")).toBe("2px");
   // Each value the Look took from Apple is listed with its symbol.
@@ -305,16 +305,18 @@ test("a type part takes Apple's text styles whole, face included, though the the
   const theme = `${BRAND}type.body.tracking = "0.02rem"\n`;
   const yours = looked(theme, "yours");
   expect(varOf(yours, "type-body-tracking")).toBe("0.02rem");
-  const apple = looked(theme, "type");
+  const apple = looked(theme, "yours, type=apple");
   expect(varOf(apple, "type-body-tracking")).not.toBe("0.02rem");
   expect(varOf(apple, "font-body")).toContain("SF Pro");
   expect(varOf(apple, "type-body")).toContain("SF Pro");
 });
 
 test("a bad Look fails the build, naming the output, the option and what a Look can be", () => {
+  // A bare list of parts is no Look: each part after a preset says which side it takes.
+  expect(breacan(project(BRAND, { look: "colour, type" }), "build").out).toContain('output apple: the option look: "colour" is not a preset');
   const run = breacan(project(BRAND, { look: "colours" }), "build");
   expect(run.exitCode).toBe(1);
-  expect(run.out).toContain('output apple: the option look is "colours", which is not a Look. A Look is a preset (apple, tinted, branded, yours) or the parts that take apple\'s values, such as "colour, type"; the parts are colour, type, shape, spacing, motion, elevation, icons');
+  expect(run.out).toContain('output apple: the option look: "colours" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
 });
 
 test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
@@ -331,15 +333,68 @@ test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent 
   expect(shown.out).toMatch(/colour\s+yours/);
   const set = look("apple", "colour=apple");
   expect(set.exitCode, set.out).toBe(0);
-  expect(set.out).toContain('set look of @breacan/apple to "colour, spacing, motion, elevation, icons" in breacan.config.ts');
-  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('"look":"colour, spacing, motion, elevation, icons"');
+  expect(set.out).toContain('set look of @breacan/apple to "branded, colour=apple" in breacan.config.ts');
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('"look":"branded, colour=apple"');
   expect(varOf(page(dir), "color-accent-default")).toBe("#0088ff");
   expect(breacan(dir, "check").exitCode).toBe(0);
   // A bad setting changes nothing.
   const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   const bad = look("apple", "colour=material");
   expect(bad.exitCode).toBe(1);
-  expect(bad.out).toContain('look: "colour=material" sets no part; give a part (colour, type, shape, spacing, motion, elevation, icons) and apple or yours, such as colour=apple');
+  expect(bad.out).toContain('look: "colour=material" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
-  expect(look().out).toContain("apple  look (apple): colour, spacing, motion, elevation, icons");
+  expect(look().out).toContain("apple  look (apple): branded, colour=apple");
+});
+
+test("a Look that breaks the theme's contrast rules fails the build, and breacan look puts the config's bytes back", () => {
+  // The theme requires its accent at 5:1 on the page; Apple's systemBlue reads about 3.6:1 there.
+  const theme = `${BLUE}\n[[contrast.pairs]]\nfg = "color.accent.default"\nbg = "color.surface.default"\nmin = 5\nwhy = "the accent is link text"\n`;
+  const dir = project(theme, { look: "branded" });
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = readFileSync(join(dir, "breacan.config.ts"));
+  const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", "apple", "colour=apple"], { cwd: dir });
+  const out = `${done.stdout}${done.stderr}`;
+  expect(done.exitCode).toBe(1);
+  expect(out).toContain('output apple: the Look "branded, colour=apple" (option look) does not hold');
+  expect(out).toContain("color.accent.default");
+  expect(readFileSync(join(dir, "breacan.config.ts")).equals(before)).toBe(true);
+});
+
+test("breacan look refuses a breacan.config.ts that links outside the project, and writes nothing", () => {
+  const dir = project(BLUE, { look: "branded" });
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  writeFileSync(join(outside, "breacan.config.ts"), config);
+  rmSync(join(dir, "breacan.config.ts"));
+  symlinkSync(join(outside, "breacan.config.ts"), join(dir, "breacan.config.ts"));
+  // The config resolves its imports from where it really is.
+  symlinkSync(join(dir, "node_modules"), join(outside, "node_modules"));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", "apple", "colour=apple"], { cwd: dir });
+  expect(done.exitCode).toBe(1);
+  expect(`${done.stdout}${done.stderr}`).toContain("look: the config file breacan.config.ts leads outside the project");
+  expect(readFileSync(join(outside, "breacan.config.ts"), "utf8")).toBe(config);
+});
+
+test("the language is its platform base's chain alone: a base the theme starts from that sets the accent does not reach Apple's colour", () => {
+  const dir = project('name = "rusty"\nbase = "rust"\n', { look: "apple" });
+  writeFileSync(join(dir, "rust.ts"), `import { defineAddon, defineBase } from "breacan";\nexport default defineAddon({ name: "rust", parts: [defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: "#9c3a15" } }, "on-accent": { default: { $type: "color", $value: "#ffffff" } } } } }) })] });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport rust from "./rust.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [rust, apple], options: { "@breacan/apple": { look: "apple" } } });\n`);
+  const run = breacan(dir, "build");
+  expect(run.exitCode, run.out).toBe(0);
+  expect(varOf(page(dir), "color-accent-default")).toBe("#0088ff");
+  // Yours keeps the base's rust.
+  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace('look: "apple"', 'look: "yours"'));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(varOf(page(dir), "color-accent-default")).toBe("#9c3a15");
+});
+
+test("an output with two Looks for one platform fails when the project loads, naming both options", () => {
+  const dir = project(BLUE);
+  writeFileSync(join(dir, "twice.ts"), `import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "twice", parts: [defineOutput({ name: "twice", platform: "apple", options: { a: { type: "string", default: "yours" }, b: { type: "string", default: "yours" } }, looks: { a: "apple", b: "apple" }, write: () => [] })] });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport twice from "./twice.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple, twice] });\n`);
+  const run = breacan(dir, "build");
+  expect(run.exitCode).toBe(1);
+  expect(run.out).toContain('twice: the output "twice" has two Looks for the platform apple, "a" and "b"; give it one');
 });

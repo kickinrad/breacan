@@ -30,7 +30,7 @@ const TINT = /^color\.(on-)?accent\.|^color\.text\.accent$|^color\.focus$/;
 
 export const OPTIONS = {
   path: { type: "string", description: "The folder the apple renderer's files go in, from the project root.", default: "ports/apple" },
-  look: { type: "string", description: "The iOS rendering's Look: apple, tinted, branded or yours, or the parts that take Apple's values, such as \"colour, type\" (docs/look.md). Unset, the dial applies." },
+  look: { type: "string", description: "The iOS rendering's Look: a preset (apple, tinted, branded or yours), then any part that differs, such as \"branded, colour=apple\" (docs/look.md). Unset, the dial applies." },
   dial: { type: "string", description: `Replaced by look, and read only while look is unset: how much of the theme's look the iOS rendering keeps, ${LEVELS.join(", ")}.`, default: "native" },
   keep: { type: "string", description: `Replaced by look: parts to keep from the theme whatever the dial says, comma-separated: ${PARTS.join(", ")}.`, default: "" },
   take: { type: "string", description: "Replaced by look: parts to take from Apple whatever the dial says, comma-separated.", default: "" },

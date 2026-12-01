@@ -92,7 +92,9 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
   // Each output's Looks, applied once however often its context is asked for.
   const looks = new Map<OutputPart, Record<string, LookResult>>();
   const looked = (output: OutputPart) => {
-    if (!looks.has(output)) looks.set(output, looksOf(output, project.optionsFor(output), platforms, (each, platform) => adaptedProblems(raw, each, platform)));
+    const addon = project.addons.find((each) => each.parts.includes(output))!.name;
+    const given = (project.config.options?.[addon] ?? {}) as Record<string, unknown>;
+    if (!looks.has(output)) looks.set(output, looksOf(output, project.optionsFor(output), given, platforms, (each, platform) => adaptedProblems(raw, each, platform)));
     return looks.get(output)!;
   };
   const contextFor = (output: OutputPart) => ({
@@ -126,16 +128,21 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
 
 // Each Look the output declares, by platform: its option read (a bad value fails, naming the output and the option),
 // applied to the platform's family, and the result held to the theme's contrast rules, which the build refuses to break.
+// A Look the project sets for a platform the build did not resolve fails, saying so; a default one is left out.
 const looksOf = (
-  output: OutputPart, options: Record<string, unknown>, platforms: Record<string, PlatformResolution>,
+  output: OutputPart, options: Record<string, unknown>, given: Record<string, unknown>, platforms: Record<string, PlatformResolution>,
   problems: (looked: Permutation[], platform: string) => { message: string; mode?: string }[],
 ): Record<string, LookResult> => Object.fromEntries(Object.entries(output.looks ?? {}).flatMap(([option, platform]) => {
   const value = options[option];
-  const family = platforms[platform];
-  if (value === undefined || !family) return [];
+  if (value === undefined) return [];
   let parts;
   try { parts = readLook(value as string, platform, option); }
   catch (error) { throw new Error(`output ${output.name}: ${(error as Error).message}`, { cause: error }); }
+  const family = platforms[platform];
+  if (!family) {
+    if (given[option] === undefined) return [];
+    throw new Error(`output ${output.name}: the option ${option} sets a Look in ${platform}, which this theme does not declare; add a [platform.${platform}] table to theme.toml, or remove the option`);
+  }
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
   const broken = problems(permutations, platform);
   if (broken.length) {

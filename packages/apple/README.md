@@ -56,7 +56,7 @@ iOS has no checkbox or radio button, so the checkbox is a selection circle and t
 
 ## The Look
 
-The `look` option says, part by part, whether the iOS rendering takes Apple's values or keeps yours. It is a preset (`apple`, `tinted`, `branded` or `yours`), or the parts that take Apple's, such as `"colour, type"`. [The Look](../../docs/look.md) has the parts and presets. `breacan look apple colour=apple` sets one part from the command line. Each value the Look took from Apple appears on the page with Apple's symbol.
+The `look` option says, part by part, whether the iOS rendering takes Apple's values or keeps yours. It is a preset (`apple`, `tinted`, `branded` or `yours`), then any part that differs, such as `"branded, colour=apple"`. Unset, the old dial applies. [The Look](../../docs/look.md) has the parts and presets. `breacan look apple colour=apple` sets one part from the command line. Each value the Look took from Apple appears on the page with Apple's symbol.
 
 While `look` is unset, the old `dial`, `keep` and `take` options apply, as [Bases and platforms](../../docs/platforms.md#the-apple-base-and-output) describes. Task 18 of the studio plan removes them.
 

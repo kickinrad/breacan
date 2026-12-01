@@ -11,6 +11,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CommandContext, OutputSummary, Permutation, Token } from "./addon.ts";
 import { buildFresh } from "./add.ts";
+import { inProject } from "./checks.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { cssValue } from "./css.ts";
 import { CONFIG, setOptions } from "./wire.ts";
@@ -38,59 +39,55 @@ const PRESETS: Record<string, LookPart[]> = {
   branded: ["spacing", "motion", "elevation", "icons"],
   yours: [],
 };
-/** The preset a Look option takes when the project sets none. */
-export const LOOK_DEFAULT = "branded";
+/** The preset a Look option takes when the project sets none: every part keeps yours. */
+export const LOOK_DEFAULT = "yours";
 
 /** The presets of a Look in `language`, in order: the language's own name, then tinted, branded and yours. */
 export const lookPresets = (language: string) => [language, ...Object.keys(PRESETS)];
 
 const lookFrom = (taken: readonly LookPart[]): Look => Object.fromEntries(PARTS.map((part) => [part, taken.includes(part)])) as Look;
+const presetLook = (name: string, language: string) => lookFrom(name === language ? PARTS : PRESETS[name]!);
 
 /** The part a token path belongs to, by its first segment, or none for a path no part holds (`comp.*`, `md.sys.*`). */
 export const lookPartOf = (path: string): LookPart | undefined => PARTS.find((part) => (LOOK_PARTS[part] as readonly string[]).includes(path.split(".")[0]!));
 
 /**
- * A Look option's value read as the parts it takes from `language`: a preset, or the parts that take the language's
- * values, comma-separated (`"colour, type"`). A bad value fails, naming `option` and what it can be.
+ * A Look with `settings` applied in order, from `look`: each a preset, which sets every part, or `<part>=<language>` or
+ * `<part>=yours`, such as `colour=apple`, which sets one. A bad setting fails, naming `where` and what a setting can be.
  */
-export const readLook = (value: string, language: string, option: string): Look => {
-  const said = value.trim();
-  if (said === language) return lookFrom(PARTS);
-  if (Object.hasOwn(PRESETS, said)) return lookFrom(PRESETS[said]!);
-  const named = said.split(",").map((each) => each.trim()).filter(Boolean);
-  const unknown = named.filter((each) => !(PARTS as string[]).includes(each));
-  if (!named.length || unknown.length) {
-    throw new Error(`the option ${option} is ${JSON.stringify(value)}, which is not a Look. A Look is a preset (${lookPresets(language).join(", ")}) or the parts that take ${language}'s values, such as "colour, type"; the parts are ${PARTS.join(", ")}`);
-  }
-  return lookFrom(named as LookPart[]);
-};
-
-/** A Look as an option's value: the first preset that matches it, else the parts it takes from the language. */
-export const lookValue = (look: Look, language: string): string => {
-  const taken = PARTS.filter((part) => look[part]);
-  if (taken.length === PARTS.length) return language;
-  return Object.entries(PRESETS).find(([, parts]) => parts.length === taken.length && parts.every((part) => look[part]))?.[0] ?? taken.join(", ");
-};
-
-/**
- * A Look with `settings` applied in order: each a preset, or `<part>=<language>` or `<part>=yours`, such as
- * `colour=apple`. A bad setting fails, naming it and what it can be.
- */
-export const setLook = (look: Look, language: string, settings: string[]): Look => {
+export const setLook = (look: Look, language: string, settings: string[], where = "look"): Look => {
   let result = { ...look };
   for (const setting of settings) {
     const [part, to, ...rest] = setting.split("=").map((each) => each.trim());
-    if (to === undefined) {
-      if (part !== language && !Object.hasOwn(PRESETS, part!)) throw new Error(`look: ${JSON.stringify(setting)} is not a preset (${lookPresets(language).join(", ")}) or a part set to ${language} or yours, such as colour=${language}`);
-      result = readLook(part!, language, "look");
+    if (to === undefined && (part === language || Object.hasOwn(PRESETS, part!))) {
+      result = presetLook(part!, language);
       continue;
     }
-    if (rest.length || !(PARTS as string[]).includes(part!) || (to !== language && to !== "yours")) {
-      throw new Error(`look: ${JSON.stringify(setting)} sets no part; give a part (${PARTS.join(", ")}) and ${language} or yours, such as colour=${language}`);
+    if (to === undefined || rest.length || !(PARTS as string[]).includes(part!) || (to !== language && to !== "yours")) {
+      throw new Error(`${where}: ${JSON.stringify(setting)} is not a preset (${lookPresets(language).join(", ")}) or a part set to ${language} or yours, such as colour=${language}; the parts are ${PARTS.join(", ")}`);
     }
     result[part as LookPart] = to === language;
   }
   return result;
+};
+
+/**
+ * A Look option's value read as the parts it takes from `language`: a preset, then the parts that differ from it,
+ * comma-separated, such as `"branded, colour=apple"`. A bad value fails, naming `option`.
+ */
+export const readLook = (value: string, language: string, option: string): Look => {
+  const settings = value.split(",").map((each) => each.trim()).filter(Boolean);
+  if (!settings.length) throw new Error(`the option ${option} is empty; a Look is a preset (${lookPresets(language).join(", ")}), then any part that differs, such as "branded, colour=${language}"`);
+  return setLook(lookFrom([]), language, settings, `the option ${option}`);
+};
+
+/** A Look as an option's value: the preset nearest to it, the first of a tie, then each part that differs from it. */
+export const lookValue = (look: Look, language: string): string => {
+  const ways = lookPresets(language).map((name) => {
+    const preset = presetLook(name, language);
+    return [name, ...PARTS.filter((part) => preset[part] !== look[part]).map((part) => `${part}=${look[part] ? language : "yours"}`)];
+  });
+  return ways.reduce((best, each) => (each.length < best.length ? each : best)).join(", ");
 };
 
 /**
@@ -173,12 +170,14 @@ export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>
   const current = output.options[option] as string | undefined;
   const parts = readLook(current ?? LOOK_DEFAULT, language, option);
   if (!settings.length) {
-    console.log(`${name}  ${option} (${language}): ${current ?? `unset, so the output draws as before; a setting starts from ${LOOK_DEFAULT}`}`);
+    console.log(`${name}  ${option} (${language}): ${current ?? `unset; a setting starts from ${LOOK_DEFAULT}`}`);
     return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "yours"}`).join("\n"));
   }
   const value = lookValue(setLook(parts, language, settings), language);
   const file = join(root, CONFIG);
   if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the Look to`);
+  // The config is written where it really is, so a link that leads out of the project is refused before any write.
+  await inProject(root, new Set(), "look: the config", CONFIG);
   const before = await readFile(file, "utf8");
   await writeFile(file, setOptions(before, output.addon, { [option]: value }));
   let built: string;

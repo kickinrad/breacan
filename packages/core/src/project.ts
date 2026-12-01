@@ -84,8 +84,12 @@ const checkAddons = (addons: Addon[]) => {
       if (held) held.kinds.add(part.kind); else owners.set(part.name, { addon: addon.name, kinds: new Set([part.kind]) });
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
       if (part.kind === "output" && part.looks !== undefined) {
+        // The core gives an output its Looks by platform, so two for one platform would leave one unread.
+        const platforms = new Map<string, string>();
         for (const [key, platform] of Object.entries<unknown>(part.looks ?? {})) {
           if (part.options?.[key]?.type !== "string" || typeof platform !== "string" || !platform) throw new Error(`${addon.name}: the Look "${key}" of the output "${part.name}" must name a string option of the part and the platform base it adapts to, such as { look: "apple" }`);
+          if (platforms.has(platform)) throw new Error(`${addon.name}: the output "${part.name}" has two Looks for the platform ${platform}, "${platforms.get(platform)}" and "${key}"; give it one`);
+          platforms.set(platform, key);
         }
       }
       if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);

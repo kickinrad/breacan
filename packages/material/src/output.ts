@@ -12,7 +12,7 @@ import { harmonize, harmonizedPaths } from "./harmonize.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
 // An addon's parts share one options block, so each output names its folder option and its Look apart.
-const look = (what: string) => ({ type: "string", description: `The Look of ${what}: material, tinted, branded or yours, or the parts that take Material 3's values, such as "colour, type" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
+const look = (what: string) => ({ type: "string", description: `The Look of ${what}: a preset (material, tinted, branded or yours), then any part that differs, such as "branded, colour=material" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
 const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" }, sysLook: look("the md.sys files") } as const;
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" }, webLook: look("the Material renderer") } as const;
 
