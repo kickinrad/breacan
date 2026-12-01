@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# The design-md fixture: one mode on the neutral base, with a warm accent. Its guidance is notes.md.
+name = "ember"
+
+[palette]
+ink = "#1a1a2e"
+paper = "#fbf7f0"
+flame = "#b3410c"
+
+[roles]
+"color.surface.default" = "paper"
+"color.text.default" = "ink"
+"color.accent.default" = "flame"
