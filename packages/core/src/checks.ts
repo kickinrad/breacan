@@ -9,9 +9,12 @@ import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import type { Finding, OutputContext, Part, Problem, ThemeMode } from "./addon.ts";
 import { leaves, realLocation } from "./paths.mjs";
-import { isTable, type Project } from "./project.ts";
+import type { Project } from "./project.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { problemId } from "./theme.ts";
+
+// Local, not project.ts's: review imports this module, and project.ts's builtins import review, so a value import loops.
+const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 const FIELDS = ["message", "token", "file", "mode", "platform", "bg", "at", "fix", "approve"];
 
