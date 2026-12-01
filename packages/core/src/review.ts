@@ -13,11 +13,11 @@ import { setValue } from "./toml-edit.ts";
 
 export const REVIEW_FLAGS = {
   fix: { type: "string", value: "id", description: "Set the problem's nearest passing value in theme.toml, then build." },
-  approve: { type: "string", value: "id", description: "Record the problem's pair as an exception in [contrast.exceptions], then build. It needs --reason." },
+  approve: { type: "string", value: "pair", description: "Record a role pair, by the pair id the listing gives, as an exception in [contrast.exceptions] in every mode and family, then build. It needs --reason." },
   reason: { type: "string", value: "text", description: "Why the approved pair is safe to read below its floor." },
   yes: { type: "boolean", description: "Run with no person to ask, as an agent working alone does: a fix runs, and an approval stays pending." },
 } satisfies Record<string, FlagSpec>;
-export const REVIEW_HELP = `usage: breacan review [--fix <id> | --approve <id> --reason "…"] [--yes]
+export const REVIEW_HELP = `usage: breacan review [--fix <id> | --approve <pair> --reason "…"] [--yes]
 
 Lists every problem breacan check finds, each with its id and the ways out: fix, edit and approve.
 
@@ -34,19 +34,20 @@ const editOf = (problem: Problem, theme: string | undefined) => {
   return "the file its message names, by hand or with the agent";
 };
 
-// Whether a problem can be approved, and how; a pending exception says it waits for a person.
+// Whether a problem can be approved, and how. An approval is of the role pair, in every mode and family, so it says
+// how low the pair may then read and every problem it clears. A pending exception says it waits for a person.
 const approveOf = (problem: Problem) => {
-  const how = `breacan review --approve ${problem.id} --reason "…"`;
-  if (problem.pair && problem.pending) return `pending: [contrast.exceptions.${problem.exception}] has no why; a person approves it with ${how}`;
-  if (problem.pair) return `${how}, which lets ${problem.pair.fg} on ${problem.pair.bg} read ${problem.reads}:1`;
-  if (problem.kind === "contrast") return "no exception covers it: it is a required pair, or a component that draws its own colours";
-  return "only a contrast pair takes an exception";
+  if (!problem.pair) return problem.kind === "contrast" ? "no exception covers it: it is a required pair, or a component that draws its own colours" : "only a contrast pair takes an exception";
+  const { id, fg, bg, min, covers } = problem.pair;
+  const how = `breacan review --approve ${id} --reason "…"`;
+  const reach = `lets ${fg} on ${bg} read down to ${min}:1 in every mode and family, clearing ${covers.join(", ")}`;
+  return problem.pending ? `pending: [contrast.exceptions.${problem.exception}] has no why; a person approves it with ${how}, which ${reach}` : `${how}, which ${reach}`;
 };
 
 const listed = (problems: Problem[], theme: string | undefined) => problems.map((problem) => [
   problem.id,
   `  ${problem.message}`,
-  `  fix      ${problem.fix ? `breacan review --fix ${problem.id}, which sets ${problem.fix.key} = "${problem.fix.value}"` : "no value passes on its own; edit it"}`,
+  `  fix      ${problem.fix ? `breacan review --fix ${problem.id}, which sets ${problem.fix.key} = "${problem.fix.value}"` : "no value passes in every mode and family; edit it"}`,
   `  edit     ${editOf(problem, theme)}`,
   `  approve  ${approveOf(problem)}`,
 ].join("\n")).join("\n\n");
@@ -62,16 +63,22 @@ const find = (problems: Problem[], id: string) => {
 const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string; reason?: string; yes?: boolean }): [string, string | number][] => {
   if (flags.fix !== undefined) {
     const problem = find(problems, flags.fix);
-    if (!problem.fix) throw new Error(`review: ${problem.id} has no value that passes on its own; edit it`);
+    if (!problem.fix) throw new Error(`review: ${problem.id} has no value that passes in every mode and family; edit it`);
     return [[problem.fix.key, problem.fix.value]];
   }
-  const problem = find(problems, flags.approve!);
-  if (!problem.pair) throw new Error(`review: ${problem.id} cannot be approved: ${approveOf(problem)}`);
-  if (flags.yes) throw new Error(`review: only a person approves, so ${problem.id} stays pending and breacan check still fails; a person runs breacan review --approve ${problem.id} --reason "…" without --yes`);
-  const { fg, bg } = problem.pair;
-  const same = problems.filter((each) => each.pair?.fg === fg && each.pair.bg === bg);
-  const min = Math.min(...same.map((each) => each.reads!));
-  const at = `contrast.exceptions.${problem.exception ?? nameFor(problem.pair)}`;
+  // An approval names the pair it records, so it covers no more than the listing shows.
+  const asked = flags.approve!;
+  const problem = problems.find((each) => each.pair?.id === asked);
+  if (!problem) {
+    const named = problems.find((each) => each.id === asked);
+    if (named?.pair) throw new Error(`review: an approval names its pair: ${named.id} is covered by ${named.pair.id}, which also clears ${named.pair.covers.filter((id) => id !== named.id).join(", ") || "nothing else"}`);
+    if (named) throw new Error(`review: ${named.id} cannot be approved: ${approveOf(named)}`);
+    const pairs = [...new Set(problems.flatMap((each) => (each.pair ? [each.pair.id] : [])))];
+    throw new Error(`review: there is no pair ${JSON.stringify(asked)} to approve; ${pairs.length ? `the pairs are ${pairs.join(", ")}` : "no problem takes an approval"}`);
+  }
+  const { id, fg, bg, min } = problem.pair!;
+  if (flags.yes) throw new Error(`review: only a person approves, so ${id} stays pending and breacan check still fails; a person runs breacan review --approve ${id} --reason "…" without --yes`);
+  const at = `contrast.exceptions.${problem.exception ?? nameFor({ fg, bg })}`;
   return [[`${at}.fg`, fg], [`${at}.bg`, bg], [`${at}.min`, min], [`${at}.why`, flags.reason!.trim()]];
 };
 
@@ -83,11 +90,14 @@ export const review = async (context: CommandContext<Record<string, unknown>>) =
   // A theme.toml that does not read has only its build problem to list, which names the file itself.
   const theme = await context.theme().then((layers) => layers.file, () => undefined);
   if (flags.fix !== undefined || flags.approve !== undefined) {
-    const writes = writesFor((await context.report()).problems, flags);
-    // A problem with a fix or a pair comes from a theme that reads.
+    // A problem with a fix or a pair comes from a theme that reads. The text is read before the report, so a change made
+    // while it runs (studio, an editor, an input) shows as a conflict, and the write never replaces it.
     const path = resolve(context.root, theme!);
-    let text = await readFile(path, "utf8");
+    const read = await readFile(path, "utf8");
+    const writes = writesFor((await context.report()).problems, flags);
+    let text = read;
     for (const [key, value] of writes) text = setValue(text, key, value);
+    if (await readFile(path, "utf8") !== read) throw new Error(`review: ${theme} changed while review read it, so nothing was written; run breacan review again`);
     await writeFile(path, text);
     console.log(writes.map(([key, value]) => `set ${key} = ${JSON.stringify(value)} in ${theme}`).join("\n"));
     // A build that still fails leaves its problems to the list below.

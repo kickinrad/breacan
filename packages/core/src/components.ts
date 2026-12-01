@@ -404,6 +404,8 @@ export const hexOf = (token: Token | undefined): string | undefined => {
   if (value.colorSpace !== "srgb" || !Array.isArray(parts) || parts.length !== 3 || parts.some((each) => typeof each !== "number" || !Number.isFinite(each))) return undefined;
   return `#${parts.map((each) => Math.round(Math.min(1, Math.max(0, each as number)) * 255).toString(16).padStart(2, "0")).join("")}`;
 };
+/** A problem as a check finds it, before the build places it: no id yet, and only the role pair an approval would cover. */
+export type FoundProblem = Omit<Problem, "id" | "pair"> & { pair?: { fg: string; bg: string } };
 /** One pair a contrast check measured: its foreground's path and colour, its background's colour, and the ratio it needs. */
 export interface Measured { fg: string; fgHex: string; bgHex: string; needs: number }
 /** What the drawn pairs are held to beyond their roles' ratios: a theme's floor for a role pair, the exception it has for
@@ -416,9 +418,9 @@ export interface DrawnChecks {
 
 /** Each drawn pair that reads below its role's ratio, whether the component token or the roles under it are to blame:
  * what a component draws must be readable in every mode. */
-export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC, { floor = (_fg, _bg, ratio) => ratio, exceptionFor, measured }: DrawnChecks = {}): Omit<Problem, "id">[] => {
+export const contrastProblems = (tokens: Token[], components: Token[], each: Spec = SPEC, { floor = (_fg, _bg, ratio) => ratio, exceptionFor, measured }: DrawnChecks = {}): FoundProblem[] => {
   const byPath = new Map([...tokens, ...components].map((token) => [token.path, token]));
-  return drawnPairs(each).flatMap(({ color, background }): Omit<Problem, "id">[] => {
+  return drawnPairs(each).flatMap(({ color, background }): FoundProblem[] => {
     const role = roleAt(color.role)?.contrast;
     const own = role?.ratio;
     const on = background.path ?? background.role;
@@ -428,7 +430,7 @@ export const contrastProblems = (tokens: Token[], components: Token[], each: Spe
     const theRoles = fg === hexOf(byPath.get(color.role)) && bg === hexOf(byPath.get(background.role));
     const ratio = theRoles ? floor(color.role, background.role, own) : own;
     // A colour with alpha, or one in a shape with no hex, cannot be held to a ratio, so the pair fails.
-    if (!fg || !bg) return [{ kind: "opaque", token: color.path, bg: on, message: `${color.path} on ${on} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)` }];
+    if (!fg || !bg) return [{ kind: "opaque", check: "drawn", token: color.path, bg: on, message: `${color.path} on ${on} is not an opaque pair, so no ratio can be measured for it (${color.role} needs ${ratio}:1)` }];
     measured?.push({ fg: color.path, fgHex: fg, bgHex: bg, needs: ratio });
     const reads = contrast(fg, bg);
     if (reads >= ratio) return [];
@@ -437,7 +439,7 @@ export const contrastProblems = (tokens: Token[], components: Token[], each: Spe
     const covered = theRoles && role.on.includes(background.role);
     const exception = covered ? exceptionFor?.(color.role, background.role) : undefined;
     return [{
-      kind: "contrast", token: color.path, bg: on, reads: Math.floor(reads * 100) / 100, needs: ratio,
+      kind: "contrast", check: "drawn", token: color.path, bg: on, reads: Math.floor(reads * 100) / 100, needs: ratio,
       ...(covered && { pair: { fg: color.role, bg: background.role } }),
       ...(exception && { exception: exception.name, ...(exception.why === undefined && { pending: true }) }),
       message: `${color.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${ratio}:1 that ${color.role} needs${note}`,

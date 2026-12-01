@@ -64,6 +64,7 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
 | `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
 | `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
+| `theme.pending` | Each exception with no `why`, as `{ name, fg, bg, min }`, when there is one. |
 
 A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `yours` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
 
@@ -79,17 +80,19 @@ A source is `{ "source": "yours" }` for a value from the project's own theme.tom
 | --- | --- |
 | fix | `breacan review --fix <id>` sets the nearest value that passes in theme.toml, then builds. |
 | edit | Names the theme.toml key to change by hand or with the agent, or the file the problem names. |
-| approve | `breacan review --approve <id> --reason "…"` records the pair in `[contrast.exceptions]`, then builds. |
+| approve | `breacan review --approve <pair> --reason "…"` records the role pair in `[contrast.exceptions]`, then builds. |
 
-It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor.
+It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor. Review reads theme.toml before the check and again before it writes. When the file changed in between, it writes nothing and fails with a conflict.
 
-The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode, the passing ones included. A drawn component pair that draws its roles' own colours is fixed on the role. A pair with no such tone has no fix.
+The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode. When the theme gives the colour as a palette name, the fix changes that palette entry and keeps the name. A drawn component pair that draws its roles' own colours is fixed on the role. Review offers a fix only when the theme, resolved again with it set, loses the problem and gains none in any mode or family.
 
-Only a contrast pair of roles takes an approval: a role pair, or a component pair that draws its roles' own colours. The exception lets the pair read down to the lowest ratio it reads in any mode or family. It takes the name of the pair's existing exception, or one made from the two roles, such as `text-inverse-on-surface-inverse`. A required pair in `[[contrast.pairs]]` changes its own `min` instead.
+An approval names a role pair, as `pair:<fg>:<bg>`, and the exception it records holds in every mode and family. So the listing shows every problem the pair clears and the `min` it records: the lowest ratio the pair reads in any of them. A problem's own id is refused, with the pair that covers it.
+
+Only a role pair, or a component pair that draws its roles' own colours, takes an approval. A required pair in `[[contrast.pairs]]` changes its own `min` instead. The exception takes the name of the pair's existing one, or one made from the two roles, such as `text-inverse-on-surface-inverse`.
 
 An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the pair stays pending, and `breacan check` still fails. `--fix` runs with `--yes`.
 
-An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). Review shows it as pending, and an approval adds the reason to it.
+An exception in theme.toml with no `why` is pending too (see [Contrast](theme.md#contrast)). `check --json` lists it under `theme.pending`, review shows its pair as pending, and an approval adds the reason to it.
 
 ## Lint
 

@@ -72,15 +72,16 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 | Field | Holds |
 | --- | --- |
 | `kind` | What failed, as a string. The core's kinds are in the next table. |
-| `id` | The name [`breacan review`](commands.md#review) takes: the kind, then the place (`<platform>/<mode>` or the mode), the token or file, and the background. The same problem in the same place has the same id on every run, such as `contrast:night:color.text.default:color.surface.default`. |
+| `id` | The name [`breacan review`](commands.md#review) takes: the kind, the check, the place (`<platform>/<mode>` or the mode), the token or file, and the background. The default mode's place is `default`, so a theme that gains `[modes]` keeps its ids. The same problem in the same place has the same id on every run, such as `contrast:role:night:color.text.default:color.surface.default`. |
+| `check` | For a pair problem, the check that measured it: `role` (a role's own floor), `required` (a `[[contrast.pairs]]` entry) or `drawn` (a component part). |
 | `message` | The line the CLI prints. |
 | `token`, `bg` | A pair's foreground and background, or the one token a problem names. |
 | `mode`, `platform` | The mode a token problem is in, and the platform when it is in a platform's family. |
 | `file` | The file a receipt problem names. |
 | `reads`, `needs` | A contrast pair's ratio, rounded down to two places, and the ratio it must reach. |
-| `pair` | The role pair `{ fg, bg }` an approval records an exception for, when one can cover the problem. |
+| `pair` | The approval that covers the problem, when one can: `{ id, fg, bg, min, covers }`, the role pair, its id for `--approve`, the `min` it would record, and the id of every problem it clears in any mode or family. |
 | `exception`, `pending` | The pair's `[contrast.exceptions]` entry, when the theme has one, and `true` when that entry has no `why` yet. |
-| `fix` | The nearest passing value, as `{ key, value }`: the theme.toml key, such as `modes.night.roles.color.text.accent`, and the hex. |
+| `fix` | The nearest passing value, as `{ key, value }`: the theme.toml key, such as `palette.sand` or `modes.night.roles.color.text.accent`, and the hex. It is there only when the theme, resolved again with it set, gains no problem. `report()` gives it, and `problems()` leaves it out. |
 
 | Kind | Problem | Names |
 | --- | --- | --- |
@@ -90,7 +91,7 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 | `receipt` | The tree no longer matches `breacan.receipt.json` | `file`, the file that differs or the receipt |
 | `build` | The build itself fails, such as on a theme.toml error or a config that does not load | Nothing |
 
-A pair that two checks measure in one place, such as a component part drawn in two variants, is one problem. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
+A pair one check measures twice in one place, such as a component part drawn in two variants, is one problem. Two checks of one pair, a role's floor and a required pair, are two. The check reads every mode of every family before it fails, and every file the receipt holds, so the list is whole. A tree is held to the receipt only once the theme builds, so a theme problem comes with no receipt problem.
 
 ### Renderers
 

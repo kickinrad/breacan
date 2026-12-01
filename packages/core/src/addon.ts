@@ -94,13 +94,16 @@ export type Sources = Record<string, Record<string, Source>>;
 
 /**
  * What `breacan check --json` prints: whether it passes, its problems, and the theme's layers. `theme` is there whenever
- * theme.toml reads, and `theme.sources` whenever the theme's tables compile.
+ * theme.toml reads, `theme.sources` whenever the theme's tables compile, and `theme.pending` whenever it has a pending exception.
  */
 export interface CheckReport {
   ok: boolean;
   problems: Problem[];
-  theme?: ThemeLayers & { sources?: Sources };
+  theme?: ThemeLayers & { sources?: Sources; pending?: PendingException[] };
 }
+
+/** A `[contrast.exceptions]` entry with no `why`: it lowers nothing until a person approves it. */
+export interface PendingException { name: string; fg: string; bg: string; min: number }
 
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
  * tokens, and the component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
@@ -398,13 +401,20 @@ export interface Problem {
   /** A contrast problem's ratio, rounded down to two places, and the ratio it must reach. */
   reads?: number;
   needs?: number;
-  /** The role pair a `[contrast.exceptions]` entry would cover, when an approval can cover the problem. */
-  pair?: { fg: string; bg: string };
+  /** For a pair problem, the check that measured it: a role's own floor (`role`), a `[[contrast.pairs]]` entry
+   * (`required`), or a component part as drawn (`drawn`). */
+  check?: "role" | "required" | "drawn";
+  /** The approval that would cover the problem, when one can: the role pair, its id for `breacan review --approve`, the
+   * `min` the exception would record (the lowest ratio the pair reads in any mode or family), and the id of every
+   * problem it clears. */
+  pair?: { id: string; fg: string; bg: string; min: number; covers: string[] };
   /** The `[contrast.exceptions]` entry for the pair, when the theme has one: one that lowers too little, or a pending one. */
   exception?: string;
   /** True when that exception has no reason yet, so it lowers nothing until a person approves it. */
   pending?: boolean;
-  /** The nearest value that passes, as the theme.toml key to set and its value, when one exists. */
+  /** The nearest value that passes, as the theme.toml key to set and its value, when one exists: a palette entry when
+   * the value names one. A full resolve with it set adds no problem in any mode or family. `report()` and `check
+   * --json` give it; `problems()` leaves it out, since each one costs a resolve. */
   fix?: { key: string; value: string };
 }
 

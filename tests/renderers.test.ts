@@ -227,7 +227,7 @@ test("the facts call gives the base chains, and every problem breacan check prin
   const { problems } = last(breacan(dir, "facts").stdout);
   expect(problems.map((each: { message: string }) => each.message)).toEqual(printed.filter((line) => !headers.includes(line)));
   expect(problems).toEqual(families.map((family) => expect.objectContaining({
-    kind: "contrast", id: `contrast:${family.platform ? `${family.platform}/` : ""}${family.mode}:color.text.default:color.surface.default`, token: "color.text.default", bg: "color.surface.default", needs: 20, ...family,
+    kind: "contrast", id: `contrast:required:${family.platform ? `${family.platform}/` : ""}${family.mode === "day" ? "default" : family.mode}:color.text.default:color.surface.default`, check: "required", token: "color.text.default", bg: "color.surface.default", needs: 20, ...family,
     message: expect.stringMatching(/^color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.default/),
   })));
 });
