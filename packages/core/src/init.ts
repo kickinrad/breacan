@@ -109,7 +109,7 @@ const imageSeed = async (stage: string, from: string, file: string, root: string
 // The primary colour `breacan site` kept from the page.
 const readSnapshot = (root: string, url: string) => {
   const { seeds } = JSON.parse(readFileSync(join(root, SNAPSHOT), "utf8")) as { seeds?: string[] };
-  if (!Array.isArray(seeds)) throw new Error(`init: ${SNAPSHOT} has no seeds; run breacan site again`);
+  if (!Array.isArray(seeds)) throw new Error(`init: ${SNAPSHOT} has no seeds: the page gave none`);
   const [first] = seeds;
   if (!first) throw new Error(`init: ${url} gave no primary colour to start from; start from a colour with --from <hex>`);
   return first;
@@ -183,8 +183,9 @@ interface Choices { flags: { foundation?: string }; name: string; source: Source
 // Everything init does that can fail, in a folder of its own: the kit's foundation, the install, the colour from an
 // image or a page, and the first build. It returns what the project is made of.
 const trial = async (root: string, stage: string, { flags, name, source, addons, guidance }: Choices) => {
-  // A kit stands on a foundation of its own. A kit by path is read in place, before anything is installed, so a package it
-  // starts from is not there to follow, and it fails saying so; a kit's package is installed to be read.
+  // A kit stands on a foundation of its own. A kit by path is read in full, in place, before anything is installed, so a
+  // package kit it starts from must already be installed there; to start from a package kit, give --from <package>,
+  // which is installed to be read.
   let foundation = flags.foundation ?? "breacan";
   const kitPackage = source.kind === "kit" && !isPath(source.ref) ? [source.ref] : [];
   if (source.kind === "kit") {
@@ -236,7 +237,7 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
   const base = seed ? "scheme" : source.kind === "kit" ? source.ref : foundation === "breacan" ? "neutral" : undefined;
   const config = configOf(seed);
   // A kit by path lies in the project, not the stage: the stage builds without it, and the project's own build, after
-  // the install, is the first to read it.
+  // the install, is the first to build it.
   writeFileSync(join(stage, THEME), themeOf(source.kind === "kit" && isPath(source.ref) ? (foundation === "breacan" ? "neutral" : undefined) : base));
   writeFileSync(join(stage, CONFIG), config);
   let notes: string | undefined;
