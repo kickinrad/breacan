@@ -7,20 +7,37 @@
 // Material's own values for those tokens (components.json), so the shapes, sizes, states and motion are Material's.
 // This file adds what a token cannot say, Material 3's anatomy, as one stylesheet layer: the pressed shape morph,
 // the filter chip's check, the checkbox and radio halos, the outlined field's notched label and focus border, and
-// the primary tab's indicator. Each rule cites the Material 3 token or page it follows. Each component's section
+// the primary tab's indicator, the two-layer elevation shadows and the Expressive springs. Each rule cites the Material 3 token or page it follows. Each component's section
 // carries its row in the spec's coverage table as data: published, derived from Material's pieces, or kept (Material
 // has none, so the spec's own design is drawn in Material's tokens).
-import { SPEC } from "breacan/components";
+import { SPEC, componentTokens } from "breacan/components";
 import { cssFont, cssValue, cssVar, withTracking } from "breacan/css";
 import { componentCss as webCss, anatomyTable, page as webPage, renderComponent, renderScreen, type ComponentMode } from "breacan/web";
 import type { Permutation, Token } from "breacan";
+import { tokenAt } from "./colors.ts";
+import { LEVELS, shadowCss } from "./elevation.ts";
+import { settle, springEasing } from "./motion.ts";
 
 export { anatomyTable, renderComponent, renderScreen, type ComponentMode };
 
 const CHECK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E\")";
 
-/** Material 3's anatomy over the web renderer's token rules. It reads the core's role variables only, so it works
- * in `components.css` beside any stylesheet that holds them. */
+// Each part a component token raises, as the web renderer selects it: a root by its class, any other part inside it.
+const raised = componentTokens().filter((token) => token.property === "elevation" && !token.states.length && !Object.keys(token.combo).length).map((token) => {
+  const anatomy = anatomyTable()[token.component]?.[token.part];
+  if (!anatomy?.length) throw new Error(`material: the web renderer's anatomy has no ${token.component} ${token.part} to raise`);
+  const selectors = anatomy.map(({ selector, pseudo = "" }) => (token.part === "root" ? `${selector}${pseudo}` : `.bc-${token.component} ${selector}${pseudo}`));
+  return `${selectors.join(", ")} { box-shadow: ${shadowCss(`var(${cssVar({ segments: token.path.split(".") })})`)}; }`;
+});
+
+// A vendored spring as the transition variables the web renderer's rules read: its easing and its settle time.
+const spring = (path: string) => {
+  const [ratio, stiffness] = ["damping", "stiffness"].map((name) => Number(tokenAt(`${path}.${name}`).$value)) as [number, number];
+  return `--motion-easing-standard: ${springEasing(ratio, stiffness)}; --motion-duration-short: ${settle(ratio, stiffness)}ms;`;
+};
+
+/** Material 3's anatomy over the web renderer's token rules. It reads the core's role variables and
+ * `--md-sys-color-shadow`, so it works in `components.css` beside any stylesheet that holds them. */
 export const LAYER = `/* Material 3 anatomy */
 /* A pressed button or icon button takes the small corner: md.comp.button-small.pressed-container-shape, md.comp.small-icon-button.pressed-container-shape. */
 .bc-button:active:not(:disabled), .bc-button.is-pressed, .bc-icon-button:active:not(:disabled), .bc-icon-button.is-pressed { border-radius: var(--corner-control); }
@@ -40,7 +57,22 @@ export const LAYER = `/* Material 3 anatomy */
 .bc-text-field__input:focus-visible, .bc-text-field__input.is-focus, .bc-select__field:focus-visible, .bc-select__field.is-focus { outline: none; border-color: var(--color-accent-default); box-shadow: inset 0 0 0 1px var(--color-accent-default); }
 /* The primary tab's indicator rounds its top corners: md.comp.primary-navigation-tab.active-indicator-shape. */
 .bc-tabs__tab::after { border-radius: 3px 3px 0 0; }
+/* A raised part draws Material's key and ambient shadows for its height, exact at md.sys.elevation.level0 to level5 (material-web's elevation/internal/_elevation.scss). */
+${raised.join("\n")}
+/* Transitions take M3 Expressive's springs (ExpressiveMotionTokens.kt): a colour change the default effects spring, md.sys.motion.spring.expressive.default.effects; the switch's thumb the fast spatial one, md.sys.motion.spring.expressive.fast.spatial. */
+:where([class^="bc-"], [class*=" bc-"]) { ${spring("md.sys.motion.spring.expressive.default.effects")} }
+.bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.fast.spatial")} }
+/* Reduced motion: every change lands at once, and the thumb drops its overshooting spring (prefers-reduced-motion, https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion). */
+@media (prefers-reduced-motion: reduce) {
+  :where([class^="bc-"], [class*=" bc-"]) { --motion-duration-short: 0ms; }
+  .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.default.effects")} --motion-duration-short: 0ms; }
+}
 `;
+
+// Material's six elevation levels side by side, each at its height from md.sys.elevation.level0 to level5.
+const ELEVATION_CSS = `.md-elevation { display: grid; place-items: center; inline-size: 4.5rem; block-size: 4.5rem; border-radius: var(--corner-container); background: var(--color-surface-raised); color: var(--color-text-default); ${cssFont("type.label")}; }
+${LEVELS.map(({ level, height }) => `.md-elevation[data-level="${level}"] { box-shadow: ${shadowCss(`${height}px`)}; }`).join("\n")}`;
+const ELEVATION = `<section class="bc-specimen" id="elevation" data-elevation><h2>elevation</h2><div class="bc-row">${LEVELS.map(({ level }) => `<div class="md-elevation" data-level="${level}">${level}</div>`).join("")}</div></section>`;
 
 /**
  * The theme's role variables as the platform's resolutions give them, so the page draws Material's values whatever
@@ -80,12 +112,13 @@ const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "a
 /**
  * The static page: the gallery and the screens drawn as Material 3. Each component's section carries its row in the
  * spec's coverage table as data, for studio's source badge: `data-source` (published, derived, kept or none),
- * `data-source-name` (Material's name for it, when it has one) and `data-source-cite` (its Material 3 page). `icons`
- * is the web renderer's (`breacan/web`).
+ * `data-source-name` (Material's name for it, when it has one) and `data-source-cite` (its Material 3 page). A last
+ * section, `#elevation`, shows Material's six elevation levels. `icons` is the web renderer's (`breacan/web`).
  */
 export const page = ({ name, variables, components, modes = [], icons }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string }): string => {
-  let html = webPage({ name, variables, components, modes, icons }).replace("</style>", `${LAYER}</style>`);
+  let html = webPage({ name, variables, components, modes, icons }).replace("</style>", `${LAYER}${ELEVATION_CSS}\n</style>`).replace("\n</main>", `\n${ELEVATION}\n</main>`);
   if (!html.includes(LAYER)) throw new Error("material: the web renderer's page has no stylesheet to add the Material layer to");
+  if (!html.includes(ELEVATION)) throw new Error("material: the web renderer's page has no main to add the elevation levels to");
   for (const [component, { platforms: { material } }] of Object.entries(SPEC.components)) {
     const open = `<section class="bc-specimen" id="component-${component}" data-component="${component}">`;
     if (!html.includes(open)) throw new Error(`material: the web renderer's page has no section for ${component}`);

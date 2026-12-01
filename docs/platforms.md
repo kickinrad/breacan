@@ -16,12 +16,14 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 
 - A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
 - A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
-- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed, harmonized to the scheme's primary.
+- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary, so the Material outputs harmonize every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
 - A kept row leaves the role to `neutral`.
 
-The base also sets every `md.sys.color.*` role under its own name. It sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[platform.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
+The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
 
-Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged.
+The base sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[platform.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
+
+Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged. It also derives a shadow for each of its 6 elevation levels, from Material's heights and material-web's layers.
 
 `color.text.subtle` is Material's outline, mixed toward on-surface-variant until it reads at 3:1 on each role its contrast lists. `color.text.accent`, `color.text.danger` and `color.focus` alias `color.accent.default`, `color.status.danger.default` and `color.accent-2.default`, since Material colours them primary, error and secondary. `color.scrim` is Material's scrim at its 32% opacity. `font.mono`, the `space.*` scale and `density` are kept.
 

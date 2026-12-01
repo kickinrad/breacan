@@ -36,9 +36,10 @@ Packages bundled into the binary
   - @modelcontextprotocol/sdk, MIT, Copyright (c) 2024 Anthropic, PBC
   The remaining packages are MIT, ISC or BSD, each with the copyright line in its own LICENSE file.
 
-Fonts @breacan/studio serves in its preview frames (SIL Open Font License 1.1)
-  Studio depends on these @fontsource-variable packages and serves their font files, unmodified, beside each
-  frame. Each package's LICENSE file holds the full license text.
+Fonts @breacan/fonts serves (SIL Open Font License 1.1)
+  @breacan/fonts depends on these @fontsource-variable packages and serves their font files, unmodified: its fonts
+  output writes them into a project, with each package's LICENSE file (its copyright line and the full license
+  text) beside them in licenses/, and studio's preview frames load them through it.
   - @fontsource-variable/google-sans-flex, OFL-1.1, Copyright 2015 Google LLC
   - @fontsource-variable/roboto-flex, OFL-1.1, Copyright 2017 The Roboto Flex Project Authors
     (https://github.com/googlefonts/roboto-flex)

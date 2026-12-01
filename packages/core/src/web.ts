@@ -457,7 +457,10 @@ export const iconSet = (tokens: Token[]): string | undefined => {
 // shortcut: the page `write` writes draws plain strokes, since the core ships no font to put beside it; upgrade when
 // the page moves out of the core or loads the fonts output's files.
 const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
-  const variables = (await output("css")).map((file) => file.content).join("\n");
+  const variables = (await output("css")).map((file) => {
+    if (typeof file.content !== "string") throw new Error(`the css output writes ${file.path} as bytes, and the web page inlines its stylesheet as text`);
+    return file.content;
+  }).join("\n");
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return { html: page({ name, variables, components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined }), anatomy: anatomyTable() };

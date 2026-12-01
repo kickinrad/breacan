@@ -7,7 +7,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = import.meta.dir;
@@ -46,6 +46,12 @@ test("the build writes each face the theme names, as bytes, with @font-face rule
   expect(named).toContain("inter-latin-wght-normal.woff2");
   for (const file of named) expect(existsSync(join(dir, "src/styles/fonts/files", file))).toBe(true);
   expect(new Uint8Array(readFileSync(join(dir, "src/styles/fonts/files/inter-latin-wght-normal.woff2")))).toEqual(new Uint8Array(packaged("@fontsource-variable/inter", "inter-latin-wght-normal.woff2")));
+  // The OFL travels with the files: each package's notice, its copyright line first, and the stylesheet names it.
+  const notice = readFileSync(join(dir, "src/styles/fonts/licenses/inter.txt"), "utf8");
+  expect(notice).toStartWith("Copyright 2016 The Inter Project Authors");
+  expect(notice).toContain("SIL Open Font License, Version 1.1");
+  expect(existsSync(join(dir, "src/styles/fonts/licenses/material-symbols-outlined.txt"))).toBe(true);
+  expect(css).toContain("/* inter: SIL Open Font License 1.1, from @fontsource-variable/inter; see licenses/inter.txt */");
   expect(breacan(dir, "check").exitCode).toBe(0);
   writeFileSync(join(dir, "src/styles/fonts/files/inter-latin-wght-normal.woff2"), new Uint8Array([0]));
   expect(breacan(dir, "check").stderr).toContain("src/styles/fonts/files/inter-latin-wght-normal.woff2 was edited by hand");
@@ -57,4 +63,18 @@ test("a face the addon does not ship is the viewer's own, and the build says so"
   expect(built.exitCode).toBe(0);
   expect(built.stderr).toContain("warning: fonts: Comic Neue is not a face @breacan/fonts ships");
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
+});
+
+test("the snippet imports fonts.css from the folder of the stylesheet that loads it", async () => {
+  const { default: fonts, importLine } = await import("../src/index.ts");
+  const dir = project('body = ["Inter", "sans-serif"]');
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const snippet = fonts.parts[0]!.kind === "output" ? fonts.parts[0]!.snippet! : undefined;
+  for (const options of [{ path: "src/styles/fonts", from: "src/styles" }, { path: "src/styles/fonts", from: "app/css" }]) {
+    const line = snippet!(options as never);
+    expect(line).toBe(importLine(options));
+    const [, at] = line.match(/^@import "([^"]+)";$/)!;
+    expect(existsSync(resolve(dir, options.from, at!))).toBe(true);
+  }
+  expect(snippet!({ path: "src/styles/fonts", from: "src/styles" } as never)).toBe('@import "./fonts/fonts.css";');
 });

@@ -19,3 +19,4 @@ The package `breacan` in `packages/core` builds `theme.toml` into files through 
 | [The build](build.md) | What a build does, the receipt and the core's limits. |
 | [The Material addon](material.md) | How Material's tokens are vendored and checked. |
 | [The golden harness](golden.md) | The frozen kit outputs a change is held to. |
+| [Install from the preview](preview.md) | The rolling prerelease of every package, for projects that install before npm has them. |

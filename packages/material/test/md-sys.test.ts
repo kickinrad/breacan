@@ -83,7 +83,9 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
     }
   }
   expect(Object.keys(differ).sort()).toEqual(Object.keys(differences).sort());
-  expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast"]));
+  expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast", "harmonized"]));
+  // The md-sys file harmonizes Material's error roles to the primary; on-error is near-white or near-black, so it holds.
+  expect(Object.keys(differences).filter((name) => differences[name] === "harmonized").sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error-container"]);
   // A face differs because the fixture states none, so the name is a font and the value is a family list.
   for (const [name, reason] of Object.entries(differences)) if (reason === "faces") expect(name).toMatch(/^--md-sys-typescale-[a-z-]+-font$/);
   // The same names, the same values: the type scale, shape, motion, state and elevation are Material's own in both.
@@ -93,7 +95,8 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
 });
 
 test("the colours the kit sets agree: its roles reach the same --md-sys-color-* values in both modes", () => {
-  for (const name of ["surface", "on-surface", "on-surface-variant", "primary", "error", "outline", "outline-variant", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "inverse-surface", "inverse-on-surface", "inverse-primary", "scrim", "shadow", "surface-tint"]) {
+  // Its error is harmonized to the primary in the md-sys file, so it differs on purpose (md-sys-differences.json).
+  for (const name of ["surface", "on-surface", "on-surface-variant", "primary", "outline", "outline-variant", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "inverse-surface", "inverse-on-surface", "inverse-primary", "scrim", "shadow", "surface-tint"]) {
     expect(`--md-sys-color-${name}` in differences).toBe(false);
   }
 });
@@ -139,7 +142,10 @@ test("the md.sys DTCG file's references resolve to the old dtcg output's values 
   const oldTokens = JSON.parse(readFileSync(join(old, "tokyo-material.tokens.json"), "utf8")).md.sys;
   const doc = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json"));
   const fileTokens = doc.md.sys;
-  expect(Object.keys(fileTokens).sort()).toEqual(["elevation", "motion", "shape", "state", "typescale"]);
+  expect(Object.keys(fileTokens).sort()).toEqual(["color", "elevation", "motion", "shape", "state", "typescale"]);
+  // The colours are the base's, through the dtcg output; the md-sys file holds only the error roles it harmonizes.
+  expect(Object.keys(fileTokens.color).sort()).toEqual(["error", "error-container", "on-error", "on-error-container"]);
+  delete fileTokens.color;
   const leaves = (node: Record<string, any>, path: string): [string, any][] =>
     "$value" in node ? [[path, node]] : Object.entries(node).filter(([key]) => !key.startsWith("$")).flatMap(([key, child]) => leaves(child, `${path}.${key}`));
   // A curly reference to a token of the file, or a `$ref` pointer into one's value.
@@ -169,7 +175,9 @@ test("a role that differs in a mode reaches the md.sys names through its variabl
   const built = project((text) => text.replace("[modes.day.roles]\n", '[modes.day.roles]\ncorner.control = "12px"\n'));
   expect(built.stderr).toBe("");
   // The declaration is var(--corner-control) in both modes, so the stylesheet needs no pin; the css output's has the value.
-  expect(read(built.dir, "ports/md-sys/md-sys.css")).not.toContain("data-theme");
+  // Only the harmonized error colours, which differ by mode, are pinned.
+  const pinned = declarations(read(built.dir, "ports/md-sys/md-sys.css"), '[data-theme="day"]');
+  expect([...pinned.keys()].sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error", "--md-sys-color-on-error-container"]);
   const day = JSON.parse(read(built.dir, "ports/md-sys/md-sys.day.tokens.json"));
   expect(day.md.sys.shape.corner.small.$value).toBe("{corner.control}");
   expect(day.corner.control.$value).toEqual({ value: 12, unit: "px" });

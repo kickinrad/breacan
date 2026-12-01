@@ -23,7 +23,7 @@ import fonts from "@breacan/fonts";
 export default defineConfig({ addons: [fonts] });
 ```
 
-The build writes `src/styles/fonts/fonts.css` and the font files beside it, in `files/`. Load the stylesheet beside the `css` output's. `path` sets the folder. A face the addon does not ship is the viewer's own, and the build warns about it. See [Build](../../docs/build.md#limits).
+The build writes `src/styles/fonts/fonts.css`, the font files in `files/`, and each font's OFL notice in `licenses/`. Load the stylesheet beside the `css` output's: from `src/styles`, `@import "./fonts/fonts.css";`. `path` sets the folder. A face the addon does not ship is the viewer's own, and the build warns about it. See [Build](../../docs/build.md#limits).
 
 ## Contributing
 

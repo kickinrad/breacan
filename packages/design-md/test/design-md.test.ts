@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The design-md output through a real build: the file passes Google's design.md lint with no errors or warnings, names
-// the theme's roles, and takes a hand-written body from a file the build reads.
+// The design-md output through a real build on the fixture (test/fixture): the file passes Google's design.md lint with
+// no errors or warnings, keeps the tokens in its front matter, and takes its body from the kit's notes.md.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,15 +13,15 @@ const here = import.meta.dir;
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-const THEME = 'name = "ember"\n\n[palette]\nink = "#1a1a2e"\npaper = "#fbf7f0"\nflame = "#b3410c"\n\n[roles]\n"color.surface.default" = "paper"\n"color.text.default" = "ink"\n"color.accent.default" = "flame"\n';
-// A project with the design-md addon; `options` is its option block.
-const project = (options = "{}") => {
+const fixture = join(here, "fixture");
+// A project with the design-md addon on the fixture; `options` is its option block.
+const project = (options = '{ notes: "notes.md" }') => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-design-md-"));
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/design-md"));
-  writeFileSync(join(dir, "theme.toml"), THEME);
+  for (const file of ["theme.toml", "notes.md"]) copyFileSync(join(fixture, file), join(dir, file));
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport designMd from "@breacan/design-md";\nexport default defineConfig({ addons: [designMd], options: { "@breacan/design-md": ${options} } });\n`);
   return dir;
 };
@@ -34,6 +34,10 @@ const lint = (file: string) => {
   return JSON.parse(result.stdout.toString()) as { summary: { errors: number; warnings: number }; findings: unknown[] };
 };
 
+const SECTIONS = ["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"];
+const bodyOf = (text: string) => text.slice(text.indexOf("\n---\n", 4) + 5);
+const headings = (text: string) => [...bodyOf(text).matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+
 test("the build writes DESIGN.md with the theme's roles, the header inside the front matter, and the check passes", () => {
   const dir = project();
   expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
@@ -44,7 +48,6 @@ test("the build writes DESIGN.md with the theme's roles, the header inside the f
   expect(text).toContain("name: ember");
   expect(text).toContain('primary: "#b3410c"');
   expect(text).toContain('surface-default: "#fbf7f0"');
-  expect(text).toContain("- Do put `on-accent-default` only on `primary`, at 4.5:1 or better.");
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 
@@ -65,27 +68,73 @@ test("a component for each colour pair the spec draws has the text colour on its
   expect(Object.keys(front.components).some((name) => /^button-.*(hover|pressed|focus|disabled)/.test(name))).toBe(false);
 });
 
-test("the path option moves the file, and body replaces the generated body with a file the build reads", () => {
-  const dir = project('{ path: "docs/DESIGN.md", body: "design-body.md" }');
-  writeFileSync(join(dir, "design-body.md"), "## Overview\n\nEmber is warm.\n");
-  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
-  const text = readFileSync(join(dir, "docs/DESIGN.md"), "utf8");
-  expect(text.endsWith("---\n\n## Overview\n\nEmber is warm.\n")).toBe(true);
-  expect(lint(join(dir, "docs/DESIGN.md")).summary.errors).toBe(0);
-  writeFileSync(join(dir, "design-body.md"), "## Overview\n\nEmber is hot.\n");
-  const stale = breacan(dir, "check");
-  expect(stale.exitCode).not.toBe(0);
-  expect(stale.stderr).toContain("design-body.md");
+test("the body is notes.md's guidance sections in order, with the derived pairs and rules and no per-role list", () => {
+  const dir = project();
+  breacan(dir, "build");
+  const text = readFileSync(join(dir, "DESIGN.md"), "utf8");
+  const body = bodyOf(text);
+  expect(headings(text)).toEqual(SECTIONS);
+  expect(body.startsWith("\n> Not reviewed: an agent drafted this guidance")).toBe(true);
+  expect(body).not.toContain("# Ember");
+  expect(body).toContain("Use the flame for the primary action and the current place, and nowhere else.");
+  expect(body).toContain("- Don't use the flame for a warning; warnings take the warning status colours.");
+  // Derived: which colours pass on which fill, and the token rules.
+  expect(body).toContain("| `primary` | `on-accent-default` |");
+  expect(body).toContain("`breacan lint` flags it.");
+  // No per-role list: no token value and no role with its job.
+  expect(body).not.toMatch(/#[0-9a-f]{6}/i);
+  expect(body).not.toMatch(/^- `[a-z-]+` \(/m);
 });
 
-test("a body file that is missing fails the build, naming it", () => {
-  const result = breacan(project('{ body: "nope.md" }'), "build");
+test.skipIf(!Bun.which("prose"))("the fixture's DESIGN.md passes prose check", () => {
+  const dir = project();
+  breacan(dir, "build");
+  const result = Bun.spawnSync(["prose", "check", join(dir, "DESIGN.md")]);
+  expect({ exitCode: result.exitCode, out: result.stdout.toString() }).toEqual({ exitCode: 0, out: expect.any(String) });
+});
+
+test("with no notes, the body holds only the derived sections", () => {
+  const dir = project("{}");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(headings(readFileSync(join(dir, "DESIGN.md"), "utf8"))).toEqual(["Colour use", "Do and Don't"]);
+});
+
+test("the notes.md template builds as it is, its prompts left out, and passes design.md lint", () => {
+  const dir = project();
+  copyFileSync(join(here, "../template/notes.md"), join(dir, "notes.md"));
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  const text = readFileSync(join(dir, "DESIGN.md"), "utf8");
+  expect(headings(text)).toEqual(["Colour use", "Do and Don't"]);
+  expect(text).not.toContain("<!--");
+  expect(lint(join(dir, "DESIGN.md")).summary).toMatchObject({ errors: 0, warnings: 0 });
+});
+
+test("a notes heading outside the sections fails the build, naming the file and the heading", () => {
+  const dir = project();
+  writeFileSync(join(dir, "notes.md"), "# Ember\n\n## Colour\n\nWarm.\n");
+  const result = breacan(dir, "build");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr).toContain('notes.md has the section "Colour"');
+});
+
+test("the path option moves the file, and a changed notes file fails the check, naming it", () => {
+  const dir = project('{ path: "docs/DESIGN.md", notes: "notes.md" }');
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(lint(join(dir, "docs/DESIGN.md")).summary.errors).toBe(0);
+  writeFileSync(join(dir, "notes.md"), "## Character\n\nEmber is hot.\n");
+  const stale = breacan(dir, "check");
+  expect(stale.exitCode).not.toBe(0);
+  expect(stale.stderr).toContain("notes.md");
+});
+
+test("a notes file that is missing fails the build, naming it", () => {
+  const result = breacan(project('{ notes: "nope.md" }'), "build");
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr).toContain("nope.md");
 });
 
 test("an unknown option fails and lists the known ones", () => {
-  const result = breacan(project("{ bdoy: 1 }"), "build");
+  const result = breacan(project("{ ntoes: 1 }"), "build");
   expect(result.exitCode).not.toBe(0);
-  expect(result.stderr).toContain("body");
+  expect(result.stderr).toContain("notes");
 });

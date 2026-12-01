@@ -20,6 +20,8 @@ bunx breacan init
 
 It writes `theme.toml`, which holds your decisions, and `breacan.config.ts`, which lists the addons. Then it builds: CSS in `src/styles/`, DTCG tokens in `ports/tokens/`, `DESIGN.md`, and `breacan.receipt.json`, the record of every file written.
 
+Until the packages are on npm, add them to a project from the [preview release](docs/preview.md) instead.
+
 ## Usage
 
 Preview the theme on each platform and edit its colours:
