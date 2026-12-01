@@ -215,7 +215,7 @@ test("init refuses a kit that stands on breacan when another foundation is named
 test("a colour starts with #, and any other bare word is a kit", () => {
   expect(sourceOf("/x", "#3b5bdb")).toEqual({ kind: "colour", seed: "#3b5bdb" });
   expect(sourceOf("/x", "facade")).toEqual({ kind: "kit", ref: "facade" });
-  expect(sourceOf("/x", "3b5bdb")).toEqual({ kind: "kit", ref: "3b5bdb" });
+  expect(() => sourceOf("/x", "3b5bdb")).toThrow("a colour starts with #, such as #3b5bdb");
 });
 
 test("init refuses a notes.md or a site snapshot that is already there, before it installs anything", () => {

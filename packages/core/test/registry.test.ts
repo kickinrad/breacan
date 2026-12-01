@@ -135,18 +135,21 @@ const snapshot = (dir: string, at = ""): Record<string, string> => Object.fromEn
 }));
 
 test("a refused package kit and a failed website import each leave the folder as it was", async () => {
-  // A kit published to the local registry, standing on material.
-  const kit = project();
+  // Kits published to the local registry: one standing on material, and one that starts from it by package.
   const bunfig = readFileSync(join(registry.env.HOME, ".bunfig.toml"), "utf8");
   const [, token] = bunfig.match(/token = "([^"]+)"/)!;
-  writeFileSync(join(kit, "package.json"), JSON.stringify({ name: "@breacan/acme-kit", version: "1.0.0", exports: { "./theme.toml": "./theme.toml" } }));
-  writeFileSync(join(kit, "theme.toml"), 'name = "acme"\nfoundation = "material"\n');
-  writeFileSync(join(kit, ".npmrc"), `//${new URL(registry.url).host}/:_authToken=${token}\n`);
-  writeFileSync(join(kit, "bunfig.toml"), `[install]\nregistry = "${registry.url}"\n`);
-  const published = Bun.spawnSync(["bun", "publish"], { cwd: kit, env: registry.env });
-  expect(published.stderr.toString() + published.stdout.toString()).toContain("@breacan/acme-kit");
-  expect(published.stderr.toString()).toBe("");
-  expect(published.exitCode).toBe(0);
+  const publish = (name: string, theme: string, dependencies: Record<string, string> = {}) => {
+    const kit = project();
+    writeFileSync(join(kit, "package.json"), JSON.stringify({ name, version: "1.0.0", exports: { "./theme.toml": "./theme.toml" }, dependencies }));
+    writeFileSync(join(kit, "theme.toml"), theme);
+    writeFileSync(join(kit, ".npmrc"), `//${new URL(registry.url).host}/:_authToken=${token}\n`);
+    writeFileSync(join(kit, "bunfig.toml"), `[install]\nregistry = "${registry.url}"\n`);
+    const published = Bun.spawnSync(["bun", "publish"], { cwd: kit, env: registry.env });
+    expect(published.stderr.toString()).toBe("");
+    expect(published.exitCode).toBe(0);
+  };
+  publish("@breacan/acme-kit", 'name = "acme"\nfoundation = "material"\n');
+  publish("@breacan/acme-top", 'name = "top"\nbase = "@breacan/acme-kit"\n', { "@breacan/acme-kit": "1.0.0" });
 
   const dir = project();
   writeFileSync(join(dir, "package.json"), '{ "name": "mine" }\n');
@@ -154,6 +157,12 @@ test("a refused package kit and a failed website import each leave the folder as
   const refused = breacan(dir, "init", "--from", "@breacan/acme-kit", "--foundation", "apple", "--yes");
   expect(refused.exitCode).toBe(1);
   expect(refused.stderr).toContain("the kit @breacan/acme-kit stands on material, so --foundation apple does not fit it");
+  expect(snapshot(dir)).toEqual(before);
+
+  // A kit that starts from a kit's package stands on that kit's foundation, which only the chain says.
+  const chained = breacan(dir, "init", "--from", "@breacan/acme-top", "--foundation", "apple", "--yes");
+  expect(chained.exitCode).toBe(1);
+  expect(chained.stderr).toContain("the kit @breacan/acme-top stands on material, so --foundation apple does not fit it");
   expect(snapshot(dir)).toEqual(before);
 
   const failed = await breacanAsync(dir, "init", "--from", "http://localhost:9/", "--yes");

@@ -8,12 +8,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { addonModule, buildFresh, install, installable } from "./add.ts";
-import type { Addon } from "./addon.ts";
+import type { Addon, BasePart } from "./addon.ts";
 import { builtins } from "./builtins.ts";
 import dtcg from "./dtcg.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
-import { THEME } from "./theme.ts";
+import { foundationOf, readTheme, THEME } from "./theme.ts";
 import { CONFIG, STARTER, wire } from "./wire.ts";
 
 const DEFAULT_ADDONS = "studio,design-md";
@@ -56,6 +56,8 @@ type Source =
 export const sourceOf = (root: string, from: string): Source => {
   if (/^https?:\/\//.test(from)) return { kind: "website", url: from };
   if (HEX.test(from)) return { kind: "colour", seed: from };
+  // shortcut: a bare six-hex word with a digit is taken for a colour missing its #; one of letters only, such as facade, stays a kit. Upgrade if a package named like a hex colour turns up.
+  if (/^(?=.*\d)[0-9a-fA-F]{6}$/.test(from)) throw new Error(`init: --from ${from}: a colour starts with #, such as #${from}`);
   if (IMAGE.test(from)) {
     const file = relative(root, resolve(root, from));
     if (file.startsWith("..") || isAbsolute(file)) throw new Error(`init: --from ${from} lies outside ${root}; an image is read from the project, so move it in`);
@@ -65,35 +67,26 @@ export const sourceOf = (root: string, from: string): Source => {
   return { kind: "kit", ref: from };
 };
 
-// The platform foundation a kit's theme.toml stands on, or breacan when it has none: its own `foundation`, else the
-// platform base its chain names, following a kit's own `base` to the kit's file.
-const kitFoundation = (file: string, seen = new Set<string>()): string => {
-  if (seen.has(file)) return "breacan";
-  seen.add(file);
-  let toml: { foundation?: unknown; base?: unknown };
-  try { toml = Bun.TOML.parse(readFileSync(file, "utf8")) as typeof toml; }
+// The bases a project of init's has, to read a kit's chain with the core's own reader. `material` and `apple` are the
+// platform ones, which is what makes a kit's foundation.
+const known = (name: string): BasePart => ({ kind: "base", name, ...(name === "neutral" ? {} : { base: "neutral" }), ...(FOUNDATIONS.includes(name) && { platform: true }) } as BasePart);
+const KNOWN = ["neutral", "scheme", ...FOUNDATIONS.filter((each) => each !== "breacan")];
+
+// The foundation a kit stands on, read as the build reads it: its own `foundation`, else the platform base its chain
+// holds, through the kits it starts from. `file` is the kit's theme.toml from `root`.
+const kitFoundation = async (root: string, file: string) => {
+  try { return foundationOf(await readTheme(root, file, KNOWN), KNOWN.map(known)); }
   catch (error) { throw new Error(`init: cannot read the kit ${file} (${(error as Error).message})`, { cause: error }); }
-  if (typeof toml.foundation === "string") return toml.foundation;
-  for (const base of [toml.base ?? []].flat()) {
-    if (typeof base !== "string") continue;
-    if (FOUNDATIONS.includes(base)) return base;
-    if (/^\.{1,2}\//.test(base) || base.endsWith(".toml")) {
-      const found = kitFoundation(resolve(dirname(file), base), seen);
-      if (found !== "breacan") return found;
-    }
-  }
-  return "breacan";
 };
 
 const isPath = (ref: string) => /^\.{0,2}\//.test(ref) || ref.endsWith(".toml");
 
-// The kit's own file, before anything is installed when it is a path, and once its package is installed otherwise.
+// The kit's theme.toml from `root`: a path as given, or an installed package's.
 const kitFile = (root: string, ref: string) => {
-  if (!isPath(ref)) return Bun.resolveSync(`${ref}/theme.toml`, root);
+  if (!isPath(ref)) return relative(root, Bun.resolveSync(`${ref}/theme.toml`, root));
   if (isAbsolute(ref)) throw new Error(`init: the kit ${ref} is an absolute path; name it from this folder, such as ../design/theme.toml`);
-  const file = resolve(root, ref);
-  if (!existsSync(file)) throw new Error(`init: the kit ${ref} does not exist from ${root}`);
-  return file;
+  if (!existsSync(resolve(root, ref))) throw new Error(`init: the kit ${ref} does not exist from ${root}`);
+  return ref;
 };
 
 // A kit brings its foundation, so any `--foundation` that is not the kit's is refused, one of breacan included.
@@ -115,7 +108,9 @@ const imageSeed = async (stage: string, from: string, file: string, root: string
 
 // The primary colour `breacan site` kept from the page.
 const readSnapshot = (root: string, url: string) => {
-  const [first] = (JSON.parse(readFileSync(join(root, SNAPSHOT), "utf8")) as { seeds: string[] }).seeds;
+  const { seeds } = JSON.parse(readFileSync(join(root, SNAPSHOT), "utf8")) as { seeds?: string[] };
+  if (!Array.isArray(seeds)) throw new Error(`init: ${SNAPSHOT} has no seeds; run breacan site again`);
+  const [first] = seeds;
   if (!first) throw new Error(`init: ${url} gave no primary colour to start from; start from a colour with --from <hex>`);
   return first;
 };
@@ -188,17 +183,18 @@ interface Choices { flags: { foundation?: string }; name: string; source: Source
 // Everything init does that can fail, in a folder of its own: the kit's foundation, the install, the colour from an
 // image or a page, and the first build. It returns what the project is made of.
 const trial = async (root: string, stage: string, { flags, name, source, addons, guidance }: Choices) => {
-  // A kit stands on a foundation of its own. A kit by path is read in place; a kit's package is installed to be read.
+  // A kit stands on a foundation of its own. A kit by path is read in place, before anything is installed, so a package it
+  // starts from is not there to follow, and it fails saying so; a kit's package is installed to be read.
   let foundation = flags.foundation ?? "breacan";
   const kitPackage = source.kind === "kit" && !isPath(source.ref) ? [source.ref] : [];
   if (source.kind === "kit") {
-    if (!kitPackage.length) foundation = foundationFor(source.ref, kitFoundation(kitFile(root, source.ref)), flags.foundation);
+    if (!kitPackage.length) foundation = foundationFor(source.ref, await kitFoundation(root, kitFile(root, source.ref)), flags.foundation);
     else {
       install(stage, ["breacan", source.ref], true);
       let file: string;
       try { file = kitFile(stage, source.ref); }
       catch (error) { throw new Error(`init: the kit ${source.ref} does not export ./theme.toml (${(error as Error).message}); give the path to its theme.toml instead`, { cause: error }); }
-      foundation = foundationFor(source.ref, kitFoundation(file), flags.foundation);
+      foundation = foundationFor(source.ref, await kitFoundation(stage, file), flags.foundation);
     }
   }
   const platform = foundation === "breacan" ? [] : [addonModule(foundation)];
@@ -239,7 +235,8 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
   }
   const base = seed ? "scheme" : source.kind === "kit" ? source.ref : foundation === "breacan" ? "neutral" : undefined;
   const config = configOf(seed);
-  // A kit by path lies in the project, not the stage: the stage builds without it, and the project's build reads it.
+  // A kit by path lies in the project, not the stage: the stage builds without it, and the project's own build, after
+  // the install, is the first to read it.
   writeFileSync(join(stage, THEME), themeOf(source.kind === "kit" && isPath(source.ref) ? (foundation === "breacan" ? "neutral" : undefined) : base));
   writeFileSync(join(stage, CONFIG), config);
   let notes: string | undefined;

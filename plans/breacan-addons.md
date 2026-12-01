@@ -91,7 +91,7 @@ The new core grows beside the old code as `packages/core` in a bun workspace (ex
 
 Each check fails at dc20337 and runs from outside the repo:
 
-- [ ] In an empty folder, `bunx breacan init --seed "#3b5bdb" --yes` writes `theme.toml`, installs studio and design-md, and builds the CSS and DTCG files. `breacan check` then passes.
+- [ ] In an empty folder, `bunx breacan init --from "#3b5bdb" --yes` writes `theme.toml`, installs studio and design-md, and builds the CSS and DTCG files. `breacan check` then passes.
 - [ ] `breacan add tailwind` installs `@breacan/tailwind`, adds it to `breacan.config.ts` and builds its file. A misspelled option fails with a message that lists the known options.
 - [ ] A Playwright test opens `breacan studio` in `tokyo-mono/material`. It finds web, material and apple frames, each with every shared component and no unresolved role. A palette edit in studio writes `theme.toml`, rebuilds, and `breacan check` passes.
 - [ ] The same studio test passes in `boombox-design`, on a branch that waits for the owner's approval.
