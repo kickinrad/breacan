@@ -152,7 +152,7 @@ for (const key of [
   "claude-design/tokyo-material/ports/claude-design/project/tokens.json",
 ]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
-  MOVES[key] += " The kit states foundation = \"material\", so each value it does not set is Material 3's.";
+  MOVES[key] += " The kit states foundation = \"material\", so each value it does not set is Material 3's, status colours harmonized toward its primary.";
 }
 
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
