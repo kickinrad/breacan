@@ -7,6 +7,7 @@
 export { CONTRACT, defineAddon, defineBase, defineCommand, defineConfig, defineInput, defineOutput } from "./addon.ts";
 export { paletteOf } from "./palette.ts";
 export { ROLES, roleAt, type Role } from "./roles.ts";
+export { problemsIn } from "./theme.ts";
 export type {
   Addon, AnatomySelector, AnatomyTable, BaseContext, BasePart, BaseResult, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, Kit, LintFinding, LintRule,
   Mapping, MappingRow, OptionSpec, OptionsOf,

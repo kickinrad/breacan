@@ -1439,7 +1439,7 @@ const fixKey = (path: string, mode: string, first: string | undefined, platform:
 // What a mode's resolved tokens must be: a scheme that matches the colours, and every contrast pair the roles and the
 // drawn components need. A mode that breaks either fails, naming it, the pair and the ratio. Each contrast problem
 // carries the nearest value that passes every pair the colour it sets is measured in, in this mode.
-const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs, exceptionFor, first }: Checks, platform?: string): FoundProblem[] => {
+export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs, exceptionFor, first }: Checks, platform?: string): FoundProblem[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   const problems: FoundProblem[] = [];
   const measuredPairs: Measured[] = [];

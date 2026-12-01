@@ -14,6 +14,8 @@ import { scratch } from "../../../tests/helpers.ts";
 import components from "../components.json";
 import { tokenAt } from "../src/colors.ts";
 import { publishedComponents } from "../src/components.ts";
+import { shadowCss } from "../src/elevation.ts";
+import { settle, springEasing } from "../src/motion.ts";
 
 const core = join(import.meta.dir, "../../core");
 const dir = scratch("breacan-material-render-");
@@ -63,6 +65,17 @@ test("the page keeps the renderer contract: static specimens, a data-theme pin f
   // Both modes' Material colours reach the page, so pinning a mode changes what it draws.
   expect(html).toMatch(/\[data-theme="day"\] \{[^}]*--color-surface-default: #ebebeb;/);
   expect(html).toMatch(/\[data-theme="night"\] \{[^}]*--color-surface-default: #141414;/);
+});
+
+test("the stylesheet raises each part on Material's two-layer shadows and moves on M3 Expressive's springs", () => {
+  const sheet = read("ports/material/components.css");
+  for (const part of [".bc-card", ".bc-dialog", ".bc-select .bc-select__field::picker(select)"]) expect(sheet).toContain(`\n${part} { box-shadow: 0 calc(`);
+  // A card's level 1, 1px high, is material-web's 0 1px 2px key and 0 1px 3px 1px ambient shadows.
+  expect(shadowCss("1px")).toContain("color-mix(in srgb, var(--md-sys-color-shadow) 30%, transparent), 0 ");
+  const effects = tokenAt("md.sys.motion.spring.expressive.default.effects.stiffness").$value;
+  expect(effects).toBe(1600);
+  expect(sheet).toContain(`:where([class^="bc-"], [class*=" bc-"]) { --motion-easing-standard: ${springEasing(1, 1600)}; --motion-duration-short: ${settle(1, 1600)}ms; }`);
+  expect(sheet).toContain(`.bc-switch__track::before { --motion-easing-standard: ${springEasing(0.6, 800)}; --motion-duration-short: ${settle(0.6, 800)}ms; }`);
 });
 
 test("an output that names the platform draws Material's values for a theme that does not start from material", () => {

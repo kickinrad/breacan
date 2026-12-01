@@ -15,6 +15,7 @@ import { srgb, textSafe } from "breacan/color";
 import table from "../mapping.json" with { type: "json" };
 import { colors, follow, tokenAt, vendored } from "./colors.ts";
 import { publishedComponents } from "./components.ts";
+import { LEVELS, shadowValue } from "./elevation.ts";
 
 /** A row of mapping.json: the core's mapping row, and for a judged status colour its seed and its part of the group. */
 export interface MaterialRow extends MappingRow {
@@ -28,6 +29,8 @@ const COLOR = "md.sys.color.";
 const ROLES_PAGE = "https://m3.material.io/styles/color/roles";
 const TYPESCALE = "md.sys.typescale.";
 const TYPE_PAGE = "https://m3.material.io/styles/typography/type-scale-tokens";
+const ELEVATION = "elevation.shadow.";
+const ELEVATION_SOURCE = "https://github.com/material-components/material-web/blob/main/elevation/internal/_elevation.scss";
 
 const colour = (hex: string, alpha?: number) => {
   const { hex: plain, ...value } = srgb(hex);
@@ -66,10 +69,11 @@ export const derivations: Record<string, (context: Context) => unknown> = {
   "color.scrim": ({ scheme }) => colour(scheme.scrim, tokenAt("md.comp.scrim.container-opacity").$value),
 };
 
-// Material's custom colour for a status: our seed harmonized to the scheme's primary, at Material's tones.
+// Material's custom colour for a status: our seed at Material's tones. The base leaves it unblended: the Material
+// outputs harmonize every status colour to the theme's own primary (harmonize.ts), which the base cannot see.
 const judged = (role: string, { seed, part }: MaterialRow, dark: boolean) => {
   if (!seed || !part) throw new Error(`material: mapping.json's judged row ${role} needs a seed and a part`);
-  const group = customColor(argbFromHex(colors("light").primary), { value: argbFromHex(seed), name: seed, blend: true });
+  const group = customColor(argbFromHex(colors("light").primary), { value: argbFromHex(seed), name: seed, blend: false });
   return colour(hexFromArgb((dark ? group.dark : group.light)[part]));
 };
 
@@ -136,6 +140,13 @@ export const materialTokens = (dark: boolean) => {
       put(tokens, `${path}.${name}`, { $type: type, $value: value });
       mapping[`${path}.${name}`] = { source: "published", value, cite: TYPE_PAGE };
     }
+  }
+  // Each elevation level's two shadows, under Breacán's name: Material defines none for them.
+  for (const { level } of LEVELS) {
+    const value = shadowValue(level, colour(scheme.shadow));
+    put(tokens, `${ELEVATION}level${level}`, { $type: "shadow", $value: value });
+    // Derived, not published: Material's tokens give the heights only; the layers are material-web's.
+    mapping[`${ELEVATION}level${level}`] = { source: "derived", value, cite: ELEVATION_SOURCE, note: `md.sys.elevation.level${level}'s height, drawn as material-web's key and ambient shadows in md.sys.color.shadow` };
   }
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };

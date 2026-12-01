@@ -4,8 +4,9 @@
 
 // The md.sys.* names Material consumers read: `--md-sys-*` CSS variables and `md.sys.*` DTCG tokens, as the 0.x CLI wrote
 // them, aliased to the core's roles. The colours come with the base, which sets every md.sys.color.* role and writes
-// it through the css and dtcg outputs. This file holds the rest of md.sys (type scale, shape, motion, state and
-// elevation), which no base sets: each name takes the value of the core role mapping.json says carries it
+// it through the css and dtcg outputs, except the error roles: the Material outputs harmonize them to the primary
+// (harmonize.ts), so this file writes their harmonized values. It also holds the rest of md.sys (type scale, shape,
+// motion, state and elevation), which no base sets: each name takes the value of the core role mapping.json says carries it
 // (type.body is md.sys.typescale.body-large), so a theme's role moves it, and Material's own vendored value
 // where no role carries it.
 import type { Permutation, Token } from "breacan";
@@ -28,6 +29,8 @@ export interface SysEntry {
 }
 
 const GROUPS = ["typescale", "shape", "motion", "state", "elevation"];
+// Material's names for the status colours the Material outputs harmonize; success, warning and info have none.
+const HARMONIZED = ["error", "on-error", "error-container", "on-error-container"].map((name) => `md.sys.color.${name}`);
 // The core role that carries a system token or a whole type style, by the token's path.
 const roleOf = new Map(Object.entries(mapping.roles).flatMap(([role, row]) => ("token" in row && row.token ? [[row.token, role] as const] : [])));
 
@@ -63,6 +66,10 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
     if (!token) throw new Error(`material: the role ${path} has no value, so the md.sys names it carries cannot follow it`);
     return token;
   };
+  const harmonized = HARMONIZED.map((path) => {
+    const token = role(path);
+    return { path, type: token.type, value: token.value, css: cssValue(token) };
+  });
   const focus = Object.entries(FOCUS_INDICATOR).map(([name, value]) => ({ path: `md.sys.state.focus-indicator.${name}`, type: "dimension", value: { value, unit: "px" }, css: `${value}px` }));
   return [...GROUPS.flatMap((group) => leaves((vendored.md.sys as Record<string, any>)[group], ["md", "sys", group]).map((segments) => {
     const path = segments.join(".");
@@ -111,7 +118,7 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
     }
     const value = follow(own.$value);
     return { path, type, value, css: cssValue({ type, value } as Token) };
-  })), ...focus, ...springs()];
+  })), ...harmonized, ...focus, ...springs()];
 };
 
 /** Each mode's md.sys names, the default first, with the paths whose values differ between modes (the DTCG files' per-mode names). */
