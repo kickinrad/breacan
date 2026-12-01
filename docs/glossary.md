@@ -53,6 +53,8 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | studio | The preview and editor, from the `studio` addon. See [Studio](studio.md). | playground, edit, dev |
 | receipt | `breacan.receipt.json`, the digest of every file a build wrote. `breacan check` holds the tree to it. See [The build](build.md). | |
 | contrast floor | The least contrast ratio a pair of roles must keep. See [theme.toml](theme.md#contrast). | |
+| review | The step that lists every failed check with three ways out: fix, edit and approve. See [Review](commands.md#review). | |
+| exception | An approved `[contrast.exceptions]` entry that lowers one pair's floor, with a reason. One with no reason is pending and lowers nothing. | |
 | fill order | How a role gets its value: published first, then derived, then kept from the base. See [theme.toml](theme.md#fill-order-and-mapping-tables). | |
 | mapping table | A table that says which role fills which platform name, with the page that backs it. | |
 

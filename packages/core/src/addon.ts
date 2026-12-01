@@ -94,13 +94,16 @@ export type Sources = Record<string, Record<string, Source>>;
 
 /**
  * What `breacan check --json` prints: whether it passes, its problems, and the theme's layers. `theme` is there whenever
- * theme.toml reads, and `theme.sources` whenever the theme's tables compile.
+ * theme.toml reads, `theme.sources` whenever the theme's tables compile, and `theme.pending` whenever it has a pending exception.
  */
 export interface CheckReport {
   ok: boolean;
   problems: Problem[];
-  theme?: ThemeLayers & { sources?: Sources };
+  theme?: ThemeLayers & { sources?: Sources; pending?: PendingException[] };
 }
+
+/** A `[contrast.exceptions]` entry with no `why`: it lowers nothing until a person approves it. */
+export interface PendingException { name: string; fg: string; bg: string; min: number }
 
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
  * tokens, and the component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
@@ -374,22 +377,46 @@ export interface CommandContext<O> {
 }
 
 /**
- * One problem `breacan check` reports. Its `message` is the line the CLI prints for it. Its `kind` is one of:
+ * One problem `breacan check` reports. Its `message` is the line the CLI prints for it, and its `id` names it to
+ * `breacan review`: the same problem in the same place has the same id on every run. Its `kind` is a string; the
+ * core's own are:
  * - `contrast`: a colour pair reads below its floor;
  * - `opaque`: a colour the contrast checks read has alpha, or no hex, so no ratio can be measured;
  * - `scheme`: a mode's colours contradict the scheme it states;
  * - `receipt`: the tree no longer matches `breacan.receipt.json`;
- * - `build`: the build itself fails, such as on a theme.toml error.
+ * - `build`: the build itself fails, such as on a theme.toml error or a config that does not load.
  * A token problem names its `token` (a pair's foreground), the `mode` it is in, and the `platform` when it is in a
  * platform's family. A receipt problem names its `file`.
  */
 export interface Problem {
-  kind: "contrast" | "opaque" | "scheme" | "receipt" | "build";
+  kind: string;
+  id: string;
   message: string;
   token?: string;
   file?: string;
   mode?: string;
   platform?: string;
+  /** A pair problem's background. */
+  bg?: string;
+  /** A contrast problem's ratio, rounded down to two places, and the ratio it must reach. */
+  reads?: number;
+  needs?: number;
+  /** For a pair problem, the check that measured it: a role's own floor (`role`), a `[[contrast.pairs]]` entry
+   * (`required`), or a component part as drawn (`drawn`). */
+  check?: "role" | "required" | "drawn";
+  /** The approval that would cover the problem, when one can: the role pair, its id for `breacan review --approve`, the
+   * `min` the exception would record (the lowest ratio the pair reads in any mode or family), and the id of every
+   * problem it clears. */
+  pair?: { id: string; fg: string; bg: string; min: number; covers: string[] };
+  /** The `[contrast.exceptions]` entry for the pair, when the theme has one: one that lowers too little, or a pending one. */
+  exception?: string;
+  /** True when that exception has no reason yet, so it lowers nothing until a person approves it. */
+  pending?: boolean;
+  /** The nearest value that passes, as the theme.toml key to set and its value, when one exists: a palette entry when
+   * the value names one. A full resolve with it set adds no problem in any mode or family. `report()` and `check
+   * --json` give it; `problems()` leaves it out, since each one costs a resolve. A palette fix lists in `moves` every
+   * table key and derived colour that names the entry, since each moves with it. */
+  fix?: { key: string; value: string; moves?: string[] };
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */

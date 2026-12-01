@@ -82,7 +82,7 @@ test("check --json without a receipt fails with the problem as data and still re
   const { exitCode, report } = checkJson(project());
   expect(exitCode).toBe(1);
   expect(report.ok).toBe(false);
-  expect(report.problems).toEqual([{ kind: "receipt", file: "breacan.receipt.json", message: "breacan.receipt.json is missing; run breacan build to make it, then commit it" }]);
+  expect(report.problems).toEqual([{ kind: "receipt", id: "receipt:breacan.receipt.json", file: "breacan.receipt.json", message: "breacan.receipt.json is missing; run breacan build to make it, then commit it" }]);
   expect(report.theme!.foundation).toBe("plat");
   expect(report.theme!.sources!.light!["color.accent.default"]).toEqual({ source: "yours" });
 });
@@ -91,7 +91,11 @@ test("check --json on a failing contrast pair keeps the foundation, the kits and
   const dir = project(readFileSync(join(fixture, "theme.toml"), "utf8").replace(`type.body.size = "17px"`, `type.body.size = "17px"\ncolor.text.default = "#c8c8c8"`));
   const { exitCode, report } = checkJson(dir);
   expect(exitCode).toBe(1);
-  expect(report.problems.some((each) => each.kind === "contrast" && each.token === "color.text.default" && each.mode === "light")).toBe(true);
+  const failing = report.problems.find((each) => each.id === "contrast:role:default:color.text.default:color.surface.default");
+  expect(failing).toMatchObject({ kind: "contrast", token: "color.text.default", bg: "color.surface.default", mode: "light", check: "role", needs: 4.5, pair: expect.objectContaining({ id: "pair:color.text.default:color.surface.default", fg: "color.text.default", bg: "color.surface.default" }) });
+  expect(failing!.reads).toBeLessThan(4.5);
+  // Every problem has its own id, though one token fails on several backgrounds in one mode.
+  expect(new Set(report.problems.map((each) => each.id)).size).toBe(report.problems.length);
   expect(report.theme!.foundation).toBe("plat");
   expect(report.theme!.kits).toEqual([{ file: "kit/theme.toml", name: "kit" }]);
   expect(report.theme!.sources!.light!["color.text.default"]).toEqual({ source: "yours" });
@@ -106,6 +110,30 @@ test("check --json on an alias cycle fails with the build's problem, and keeps t
   expect(report.problems[0]!.message).toContain("loop.a");
   expect(report.theme!.foundation).toBe("plat");
   expect(report.theme!.sources).toBeUndefined();
+});
+
+test("check --json keeps the sources of the modes that compile when one mode's tables fail", () => {
+  const dir = project(readFileSync(join(fixture, "theme.toml"), "utf8").replace("[modes.dark.roles]\n", '[modes.dark.roles]\ncolor.nothing = "#000000"\n'));
+  const { exitCode, report } = checkJson(dir);
+  expect(exitCode).toBe(1);
+  expect(report.problems).toHaveLength(1);
+  expect(report.problems[0]).toMatchObject({ kind: "build", id: "build" });
+  expect(report.problems[0]!.message).toContain("[modes.dark.roles] color.nothing is not a role");
+  expect(report.theme!.sources!.light!["color.accent.default"]).toEqual({ source: "yours" });
+  expect(report.theme!.sources!.dark).toBeUndefined();
+});
+
+test("check --json on a breacan.config.ts that does not load prints its build problem as JSON", () => {
+  const dir = project();
+  writeFileSync(join(dir, "breacan.config.ts"), "export default {\n");
+  const { exitCode, stdout, stderr } = breacan(dir, "check", "--json");
+  expect(exitCode).toBe(1);
+  expect(stderr).toBe("");
+  const report = JSON.parse(stdout) as CheckReport;
+  expect(report.ok).toBe(false);
+  expect(report.problems).toHaveLength(1);
+  expect(report.problems[0]).toMatchObject({ kind: "build", id: "build" });
+  expect(report.problems[0]!.message).toContain("breacan.config.ts");
 });
 
 test("base alone still names the foundation, and a chain with no platform base stands on breacan", () => {

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Studio's write-back: an edit changes the edited value's line and nothing else, a new key joins its own table in
-// its spelling, and a removed key takes only its line. Ported from tests/toml-edit.test.ts.
+// theme.toml's write-back, which studio and `breacan review` share: an edit changes the edited value's line and
+// nothing else, a new key joins its own table in its spelling, and a removed key takes only its line. Ported from tests/toml-edit.test.ts.
 import { expect, test } from "bun:test";
 import { removeValue, setValue } from "../src/toml-edit.ts";
 

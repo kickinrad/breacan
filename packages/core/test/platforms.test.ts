@@ -586,7 +586,7 @@ test("a build that fails while it writes leaves the mark, and the next build cle
   expect(check.exitCode).toBe(1);
   expect(check.stderr).toContain(BUILDING);
   // A problem of the documented kind `receipt`, naming the receipt, not a `build` problem with no file.
-  expect(facts(dir, {}, "problems").out.problems).toEqual([{ kind: "receipt", file: "breacan.receipt.json", message: BUILDING }]);
+  expect(facts(dir, {}, "problems").out.problems).toEqual([{ kind: "receipt", id: "receipt:breacan.receipt.json", file: "breacan.receipt.json", message: BUILDING }]);
   writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(receipt(dir).building).toBeUndefined();

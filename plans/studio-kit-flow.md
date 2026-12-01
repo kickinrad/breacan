@@ -2,7 +2,7 @@
 title: "Studio and the kit flow, rebuilt"
 slug: studio-kit-flow
 type: plan
-status: in-progress
+status: in-review
 priority: high
 project: breacan
 run: here

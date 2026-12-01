@@ -18,7 +18,8 @@ import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "nod
 import { leaves } from "./paths.mjs";
 import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Problem, Scheme, Source, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
-import { componentTokens, componentTree, contrastProblems, hexOf, isComponentToken, PROPERTIES } from "./components.ts";
+import { Hct, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
+import { componentTokens, componentTree, contrastProblems, type FoundProblem, hexOf, isComponentToken, type Measured, PROPERTIES } from "./components.ts";
 import { resolve } from "./resolve.mjs";
 import { ROLES, roleAt } from "./roles.ts";
 
@@ -72,8 +73,8 @@ export interface Theme {
   fonts?: Record<string, string | string[]>;
   /** [derived]: colours computed from the palette or the theme's roles, by name, in the order they are computed. */
   derived?: Record<string, DerivedRule>;
-  /** [contrast.exceptions]: each named exception to a role pair's floor. */
-  contrast?: Record<string, ContrastException>;
+  /** [contrast.exceptions]: each named exception to a role pair's floor. One with no `why` is pending and lowers nothing. */
+  contrast?: Record<string, HeldException>;
   /** [[contrast.pairs]]: the colour pairs the theme requires, beside the roles' own. */
   pairs?: ContrastPair[];
   /** The kit exceptions this file drops (`drop = true`): read, then applied by the kit merge. */
@@ -124,7 +125,9 @@ export interface ModeTables {
 export type TokenSpec = string | number | { value: unknown; type?: string; description?: string };
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const fail = (message: string): never => { throw new Error(`theme.toml: ${message}`); };
+/** An error in what theme.toml says, as distinct from a failure of the code that reads it. */
+export class ThemeError extends Error {}
+const fail = (message: string): never => { throw new ThemeError(`theme.toml: ${message}`); };
 
 // TOML nests a dotted key (color.surface.default = …) into tables; a role is the path down to a value.
 const flatten = (table: Record<string, unknown>, at: string[] = []): [string, unknown][] => Object.entries(table).flatMap(([key, value]) =>
@@ -402,7 +405,7 @@ const readContrast = (value: unknown) => {
   if (!isTable(given)) fail("[contrast.exceptions] must be a table of named exceptions, such as [contrast.exceptions.teal-label]");
   if (!Array.isArray(listed)) fail("[contrast] pairs must be a list of tables, as [[contrast.pairs]]");
   const ratio = (where: string, min: unknown, what: string) => { if (typeof min !== "number" || !(min >= 1)) fail(`${where} min must be ${what}, 1 or more`); };
-  const exceptions: Record<string, ContrastException> = {};
+  const exceptions: Record<string, HeldException> = {};
   const drops: string[] = [];
   for (const [name, each] of Object.entries(given as Record<string, unknown>)) {
     const where = `[contrast.exceptions.${name}]`;
@@ -417,8 +420,9 @@ const readContrast = (value: unknown) => {
     const { fg, bg, min, why } = each as Record<string, unknown>;
     if (typeof fg !== "string" || typeof bg !== "string") fail(`${where} needs fg and bg, the role pair, such as fg = "color.on-accent-2.default" and bg = "color.accent-2.default"`);
     ratio(where, min, "the ratio the pair may drop to");
-    if (typeof why !== "string" || !why.trim()) fail(`${where} needs why: an exception to a floor says why it is safe`);
-    exceptions[name] = { name, fg: fg as string, bg: bg as string, min: min as number, why: why as string };
+    // An exception with no reason is pending: it is read, so review can list it, and lowers nothing.
+    if (why !== undefined && typeof why !== "string") fail(`${where} why must say why the exception is safe`);
+    exceptions[name] = { name, fg: fg as string, bg: bg as string, min: min as number, ...(typeof why === "string" && why.trim() && { why }) };
   }
   const pairs = listed.map((each, at): ContrastPair => {
     const where = `[[contrast.pairs]] ${at + 1}`;
@@ -436,6 +440,11 @@ const readContrast = (value: unknown) => {
   }
   return { contrast: exceptions, pairs, ...(drops.length && { drops }) };
 };
+
+/** A [contrast.exceptions] entry as theme.toml holds it: with no `why`, it waits for a person's reason and lowers nothing. */
+type HeldException = Omit<ContrastException, "why"> & { why?: string };
+/** The exceptions a person has approved: each one with a reason. */
+const approved = (theme: Theme) => Object.values(theme.contrast ?? {}).filter((each): each is ContrastException => each.why !== undefined);
 
 // A palette table's colours by name.
 const readPalette = (table: string, value: unknown) => {
@@ -643,7 +652,14 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
     const node = path.split(".").reduce<unknown>((at, part) => (isTable(at) ? at[part] : undefined), tree);
     return isTable(node) && "$value" in node ? node : undefined;
   };
-  return Object.fromEntries(stacks.map(([mode, refs]) => {
+  // A mode whose values cannot be traced (an alias that refers to itself) is left out, unless every mode is.
+  const failed: unknown[] = [];
+  const traced = stacks.flatMap(([mode, refs]) => {
+    try { return [traceMode(mode, refs)]; } catch (error) { if (!(error instanceof ThemeError)) throw error; failed.push(error); return []; }
+  });
+  if (!traced.length && failed.length) throw failed[0];
+  return Object.fromEntries(traced);
+  function traceMode(mode: string, refs: string[]): [string, Record<string, Source>] {
     // The theme's own sets read their origins: `theme` the plain tables', `theme.<mode>` that mode's.
     const originIn = (set: string, path: string) => {
       const table = set === "theme" ? "" : set.slice("theme.".length);
@@ -690,16 +706,17 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
       });
     });
     return [mode, Object.fromEntries(entries)];
-  }));
+  }
 };
 
-/** The sources of the theme's own family (sourcesOf), from its bases and inputs, with no check run. */
+/** The sources of the theme's own family (sourcesOf), from its bases and inputs, with no check run. A mode whose own
+ * tables fail to compile is left out, so the other modes keep theirs; when the default mode's fail, nothing compiles. */
 export const sourcesFor = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,
   optionsOf: (base: BasePart) => Record<string, unknown>, inputs: { name: string; result: InputResult }[],
 ) => {
   const own = await loadBases(theme, bases, tokensOf, optionsOf);
-  return sourcesOf(theme, compile(theme, own, inputs), own.modes);
+  return sourcesOf(theme, compile(theme, own, inputs, true), own.modes);
 };
 
 // A platform base the project has: a base marked `platform`.
@@ -1081,7 +1098,7 @@ export const loadBases = async (
 // as references to sets, so the precedence is the same in every mode: the bases root first, the inputs, the theme's own
 // tables, then the mode's. A base whose tokens are the same in every mode is one set; otherwise it is one set per mode.
 // A theme with one mode has no modifier, since a modifier needs two contexts (§4.1.5.1).
-export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: string; result: InputResult }[] = []): ResolverDocument => {
+export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: string; result: InputResult }[] = [], partial = false): ResolverDocument => {
   const { modes, byMode } = loaded;
   const first = modes[0].name;
   const sets: ResolverDocument["sets"] = {};
@@ -1244,8 +1261,12 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     return { ...(Object.keys(palette).length && { palette: { $type: "color", ...palette } }), ...roles };
   };
   add("theme", layer(first, { palette: { ...given }, roles: theme.roles, platform: theme.platform, components: theme.components, tokens: theme.tokens, platformComponents: theme.platformComponents }, ""), "theme");
+  // A partial document leaves out a mode whose own tables fail, so the other modes still compile.
+  const kept = [modes[0]!];
   for (const mode of modes.slice(1)) {
-    add(`theme.${mode.name}`, layer(mode.name, theme.modes && Object.hasOwn(theme.modes, mode.name) ? theme.modes[mode.name] : { palette: {}, roles: {}, platform: {} }, `modes.${mode.name}.`), "theme");
+    try { add(`theme.${mode.name}`, layer(mode.name, theme.modes && Object.hasOwn(theme.modes, mode.name) ? theme.modes[mode.name] : { palette: {}, roles: {}, platform: {} }, `modes.${mode.name}.`), "theme"); }
+    catch (error) { if (!partial || !(error instanceof ThemeError)) throw error; continue; }
+    kept.push(mode);
   }
   const ref = (name: string) => ({ $ref: `#/sets/${name}` });
   if (modes.length === 1) return { version: "2025.10", name: theme.name, sets, resolutionOrder: stack(first).map(ref) };
@@ -1253,7 +1274,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     version: "2025.10", name: theme.name, sets,
     modifiers: {
       mode: {
-        contexts: Object.fromEntries(modes.map(({ name }) => [name, stack(name).map(ref)])),
+        contexts: Object.fromEntries(kept.map(({ name }) => [name, stack(name).map(ref)])),
         default: first,
         $extensions: { [EXTENSION]: {
           scheme: Object.fromEntries(modes.map(({ name, scheme }) => [name, scheme])),
@@ -1267,18 +1288,21 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
 
 /** The ratio a role pair must read at, and the [contrast] exception that set it, if one did. */
 type Floor = (fg: string, bg: string, ratio: number) => [number, string?];
-/** What a theme holds its resolutions to beyond the roles' own floors: its exceptions, and the pairs it requires. */
-interface Checks { floor: Floor; pairs: ContrastPair[] }
+/** What a theme holds its resolutions to beyond the roles' own floors: its exceptions, the pairs it requires, the
+ * exception for a pair, pending or not, and the default mode, whose values sit in the plain tables. */
+interface Checks { floor: Floor; pairs: ContrastPair[]; exceptionFor: (fg: string, bg: string) => HeldException | undefined; first?: string }
 
-// A theme's checks: each role pair's own ratio, or the min its exception gives, and its required pairs.
-const checksOf = (theme: Theme): Checks => ({
+// A theme's checks: each role pair's own ratio, or the min its approved exception gives, and its required pairs.
+const checksOf = (theme: Theme, first: string): Checks => ({
   floor: (fg, bg, ratio) => {
-    const excepted = Object.values(theme.contrast ?? {}).find((each) => each.fg === fg && each.bg === bg);
+    const excepted = approved(theme).find((each) => each.fg === fg && each.bg === bg);
     return excepted ? [excepted.min, excepted.name] : [ratio];
   },
   pairs: theme.pairs ?? [],
+  exceptionFor: (fg, bg) => Object.values(theme.contrast ?? {}).find((each) => each.fg === fg && each.bg === bg),
+  first,
 });
-const NO_CHECKS: Checks = { floor: (_fg, _bg, ratio) => [ratio], pairs: [] };
+const NO_CHECKS: Checks = { floor: (_fg, _bg, ratio) => [ratio], pairs: [], exceptionFor: () => undefined };
 
 // Each exception names a pair the build checks, fg a role whose contrast lists bg, lowers its floor, and is the only
 // exception for its pair, whichever file gave it.
@@ -1300,17 +1324,129 @@ export class Unheld extends Error {
   constructor(message: string, readonly problems: Problem[]) { super(message); }
 }
 // Every failure of a set of modes as one error, each mode's block in turn.
-const unheld = (errors: Unheld[]) => new Unheld(errors.map((each) => each.message).join("\n"), errors.flatMap((each) => each.problems));
+// An approval spans every mode and family, so the problems it covers are gathered across all of them.
+const unheld = (errors: Unheld[]) => new Unheld(errors.map((each) => each.message).join("\n"), covering(errors.flatMap((each) => each.problems)));
+
+/** A problem's id: its kind, the check that found it, where it is (the platform and mode, or the file), the token and
+ * the background, so the same problem in the same place has the same id on every run. The default mode is `default`,
+ * which no mode is named, so a theme that gains [modes] keeps its ids. */
+export const problemId = ({ kind, check, platform, mode, token, file, bg }: Omit<Problem, "id" | "pair">, first?: string) => {
+  const place = mode === undefined ? undefined : `${platform ? `${platform}/` : ""}${mode === first ? "default" : mode}`;
+  return [kind, check, place, token ?? file, bg].filter((part) => part !== undefined).join(":");
+};
+
+/**
+ * Each problem an approval can cover, with that approval whole: the exception lowers its role pair in every mode and
+ * family, so it lists every problem of the pair it clears and the lowest ratio among them, the `min` it records.
+ */
+export const covering = (problems: (Omit<Problem, "pair"> & { pair?: { fg: string; bg: string } })[]): Problem[] => {
+  const key = ({ fg, bg }: { fg: string; bg: string }) => `pair:${fg}:${bg}`;
+  const pairs = new Map<string, { covers: string[]; min: number }>();
+  for (const { id, pair, reads } of problems) {
+    if (!pair || reads === undefined) continue;
+    const found = pairs.get(key(pair)) ?? pairs.set(key(pair), { covers: [], min: reads }).get(key(pair))!;
+    found.covers.push(id);
+    found.min = Math.min(found.min, reads);
+  }
+  return problems.map((problem) => (problem.pair ? { ...problem, pair: { id: key(problem.pair), ...problem.pair, ...pairs.get(key(problem.pair))! } } : problem as Problem));
+};
+
+// A fix key: the mode it is under, if not the default, the table and the path.
+const FIX_KEY = /^(?:modes\.([^.]+)\.)?(roles|components|palette|platform\.([^.]+)\.(?:roles|components))\.(.+)$/;
+// The tables a fix key names, in a theme or one of its modes.
+const tablesAt = (theme: Theme | ModeTables, table: string, create: boolean): Record<string, string | number> | undefined => {
+  const platform = table.match(/^platform\.([^.]+)\.(roles|components)$/);
+  if (platform) {
+    const group = platform[2] === "roles" ? "platform" : "platformComponents";
+    const tables = (theme[group] ??= {}) as Record<string, Record<string, string | number>>;
+    return create ? (tables[platform[1]!] ??= {}) : tables[platform[1]!];
+  }
+  const field = table as "roles" | "components" | "palette";
+  return create ? (theme[field] ??= {}) : theme[field];
+};
+
+/** The theme with one value set at a fix key, as theme.toml would read with that line written. */
+export const withValue = (theme: Theme, key: string, value: string): Theme => {
+  const [, mode, table, , path] = key.match(FIX_KEY) ?? fail(`${key} is not a key a fix sets`);
+  const copy = structuredClone(theme);
+  const at = mode === undefined ? copy : ((copy.modes ??= {})[mode] ??= { palette: {}, roles: {}, platform: {} });
+  tablesAt(at, table!, true)![path!] = value;
+  return copy;
+};
+
+/**
+ * Where a fix for a colour goes: the key itself while the theme sets the value as a hex or not at all, the palette
+ * entry the value names when it names one, or undefined when it names something else, such as a derived colour or
+ * another token, whose own value is not one a fix sets.
+ */
+/**
+ * What else a palette fix moves: each table key whose value names the entry, in the plain tables and every mode's, and
+ * each [derived] colour that reads it. A mode whose own palette has the name keeps its own colour for a plain-table fix.
+ */
+export const movedBy = (theme: Theme, key: string): string[] => {
+  const [, mode, table, , name] = key.match(FIX_KEY) ?? [];
+  if (table !== "palette") return [];
+  const users = (tables: Theme | ModeTables, at: string) => [
+    ...["roles", "components"].flatMap((each) => Object.entries(tablesAt(tables, each, false) ?? {}).filter(([, value]) => value === name).map(([path]) => `${at}${each}.${path}`)),
+    ...Object.entries({ ...tables.platform }).flatMap(([platform, values]) => Object.entries(values).filter(([, value]) => value === name).map(([path]) => `${at}platform.${platform}.roles.${path}`)),
+    ...Object.entries(tables.derived ?? {}).filter(([, rule]) => JSON.stringify(rule).includes(JSON.stringify(name))).map(([derived]) => `${at}derived.${derived}`),
+  ];
+  const modes = Object.entries(theme.modes ?? {}).filter(([each, tables]) => (mode === undefined ? !Object.hasOwn(tables.palette ?? {}, name!) : each === mode));
+  // The plain tables reach every mode, so a mode's palette entry moves the plain roles that name it there too.
+  return [...users(theme, ""), ...modes.flatMap(([each, tables]) => users(tables, `modes.${each}.`))];
+};
+
+export const fixTarget = (theme: Theme, key: string): string | undefined => {
+  const [, mode, table, , path] = key.match(FIX_KEY) ?? [];
+  if (table === undefined || table === "palette") return key;
+  const own = mode === undefined ? undefined : theme.modes?.[mode];
+  const value = (own && tablesAt(own, table, false)?.[path!]) ?? tablesAt(theme, table, false)?.[path!];
+  if (value === undefined || (typeof value === "string" && HEX.test(value))) return key;
+  if (typeof value !== "string") return undefined;
+  if (own && Object.hasOwn(own.palette ?? {}, value)) return `modes.${mode}.palette.${value}`;
+  if (Object.hasOwn(theme.palette, value)) return `palette.${value}`;
+  return undefined;
+};
+
+// The colour nearest `hex` that reads at every ratio given on its backgrounds: the same hue and chroma, at the HCT tone
+// closest to its own, or undefined when no tone does.
+const nearestPassing = (hex: string, pairs: Measured[]) => {
+  const { hue, chroma, tone } = Hct.fromInt(argbFromHex(hex));
+  const passes = (candidate: string) => pairs.every(({ bgHex, needs }) => contrast(candidate, bgHex) >= needs);
+  for (let step = 0.5; step <= 100; step += 0.5) {
+    for (const at of [tone - step, tone + step]) {
+      if (at < 0 || at > 100) continue;
+      const candidate = hexFromArgb(Hct.from(hue, chroma, at).toInt());
+      if (passes(candidate)) return candidate;
+    }
+  }
+  return undefined;
+};
+
+// The theme.toml table a token's value sits in for a mode: a core role's in [roles], a spec component token's in
+// [components], and in a platform's family any other in [platform.<name>.roles] or, for a component token, its
+// [platform.<name>.components]; each under [modes.<mode>] for a mode that is not the default. A fix is a candidate
+// until a full resolve with it set adds no problem (build.ts).
+const fixKey = (path: string, mode: string, first: string | undefined, platform: string | undefined) => {
+  const table = roleAt(path) ? "roles"
+    : componentTokens().some((token) => token.path === path) ? "components"
+      : platform === undefined ? undefined
+        : `platform.${platform}.${path.startsWith(`${COMP}.`) ? "components" : "roles"}`;
+  if (table === undefined || first === undefined) return undefined;
+  return `${mode === first ? "" : `modes.${mode}.`}${table}.${path}`;
+};
 
 // What a mode's resolved tokens must be: a scheme that matches the colours, and every contrast pair the roles and the
-// drawn components need. A mode that breaks either fails, naming it, the pair and the ratio.
-export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs }: Checks): Problem[] => {
+// drawn components need. A mode that breaks either fails, naming it, the pair and the ratio. Each contrast problem
+// carries the nearest value that passes every pair the colour it sets is measured in, in this mode.
+export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[], { floor, pairs, exceptionFor, first }: Checks, platform?: string): FoundProblem[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
-  const problems: Problem[] = [];
+  const problems: FoundProblem[] = [];
+  const measuredPairs: Measured[] = [];
   // A colour the checks read must be opaque and in a shape with a hex; one that is not cannot be held to a ratio, so it fails.
   const measured = (path: string) => {
     const hex = hexOf(byPath.get(path));
-    if (!hex) problems.push({ kind: "opaque", token: path, message: `${path} is not an opaque colour, so no ratio can be measured for it` });
+    if (!hex) problems.push({ kind: "opaque", check: "role", token: path, message: `${path} is not an opaque colour, so no ratio can be measured for it` });
     return hex;
   };
   const [surface, text] = [measured("color.surface.default"), measured("color.text.default")];
@@ -1326,9 +1462,18 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
     const fg = seen.has(role.path) ? hexOf(byPath.get(role.path)) : (seen.add(role.path), measured(role.path));
     for (const on of role.contrast.on) {
       const bg = seen.has(on) ? hexOf(byPath.get(on)) : (seen.add(on), measured(on));
-      const reads = fg && bg ? contrast(fg, bg) : undefined;
+      if (!fg || !bg) continue;
+      const reads = contrast(fg, bg);
       const [needs, excepted] = floor(role.path, on, role.contrast.ratio);
-      if (reads !== undefined && reads < needs) problems.push({ kind: "contrast", token: role.path, message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}` });
+      measuredPairs.push({ fg: role.path, fgHex: fg, bgHex: bg, needs });
+      if (reads >= needs) continue;
+      const exception = exceptionFor(role.path, on);
+      const waiting = exception?.why === undefined ? exception?.name : undefined;
+      problems.push({
+        kind: "contrast", check: "role", token: role.path, bg: on, reads: Math.floor(reads * 100) / 100, needs, pair: { fg: role.path, bg: on },
+        ...(exception && { exception: exception.name, ...(waiting && { pending: true }) }),
+        message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}${waiting ? `; [contrast.exceptions.${waiting}] has no why, so it lowers nothing until a person approves it` : ""}`,
+      });
     }
   }
   // The theme's required pairs, where this resolution has both tokens: a platform's own token is in its family alone.
@@ -1336,11 +1481,28 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
   for (const { fg, bg, min } of pairs) {
     if (!every.has(fg) || !every.has(bg)) continue;
     const [fore, back] = [fg, bg].map((path) => hexOf(every.get(path)));
-    if (!fore || !back) { problems.push({ kind: "opaque", token: fg, message: `[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it` }); continue; }
+    if (!fore || !back) { problems.push({ kind: "opaque", check: "required", token: fg, bg, message: `[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it` }); continue; }
     const reads = contrast(fore, back);
-    if (reads < min) problems.push({ kind: "contrast", token: fg, message: `${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires` });
+    measuredPairs.push({ fg, fgHex: fore, bgHex: back, needs: min });
+    if (reads < min) problems.push({ kind: "contrast", check: "required", token: fg, bg, reads: Math.floor(reads * 100) / 100, needs: min, message: `${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires` });
   }
-  return [...problems, ...contrastProblems(tokens, components, undefined, (fg, bg, ratio) => floor(fg, bg, ratio)[0])];
+  const all = [...problems, ...contrastProblems(tokens, components, undefined, { floor: (fg, bg, ratio) => floor(fg, bg, ratio)[0], exceptionFor, measured: measuredPairs })];
+  // One fix per foreground: the nearest colour that passes every pair it is measured in, the passing ones too.
+  const fixes = new Map<string, { key: string; value: string } | undefined>();
+  const fixFor = (token: string) => {
+    if (!fixes.has(token)) {
+      const own = measuredPairs.filter((each) => each.fg === token);
+      const key = fixKey(token, mode.name, first, platform);
+      const value = key && own.length ? nearestPassing(own[0]!.fgHex, own) : undefined;
+      fixes.set(token, key && value ? { key, value } : undefined);
+    }
+    return fixes.get(token);
+  };
+  // A drawn pair that draws its roles' own colours is the roles' to fix, so the fix sets the role.
+  return all.map((problem) => {
+    const fix = problem.kind === "contrast" && problem.token ? fixFor(problem.pair?.fg ?? problem.token) : undefined;
+    return fix ? { ...problem, fix } : problem;
+  });
 };
 
 // The document's permutations: one per context of its mode modifier, the default first, or one with no input when it
@@ -1360,8 +1522,16 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
     const tokens = resolve(layers).map(({ path, segments, type, raw, alias, description, extensions, setBy, set }) =>
       ({ path, segments, type, value: raw, ...(alias && { alias }), ...(description && { description }), ...(extensions && { extensions }), setBy, set }) as Token);
     const permutation = { input, mode, tokens: tokens.filter((token) => !isComponentToken(token)), components: tokens.filter(isComponentToken) };
-    const broken = problemsIn(mode, permutation.tokens, permutation.components, checks).map((each) => ({ ...each, mode: mode.name, ...(platform && { platform }) }));
-    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, broken));
+    // A pair one check measures twice (a drawn part in two variants) is one problem; two checks keep one each.
+    const ids = new Set<string>();
+    const broken = problemsIn(mode, permutation.tokens, permutation.components, checks, platform).flatMap((each) => {
+      const placed = { ...each, mode: mode.name, ...(platform && { platform }) };
+      const id = problemId(placed, checks.first);
+      if (ids.has(id)) return [];
+      ids.add(id);
+      return [{ id, ...placed }];
+    });
+    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, covering(broken)));
     return permutation;
   };
   // Every mode is checked before any fails, so the error lists each mode's problems.
@@ -1379,7 +1549,7 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
 
 /** The theme's resolutions: its document applied to its modes. */
 export const permutationsOf = (theme: Theme, loaded: LoadedBases, inputs: { name: string; result: InputResult }[] = [], platform?: string): Permutation[] => {
-  try { return apply(compile(theme, loaded, inputs), loaded.modes, platform, checksOf(theme)).map((each) => (platform ? { ...each, platform } : each)); }
+  try { return apply(compile(theme, loaded, inputs), loaded.modes, platform, checksOf(theme, loaded.modes[0]!.name)).map((each) => (platform ? { ...each, platform } : each)); }
   catch (error) { throw inPlatform(error, platform); }
 };
 
@@ -1452,7 +1622,8 @@ export const resolveAll = async (
   }
   if (failing.length) throw unheld(failing);
   const families: [string | undefined, Permutation[]][] = [[undefined, resolved.permutations], ...Object.entries(resolved.platforms).map(([name, { permutations }]): [string, Permutation[]] => [name, permutations])];
-  resolved.contrast = Object.values(theme.contrast ?? {}).map((exception) => {
+  // Every exception, pending ones too, must except something; only the approved ones lower a floor and reach the outputs.
+  const read = Object.values(theme.contrast ?? {}).map((exception) => {
     let worst: { reads: number; mode: string; platform?: string } | undefined;
     for (const [platform, permutations] of families) {
       for (const { mode, tokens } of permutations) {
@@ -1466,6 +1637,7 @@ export const resolveAll = async (
     if (worst!.reads >= floor) fail(`[contrast.exceptions.${exception.name}] ${exception.fg} on ${exception.bg} reads ${worst!.reads.toFixed(2)}:1 at worst, at or above its ${floor}:1 floor in every mode and family, so it excepts nothing; ${removeHint(theme, exception.name)}`);
     return { ...exception, floor, ...worst!, reads: Math.floor(worst!.reads * 100) / 100 };
   });
+  resolved.contrast = read.filter((each): each is ContrastRead => each.why !== undefined);
   // A required pair must name tokens some resolution has, or it checks nothing.
   for (const { fg, bg } of theme.pairs ?? []) {
     const found = families.some(([, permutations]) => permutations.some(({ tokens, components }) => [fg, bg].every((path) => [...tokens, ...components].some((token) => token.path === path))));

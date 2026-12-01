@@ -33,7 +33,7 @@ export const text = ({ name, version }, target) => {
 
 // Returns the target's outputs with the header added to each text file that lacks one. An output's `lead` is how
 // many of its first lines its format needs first (a marker its reader looks for on line 1); the header follows them.
-// A `shared` output also holds hand-written text (DESIGN.md's body), so it gets no do-not-edit header.
+// A `shared` output holds text a person also edits, so it gets no do-not-edit header.
 export const stamp = (outputs, kit, target) => outputs.map(({ lead = 0, ...output }) => {
   if (output.shared || !wantsHeader(output.path) || hasHeader(output.content)) return output;
   const lines = output.content.split("\n");

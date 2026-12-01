@@ -104,9 +104,10 @@ test("the panels list by title, and design-md and mealie draw the mode the heade
 
   const design = await choose(page, "DESIGN.md");
   expect(await design.textContent("h1")).toBe("DESIGN.md");
-  // Rendered: the body's Markdown as headings, the front matter as tables, and no raw text of the file.
-  expect(await design.textContent("h2:not(summary)")).toBe("Overview");
-  expect(await design.$$eval("table", (tables) => tables.length)).toBe(3);
+  // Rendered: the body's Markdown as headings, the front matter as three tables and the body's contrast pairs as one,
+  // and no raw text of the file.
+  expect(await design.textContent("h2:not(summary)")).toBe("Colour use");
+  expect(await design.$$eval("table", (tables) => tables.length)).toBe(4);
   expect(await design.$("pre")).toBeNull();
   expect(await design.textContent("body")).not.toContain("---");
   const day = await design.textContent("table");

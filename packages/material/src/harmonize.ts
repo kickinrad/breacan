@@ -29,11 +29,13 @@ const harmonized = (each: Permutation, { contrast, pairs }: Checks, warn: (messa
   const byPath = new Map(each.tokens.map((token) => [token.path, token]));
   const primary = hexOf(byPath.get(PRIMARY));
   if (!primary) throw new Error(`material: the mode ${each.mode.name} has no opaque ${PRIMARY} colour to harmonize the status colours to`);
+  // The theme's approved exceptions, as the core gives them to an output.
+  const exceptionFor = (fg: string, bg: string) => contrast.find((exception) => exception.fg === fg && exception.bg === bg);
   const floor = (fg: string, bg: string, ratio: number): [number, string?] => {
-    const excepted = contrast.find((exception) => exception.fg === fg && exception.bg === bg);
+    const excepted = exceptionFor(fg, bg);
     return excepted ? [excepted.min, excepted.name] : [ratio];
   };
-  const problems = (result: Permutation) => problemsIn(result.mode, result.tokens, result.components, { floor, pairs });
+  const problems = (result: Permutation) => problemsIn(result.mode, result.tokens, result.components, { floor, pairs, exceptionFor });
   // The resolution with the given statuses' roles harmonized, and every token that aliases one of them following it.
   const turn = (kinds: string[]): Permutation => {
     const turned = new Map<string, Token["value"]>();
