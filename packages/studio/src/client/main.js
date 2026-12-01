@@ -6,8 +6,8 @@
 // the state, hands it to the header, the navigator and each view to draw, and shows the route in the address's hash.
 // It redraws when the server says the theme changed, and reloads the frames after a build.
 //
-// A view's module exports `order` (its place in the navigator), `pages(state)` (the pages it shows, as route.js
-// describes them), `draw(state, refresh)` and `update(route, page)`, and optionally `watchPages(changed)`, which calls
+// A view's module exports `order` (the order of its pages within their place), `pages(state)` (the pages it shows, as
+// route.js describes them, each in one of the navigator's places), `draw(state, refresh)` and `update(route, page)`, and optionally `watchPages(changed)`, which calls
 // `changed` when something outside the state, such as the window's width, changes its pages. It makes its own element with `region`.
 import { $, status } from "./dom.js";
 import * as header from "./header.js";
@@ -50,9 +50,9 @@ const show = ({ route, page, missed } = settled()) => {
 // Asks each view for its pages again and settles the route on them, so no view draws for a page or a mode the state
 // lacks. The navigator stays while its pages do, so a redraw never takes the focus from a link.
 const repage = () => {
-  pages = views.flatMap((view) => view.pages?.(state) ?? []);
+  pages = navigator.ordered(views.flatMap((view) => view.pages?.(state) ?? []));
   const route = settled();
-  const signature = JSON.stringify(pages.map(({ view, names, label, heading }) => [view, names, label, heading]));
+  const signature = JSON.stringify(pages.map(({ view, names, label, heading, place }) => [view, names, label, heading, place]));
   if (signature !== drawnPages) { drawnPages = signature; navigator.draw(pages); }
   return route;
 };

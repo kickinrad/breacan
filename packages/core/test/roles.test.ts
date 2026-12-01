@@ -65,7 +65,7 @@ test("an optional family follows color.accent.* until something sets it", async 
 
 test("a chain that leaves a core role unset, or a base that gives one the wrong type, fails naming it", async () => {
   const root = defineBase({ name: "bare", modes: { default: "light" }, tokens: () => ({ tokens: { color: { $type: "color", focus: { $value: "#000000" } } } }) });
-  await expect(load(theme("bare"), [root])).rejects.toThrow("the base chain bare gives no value to color.surface.default, ");
+  await expect(load(theme("bare"), [root])).rejects.toThrow("no value for color.surface.default, ");
   const wrong = defineBase({ name: "wrong", base: "neutral", tokens: () => ({ tokens: { corner: { control: { $type: "color", $value: "#000000" } } } }) });
   await expect(load(theme("wrong"), [wrong])).rejects.toThrow("base wrong: corner.control is a dimension role, not a color");
 });

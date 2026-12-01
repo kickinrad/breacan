@@ -154,14 +154,12 @@ const html = ({ theme, permutations, platforms, options }: Context): RenderedPag
   });
   const problems = modes.flatMap(({ permutation, tokens }) => readsProblems(tokens, permutation.mode.name, `dial ${options.dial}`, theme.contrast, theme.pairs));
   if (problems.length) throw new Error(`apple: ${problems.join("; ")}. Keep colour from the theme with dial tinted, or set the theme's roles to read on Apple's.`);
-  const taking = Object.entries(takes).filter(([, takes]) => takes).map(([name]) => name);
-  const note = `Dial ${level}: Apple's ${taking.length ? taking.join(", ") : "nothing"}, the theme's ${Object.keys(FOUNDATIONS).filter((name) => !takes[name]).join(", ") || "nothing"}. It changes only values the base chain gave, never one the theme set.`;
   const more = modes.map((each) => ({ ...each, tokens: increased(each.tokens, each.permutation.mode.scheme === "dark") }));
   const moreProblems = more.flatMap(({ permutation, tokens }) => readsProblems(tokens, permutation.mode.name, `dial ${options.dial} at increased contrast`, theme.contrast, theme.pairs));
   if (moreProblems.length) throw new Error(`apple: ${moreProblems.join("; ")}. Set the theme's roles to read on Apple's increased-contrast colours.`);
   const drawn = (each: (typeof modes)[number]) => ({ ...each, tokens: withStandIn(each.tokens) });
   const css = `${variables(modes.map(drawn))}\n@media (prefers-contrast: more) {\n${variables(more.map(drawn))}\n}`;
-  return { html: page({ name: theme.name, variables: css, note, changes: modes.flatMap(({ changes }) => changes) }), anatomy: anatomyTable() };
+  return { html: page({ name: theme.name, variables: css, changes: modes.flatMap(({ changes }) => changes) }), anatomy: anatomyTable() };
 };
 const fail = (message: string): never => { throw new Error(`apple: ${message}`); };
 

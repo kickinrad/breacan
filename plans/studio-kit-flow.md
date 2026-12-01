@@ -93,7 +93,7 @@ The core words change as expand, migrate, contract. A new theme key (`foundation
 
 Each check fails at today's main (5bb5535):
 
-- [ ] Studio opens on the Theme page. Its header reads "Foundation: Material 3" for Tokyo Material. No visible text contains "neutral", "←", "floors" or a theme.toml section name, and the studio-prose script reports no errors on every view. No preview frame or studio page has a description paragraph under a component or screen title; its source shows as a badge.
+- [ ] Studio opens on the Theme page. Its header reads "Foundation: Material 3" for Tokyo Material. No visible text of studio's own contains "neutral", "←", "floors" or a theme.toml section name; a kit's guidance shows as its author wrote it (the owner, 2026-12-01). The studio-prose script reports no errors on every view. No preview frame or studio page has a description paragraph under a component or screen title; its source shows as a badge.
 - [ ] Library: choosing a component and ticking Yours, Material 3 and Apple shows three columns. Narrowing to Day and the selected state updates all three, and reloading the URL restores the view.
 - [ ] Setting the iOS output's Look colour switch to Apple changes the Apple column's accent from Tokyo blue to systemBlue. The change is written to `breacan.config.ts`, and `breacan check` passes.
 - [ ] On a fixture with a failing pair, `breacan check` exits non-zero. `breacan review` lists the pair with fix, edit and approve. `breacan review --approve <id> --reason "…"` records it, and an agent run with no person (`--yes`) leaves it pending and still fails.

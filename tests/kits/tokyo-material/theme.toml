@@ -1,6 +1,7 @@
 # The core's project for tokyo-material, beside the design/ files the build reads: the night palette and the roles the core has.
 # tests/migrate-theme.ts seeded it; each task that adds a theme.toml section extends it by hand.
 name = "tokyo-material"
+foundation = "material"
 
 [modes]
 default = "night"

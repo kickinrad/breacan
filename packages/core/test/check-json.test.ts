@@ -158,7 +158,7 @@ test("a foundation the chain contradicts, or one that is no platform base, fails
   };
   expect(says('foundation = "breacan"\nbase = "plat"\n')).toContain('foundation is "breacan", but the theme starts from the platform base plat; a theme has one foundation');
   expect(says('foundation = "neutral"\n')).toContain('foundation "neutral" names a base that is not a platform base (platform bases: plat)');
-  expect(says('foundation = "material"\n')).toContain('foundation "material" is not a base this project has (bases: neutral, plat); name "breacan", or add the addon that gives it');
+  expect(says('foundation = "material"\n')).toContain('foundation "material" is not one this project has; name "breacan", or add the addon that gives "material"');
   expect(says('foundation = ""\n')).toContain('foundation must name one, "breacan" or a platform base such as "material", not ""');
 });
 

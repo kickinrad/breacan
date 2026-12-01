@@ -2,71 +2,89 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Theme page: the theme's facts. It opens on the three layers a build draws from (what the theme starts from, what
-// theme.toml sets, and the platforms), then lists the check's problems, the base chain, the modes, each platform's chain,
-// dial and coverage, every output with the files it wrote, the contrast exceptions, and every value the theme sets over
-// its base. The shell's state holds the first three; /api/theme holds the rest.
-import { layerName, make, region } from "/client/dom.js";
+// The Theme page, where studio opens: a specimen of the theme. It shows the theme's name in its own display face, its
+// foundation and kits, the check, each mode's colour roles drawn in that mode, the palette (a colour opens an editor
+// that writes it in the header's mode), the type scale in its real faces, corners, spacing, live components with
+// their source badges, and the kit's guidance from notes.md. /api/theme holds the facts; the shell's state the rest.
+import { layerName, make, region, sourceBadge, status } from "/client/dom.js";
+import { colourPair, edit, list, reachOf, refusal } from "/views/editor/client.js";
 
 export const order = 10;
-export const pages = () => [{ view: "theme", label: "Theme" }];
+export const pages = () => [{ view: "theme", place: "theme", label: "Theme" }];
 
 const KINDS = { opaque: "Values to review", scheme: "Scheme", receipt: "Files", build: "Build" };
+// The colour roles in groups, each drawn as a sample: a fill with the text that reads on it, or text on its surface.
+const COLOUR_GROUPS = [
+  ["Surfaces", ["surface.default", "surface.raised", "surface.overlay", "surface.sunken", "surface.inverse"]],
+  ["Text", ["text.default", "text.muted", "text.subtle", "text.accent", "text.danger", "text.inverse"]],
+  ["Accents", ["accent.default", "accent.muted", "accent-2.default", "accent-2.muted", "accent-3.default", "accent-3.muted"]],
+  ["Status", ["status.danger.default", "status.success.default", "status.warning.default", "status.info.default", "status.danger.muted", "status.success.muted", "status.warning.muted", "status.info.muted"]],
+  ["Fills and lines", ["fill.default", "fill.muted", "border.default", "border.strong", "focus"]],
+];
+// The palette's groups, by what a colour's roles colour: a colour some accent role uses is an accent, whatever else
+// uses it. Judgment: accents and status colours read first, since a designer looks for the brand colours.
+const PALETTE_GROUPS = [["accents", "Accents"], ["status", "Status colours"], ["neutrals", "Surfaces and text"], ["on", "On colours"], ["unused", "Not used by a role"]];
+const familyOf = (role) => {
+  const head = role.split(".")[1];
+  if (head.startsWith("on-")) return "on";
+  if (head === "accent" || head.startsWith("accent-")) return "accents";
+  return head === "status" ? "status" : "neutrals";
+};
+const groupFor = (uses = []) => PALETTE_GROUPS.map(([key]) => key).find((key) => uses.some((role) => familyOf(role) === key)) ?? "unused";
 
 let state;
+let route;
 // The state a page was drawn from, and the one the facts were fetched for, so a redraw fetches only when the theme changed.
 let version = 0;
 let fetched = -1;
 let visible = false;
 let facts;
+// The palette colour whose editor is open, and its last edit that did not save, { name, mode, value, outcome }, shown
+// in its editor until the next edit or a change of mode.
+let editing;
+let refused;
 
-const table = (head, rows, attributes = {}, caption) => make("table", attributes,
-  caption ? make("caption", { text: caption }) : undefined,
-  make("thead", {}, make("tr", {}, ...head.map((each) => make("th", { scope: "col", text: each })))),
-  make("tbody", {}, ...rows.map((cells) => make("tr", {}, ...cells.map((cell) => make("td", {}, cell))))));
-// A fact that could not be read says why. While theme.toml does not build, the Check section holds the reason, once.
+const count = (number, noun) => `${number} ${noun}${number === 1 ? "" : "s"}`;
 const failure = (each) => make("p", { class: "build", text: state.problem ? "Not read while theme.toml does not build." : each.error });
-const section = (id, title, ...children) => make("section", { id: `theme-${id}`, "aria-labelledby": `theme-${id}-heading` }, make("h3", { id: `theme-${id}-heading`, text: title }), ...children);
+const section = (id, title, ...children) => make("section", { id: `theme-${id}`, class: "block", "aria-labelledby": `theme-${id}-heading` }, make("h3", { id: `theme-${id}-heading`, text: title }), ...children);
 // Where a long path may break: after a dot or a slash, or before a bracket, never inside a name.
 const breakable = (text) => text.split(/(?<=[./\]])|(?=\[)/).flatMap((piece, at) => (at ? [document.createElement("wbr"), piece] : [piece]));
 // studio rebuilds when theme.toml changes, so a message that tells the reader to run `breacan build` says what happened only.
 const plain = (message) => message.replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
-// A field on the Palette page takes the focus, so a link from here lands on it, not on the top of the page: a role's
-// row by its path, or a colour by the id of its field.
-const focusField = (field) => {
-  const control = field.role !== undefined
-    ? [...document.querySelectorAll("#editor [data-role]")].find((each) => each.dataset.role === field.role)?.querySelector("select, input")
-    : document.getElementById(field.id);
+// Inline code in guidance text, between backticks.
+const inline = (text) => text.split(/`([^`]+)`/).map((piece, at) => (at % 2 ? make("code", { text: piece }) : piece.replace(/\*\*([^*]+)\*\*/g, "$1")));
+
+// A field on the Roles page takes the focus, so a link from here lands on it: a role's row by its path.
+const focusRole = (role) => {
+  const control = [...document.querySelectorAll("#editor [data-role]")].find((each) => each.dataset.role === role)?.querySelector("select, input");
   if (!control) return;
-  // A group the Palette page keeps folded opens first, or the field is hidden and takes no focus.
+  // A group the Roles page keeps folded opens first, or the field is hidden and takes no focus.
   for (let group = control.closest("details"); group; group = group.parentElement?.closest("details")) group.open = true;
   control.focus();
   control.scrollIntoView({ block: "center" });
 };
-const openField = (field) => () => {
-  const wait = () => setTimeout(() => focusField(field), 50);
+const openRole = (role) => () => {
+  const wait = () => setTimeout(() => focusRole(role), 50);
   window.addEventListener("hashchange", wait, { once: true });
-  setTimeout(() => { window.removeEventListener("hashchange", wait); focusField(field); }, 300);
+  setTimeout(() => { window.removeEventListener("hashchange", wait); focusRole(role); }, 300);
 };
-// A link to a place in studio: a role or a colour on the Palette page, or a part in the inspector.
-const link = (target, text, field) => (target ? make("a", { href: `#${new URLSearchParams(target)}`, onclick: field ? openField(field) : undefined }, ...(typeof text === "string" ? breakable(text) : [text])) : text);
+const roleLink = (role, mode, text = role) => make("a", { href: `#${new URLSearchParams({ view: "roles", mode })}`, onclick: openRole(role) }, ...breakable(text));
+const partLink = (target, text) => (target ? make("a", { href: `#${new URLSearchParams(target)}` }, ...breakable(text)) : text);
 
 // The build's own message, less the wall of pairs that the groups below hold.
 const lead = (message, grouped) => (grouped ? message.split("\n")[0].replace(/: the mode "[^"]*"( of the platform \S+)? does not hold:$/, ".") : message);
-
-// Each place a pair fails in with its own ratio: a platform reads the same colours differently.
 const places = (where) => where.map((each) => `${each.at} ${each.reads}:1`).join(", ");
 const contrastRows = (roles) => make("div", { "data-kind": "contrast" }, make("h4", { text: "Contrast" }),
   ...roles.map((each) => make("details", { class: "contrast", "data-role": each.role },
-    make("summary", {}, link({ view: "palette", mode: each.mode || state.modes[0]?.name || "" }, each.role, { role: each.role }), ` is below its floor on ${each.pairs.length || each.parts.length} ${(each.pairs.length || each.parts.length) === 1 ? "pair" : "pairs"}`),
+    make("summary", {}, roleLink(each.role, each.mode || state.modes[0]?.name || ""), ` fails contrast on ${count(each.pairs.length || each.parts.length, "pair")}`),
     make("ul", { class: "pairs" },
       ...each.pairs.map((pair) => make("li", { text: `On ${pair.on}, needs ${pair.floor}:1: ${places(pair.where)}.` })),
-      ...each.parts.map((part) => make("li", {}, "Reaches ", link(part.link, part.token), ` on ${part.on}: ${places(part.where)}.`))))));
+      ...each.parts.map((part) => make("li", {}, "Reaches ", partLink(part.link, part.token), ` on ${part.on}: ${places(part.where)}.`))))));
 
 // The files differ from the receipt, so a rebuild writes them again; a hand edit to an output is lost with it.
 const rebuild = () => {
   const answer = make("span", { id: "theme-rebuild-answer", role: "status" });
-  const button = make("button", { type: "button", id: "theme-rebuild", text: "Rebuild", onclick: async () => {
+  const button = make("button", { type: "button", id: "theme-rebuild", class: "button", text: "Rebuild", onclick: async () => {
     button.disabled = true;
     answer.textContent = "Rebuilding.";
     try {
@@ -76,12 +94,12 @@ const rebuild = () => {
     } catch (error) { answer.textContent = `Cannot reach studio (${error.message}).`; }
     button.disabled = false;
   } });
-  return make("p", {}, button, " Rebuilding writes the outputs again, so an edit by hand to one is lost. ", answer);
+  return make("p", { class: "rebuild" }, button, " Rebuilding writes the outputs again, so an edit by hand to one is lost. ", answer);
 };
 
+// What the check finds, in full, under the status: the build's message, the contrast pairs by role, the rest by kind.
 const checks = () => {
   const groups = facts?.check;
-  // A build problem is the message the build failure above already holds.
   const problems = (groups ? groups.others : state.problems).filter((one) => !(state.problem && one.kind === "build"));
   const shown = [];
   if (state.problem) shown.push(make("pre", { class: "build", text: lead(state.problem, groups?.roles.length > 0) }));
@@ -92,103 +110,191 @@ const checks = () => {
       make("ul", { class: "problems" }, ...problems.filter((one) => one.kind === kind).map((one) => make("li", { "data-kind": one.kind, text: plain(one.message) })))));
   }
   if (problems.some((one) => one.kind === "receipt")) shown.push(rebuild());
-  return shown.length ? make("div", {}, ...shown) : make("p", { text: "Check passes: every mode holds, and every file matches the receipt." });
+  return shown;
 };
 
-const count = (number, noun) => `${number} ${noun}${number === 1 ? "" : "s"}`;
-const dialLine = (dial) => (dial ? Object.entries(dial).map(([key, value]) => `${key} ${value === "" ? "none" : value}`).join(", ") : "no dial");
-// A link to a section of this page, which scrolls there: the address holds the route, so a bare #id would leave the page.
-const toSection = (id, text) => make("a", { href: "#view=theme", onclick: (event) => {
-  event.preventDefault();
-  const target = document.getElementById(`theme-${id}-heading`);
-  target?.scrollIntoView({ block: "start" });
-  target?.setAttribute("tabindex", "-1");
-  target?.focus({ preventScroll: true });
-} }, text);
-
-// The three layers a build draws from, left to right: the base the theme starts from, the values theme.toml sets over it,
-// and each platform the outputs apply on top. Each title links to the section below that holds its detail.
-const layers = () => {
-  const written = state.themeParsed === false ? unparsed() : make("p", { "data-part": "values" }, facts.overrides.map(({ mode, values }) => `${mode}: ${count(values.length, "value")}`).join(", "));
-  const exceptionCount = facts.contrast.error ? undefined : facts.contrast.exceptions.length;
-  const files = (name) => (Array.isArray(facts.outputs) ? facts.outputs.filter((each) => (name === undefined ? each.platform === undefined : each.name === name)).flatMap((each) => each.files ?? []).length : undefined);
-  const wrote = (number) => (number === undefined ? "" : `, ${count(number, "file")}`);
-  const own = state.renderers.filter((name) => !state.platformOf[name]);
-  return make("section", { id: "theme-layers", "aria-label": "Layers" },
-    make("ol", { class: "layers" },
-      make("li", { "data-layer": "base" }, make("h3", {}, toSection("bases", "Starts from")),
-        make("p", { "data-part": "roles" }, `${count(facts.roles.fromBase, "role")} from `, make("span", { id: "theme-layers-chain", text: state.bases.join(" ← ") })),
-        facts.theme.error ? failure(facts.theme) : undefined),
-      make("li", { "data-layer": "theme" }, make("h3", {}, toSection("overrides", "Your theme")),
-        state.themeParsed === false ? undefined : make("p", { "data-part": "set", text: `${count(facts.roles.set, "role")} set, plus ${count(facts.roles.palette, "palette colour")}` }), written,
-        exceptionCount === undefined ? failure(facts.contrast) : make("p", { "data-part": "exceptions", text: count(exceptionCount, "contrast exception") })),
-      make("li", { "data-layer": "platforms" }, make("h3", {}, toSection("platforms", "Platforms")),
-        facts.platforms.error ? failure(facts.platforms) : make("ul", {},
-          ...facts.platforms.map((each) => make("li", { "data-platform": each.platform, text: `${each.platform}: ${each.error ? "not read" : dialLine(each.dial)}${wrote(Array.isArray(facts.outputs) ? facts.outputs.filter((output) => output.platform === each.platform).flatMap((output) => output.files ?? []).length : undefined)}` })),
-          ...own.map((name) => make("li", { "data-platform": "", "data-renderer": name, text: `${name}: as is, it draws your theme with no platform${wrote(files(name))}` }))))));
+// The head: the theme's name in its display face, its foundation and kits, and the check's verdict.
+const head = () => {
+  const display = facts?.specimen?.type?.find((each) => each.name === "display");
+  const problems = checks();
+  const passes = !state.problem && !state.problems.length;
+  const verdict = state.problem ? "Build fails" : passes ? "Check passes" : count(state.problems.length, "problem");
+  const modes = state.modes.map((each) => each.name);
+  return [
+    make("div", { class: "specimen-head" },
+      make("div", {},
+        make("h2", { id: "theme-heading", style: display ? `font: ${display.font}; letter-spacing: ${display.tracking}` : undefined, text: state.name }),
+        make("p", { class: "lede", id: "theme-sources" },
+          ...(state.foundation ? [make("span", { text: `Foundation: ${state.foundation.name}` })] : []),
+          ...state.kits.map((kit) => make("span", { class: "kit", text: kit })))),
+      make("div", { class: `verdict${passes ? "" : " problem"}`, id: "theme-verdict" },
+        make("strong", { text: verdict }),
+        make("span", { text: passes ? `Every colour reads clearly in ${list(modes)}.` : state.problem ? "The theme does not build, so studio shows the last build that did." : "Each problem shows here with what it reaches." }))),
+    ...(problems.length ? [section("check", "Check", ...problems)] : []),
+  ];
 };
 
-const bases = () => section("bases", "Bases",
-  make("p", { id: "theme-chain", text: state.bases.join(" ← ") }),
-  facts.theme.error ? failure(facts.theme) : make("p", { text: facts.theme.kits.length ? `Kits: ${facts.theme.kits.map((kit) => kit.name).join(", ")}` : "No kits." }));
-
-// What a section says when theme.toml does not parse: its modes and values come from the text, which has none to read.
-const unparsed = () => make("p", { class: "build", text: "Not read while theme.toml does not parse." });
-const modes = () => section("modes", "Modes", state.themeParsed === false ? unparsed() : table(["Mode", "Scheme", "Media"], state.modes.map((each, at) => [
-  `${each.name}${at === 0 ? " (default)" : ""}`, each.scheme, each.media ?? "none"]), { id: "theme-mode-table" }));
-
-const dialText = (dial) => (dial ? Object.entries(dial).map(([key, value]) => `${key}: ${value === "" ? "none" : value}`).join(", ") : "none");
-const LEGEND = [
-  ["Published", "the platform publishes the value."],
-  ["Derived", "computed from values the platform publishes."],
-  ["Judged", "chosen by us, because the platform has none."],
-  ["Kept", "the platform has none, so the base below gives it."],
-];
-const platforms = () => section("platforms", "Platforms", facts.platforms.error ? failure(facts.platforms)
-  : !facts.platforms.length ? make("p", { text: "The theme uses no platform." })
-    : make("div", {},
-      table(["Platform", "Published", "Derived", "Judged", "Kept", "Colour roles", "Dial", "Chain"], facts.platforms.map((each) => each.error
-        ? [each.platform, make("span", { class: "build", text: each.error })]
-        : [each.platform, String(each.published), String(each.derived), String(each.judged), String(each.kept), String(each.total), dialText(each.dial), each.chain.join(" ← ")]),
-      { id: "theme-platform-table" }),
-      make("dl", { class: "legend", id: "theme-legend" }, ...LEGEND.flatMap(([term, text]) => [make("dt", { text: term }), make("dd", { text })]))));
-
-const outputs = () => {
-  if (facts.outputs.error) return section("outputs", "Outputs", failure(facts.outputs));
-  // The Check section already says a file differs from the receipt, so an output says it only when Check does not.
-  const said = (facts.check.others.some((one) => one.kind === "receipt"));
-  const worth = (error) => error && !(said && /^breacan\.receipt\.json (is out of date|is missing|is not a receipt|is from an older engine)|^a build is running/.test(error));
-  // An error that most outputs share is said once above the list.
-  const counts = new Map();
-  for (const each of facts.outputs) if (worth(each.error)) counts.set(each.error, (counts.get(each.error) ?? 0) + 1);
-  const shared = [...counts].filter(([, count]) => count > 1).map(([error]) => error);
-  return section("outputs", "Outputs", make("p", { text: "Each file opens in a new tab, as plain text." }), ...shared.map((error) => make("p", { class: "build", text: plain(error) })),
-    // Each output sits under the platform it serves; an output with none sits under "Your theme".
-    ...[...new Set(facts.outputs.map((each) => each.platform ?? ""))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0)).map((platform) => make("div", { class: "group", "data-layer": platform || "theme" },
-      make("h4", { text: layerName(platform || undefined) }),
-      make("ul", { class: "outputs" }, ...facts.outputs.filter((each) => (each.platform ?? "") === platform).map((each) => make("li", { "data-output": each.name },
-        make("strong", { text: each.name }),
-        worth(each.error) && !shared.includes(each.error) ? make("p", { class: "build", text: plain(each.error) }) : undefined,
-        each.files?.length ? make("ul", {}, ...each.files.map((file) => make("li", {}, make("a", { href: `/file/${file.split("/").map(encodeURIComponent).join("/")}`, target: "_blank", rel: "noopener" }, ...breakable(file), make("span", { class: "hint", text: " (opens in a new tab)" }))))) : each.files ? make("p", { text: "No files." }) : undefined))))));
+// One mode's colour roles, drawn on that mode's own surface.
+const colourMode = (mode) => {
+  const roles = mode.roles;
+  const value = (name) => roles[`color.${name}`]?.value;
+  const on = (name) => value(name.replace(/^(accent(?:-\d)?|status\.\w+)\./, (_, family) => `on-${family}.`));
+  // A role that follows another until the theme sets it, such as a second accent, shows once it differs.
+  const shown = (name) => value(name) !== undefined && !(/^accent-\d/.test(name) && value(name) === value(name.replace(/-\d/, "")));
+  const sample = (name) => {
+    if (name.startsWith("text.")) return { background: value(name === "text.inverse" ? "surface.inverse" : "surface.default"), color: value(name) };
+    if (name.startsWith("surface.")) return { background: value(name), color: value(name === "surface.inverse" ? "text.inverse" : "text.default") };
+    if (name.startsWith("border.") || name === "focus") return { background: value("surface.default"), color: value("text.default"), border: `2px solid ${value(name)}` };
+    if (name.startsWith("fill.")) return { background: value(name), color: value("text.default") };
+    return { background: value(name), color: on(name) ?? value("text.default") };
+  };
+  const style = (each) => Object.entries(each).filter(([, given]) => given).map(([key, given]) => `${key}: ${given}`).join("; ");
+  return make("div", { class: "mode", "data-mode": mode.name, style: style({ background: value("surface.default"), color: value("text.default"), "--line": value("border.default"), "--raised": value("surface.raised") }) },
+    make("h4", {}, make("span", { class: "name", text: mode.name }), make("span", { text: mode.scheme === "dark" ? "Dark" : "Light" })),
+    ...COLOUR_GROUPS.map(([label, names]) => [label, names.filter(shown)]).filter(([, names]) => names.length).map(([label, names]) => make("div", { class: "group" },
+      make("h5", { text: label }),
+      make("ul", { class: "chips" }, ...names.map((name) => make("li", { class: "chip", "data-role": `color.${name}` },
+        make("span", { class: "sample", style: style(sample(name)), "aria-hidden": "true", text: "Aa" }),
+        make("span", { class: "label" }, roleLink(`color.${name}`, mode.name, name), make("code", { text: value(name) }))))))));
 };
 
-const exceptions = () => {
-  if (facts.contrast.error) return section("contrast", "Contrast exceptions", failure(facts.contrast));
-  const { exceptions: list, lowered } = facts.contrast;
-  return section("contrast", "Contrast exceptions", list.length || lowered.length
-    ? make("ul", { class: "exceptions" },
-      ...list.map((each) => make("li", { text: `${each.name}: ${each.fg} on ${each.bg} may read ${each.min}:1, below its ${each.floor}:1 floor. It reads ${each.reads}:1 in ${each.mode}. ${each.why}` })),
-      ...lowered.map((each) => make("li", { text: `${each.fg} on ${each.bg} may read ${each.min}:1, below the ${each.from}:1 of the kit ${each.kit}. ${each.why}` })))
-    : make("p", { text: "The theme makes no exception." }));
+// Who set the colour roles, in the default mode: yours, each kit's, and the foundation's.
+const sourceCounts = (mode) => {
+  const tally = new Map();
+  for (const role of Object.values(mode.roles)) if (role.source) tally.set(role.source, (tally.get(role.source) ?? 0) + 1);
+  return [...tally].sort(([a], [b]) => (a === "Yours" ? -1 : b === "Yours" ? 1 : 0)).map(([source, number]) => `${number} ${source === "Yours" ? "yours" : `from ${source}`}`).join(" · ");
 };
 
-const overrides = () => section("overrides", "Values the theme sets", ...(state.themeParsed === false ? [unparsed()] : facts.overrides.map(({ mode, values }) => make("div", { "data-mode": mode },
-  make("h4", { text: mode }),
-  values.length ? table(["Role", "Value", "Set in"], values.map((each) => [each.link ? link(each.link, each.path, each.focus) : make("span", {}, ...breakable(each.path)), each.palette ? `${each.value} (${each.palette})` : each.value, make("span", {}, ...breakable(`[${each.table}]`))]), { class: "overrides" }, `Values set for the mode ${mode}.`) : make("p", { text: "The theme sets none." })))));
+// Where the values come from, or why that cannot be read: the values still show without it.
+const colours = () => section("colours", "Colour roles",
+  facts.specimen.sourcesError
+    ? make("p", { class: "build", id: "theme-sources-error", role: "alert", text: state.problem
+      // The check above already gives the build's message, so it is said once.
+      ? "Where each value comes from is not read while theme.toml does not build."
+      : `Where each value comes from cannot be read: ${facts.specimen.sourcesError}` })
+    : make("p", { class: "count", text: sourceCounts(facts.specimen.modes[0]) }),
+  make("div", { class: "mode-panels" }, ...facts.specimen.modes.map(colourMode)));
+
+// The palette: each colour in every mode, side by side, and its source. Picking one opens its editor, which writes
+// the colour in the mode the header shows.
+const palette = () => {
+  const modes = facts.specimen.modes;
+  const names = [...new Set(modes.flatMap((each) => Object.keys(each.palette)))];
+  const uses = (name) => state.editor.modes.flatMap((each) => each.uses[name] ?? []);
+  const current = modes.find((each) => each.name === route.mode) ?? modes[0];
+  const swatch = (name) => {
+    const open = editing === name;
+    const button = make("button", { type: "button", class: "colour", id: `swatch-${name}`, "aria-expanded": String(open), "aria-controls": open ? `palette-edit-${name}` : undefined,
+      onclick: () => { editing = open ? undefined : name; show(); document.getElementById(open ? `swatch-${name}` : `palette-${name}-text`)?.focus(); } },
+    make("span", { class: "halves", "aria-hidden": "true" }, ...modes.map((each) => make("span", { style: `background: ${each.palette[name]?.value ?? "transparent"}` }))),
+    make("span", { class: "label" }, make("b", { text: name }), make("small", { text: current.palette[name]?.source ?? "" })));
+    return make("li", { "data-palette": name }, button, open ? editor(name) : undefined);
+  };
+  const editor = (name) => {
+    const value = current.palette[name]?.value;
+    const reach = reachOf("palette", name, current.name);
+    const roles = state.editor.modes.find((each) => each.name === current.name)?.uses[name] ?? [];
+    return make("div", { class: "colour-editor", id: `palette-edit-${name}`, role: "group", "aria-label": `Edit ${name} in ${current.name}` },
+      make("label", { for: `palette-${name}-text`, text: `${name} in ${current.name}` }),
+      ...colourPair(`palette-${name}`, name, value, (hex) => send(name, hex)),
+      make("p", { class: "reach", text: `${current.palette[name]?.source ?? ""}. A change holds in ${list(reach)}${roles.length ? ` and colours ${count(roles.length, "role")} there` : ""}.` }),
+      ...(refused?.name === name && refused.mode === current.name ? [refusal("palette-refusal", refused.value, refused.outcome)] : []),
+      make("button", { type: "button", class: "button", text: "Done", onclick: () => { editing = undefined; show(); document.getElementById(`swatch-${name}`)?.focus(); } }));
+  };
+  const groups = PALETTE_GROUPS.map(([key, heading]) => [key, heading, names.filter((name) => groupFor(uses(name)) === key)]).filter(([, , rows]) => rows.length);
+  return section("palette", "Palette",
+    make("p", { class: "note", text: `Each colour shows ${list(modes.map((each) => each.name))} side by side. Pick one to edit it in ${current.name}, the mode the header shows.` }),
+    ...groups.map(([key, heading, rows]) => make("div", { class: "group", "data-group": key }, make("h4", { text: heading }), make("ul", { class: "palette" }, ...rows.map(swatch)))),
+    addColour(current, names));
+};
+// A new colour, named and picked here, written in the mode the header shows; a refusal shows beside the form.
+const addColour = (current, names) => {
+  const name = make("input", { type: "text", id: "palette-new-name", placeholder: "name", "aria-label": "New colour's name", size: 10, spellcheck: "false" });
+  const [picker, text] = colourPair("palette-new", "New", undefined, () => {});
+  const failed = refused && refused.mode === current.name && !names.includes(refused.name);
+  return make("form", { class: "colour-editor add", "aria-label": `Add a colour in ${current.name}`, onsubmit: (event) => {
+    event.preventDefault();
+    const given = name.value.trim();
+    if (!given) return status("A new colour needs a name", true);
+    // A name the palette has would overwrite that colour: its own editor changes it.
+    if (names.includes(given)) return status(`${given} is already a colour; pick it above to change it`, true);
+    // The picker starts black, so only a hex the person gave is sent.
+    if (!/^#[0-9a-fA-F]{6}$/.test(text.value)) return status("A new colour needs a hex like #rrggbb", true);
+    send(given, text.value.toLowerCase());
+  } }, make("label", { for: "palette-new-name", text: `Add a colour in ${current.name}` }), name, picker, text, make("button", { type: "submit", class: "button", text: "Add" }),
+  ...(failed ? [refusal("palette-new-refusal", refused.value, refused.outcome)] : []));
+};
+const send = async (name, hex) => {
+  const mode = route.mode;
+  refused = undefined;
+  const outcome = await edit(mode, "palette", name, hex, "See the colour's editor.");
+  refused = outcome && { name, mode, value: `${name} = ${hex}`, outcome };
+  if (refused) show();
+};
+
+const type = () => section("type", "Type",
+  make("ul", { class: "typescale" }, ...facts.specimen.type.map((each) => make("li", { "data-style": each.name },
+    make("span", { class: "meta" }, make("b", { text: each.name }), make("code", { text: `${each.size}/${each.lineHeight} · ${each.weight}${each.tracking && each.tracking !== "0px" ? ` · ${each.tracking}` : ""}` })),
+    make("span", { class: "sample", style: `font: ${each.font}; letter-spacing: ${each.tracking}`, text: each.job })))));
+
+const shapes = () => make("div", { class: "shapes" },
+  section("corners", "Corners", make("ul", { class: "corners" }, ...facts.specimen.corners.map((each) => make("li", { "data-corner": each.name },
+    make("span", { class: "tile", style: `border-start-start-radius: min(${each.value}, 100%)`, "aria-hidden": "true" }),
+    make("span", {}, make("b", { text: each.name }), make("code", { text: each.value })))))),
+  section("spacing", "Spacing", make("ul", { class: "space" }, ...facts.specimen.spacing.map((each) => make("li", { "data-space": each.name },
+    make("b", { text: each.name }), make("span", { class: "space-sample", style: `inline-size: min(${each.value}, 100%)`, "aria-hidden": "true" }), make("code", { text: each.value }))))));
+
+// The live components: each in its own frame of the output that draws the theme on its foundation, pinned to the
+// header's mode, with its source as a badge from the frame's section.
+const HIDDEN = "data-studio-hidden";
+const liveFrames = new Map();
+const pin = (iframe) => {
+  const doc = (() => { try { return iframe.contentDocument?.readyState === "complete" ? iframe.contentDocument : undefined; } catch { return undefined; } })();
+  if (!doc?.body || !route) return;
+  if (state.modes.length > 1) doc.documentElement.dataset.theme = route.mode;
+  if (!doc.getElementById("studio-live")) doc.head.append(Object.assign(doc.createElement("style"), { id: "studio-live", textContent: `[${HIDDEN}] { display: none !important; } [data-studio-live] > h2 { display: none; } body, main { margin: 0 !important; } main { padding: 1rem !important; }` }));
+  const name = iframe.dataset.live;
+  const target = doc.querySelector(`[data-component="${CSS.escape(name)}"]:not([data-variant])`);
+  if (!target) return;
+  target.setAttribute("data-studio-live", "");
+  for (let at = target; at !== doc.body && at.parentElement; at = at.parentElement) for (const sibling of at.parentElement.children) if (sibling !== at) sibling.setAttribute(HIDDEN, "");
+  const figure = iframe.closest("figure");
+  const badge = sourceBadge(target, layerName(state.platformOf[facts.live.renderer], state.languages));
+  figure.querySelector(".source").replaceChildren(...(badge ? [badge] : []));
+  const size = () => { iframe.style.blockSize = `${Math.min(doc.documentElement.scrollHeight, 480)}px`; };
+  size();
+  if (!liveFrames.get(iframe)) { liveFrames.set(iframe, true); new iframe.contentWindow.ResizeObserver(size).observe(doc.body); }
+};
+const components = () => {
+  if (!facts.live) return section("live", "Live components", make("p", { class: "note", text: "This project has no output that draws components. Add one, such as breacan/web, to see them here." }));
+  return section("live", "Live components",
+    make("ul", { class: "live" }, ...facts.live.components.map((name) => make("li", {}, make("figure", { class: "live-frame" },
+      make("figcaption", {}, make("strong", { text: name }), make("span", { class: "source" })),
+      make("iframe", { src: `/frame/${encodeURIComponent(facts.live.renderer)}/`, title: `${name}, live`, "data-live": name, loading: "lazy", onload: (event) => pin(event.target) }))))));
+};
+
+const guidance = () => section("guidance", "Guidance", ...(facts.guidance?.error ? [failure(facts.guidance)]
+  : facts.guidance?.sections.length ? facts.guidance.sections.map((each) => make("div", { class: "rule" }, make("h4", { text: each.heading }),
+    ...each.blocks.map((block) => (block.kind === "p" ? make("p", {}, ...inline(block.text)) : make("ul", {}, ...block.items.map((item) => make("li", {}, ...inline(item))))))))
+    : [make("p", { class: "note", text: "No guidance yet. Write the kit's design rules in notes.md beside theme.toml, and they show here." })]));
+
+// The faces the type scale names, loaded on studio's own page, read again after each build.
+const loadFaces = () => {
+  const link = document.getElementById("theme-faces") ?? document.head.appendChild(make("link", { rel: "stylesheet", id: "theme-faces" }));
+  link.href = `/fonts.css?v=${version}`;
+};
 
 const show = () => {
   const root = region("theme", "main", { "aria-labelledby": "theme-heading" });
-  root.replaceChildren(make("h2", { id: "theme-heading", text: "Theme" }), ...(facts ? [layers()] : []), section("check", "Check", checks()), ...(facts ? [bases(), modes(), platforms(), outputs(), exceptions(), overrides()] : [make("p", { text: "Reading the theme." })]));
+  const focused = document.activeElement?.id;
+  if (!facts) { root.replaceChildren(...head(), make("p", { text: "Reading the theme." })); return; }
+  // Live frames stay across a redraw, so they do not load again.
+  const kept = root.querySelector("#theme-live");
+  const parts = facts.specimen.error ? [failure(facts.specimen)] : [colours(), palette(), make("div", { class: "foundations" }, type(), shapes())];
+  root.replaceChildren(...head(), ...parts, kept && kept.dataset.version === String(version) ? kept : components(), guidance());
+  root.querySelector("#theme-live").dataset.version = String(version);
+  for (const iframe of root.querySelectorAll("iframe[data-live]")) pin(iframe);
+  if (focused) document.getElementById(focused)?.focus();
 };
 
 // The facts are read when the page is open and the theme has changed since.
@@ -204,21 +310,28 @@ const load = async () => {
   } catch (error) {
     fetched = -1;
     facts = undefined;
-    region("theme", "main").replaceChildren(make("h2", { text: "Theme" }), make("p", { class: "build", text: `Cannot read the theme's facts (${error.message}).` }));
+    region("theme", "main").replaceChildren(make("h2", { id: "theme-heading", text: state.name }), make("p", { class: "build", text: `Cannot read the theme's facts (${error.message}).` }));
     return;
   }
+  loadFaces();
   show();
 };
 
 export const draw = (next) => {
   state = next;
   version++;
-  show();
+  // A fresh read of the theme settles an edit whose outcome was unknown.
+  if (refused?.outcome.kind === "unknown") refused = undefined;
+  if (route) show();
   load();
 };
 
-export const update = (route) => {
+export const update = (next) => {
+  const before = route;
+  route = next;
   region("theme", "main").hidden = route.view !== "theme";
   visible = route.view === "theme";
+  if (before?.mode !== route.mode && facts) { editing = undefined; refused = undefined; show(); }
+  else if (!before) show();
   load();
 };
