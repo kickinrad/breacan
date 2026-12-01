@@ -37,7 +37,7 @@ Packages bundled into the binary
   The remaining packages are MIT, ISC or BSD, each with the copyright line in its own LICENSE file.
 
 Fonts Breacán serves (SIL Open Font License 1.1)
-  The core's fonts output serves the font files of these @fontsource-variable packages, unmodified, from the project's
+  The core's css output serves the font files of these @fontsource-variable packages, unmodified, from the project's
   own installed copies (the core depends on none of them): it writes them into a project, with each package's LICENSE
   file (its copyright line and the full license text) beside them in licenses/. @breacan/studio depends on them and
   loads them in its preview frames.

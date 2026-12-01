@@ -135,10 +135,10 @@ const write = async ({ theme, permutations, options, read, output }: OutputConte
   ].join("\n");
 
   // The faces, then the theme's variables, then the component rules over them.
-  const variables = (await output("css")).map((file) => {
-    if (typeof file.content !== "string") throw new Error(`the css output writes ${file.path} as bytes, and claude-design reads its stylesheet as text`);
-    return file.content.trim();
-  }).join("\n");
+  // The css output's stylesheet is its first file; the font files after it are not read.
+  const [stylesheet] = await output("css");
+  if (typeof stylesheet!.content !== "string") throw new Error(`the css output writes ${stylesheet!.path} as bytes, and claude-design reads its stylesheet as text`);
+  const variables = stylesheet!.content.trim();
   const bundle = [...fontLinks(tokens).map((href) => `@import url("${href}");`), variables, componentCss(components, SPEC, modes).trim(), ""].join("\n");
 
   const preview = (group: string | undefined, height: number, inner: string) => `${card(group, height)}\n<!-- ${header} -->\n${inner}\n`;

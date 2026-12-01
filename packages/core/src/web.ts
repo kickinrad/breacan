@@ -457,10 +457,10 @@ export const iconSet = (tokens: Token[]): string | undefined => {
 // shortcut: the page `write` writes draws plain strokes, since it is one inlined file with nothing beside it, so no
 // font file loads with it; upgrade when the written page ships files beside it, such as the fonts output's.
 const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
-  const variables = (await output("css")).map((file) => {
-    if (typeof file.content !== "string") throw new Error(`the css output writes ${file.path} as bytes, and the web page inlines its stylesheet as text`);
-    return file.content;
-  }).join("\n");
+  // The css output's stylesheet is its first file; the font files after it are not inlined.
+  const [stylesheet] = await output("css");
+  if (typeof stylesheet!.content !== "string") throw new Error(`the css output writes ${stylesheet!.path} as bytes, and the web page inlines its stylesheet as text`);
+  const variables = stylesheet!.content;
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return { html: page({ name, variables, components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined }), anatomy: anatomyTable() };

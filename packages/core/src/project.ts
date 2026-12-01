@@ -146,12 +146,9 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
     if (!listed.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${listed.map((addon) => addon.name).join(", ")})`);
   }
   const options = new Map(listed.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
-  // `breacan: { css: false }` leaves the css output out, so another output that asks for it fails naming it; the fonts
-  // output is left out unless `breacan: { fontFiles: true }`, since it writes files into the project.
-  const own = options.get(builtins.name)!;
-  const left = new Set([...(own.css === false ? ["css"] : []), ...(own.fontFiles === true ? [] : ["fonts"])]);
-  const addons = left.size
-    ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && left.has(part.name))) }, ...listed.slice(1)]
+  // `breacan: { css: false }` leaves the css output out, so another output that asks for it fails naming it.
+  const addons = options.get(builtins.name)!.css === false
+    ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && part.name === "css")) }, ...listed.slice(1)]
     : listed;
   const owner = new Map(addons.flatMap((addon) => addon.parts.map((part) => [part, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (part) => options.get(owner.get(part)!)! };

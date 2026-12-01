@@ -37,13 +37,18 @@ export const builtins = defineAddon({
       options: {
         path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
         css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
+        fonts: { type: "string", description: "The folder the css output's fonts.css, font files and licences go in, from the project root.", default: "src/styles/fonts" },
+        fontsFrom: { type: "string", description: "The folder of the stylesheet that imports fonts.css, from the project root, for the usage snippet.", default: "src/styles" },
       },
       // The default mode is the :root block, with its color-scheme. Each other mode is a @media block of its query, on
       // `:root:not([data-theme])`, and each mode is a [data-theme="<mode>"] block that pins it on the root or any element.
       // A block holds every token that differs between modes, as that mode resolves it, so when two queries match at once
       // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
       // Each text style's tracking is a variable of its own beside it (`withTracking`).
-      write: ({ permutations: resolved, options }) => {
+      // After the stylesheet, which comes first, it writes the files of each served face the theme names (./fonts.ts).
+      snippet: ({ fonts, fontsFrom }) => importLine({ path: fonts, from: fontsFrom }),
+      write: ({ permutations: resolved, options, warn }) => {
+        const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);
         const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
         const [first, ...rest] = permutations;
         // A token the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
@@ -56,7 +61,7 @@ export const builtins = defineAddon({
           });
           return `${indent}${selector} {\n${indent}  color-scheme: ${permutation.mode.scheme};\n${lines.join("\n")}\n${indent}}\n`;
         };
-        if (!rest.length) return [{ path: options.path, content: block(":root", first) }];
+        if (!rest.length) return [{ path: options.path, content: block(":root", first) }, ...faces];
         const base = new Map(first.tokens.map((token) => [token.path, cssValue(token)]));
         // What varies: a token whose value differs from the default's, or that a mode has and the default lacks, or the reverse.
         const varying = new Set(rest.flatMap(({ tokens }) => {
@@ -68,20 +73,8 @@ export const builtins = defineAddon({
           return `@media ${each.mode.media} {\n${block(":root:not([data-theme])", each, varying, "  ")}}\n`;
         });
         const pins = permutations.map((each) => block(`[data-theme="${each.mode.name}"]`, each, varying));
-        return [{ path: options.path, content: [block(":root", first), ...media, ...pins].join("") }];
+        return [{ path: options.path, content: [block(":root", first), ...media, ...pins].join("") }, ...faces];
       },
-    }),
-    // The faces the theme names that Breacán serves, written as files beside the stylesheet: see ./fonts.ts. The packages
-    // resolve from the project, which is the cwd of a build.
-    defineOutput({
-      name: "fonts",
-      options: {
-        fontFiles: { type: "boolean", description: "Whether the project has the fonts output, which writes the font files of the faces the theme names; false leaves it out.", default: false },
-        fonts: { type: "string", description: "The folder fonts.css and its font files go in, from the project root.", default: "src/styles/fonts" },
-        fontsFrom: { type: "string", description: "The folder of the stylesheet that imports fonts.css, from the project root, for the usage snippet.", default: "src/styles" },
-      },
-      write: ({ permutations, options: { fonts }, warn }) => fontFiles(permutations.flatMap((each) => each.tokens), fonts, process.cwd(), warn),
-      snippet: ({ fonts, fontsFrom }) => importLine({ path: fonts, from: fontsFrom }),
     }),
     defineCommand({
       name: "init",

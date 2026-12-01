@@ -9,7 +9,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FACES, importLine } from "../src/fonts.ts";
+import { FACES, fontFiles, importLine } from "../src/fonts.ts";
 import { builtins } from "../src/builtins.ts";
 
 const here = import.meta.dir;
@@ -28,7 +28,7 @@ const project = (fonts: string, installed = true) => {
     mkdirSync(join(dir, "node_modules/@fontsource-variable"), { recursive: true });
     for (const pkg of new Set(Object.values(FACES))) symlinkSync(dirname(fileURLToPath(import.meta.resolve(`${pkg}/package.json`))), join(dir, "node_modules", pkg));
   }
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [], options: { breacan: { path: "styles/tokens.css", fontFiles: true } } });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [], options: { breacan: { path: "styles/tokens.css" } } });\n');
   appendFileSync(join(dir, "theme.toml"), `\n[fonts]\n${fonts}\n`);
   return dir;
 };
@@ -62,18 +62,18 @@ test("the build writes each face the theme names, as bytes, with @font-face rule
   expect(breacan(dir, "check").stderr).toContain("src/styles/fonts/files/inter-latin-wght-normal.woff2 was edited by hand");
 });
 
-test("a face Breacán does not serve is the viewer's own, and the build says so", () => {
+test("a face Breacán does not serve is the viewer's own: nothing is written and nothing is said", () => {
   const dir = project('body = ["Comic Neue", "sans-serif"]');
   const built = breacan(dir, "build");
   expect(built.exitCode).toBe(0);
-  expect(built.stderr).toContain("warning: fonts: Comic Neue is not a face Breacán serves");
+  expect(built.stderr).toBe("");
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });
 
 test("the snippet imports fonts.css from the folder of the stylesheet that loads it", async () => {
   const dir = project('body = ["Inter", "sans-serif"]');
   expect(breacan(dir, "build").exitCode).toBe(0);
-  const part = builtins.parts.find((each) => each.kind === "output" && each.name === "fonts");
+  const part = builtins.parts.find((each) => each.kind === "output" && each.name === "css");
   const snippet = part?.kind === "output" ? part.snippet : undefined;
   for (const options of [{ fonts: "src/styles/fonts", fontsFrom: "src/styles" }, { fonts: "src/styles/fonts", fontsFrom: "app/css" }]) {
     const line = snippet!(options as never);
@@ -98,10 +98,11 @@ test("the import line keeps ./ for a folder whose name starts with a dot, and cl
   expect(importLine({ path: "assets/fonts", from: "src/styles" })).toBe('@import "../../assets/fonts/fonts.css";');
 });
 
-test("a face whose package is not installed is warned about by package, and writes nothing", () => {
-  const dir = project('body = ["Inter", "sans-serif"]', false);
-  const built = breacan(dir, "build");
-  expect(built.exitCode).toBe(0);
-  expect(built.stderr).toContain("warning: fonts: @fontsource-variable/inter is not installed, so its faces are not written; add it to the project");
-  expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
+test("a face whose package is not installed is named by package and writes nothing", () => {
+  const none = mkdtempSync(join(tmpdir(), "breacan-fonts-none-"));
+  dirs.push(none);
+  const tokens = [{ path: "font.body", type: "fontFamily", value: ["Inter", "sans-serif"] }] as never;
+  const warned: string[] = [];
+  expect(fontFiles(tokens, "src/styles/fonts", none, (message) => warned.push(message), none)).toEqual([]);
+  expect(warned).toEqual(["@fontsource-variable/inter is not installed, so its faces are not written; add it to the project (bun add @fontsource-variable/inter)"]);
 });

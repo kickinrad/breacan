@@ -217,7 +217,7 @@ The verbs `init`, `add`, `build`, `check`, `review`, `action` and `lint` belong 
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). The core's `fonts` output is off until `fontFiles` is `true`, and takes `fonts` and `fontsFrom`: see [Build](build.md#limits). It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
+The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It also takes `fonts` (default `src/styles/fonts`) and `fontsFrom` (default `src/styles`), for the font files it writes beside the stylesheet: see [Build](build.md#limits). Its stylesheet is the first file it writes, and the rest are font files, so an output that reads `output("css")` takes the first. It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
 
 ### Colour helpers
 
