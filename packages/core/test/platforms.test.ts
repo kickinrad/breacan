@@ -387,10 +387,10 @@ test("outputs() reads the receipt: each output with its own options and the file
   expect(said.stderr).toBe("");
   // Only an output's own schema keys show, not a sibling's `secret`; a path is as the receipt lists it.
   expect(said.out.outputs).toEqual([
-    { name: "css", options: { css: true, path: "src/styles/tokens.css" }, files: ["src/styles/tokens.css"] },
-    { name: "dump", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] },
-    { name: "tint", platform: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
-    { name: "other", options: { secret: "shown" }, files: [] },
+    { name: "css", addon: "breacan", options: { css: true, path: "src/styles/tokens.css" }, files: ["src/styles/tokens.css"] },
+    { name: "dump", addon: "stand-ins", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] },
+    { name: "tint", addon: "probe", platform: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
+    { name: "other", addon: "probe", options: { secret: "shown" }, files: [] },
   ]);
   // A read is not a build: no writer ran.
   expect(existsSync(join(dir, "side-effect.txt"))).toBe(false);

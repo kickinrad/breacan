@@ -5,11 +5,12 @@
 // The core's public API: the addon contract's types, the helpers that type a config, an addon and its parts, and the
 // core roles.
 export { CONTRACT, defineAddon, defineBase, defineCommand, defineConfig, defineInput, defineOutput } from "./addon.ts";
+export { LOOK_DEFAULT, LOOK_PARTS, applyLook, lookPartOf, lookPresets, lookValue, readLook, setLook, type Look, type LookChange, type LookPart } from "./look.ts";
 export { paletteOf } from "./palette.ts";
 export { ROLES, roleAt, type Role } from "./roles.ts";
 export { problemsIn } from "./theme.ts";
 export type {
-  Action, ActionEntry, Addon, AnatomySelector, Approval, AnatomyTable, BaseContext, BasePart, BaseResult, Check, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, Finding, Fix, Kit, LintFinding, LintRule,
+  Action, ActionEntry, Addon, AnatomySelector, Approval, AnatomyTable, BaseContext, BasePart, BaseResult, Check, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, Finding, Fix, Kit, LintFinding, LintRule, LookResult,
   Mapping, MappingRow, OptionSpec, OptionsOf,
   OptionsSchema, OutputContext, OutputFile, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, PlatformResolution, Problem, RenderedPage, Scheme, Source, Sources, Talk, ThemeLayers, ThemeMode, Token, TokenTree, TokenValues,
 } from "./addon.ts";

@@ -5,27 +5,30 @@
 
 // component spec (render.ts).
 import { join } from "node:path";
-import { defineOutput, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
+import { LOOK_DEFAULT, defineOutput, type LookResult, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
 import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
 import { harmonize, harmonizedPaths } from "./harmonize.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
-// An addon's parts share one options block, so each output names its folder option apart.
-const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" } } as const;
-const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" } } as const;
+// An addon's parts share one options block, so each output names its folder option and its Look apart.
+const look = (what: string) => ({ type: "string", description: `The Look of ${what}: material, tinted, branded or yours, or the parts that take Material 3's values, such as "colour, type" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
+const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" }, sysLook: look("the md.sys files") } as const;
+const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" }, webLook: look("the Material renderer") } as const;
 
-// The Material family of the project: the theme's resolutions over Material's own base, which the core builds for an
-// output that names the platform, with its status colours harmonized to the theme's primary wherever the theme's
-// contrast rules still hold.
-const family = ({ platforms, theme, warn }: OutputContext<unknown>): Permutation[] => {
-  const material = platforms.material;
-  if (!material) throw new Error("material: the core gave this output no Material resolution");
-  return harmonize(material.permutations, theme, warn);
+const lookOf = ({ looks }: OutputContext<unknown>): LookResult => looks.material ?? (() => { throw new Error("material: the core gave this output no Look"); })();
+
+// The Material family of the project in the output's Look: the theme's resolutions over Material's own base, which the
+// core builds for an output that names the platform, with each part's values Material's or yours as the Look says. Where
+// the Look takes Material's colour, Material's status colours are harmonized to the theme's primary, as Material does on
+// Android, wherever the theme's contrast rules still hold.
+const family = (context: OutputContext<unknown>): Permutation[] => {
+  const { parts, permutations } = lookOf(context);
+  return parts.colour ? harmonize(permutations, context.platforms.material!.permutations, context.theme, context.warn) : permutations;
 };
 
 // The variables components.css carries from the Material family, by mode, so the page and the stylesheet draw the same
-// colours: the harmonized status colours and every token they move, which win over the theme's own tokens.css loaded
+// values: every token the Look or the harmonized status colours move, which win over the theme's own tokens.css loaded
 // before it, and the shadow colour the Material layer draws in, which a theme on another base lacks.
 const SHADOW = "md.sys.color.shadow";
 const ownVariables = (context: OutputContext<unknown>, permutations: Permutation[]) => {
@@ -41,6 +44,7 @@ export const mdSysOutput = defineOutput({
   name: "md-sys",
   platform: "material",
   options: sysOptions,
+  looks: { sysLook: "material" },
   write: (context: OutputContext<{ sysPath: string }>): OutputFile[] => {
     const byMode = sysModesOf(family(context));
     const { options, theme: { name } } = context;
@@ -65,19 +69,20 @@ const html = (context: OutputContext<{ webPath: string }>, framed = true): Rende
   const permutations = family(context);
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   const styles = [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n");
-  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined }), anatomy: anatomyTable() };
+  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined, springs: lookOf(context).parts.motion }), anatomy: anatomyTable() };
 };
 
 export const materialWebOutput = defineOutput({
   name: "material",
   platform: "material",
   options: webOptions,
+  looks: { webLook: "material" },
   render: (context) => html(context),
   write: (context: OutputContext<{ webPath: string }>): OutputFile[] => {
     const permutations = family(context);
     const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
     return [
-      { path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes)}` },
+      { path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes, lookOf(context).parts.motion)}` },
       { path: join(context.options.webPath, "index.html"), content: html(context, false).html },
     ];
   },

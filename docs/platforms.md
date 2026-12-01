@@ -16,7 +16,7 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 
 - A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
 - A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
-- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary, so the Material outputs harmonize every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
+- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose [Look](look.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
 - A kept row leaves the role to `neutral`.
 
 The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
@@ -41,21 +41,19 @@ Apple has no status colours of success, warning and info, and no inverse surface
 
 `color.text.subtle` is derived from `tertiaryLabel`, which reads at 1.8:1 on white, mixed toward `label` until it reads at 3:1. `color.text.muted` does the same from `secondaryLabel` (3.4:1) to 4.5:1, and `color.text.accent` and `color.text.danger` start from HIG Color's increased-contrast blue and red. The fills composite `systemFill` and `tertiarySystemFill` over the base surface, since the contrast checks read opaque colours only. `color.on-accent.default` is black, because white on `systemBlue` reads at 3.5:1.
 
-The `apple` output (options `path`, default `ports/apple`, `dial`, `keep` and `take`) writes `index.html` and renders the same page for studio (`render`). It draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
+The `apple` output (options `path`, default `ports/apple`, and `look`) writes `index.html` and renders the same page for studio (`render`). It draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
 
 Each section has the spec's Apple row as data: `data-source` and, for a `published` or `derived` control, `data-source-name`, such as "Segmented control". A `kept` or `none` component draws the spec's design.
 
 It shows the component's states and axes like the web page does, then the 4 screens. They are static specimens: no script, no tab roles, no `aria-pressed` and no dead links. It honours `data-theme` for every mode.
 
-The dial has four levels, `native`, `tinted`, `branded` and `signature`, over seven foundations (colour, type, shape, spacing, motion, elevation, icons). `native` takes Apple's value for each foundation, `tinted` keeps the theme's colour, `branded` keeps its colour, type and shape, and `signature` keeps all. `keep` and `take` move one foundation against the level.
+The page draws the theme in its [Look](look.md), the `look` option. Each value the Look took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
 
-It replaces only a token the base chain gave (`setBy: "base"`) and leaves a token the theme or an input set alone. The value is always Apple's own (a token of the platform family set by the `apple` base). Each replacement appears on the page with the value it had, Apple's value and Apple's symbol from the platform's mapping.
-
-Below `signature` the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) is left as the theme has it. The core holds the platform family to the roles' contrast floors. After the dial, the output holds the dialled tokens to them too, failing with the pair, the mode and the dial.
+`shortcut: while look is unset, the old dial applies. Task 18 of plans/studio-kit-flow.md removes it.` The dial's options are `dial` (`native`, `tinted`, `branded` or `signature`, default `native`), `keep` and `take`. It replaces only a token the base chain gave (`setBy: "base"`), and below `signature` it leaves the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) as the theme has it. After the dial, the output holds the dialled tokens to the roles' contrast floors, failing with the pair, the mode and the dial.
 
 The page follows iOS's accessibility settings through their media queries:
 
-- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme set, and the tint, stay. The output holds these colours to the contrast floors too.
+- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme kept, and the dial's tint, stay. The output holds these colours to the contrast floors too.
 - The segmented control's bar and the alert are Liquid Glass: a translucent surface that blurs what is behind it ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). They turn opaque under `prefers-reduced-transparency: reduce` and `prefers-contrast: more`, and where the browser has no `backdrop-filter`.
 - `prefers-reduced-motion: reduce` stops the switch's slide ([HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 - Corners are continuous, as SwiftUI's [`RoundedCornerStyle.continuous`](https://developer.apple.com/documentation/swiftui/roundedcornerstyle/continuous), through `corner-shape: squircle` where the browser has it. Elsewhere they are the plain radius.
@@ -78,6 +76,6 @@ Every family has the theme's own modes: the ones it states, or the ones its base
 
 The resolutions reach an output as `ctx.platforms`, by platform name, each `{ permutations, mapping }`. Every resolution is marked `platform`. `mapping` is the platform base's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the platform's own code.
 
-The platforms are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme. The dial and a platform's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes them as `themes`: `apple` is `ios` and `material` is `android`, and a declared platform it has no name for is left out with a warning.
+The platforms are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme. A Look and a platform's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes them as `themes`: `apple` is `ios` and `material` is `android`, and a declared platform it has no name for is left out with a warning.
 
 A `[tokens]` path that a declared platform's base sets is the platform's to set. A theme that sets it under `[tokens]` fails, pointing to `[platform.<name>.roles]`. A kit base's own tokens stay the theme's to set.

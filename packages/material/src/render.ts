@@ -7,7 +7,7 @@
 // Material's own values for those tokens (components.json), so the shapes, sizes, states and motion are Material's.
 // This file adds what a token cannot say, Material 3's anatomy, as one stylesheet layer: the pressed shape morph,
 // the filter chip's check, the checkbox and radio halos, the outlined field's notched label and focus border, and
-// the primary tab's indicator, the two-layer elevation shadows and the Expressive springs. Each rule cites the Material 3 token or page it follows. Each component's section
+// the primary tab's indicator, the two-layer elevation shadows, and the Expressive springs where the Look takes Material's motion. Each rule cites the Material 3 token or page it follows. Each component's section
 // carries its row in the spec's coverage table as data: published, derived from Material's pieces, or kept (Material
 // has none, so the spec's own design is drawn in Material's tokens).
 import { SPEC, componentTokens } from "breacan/components";
@@ -59,7 +59,10 @@ export const LAYER = `/* Material 3 anatomy */
 .bc-tabs__tab::after { border-radius: 3px 3px 0 0; }
 /* A raised part draws Material's key and ambient shadows for its height, exact at md.sys.elevation.level0 to level5 (material-web's elevation/internal/_elevation.scss). */
 ${raised.join("\n")}
-/* Transitions take M3 Expressive's springs (ExpressiveMotionTokens.kt): a colour change the default effects spring, md.sys.motion.spring.expressive.default.effects; the switch's thumb the fast spatial one, md.sys.motion.spring.expressive.fast.spatial. */
+`;
+
+/** The Expressive springs, which replace the theme's motion in every component: only where the Look takes Material's motion. */
+export const SPRINGS = `/* Transitions take M3 Expressive's springs (ExpressiveMotionTokens.kt): a colour change the default effects spring, md.sys.motion.spring.expressive.default.effects; the switch's thumb the fast spatial one, md.sys.motion.spring.expressive.fast.spatial. */
 :where([class^="bc-"], [class*=" bc-"]) { ${spring("md.sys.motion.spring.expressive.default.effects")} }
 .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.fast.spatial")} }
 /* Reduced motion: every change lands at once, and the thumb drops its overshooting spring (prefers-reduced-motion, https://www.w3.org/TR/mediaqueries-5/#prefers-reduced-motion). */
@@ -68,6 +71,7 @@ ${raised.join("\n")}
   .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.default.effects")} --motion-duration-short: 0ms; }
 }
 `;
+const layer = (springs: boolean) => `${LAYER}${springs ? SPRINGS : ""}`;
 
 // Material's six elevation levels side by side, each at its height from md.sys.elevation.level0 to level5.
 const ELEVATION_CSS = `.md-elevation { display: grid; place-items: center; inline-size: 4.5rem; block-size: 4.5rem; border-radius: var(--corner-container); background: var(--color-surface-raised); color: var(--color-text-default); ${cssFont("type.label")}; }
@@ -104,8 +108,8 @@ export const variables = (resolved: Permutation[]): string => {
   return [root, ...media, ...permutations.map((each, at) => block(`[data-theme="${each.mode.name}"]`, at))].join("\n");
 };
 
-/** The renderer's stylesheet: the web renderer's token rules and Material 3's anatomy over them. */
-export const componentCss = (components: Token[], modes: ComponentMode[] = []): string => `${webCss(components, SPEC, modes)}\n${LAYER}`;
+/** The renderer's stylesheet: the web renderer's token rules and Material 3's anatomy over them, with its springs when `springs`. */
+export const componentCss = (components: Token[], modes: ComponentMode[], springs: boolean): string => `${webCss(components, SPEC, modes)}\n${layer(springs)}`;
 
 const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
 
@@ -115,8 +119,8 @@ const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "a
  * `data-source-name` (Material's name for it, when it has one) and `data-source-cite` (its Material 3 page). A last
  * section, `#elevation`, shows Material's six elevation levels. `icons` is the web renderer's (`breacan/web`).
  */
-export const page = ({ name, variables, components, modes = [], icons }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string }): string => {
-  let html = webPage({ name, variables, components, modes, icons }).replace("</style>", `${LAYER}${ELEVATION_CSS}\n</style>`).replace("\n</main>", `\n${ELEVATION}\n</main>`);
+export const page = ({ name, variables, components, modes = [], icons, springs }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string; springs: boolean }): string => {
+  let html = webPage({ name, variables, components, modes, icons }).replace("</style>", `${layer(springs)}${ELEVATION_CSS}\n</style>`).replace("\n</main>", `\n${ELEVATION}\n</main>`);
   if (!html.includes(LAYER)) throw new Error("material: the web renderer's page has no stylesheet to add the Material layer to");
   if (!html.includes(ELEVATION)) throw new Error("material: the web renderer's page has no main to add the elevation levels to");
   for (const [component, { platforms: { material } }] of Object.entries(SPEC.components)) {

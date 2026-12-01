@@ -1,0 +1,189 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The Look: for an output that draws the theme in a design language (a platform base such as Apple or Material 3),
+// which parts of the look take the language's own values and which keep yours. Each of the seven parts is a switch,
+// and four presets name the common settings. An output declares each Look it has as one of its options (`looks` on
+// the output part), and the core hands it the family with the Look applied (`context.looks`). docs/look.md has the model.
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { CommandContext, OutputSummary, Permutation, Token } from "./addon.ts";
+import { buildFresh } from "./add.ts";
+import { describeFlags, readFlags } from "./cli.ts";
+import { cssValue } from "./css.ts";
+import { CONFIG, setOptions } from "./wire.ts";
+
+/** The parts of a Look, each with the token groups it holds. A part's switch moves those groups and nothing else. */
+export const LOOK_PARTS = {
+  colour: ["color", "state"],
+  type: ["type", "font"],
+  shape: ["corner"],
+  spacing: ["space", "size", "density"],
+  motion: ["motion"],
+  elevation: ["elevation"],
+  icons: ["icon"],
+} as const;
+export type LookPart = keyof typeof LOOK_PARTS;
+const PARTS = Object.keys(LOOK_PARTS) as LookPart[];
+
+/** For each part, true when it takes the language's values, false when it keeps yours. */
+export type Look = Record<LookPart, boolean>;
+
+// The presets besides the language's own, which takes every part: each with the parts it takes from the language.
+// Tinted keeps your colour, Branded your colour, type and shape, and Yours keeps everything.
+const PRESETS: Record<string, LookPart[]> = {
+  tinted: PARTS.filter((part) => part !== "colour"),
+  branded: ["spacing", "motion", "elevation", "icons"],
+  yours: [],
+};
+/** The preset a Look option takes when the project sets none. */
+export const LOOK_DEFAULT = "branded";
+
+/** The presets of a Look in `language`, in order: the language's own name, then tinted, branded and yours. */
+export const lookPresets = (language: string) => [language, ...Object.keys(PRESETS)];
+
+const lookFrom = (taken: readonly LookPart[]): Look => Object.fromEntries(PARTS.map((part) => [part, taken.includes(part)])) as Look;
+
+/** The part a token path belongs to, by its first segment, or none for a path no part holds (`comp.*`, `md.sys.*`). */
+export const lookPartOf = (path: string): LookPart | undefined => PARTS.find((part) => (LOOK_PARTS[part] as readonly string[]).includes(path.split(".")[0]!));
+
+/**
+ * A Look option's value read as the parts it takes from `language`: a preset, or the parts that take the language's
+ * values, comma-separated (`"colour, type"`). A bad value fails, naming `option` and what it can be.
+ */
+export const readLook = (value: string, language: string, option: string): Look => {
+  const said = value.trim();
+  if (said === language) return lookFrom(PARTS);
+  if (Object.hasOwn(PRESETS, said)) return lookFrom(PRESETS[said]!);
+  const named = said.split(",").map((each) => each.trim()).filter(Boolean);
+  const unknown = named.filter((each) => !(PARTS as string[]).includes(each));
+  if (!named.length || unknown.length) {
+    throw new Error(`the option ${option} is ${JSON.stringify(value)}, which is not a Look. A Look is a preset (${lookPresets(language).join(", ")}) or the parts that take ${language}'s values, such as "colour, type"; the parts are ${PARTS.join(", ")}`);
+  }
+  return lookFrom(named as LookPart[]);
+};
+
+/** A Look as an option's value: the first preset that matches it, else the parts it takes from the language. */
+export const lookValue = (look: Look, language: string): string => {
+  const taken = PARTS.filter((part) => look[part]);
+  if (taken.length === PARTS.length) return language;
+  return Object.entries(PRESETS).find(([, parts]) => parts.length === taken.length && parts.every((part) => look[part]))?.[0] ?? taken.join(", ");
+};
+
+/**
+ * A Look with `settings` applied in order: each a preset, or `<part>=<language>` or `<part>=yours`, such as
+ * `colour=apple`. A bad setting fails, naming it and what it can be.
+ */
+export const setLook = (look: Look, language: string, settings: string[]): Look => {
+  let result = { ...look };
+  for (const setting of settings) {
+    const [part, to, ...rest] = setting.split("=").map((each) => each.trim());
+    if (to === undefined) {
+      if (part !== language && !Object.hasOwn(PRESETS, part!)) throw new Error(`look: ${JSON.stringify(setting)} is not a preset (${lookPresets(language).join(", ")}) or a part set to ${language} or yours, such as colour=${language}`);
+      result = readLook(part!, language, "look");
+      continue;
+    }
+    if (rest.length || !(PARTS as string[]).includes(part!) || (to !== language && to !== "yours")) {
+      throw new Error(`look: ${JSON.stringify(setting)} sets no part; give a part (${PARTS.join(", ")}) and ${language} or yours, such as colour=${language}`);
+    }
+    result[part as LookPart] = to === language;
+  }
+  return result;
+};
+
+/**
+ * A platform family with a Look applied, mode by mode. The family is yours: the theme's tables, kits and inputs over
+ * the language's base. A token in a part the Look takes from the language gets the language's own value (`language`,
+ * the base with none of the theme's), even where the theme set its own; a part that keeps yours stays as the family has
+ * it. Every token that aliases a moved one follows it (`md.sys.color.primary`, a component token). A composite value,
+ * such as a text style, moves whole, since all its fields lie in one part.
+ */
+export const applyLook = (family: Permutation[], language: Permutation[], look: Look): { permutations: Permutation[]; changes: LookChange[] } => {
+  const changes: LookChange[] = [];
+  const permutations = family.map((each) => {
+    const found = language.find((other) => other.mode.name === each.mode.name);
+    if (!found) throw new Error(`the language has no resolution for the mode ${each.mode.name}`);
+    const theirs = new Map(found.tokens.map((token) => [token.path, token]));
+    const byPath = new Map([...each.tokens, ...each.components].map((token) => [token.path, token]));
+    const moved = new Map<string, Token>();
+    for (const token of each.tokens) {
+      const part = lookPartOf(token.path);
+      const source = part && look[part] ? theirs.get(token.path) : undefined;
+      if (!source || source.type !== token.type) continue;
+      // A text style's CSS value leaves out its tracking, so values are compared whole.
+      const same = JSON.stringify(token.value) === JSON.stringify(source.value);
+      if (same && !token.alias) continue;
+      const { alias: _alias, ...rest } = token;
+      // It keeps the language's own alias, so a later step that moves its target (Material's harmonizing) moves it too.
+      moved.set(token.path, { ...rest, ...(source.alias && { alias: source.alias }), value: source.value, set: source.set, setBy: source.setBy } as Token);
+      if (!same) changes.push({ mode: each.mode.name, path: token.path, from: cssValue(token), to: cssValue(source) });
+    }
+    // A token that aliases a moved one, directly or through others, takes its new value.
+    const follow = (token: Token): Token => {
+      if (moved.has(token.path)) return moved.get(token.path)!;
+      let at = token.alias;
+      while (at && !moved.has(at)) at = byPath.get(at)?.alias;
+      return at ? ({ ...token, value: moved.get(at)!.value } as Token) : token;
+    };
+    return { ...each, tokens: each.tokens.map(follow), components: each.components.map(follow) };
+  });
+  return { permutations, changes };
+};
+
+/** One value a Look took from the language where the family's differs: the mode, the token, and both values as CSS. */
+export interface LookChange { mode: string; path: string; from: string; to: string }
+
+const LOOK_FLAGS = {
+  language: { type: "string", value: "name", description: "The language of the Look to show or set, such as apple, for an output with more than one." },
+} as const;
+export const LOOK_HELP = `usage: breacan look [<output>] [<setting>…] [--language <name>]
+
+With no output, lists each output's Looks. With an output, shows its Look part by part: whether each part takes the
+language's values or keeps yours.
+
+Each setting is a preset (the language's name, such as apple, or tinted, branded or yours), or a part set to the
+language or to yours, such as colour=apple or type=yours. The parts are ${PARTS.join(", ")}. The settings apply in
+order, the new Look is written to ${CONFIG}, and the project builds; a build that fails puts the config back.
+
+${describeFlags(LOOK_FLAGS)}`;
+
+// The Looks of the outputs, one line each: the output, its option and language, and its value.
+const lookLines = (outputs: OutputSummary[]) => outputs.flatMap((output) => Object.entries(output.looks ?? {}).map(([option, language]) =>
+  `${output.name}  ${option} (${language}): ${(output.options[option] as string | undefined) ?? "unset"}`));
+
+/** `breacan look`: shows the outputs' Looks, or sets one output's and builds. */
+export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>, "root" | "args" | "outputs">) => {
+  const { flags, positionals: [name, ...settings] } = readFlags("look", args, LOOK_FLAGS);
+  const listed = await outputs();
+  if (name === undefined) {
+    const lines = lookLines(listed);
+    return console.log(lines.length ? lines.join("\n") : "no output here has a Look; an output that draws the theme in a design language, such as apple, has one");
+  }
+  const output = listed.find((each) => each.name === name);
+  if (!output) throw new Error(`look: there is no output "${name}" (outputs: ${listed.map((each) => each.name).join(", ")})`);
+  const looks = Object.entries(output.looks ?? {});
+  if (!looks.length) throw new Error(`look: the output "${name}" has no Look`);
+  // The Look to show or set: the one --language names, the only one, or the one whose language a setting names.
+  const named = flags.language ?? (looks.length === 1 ? looks[0]![1] : looks.map(([, language]) => language).find((language) => settings.some((each) => each === language || each.endsWith(`=${language}`))));
+  const chosen = looks.find(([, language]) => language === named);
+  if (!chosen) throw new Error(`look: the output "${name}" has a Look in ${looks.map(([, language]) => language).join(" and ")}; say which with --language`);
+  const [option, language] = chosen;
+  const current = output.options[option] as string | undefined;
+  const parts = readLook(current ?? LOOK_DEFAULT, language, option);
+  if (!settings.length) {
+    console.log(`${name}  ${option} (${language}): ${current ?? `unset, so the output draws as before; a setting starts from ${LOOK_DEFAULT}`}`);
+    return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "yours"}`).join("\n"));
+  }
+  const value = lookValue(setLook(parts, language, settings), language);
+  const file = join(root, CONFIG);
+  if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the Look to`);
+  const before = await readFile(file, "utf8");
+  await writeFile(file, setOptions(before, output.addon, { [option]: value }));
+  let built: string;
+  try { built = buildFresh(root); }
+  catch (error) { await writeFile(file, before); throw error; }
+  console.log(`set ${option} of ${output.addon} to ${JSON.stringify(value)} in ${CONFIG}`);
+  process.stdout.write(built);
+};

@@ -17,7 +17,7 @@ const CONFIG_KEYS = ["addons", "paths", "options"];
 const PATH_KEYS = ["theme", "version"];
 const KINDS = ["input", "base", "output", "command"];
 // The core's verbs, and the one addon each may come from.
-const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, review: builtins.name, action: builtins.name, lint: builtins.name, studio: "@breacan/studio" };
+const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, review: builtins.name, action: builtins.name, lint: builtins.name, look: builtins.name, studio: "@breacan/studio" };
 // A check's or an action's name: it is a word of a problem's kind, or of the command line.
 const WORD = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 
@@ -83,6 +83,11 @@ const checkAddons = (addons: Addon[]) => {
       if (held?.kinds.has(part.kind)) throw new Error(`${addon.name} has two ${part.kind} parts named "${part.name}"`);
       if (held) held.kinds.add(part.kind); else owners.set(part.name, { addon: addon.name, kinds: new Set([part.kind]) });
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
+      if (part.kind === "output" && part.looks !== undefined) {
+        for (const [key, platform] of Object.entries<unknown>(part.looks ?? {})) {
+          if (part.options?.[key]?.type !== "string" || typeof platform !== "string" || !platform) throw new Error(`${addon.name}: the Look "${key}" of the output "${part.name}" must name a string option of the part and the platform base it adapts to, such as { look: "apple" }`);
+        }
+      }
       if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);
       if (part.checks !== undefined && !Array.isArray(part.checks)) throw new Error(`${addon.name}: the checks of the part "${part.name}" must be a list of { name, run }`);
       for (const check of part.checks ?? []) {

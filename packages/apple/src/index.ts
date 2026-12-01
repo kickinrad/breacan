@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple addon: Apple's values as the core's roles (the `apple` base, starting from `neutral`) and a renderer that
-// draws the component spec as iOS controls (the `apple` output, with the dial). mapping.json is the base's mapping
+// draws the component spec as iOS controls (the `apple` output, with its Look). mapping.json is the base's mapping
 // table, and values.ts holds the numbers behind its rows.
 import { defineAddon, defineBase, defineOutput, type Mapping, type TokenTree } from "breacan";
 import { OPTIONS, render, write } from "./output.ts";
@@ -44,6 +44,6 @@ export default defineAddon({
   name: "@breacan/apple",
   parts: [
     defineBase({ name: "apple", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
-    defineOutput({ name: "apple", platform: "apple", options: OPTIONS, write, render }),
+    defineOutput({ name: "apple", platform: "apple", options: OPTIONS, looks: { look: "apple" }, write, render }),
   ],
 });

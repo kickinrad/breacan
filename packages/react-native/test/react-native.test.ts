@@ -6,7 +6,7 @@
 // theme that declares the platforms apple and material; the write function alone, over hand-made resolutions, for the
 // type conversions.
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OutputPart, Permutation, Token } from "breacan";
@@ -201,4 +201,25 @@ test("a theme's [tokens] reach the file: the kit's own spacing, durations and ea
   expect(module.tokens.default.kit.spacing["1"]).toBe(4);
   expect(module.tokens.default.kit.duration.fast).toBe(150);
   expect(module.tokens.default.kit.easing.land).toEqual([0.25, 1, 0.5, 1]);
+});
+
+test("each platform's theme takes its own Look: androidLook colour takes Material's accent, and the default keeps yours", async () => {
+  const theme = `${TWO_PLATFORMS}\n[roles]\ncolor.accent.default = "#1d4ed8"\ncolor.on-accent.default = "#ffffff"\n\n[modes.dark.roles]\ncolor.accent.default = "#93c5fd"\ncolor.on-accent.default = "#000000"\n`;
+  const built = async (options: string) => {
+    const dir = platformProject(theme);
+    const config = join(dir, "breacan.config.ts");
+    writeFileSync(config, readFileSync(config, "utf8").replace(`options: { breacan:`, `options: { "@breacan/react-native": ${options}, breacan:`));
+    const run = breacan(dir, "build");
+    expect(run.exitCode, run.stderr).toBe(0);
+    return import(join(dir, "ports/react-native/tokens.ts"));
+  };
+  const branded = await built("{}");
+  expect(branded.themes.android.light.tokens.color.accent.default).toBe("#1d4ed8");
+  const material = await built('{ androidLook: "colour" }');
+  const accent = material.themes.android.light.tokens.color.accent.default;
+  expect(accent).not.toBe("#1d4ed8");
+  // A token that aliases the accent follows it, and the theme's own tokens and the other platform keep yours.
+  expect(material.themes.android.light.tokens.md.sys.color.primary).toBe(accent);
+  expect(material.tokens.light.color.accent.default).toBe("#1d4ed8");
+  expect(material.themes.ios.light.tokens.color.accent.default).toBe("#1d4ed8");
 });

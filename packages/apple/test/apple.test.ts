@@ -215,17 +215,17 @@ test("keep and take move one foundation against the level", () => {
   expect(varOf(taken, "corner-container")).toBe("8px");
 });
 
-test("a bad dial, a misspelled foundation or one in both lists fails and names its option", () => {
+test("a bad dial, a misspelled part or one in both lists fails and names its option", () => {
   const fail = (options: Record<string, string>) => {
     const run = breacan(project(BRAND, options), "build");
     expect(run.exitCode).not.toBe(0);
     return run.out;
   };
-  expect(fail({ dial: "native-ish" })).toContain("option dial must be one of native, tinted, branded, signature");
-  expect(fail({ keep: "colours" })).toContain("option keep names colours, which is not a foundation");
-  expect(fail({ keep: "type", take: "type" })).toContain("options keep and take both name type");
+  expect(fail({ dial: "native-ish" })).toContain('the option dial is "native-ish"; it can be native, tinted, branded, signature');
+  expect(fail({ keep: "colours" })).toContain("the option keep names colours, which is not a part of the look; the parts are colour, type, shape, spacing, motion, elevation, icons");
+  expect(fail({ keep: "type", take: "type" })).toContain("the options keep and take both name type; name each part in one of them");
   expect(fail({ nope: "x" })).toContain("nope");
-  expect(() => readDial("tinted", "", "bogus")).toThrow("option take names bogus");
+  expect(() => readDial("tinted", "", "bogus")).toThrow("the option take names bogus");
 });
 
 test("a build refuses a theme tint that cannot read on the Apple surfaces the dial brings in, and names the pair, the mode and the dial", () => {
@@ -264,4 +264,82 @@ test("the dial's recheck holds the theme's required pairs where the dialled toke
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
   expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that [[contrast.pairs]] requires (mode light, dial native)"]);
+});
+
+// The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
+// accent of its own, for the Look's colour part.
+const BLUE = `name = "harbour"
+base = "neutral"
+
+[roles]
+color.accent.default = "#1d4ed8"
+color.on-accent.default = "#ffffff"
+`;
+const looked = (theme: string, look: string) => {
+  const dir = project(theme, { look });
+  const run = breacan(dir, "build");
+  expect(run.exitCode, run.out).toBe(0);
+  return page(dir);
+};
+
+test("the Look takes each part it names from Apple, even where the theme set its own, and keeps yours in the rest", () => {
+  // Apple's systemBlue (#0088ff in light, values.ts) and its control corner.
+  const apple = looked(BRAND, "apple");
+  expect(varOf(apple, "color-accent-default")).toBe("#0088ff");
+  expect(varOf(apple, "corner-control")).not.toBe("2px");
+  // Yours keeps the theme's tint and corner; Branded keeps them too and takes Apple's spacing.
+  for (const look of ["yours", "branded"]) {
+    const html = looked(BRAND, look);
+    expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
+    expect(varOf(html, "corner-control")).toBe("2px");
+  }
+  // Only the parts it names: Apple's colour, the theme's corner.
+  const colour = looked(BRAND, "colour");
+  expect(varOf(colour, "color-accent-default")).toBe("#0088ff");
+  expect(varOf(colour, "corner-control")).toBe("2px");
+  // Each value the Look took from Apple is listed with its symbol.
+  expect(colour).toMatch(/color\.accent\.default/);
+});
+
+test("a type part takes Apple's text styles whole, face included, though the theme set one field of a style", () => {
+  const theme = `${BRAND}type.body.tracking = "0.02rem"\n`;
+  const yours = looked(theme, "yours");
+  expect(varOf(yours, "type-body-tracking")).toBe("0.02rem");
+  const apple = looked(theme, "type");
+  expect(varOf(apple, "type-body-tracking")).not.toBe("0.02rem");
+  expect(varOf(apple, "font-body")).toContain("SF Pro");
+  expect(varOf(apple, "type-body")).toContain("SF Pro");
+});
+
+test("a bad Look fails the build, naming the output, the option and what a Look can be", () => {
+  const run = breacan(project(BRAND, { look: "colours" }), "build");
+  expect(run.exitCode).toBe(1);
+  expect(run.out).toContain('output apple: the option look is "colours", which is not a Look. A Look is a preset (apple, tinted, branded, yours) or the parts that take apple\'s values, such as "colour, type"; the parts are colour, type, shape, spacing, motion, elevation, icons');
+});
+
+test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
+  const dir = project(BLUE, { look: "branded" });
+  const look = (...args: string[]) => {
+    const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", ...args], { cwd: dir });
+    return { exitCode: done.exitCode, out: `${done.stdout}${done.stderr}` };
+  };
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(varOf(page(dir), "color-accent-default")).toBe("#1d4ed8");
+  const shown = look("apple");
+  expect(shown.exitCode, shown.out).toBe(0);
+  expect(shown.out).toContain("apple  look (apple): branded");
+  expect(shown.out).toMatch(/colour\s+yours/);
+  const set = look("apple", "colour=apple");
+  expect(set.exitCode, set.out).toBe(0);
+  expect(set.out).toContain('set look of @breacan/apple to "colour, spacing, motion, elevation, icons" in breacan.config.ts');
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('"look":"colour, spacing, motion, elevation, icons"');
+  expect(varOf(page(dir), "color-accent-default")).toBe("#0088ff");
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  // A bad setting changes nothing.
+  const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  const bad = look("apple", "colour=material");
+  expect(bad.exitCode).toBe(1);
+  expect(bad.out).toContain('look: "colour=material" sets no part; give a part (colour, type, shape, spacing, motion, elevation, icons) and apple or yours, such as colour=apple');
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
+  expect(look().out).toContain("apple  look (apple): colour, spacing, motion, elevation, icons");
 });

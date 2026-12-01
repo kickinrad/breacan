@@ -18,7 +18,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
+| `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
 | `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
@@ -33,11 +33,13 @@ A file an output writes holds text or bytes (`Uint8Array`), such as a font. Only
 
 A base declares the modes it builds, each with its scheme, as `modes` on the part (`{ light: "light", dark: "dark" }`, or a function of the base's options). It is asked for each mode of the theme by `scheme`. A base reads the scheme. Material builds its dark values for any mode whose scheme is dark.
 
-`platforms` holds the resolutions of each platform the theme declares or an output needs (see [Platforms](platforms.md#platforms)), by the platform base's name. Each is `{ permutations }`, and each resolution is marked with its `platform`. `permutations` is always the theme's own, without a platform.
+`platforms` holds the resolutions of each platform the theme declares or an output needs (see [Platforms](platforms.md#platforms)), by the platform base's name. Each is `{ permutations, mapping, language }`, and each resolution is marked with its `platform`. `language` is the platform base's chain alone, resolved in the theme's modes with none of the theme's tables. `permutations` is always the theme's own, without a platform.
+
+An output declares each [Look](look.md) it has in `looks`, from a string option of the part to a platform base, such as `{ look: "apple" }`. `looks` in the context holds each one by platform: `{ option, value, parts, permutations, changes }`, the family with the Look applied and held to the theme's contrast rules. A Look whose option is unset, or whose platform the build did not resolve, has no entry.
 
 Each token also says where its value came from, as `setBy`. Its value is `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`. It also has `set`, the name of the set that holds it (`theme`, `theme.<mode>`, a base's, an input's, `comp`).
 
-An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So an output that adapts values, as the dial will, leaves alone any value the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
+An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So the `apple` output's old dial leaves alone any value the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
 A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`. It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
 
@@ -47,7 +49,7 @@ A command's `platforms()` gives what an output's `platforms` holds, less the map
 
 To find the table that gives a role its source, walk `bases` or `platformBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
 
-A command's `outputs()` lists each output part in order. Each entry has its `name`, the `platform` it needs and its own `options` (the keys of its schema, not the rest of its addon's block). It also has the `files` the last build's receipt says it wrote. It reads the receipt and the tree, runs no output, and runs on the same queue as `build()`.
+A command's `outputs()` lists each output part in order. Each entry has its `name`, its `addon`, the `platform` it needs, its `looks` and its own `options` (the keys of its schema, not the rest of its addon's block). It also has the `files` the last build's receipt says it wrote. It reads the receipt and the tree, runs no output, and runs on the same queue as `build()`.
 
 An output the receipt cannot speak for has an `error` and no `files`. The receipt is missing, comes from an older engine, or does not list the output. An output it lists has its `files`. An `error` comes with them when an input or one of its files differs now, so a broken theme still shows what each output wrote. One output's `error` never hides another's `files`.
 
@@ -151,7 +153,7 @@ Its parts, checks, actions and options work as any addon's do. Checks and action
 
 An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face it knows (see [Build](build.md#limits)).
 
-The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and a platform output's dial applies in the page as it does in its files. The contract a page keeps:
+The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and an output's [Look](look.md) applies in the page as it does in its files. The contract a page keeps:
 
 - It opens by itself, with its styles inline, and draws static specimens. It has no script, no `tablist`, `tab`, `tabpanel`, `aria-pressed` or dead `href="#"`. A specimen that looks interactive but ignores the keyboard is worse than a picture.
 - It honours `data-theme="<mode>"` on its root element for every mode of the theme (`ctx.theme.modes`), so studio shows a mode by setting the attribute. A one-mode theme needs no pin.
@@ -213,7 +215,7 @@ A value of the wrong type fails, naming the addon and the option. So does an opt
 
 ### Reserved names
 
-The verbs `init`, `add`, `build`, `check`, `review`, `action` and `lint` belong to the core. `studio` belongs to `@breacan/studio`. A command part of another addon with one of these names fails.
+The verbs `init`, `add`, `build`, `check`, `review`, `action`, `look` and `lint` belong to the core. `studio` belongs to `@breacan/studio`. A command part of another addon with one of these names fails.
 
 ### The built-ins
 
