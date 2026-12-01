@@ -40,7 +40,25 @@ if [ ${#changed[@]} -eq 0 ]; then
   echo "preview: every asset already matches $commit"
   exit 0
 fi
-gh release upload "$tag" "${changed[@]}" --clobber
+# --clobber deletes the old asset before it uploads the new one, so a failed upload would leave the URL with no file.
+# Each asset is saved first, checked against its digest, and put back when the new one will not upload.
+mkdir "$out/old"
+replace() {
+  local new="$1" name="${1##*/}" saved="$out/old/${1##*/}" was
+  was="$(awk -v name="$name" '$1 == name { print $2 }' <<<"$current")"
+  if [ -n "$was" ]; then
+    gh release download "$tag" --pattern "$name" --output "$saved"
+    [ "sha256:$(sha256sum "$saved" | cut -d' ' -f1)" = "$was" ] || { echo "preview: the saved $name does not match its digest; nothing replaced" >&2; return 1; }
+  fi
+  for wait in 5 15 45; do
+    gh release upload "$tag" "$new" --clobber && return 0
+    sleep "$wait"
+  done
+  if [ -n "$was" ]; then gh release upload "$tag" "$saved" --clobber && echo "preview: $name did not upload; put the old one back" >&2; fi
+  return 1
+}
+
+for file in "${changed[@]}"; do replace "$file"; done
 gh release edit "$tag" --notes "Every public package packed from main, last changed at $commit, for projects that install before npm has them. See docs/preview.md."
 echo "preview: uploaded ${#changed[@]} from $commit:"
 printf '  %s\n' "${changed[@]##*/}"
