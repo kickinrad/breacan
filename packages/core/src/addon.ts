@@ -94,16 +94,13 @@ export type Sources = Record<string, Record<string, Source>>;
 
 /**
  * What `breacan check --json` prints: whether it passes, its problems, and the theme's layers. `theme` is there whenever
- * theme.toml reads, `theme.sources` whenever the theme's tables compile, and `theme.pending` whenever it has a pending exception.
+ * theme.toml reads, and `theme.sources` whenever the theme's tables compile.
  */
 export interface CheckReport {
   ok: boolean;
   problems: Problem[];
-  theme?: ThemeLayers & { sources?: Sources; pending?: PendingException[] };
+  theme?: ThemeLayers & { sources?: Sources };
 }
-
-/** A `[contrast.exceptions]` entry with no `why`: it lowers nothing until a person approves it. */
-export interface PendingException { name: string; fg: string; bg: string; min: number }
 
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
  * tokens, and the component tokens (`comp.*`) apart, for the renderers that draw the component spec. */
@@ -174,10 +171,10 @@ export interface PanelEntry {
   title: string;
 }
 
-/** A file an output writes, its path from the project root. */
+/** A file an output writes, its path from the project root: text, or bytes such as a font. Only text gets the generated header. */
 export interface OutputFile {
   path: string;
-  content: string;
+  content: string | Uint8Array;
 }
 
 /**
@@ -364,6 +361,13 @@ export interface CommandContext<O> {
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
   /** The names of the output parts that have a renderer. */
   renderers(): string[];
+  /** The actions of every part, in addon order. It runs none. */
+  actions(): ActionEntry[];
+  /**
+   * Runs the action `name` once `confirm` says yes to its summary, and returns whether it ran. It fails for an
+   * unknown action, naming the ones there are, and for one that throws, naming it.
+   */
+  act(name: string, confirm: (summary: string) => boolean | Promise<boolean>): Promise<boolean>;
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
   /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
@@ -377,6 +381,40 @@ export interface CommandContext<O> {
 }
 
 /**
+ * A value `breacan review --fix` sets: `key` to `value` in the TOML file `file` (theme.toml when unset). The core's
+ * own fix is the nearest passing colour, a palette entry when the value names one, and a full resolve with it set adds
+ * no problem in any mode or family; it lists in `moves` every table key and derived colour that names the entry, since
+ * each moves with it. An addon check's fix is its own claim.
+ */
+export interface Fix {
+  key: string;
+  value: string;
+  file?: string;
+  moves?: string[];
+}
+
+/**
+ * How a person approves a problem, so the check stops failing on it. `breacan review --approve <id> --reason "…"`
+ * writes each `record` entry, then `why` (the reason), under `key` in the TOML file `file` (theme.toml when unset).
+ * Only a person approves: with `--yes` it writes nothing.
+ * - `state`: `open` while nothing approves it, or what is recorded lowers too little; `pending` while `key` is
+ *   recorded with no `why`, which approves nothing until a person gives one.
+ * - `covers`: the id of every problem the approval clears.
+ *
+ * A contrast pair's approval is the role pair's `[contrast.exceptions.<name>]`: `id` is `pair:<fg>:<bg>`, and `record`
+ * is `{ fg, bg, min }`, `min` the lowest ratio the pair reads in any mode or family, so it clears the pair everywhere.
+ * An addon check's approval clears its one problem, and its `id` is the problem's.
+ */
+export interface Approval {
+  id: string;
+  state: "open" | "pending";
+  key: string;
+  file?: string;
+  record?: Record<string, string | number>;
+  covers: string[];
+}
+
+/**
  * One problem `breacan check` reports. Its `message` is the line the CLI prints for it, and its `id` names it to
  * `breacan review`: the same problem in the same place has the same id on every run. Its `kind` is a string; the
  * core's own are:
@@ -385,6 +423,7 @@ export interface CommandContext<O> {
  * - `scheme`: a mode's colours contradict the scheme it states;
  * - `receipt`: the tree no longer matches `breacan.receipt.json`;
  * - `build`: the build itself fails, such as on a theme.toml error or a config that does not load.
+ * An addon check's kind is `<addon>/<check>`.
  * A token problem names its `token` (a pair's foreground), the `mode` it is in, and the `platform` when it is in a
  * platform's family. A receipt problem names its `file`.
  */
@@ -404,19 +443,67 @@ export interface Problem {
   /** For a pair problem, the check that measured it: a role's own floor (`role`), a `[[contrast.pairs]]` entry
    * (`required`), or a component part as drawn (`drawn`). */
   check?: "role" | "required" | "drawn";
-  /** The approval that would cover the problem, when one can: the role pair, its id for `breacan review --approve`, the
-   * `min` the exception would record (the lowest ratio the pair reads in any mode or family), and the id of every
-   * problem it clears. */
-  pair?: { id: string; fg: string; bg: string; min: number; covers: string[] };
-  /** The `[contrast.exceptions]` entry for the pair, when the theme has one: one that lowers too little, or a pending one. */
-  exception?: string;
-  /** True when that exception has no reason yet, so it lowers nothing until a person approves it. */
-  pending?: boolean;
-  /** The nearest value that passes, as the theme.toml key to set and its value, when one exists: a palette entry when
-   * the value names one. A full resolve with it set adds no problem in any mode or family. `report()` and `check
-   * --json` give it; `problems()` leaves it out, since each one costs a resolve. A palette fix lists in `moves` every
-   * table key and derived colour that names the entry, since each moves with it. */
-  fix?: { key: string; value: string; moves?: string[] };
+  /** The approval that would clear the problem, when it takes one. */
+  approve?: Approval;
+  /** The value that fixes it, when there is one. `report()` and `check --json` give it; `problems()` leaves it out,
+   * since each core fix costs a resolve. */
+  fix?: Fix;
+}
+
+/**
+ * One problem an addon check finds. The core places it: its kind is `<addon>/<check>`, and the core mints its id as it
+ * does a core problem's, from the mode and the token or file, then `at`. Two problems of one check with one id fail the
+ * check. `mode` is one of the theme's modes. A `fix` or `approve` names a TOML file in the project, never
+ * the receipt or a file an output writes. `approve` names its `file`, since theme.toml holds no addon's table; the
+ * core reads `key` there to give the approval its state: a `why` there clears the problem while each `record` entry
+ * stored beside it matches the finding's, so an approval lapses when its facts change. Problems of one check that
+ * share a store share one approval.
+ */
+export interface Finding {
+  message: string;
+  token?: string;
+  file?: string;
+  mode?: string;
+  platform?: string;
+  bg?: string;
+  /** Where in its file or token the problem is, such as the key or the line, when the check finds more than one there: it joins the id. */
+  at?: string;
+  fix?: Omit<Fix, "moves">;
+  approve?: { key: string; file: string; record?: Record<string, string | number> };
+}
+
+/**
+ * A check an addon adds to `breacan check`. It runs once the theme holds, with the context an output's `write` gets,
+ * and returns what it finds, empty when it passes. It throws only when it cannot check, and the check then fails as a
+ * build does, naming it.
+ */
+export interface Check<O> {
+  /** Its problems' kind is `<addon>/<name>`. Letters, digits and `-`. */
+  name: string;
+  run(context: OutputContext<O>): Finding[] | Promise<Finding[]>;
+}
+
+/**
+ * Something an addon does when a person asks, such as pushing the theme to a design tool. The core asks before it runs
+ * one, showing its `summary`: `breacan action <name>` asks on the terminal, and `--yes` answers for the person. It gets
+ * the context a command gets.
+ *
+ * shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer
+ * (Penpot push, #229) lands.
+ */
+export interface Action<O> {
+  /** Unique across the project's actions. Letters, digits and `-`. */
+  name: string;
+  /** One line saying what it does, asked as the question before it runs. */
+  summary: string;
+  run(context: CommandContext<O>): void | Promise<void>;
+}
+
+/** An action as `actions()` lists it: its name, its summary and its addon. */
+export interface ActionEntry {
+  name: string;
+  summary: string;
+  addon: string;
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */
@@ -440,6 +527,10 @@ interface PartShape<S extends OptionsSchema> {
   options?: S;
   /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
   rules?: LintRule[];
+  /** Checks `breacan check` adds to its own. Any kind of part may carry them. */
+  checks?: Check<OptionsOf<S>>[];
+  /** Actions a person can run, each asked before it runs. Any kind of part may carry them. */
+  actions?: Action<OptionsOf<S>>[];
 }
 /** Reads a starting point from outside the theme, such as an image. Every input runs before the bases. */
 export interface InputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
@@ -504,6 +595,11 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * one; a command's panel is out of scope.
    */
   panel?: Panel<OptionsOf<S>>;
+  /**
+   * How an app uses what the output writes, such as the line that imports its stylesheet, for studio to show beside the
+   * output. It gets the output's options, as `outputs()` lists them, so the paths it names are the project's own.
+   */
+  snippet?(options: OptionsOf<S>): string;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
@@ -518,7 +614,7 @@ export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends Pa
 export type Part = InputPart<any> | BasePart<any> | OutputPart<any> | CommandPart<any>;
 
 export interface Addon {
-  /** The npm package name, such as `@breacan/tailwind`; the config keys the addon's options by it. */
+  /** An npm package name, such as `@breacan/tailwind`, or a project's own addon's name; the config keys the addon's options by it. */
   name: string;
   /** The contract version the addon was written for. */
   contract?: number;

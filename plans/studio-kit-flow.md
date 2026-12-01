@@ -70,7 +70,7 @@ The owner settled these in the grill on 2026-12-01.
 
 The work reuses what exists:
 
-- The addon contract (`packages/core/src/addon.ts`) gains `checks`, `snippet` and `actions` beside `render` and `panel`. It stays one shape. `shortcut: actions get the type and the confirm step only, with no built-in action, until the first consumer (Figma push, #228) lands.`
+- The addon contract (`packages/core/src/addon.ts`) gains `checks`, `snippet` and `actions` beside `render` and `panel`. It stays one shape. `shortcut: actions get the type and the confirm step only, with no built-in action, until the first consumer (Penpot push, #229) lands.`
 - Studio's view folders (`packages/studio/src/views/<name>/`) stay the unit. The Library panel and compare bar replace `compare/`'s fixed tabs. The URL route keeps state, as it does today.
 - The editor's write-back (`toml-edit`) also writes approvals. Look edits write `breacan.config.ts` through `packages/core/src/wire.ts` (magicast), which `breacan add` already uses.
 - The Apple dial code (`packages/apple/src/output.ts`: `LEVELS`, `FOUNDATIONS`, `readDial`) becomes the shared Look in the core. Its `FOUNDATIONS` become Look parts. Material and react-native have no dial today, so giving them a Look is new work.

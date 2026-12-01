@@ -54,6 +54,9 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | receipt | `breacan.receipt.json`, the digest of every file a build wrote. `breacan check` holds the tree to it. See [The build](build.md). | |
 | contrast floor | The least contrast ratio a pair of roles must keep. See [theme.toml](theme.md#contrast). | |
 | review | The step that lists every failed check with three ways out: fix, edit and approve. See [Review](commands.md#review). | |
+| approval | A person's reason, recorded under a store key, that clears a problem. A contrast pair's is an exception. See [Problems](addons.md#problems). | |
+| check | A test `breacan check` runs. An addon adds its own, whose problems have the kind `<addon>/<check>`. See [Checks](addons.md#checks). | |
+| action | Something an addon does when a person asks, such as a push to a design tool. It asks before it runs. See [Actions](addons.md#actions). | |
 | exception | An approved `[contrast.exceptions]` entry that lowers one pair's floor, with a reason. One with no reason is pending and lowers nothing. | |
 | fill order | How a role gets its value: published first, then derived, then kept from the base. See [theme.toml](theme.md#fill-order-and-mapping-tables). | |
 | mapping table | A table that says which role fills which platform name, with the page that backs it. | |

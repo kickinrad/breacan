@@ -1319,27 +1319,38 @@ const checkExceptions = (theme: Theme) => {
   }
 };
 
-/** Modes that do not hold: the build's error, with each of their problems as data. */
+/** A problem as a check found it, placed: its id given, its approval not yet. */
+type Placed = FoundProblem & { id: string };
+/** Modes that do not hold, or addon checks that fail: the error, with each problem as data. `found` keeps a mode's
+ * problems as placed, so that the approvals of every mode and family are gathered at once. */
 export class Unheld extends Error {
-  constructor(message: string, readonly problems: Problem[]) { super(message); }
+  constructor(message: string, readonly problems: Problem[], readonly found: Placed[] = []) { super(message); }
 }
-// Every failure of a set of modes as one error, each mode's block in turn.
-// An approval spans every mode and family, so the problems it covers are gathered across all of them.
-const unheld = (errors: Unheld[]) => new Unheld(errors.map((each) => each.message).join("\n"), covering(errors.flatMap((each) => each.problems)));
+// Every failure of a set of modes as one error, each mode's block in turn. An approval spans every mode and family, so
+// the problems it covers are gathered across all of them; a new exception's name is free among the theme's `exceptions`.
+const unheld = (errors: Unheld[], exceptions?: Theme["contrast"]) => {
+  const found = errors.flatMap((each) => each.found);
+  return new Unheld(errors.map((each) => each.message).join("\n"), covering(found, exceptions), found);
+};
 
 /** A problem's id: its kind, the check that found it, where it is (the platform and mode, or the file), the token and
  * the background, so the same problem in the same place has the same id on every run. The default mode is `default`,
  * which no mode is named, so a theme that gains [modes] keeps its ids. */
-export const problemId = ({ kind, check, platform, mode, token, file, bg }: Omit<Problem, "id" | "pair">, first?: string) => {
+export const problemId = ({ kind, check, platform, mode, token, file, bg }: Omit<Problem, "id">, first?: string) => {
   const place = mode === undefined ? undefined : `${platform ? `${platform}/` : ""}${mode === first ? "default" : mode}`;
   return [kind, check, place, token ?? file, bg].filter((part) => part !== undefined).join(":");
 };
 
+// An exception's name for a role pair: the paths without `color.` and `.default`, as `on-accent-2-on-accent-2`.
+const nameFor = ({ fg, bg }: { fg: string; bg: string }) => [fg, bg].map((path) => path.replace(/^color\./, "").replace(/\.default$/, "").replaceAll(".", "-")).join("-on-");
+
 /**
  * Each problem an approval can cover, with that approval whole: the exception lowers its role pair in every mode and
- * family, so it lists every problem of the pair it clears and the lowest ratio among them, the `min` it records.
+ * family, so it lists every problem of the pair it clears and the lowest ratio among them, the `min` it records. It
+ * is the pair's own exception, or a new one whose name no exception of another pair has, the kits' included, so it
+ * replaces none.
  */
-export const covering = (problems: (Omit<Problem, "pair"> & { pair?: { fg: string; bg: string } })[]): Problem[] => {
+export const covering = (problems: Placed[], exceptions: Theme["contrast"] = {}): Problem[] => {
   const key = ({ fg, bg }: { fg: string; bg: string }) => `pair:${fg}:${bg}`;
   const pairs = new Map<string, { covers: string[]; min: number }>();
   for (const { id, pair, reads } of problems) {
@@ -1348,7 +1359,17 @@ export const covering = (problems: (Omit<Problem, "pair"> & { pair?: { fg: strin
     found.covers.push(id);
     found.min = Math.min(found.min, reads);
   }
-  return problems.map((problem) => (problem.pair ? { ...problem, pair: { id: key(problem.pair), ...problem.pair, ...pairs.get(key(problem.pair))! } } : problem as Problem));
+  const named = (pair: { fg: string; bg: string }, exception: string | undefined) => {
+    if (exception !== undefined) return exception;
+    let name = nameFor(pair);
+    for (let n = 2; Object.hasOwn(exceptions, name); n++) name = `${nameFor(pair)}-${n}`;
+    return name;
+  };
+  return problems.map(({ pair, exception, pending, ...problem }): Problem => {
+    if (!pair) return problem;
+    const { covers, min } = pairs.get(key(pair))!;
+    return { ...problem, approve: { id: key(pair), state: pending ? "pending" : "open", key: `contrast.exceptions.${named(pair, exception)}`, record: { fg: pair.fg, bg: pair.bg, min }, covers } };
+  });
 };
 
 // A fix key: the mode it is under, if not the default, the table and the path.
@@ -1531,7 +1552,7 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
       ids.add(id);
       return [{ id, ...placed }];
     });
-    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, covering(broken)));
+    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, covering(broken), broken));
     return permutation;
   };
   // Every mode is checked before any fails, so the error lists each mode's problems.
@@ -1620,7 +1641,7 @@ export const resolveAll = async (
     Object.assign(resolved.mappings, loaded.mappings);
     resolved.platforms[name] = { permutations: holding(() => permutationsOf(theme, loaded, inputs, name)), mapping: loaded.mappings[name] ?? {} };
   }
-  if (failing.length) throw unheld(failing);
+  if (failing.length) throw unheld(failing, theme.contrast);
   const families: [string | undefined, Permutation[]][] = [[undefined, resolved.permutations], ...Object.entries(resolved.platforms).map(([name, { permutations }]): [string, Permutation[]] => [name, permutations])];
   // Every exception, pending ones too, must except something; only the approved ones lower a floor and reach the outputs.
   const read = Object.values(theme.contrast ?? {}).map((exception) => {
