@@ -13,7 +13,7 @@
 // `<component>.<axis values>….<part>.<states>…`, such as `button.outlined.root` or `switch.thumb.selected`.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Token } from "breacan";
+import type { Kit, Token } from "breacan";
 import { roleAt } from "breacan";
 import { contrast } from "breacan/color";
 import { axes, componentTokens, drawnPairs, hexOf, SPEC, STATES, TRANSPARENT } from "breacan/components";
@@ -90,8 +90,8 @@ export default ({ context, live }: Studio): View => {
 
   // The theme's [contrast.exceptions], as the build merges them: each kit's from the farthest, then theme.toml's own,
   // a later one replacing an earlier one of its name, and `drop = true` removing it.
-  const exceptionsOf = async (kits: string[], own: Record<string, unknown>) => {
-    const tables = await Promise.all([...kits].reverse().map(async (kit) => Bun.TOML.parse(await readFile(join(context.root, kit), "utf8")) as Record<string, unknown>));
+  const exceptionsOf = async (kits: Kit[], own: Record<string, unknown>) => {
+    const tables = await Promise.all([...kits].reverse().map(async (kit) => Bun.TOML.parse(await readFile(join(context.root, kit.file), "utf8")) as Record<string, unknown>));
     const merged = new Map<string, { name: string; fg: string; bg: string; min: number }>();
     for (const toml of [...tables, own]) {
       const found = ((toml.contrast as Record<string, unknown> | undefined)?.exceptions ?? {}) as Record<string, Record<string, unknown>>;

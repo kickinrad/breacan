@@ -26,10 +26,12 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | theme | A project's decisions, written in `theme.toml`. | look |
 | palette | A theme's named raw colours. | |
 | role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
-| base | What a theme starts from. Bases chain. | extends, include, builtin, foundation |
+| foundation | The full set a theme stands on: Breacán, Material 3 or Apple. A kit is never a foundation. See [theme.toml](theme.md#project-files). | base, built on |
+| source | Who supplied a value, following aliases to the table that writes it: yours (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
+| base | A part a theme's chain is built from. Bases chain. | extends, include, builtin |
 | platform base | A base that a platform addon supplies, such as Material's or Apple's. | language |
 | kit | A theme published for other projects to use as a base. | |
-| input | A part that reads a starting point, such as a seed colour or a website. | source |
+| input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
 | platform | Where an output lands, such as the web, Android or iOS. | |
 | dial | How much of the theme's look a platform keeps: `native`, `tinted`, `branded` or `signature`. See [Bases and platforms](platforms.md). | |

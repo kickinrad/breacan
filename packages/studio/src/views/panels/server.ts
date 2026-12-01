@@ -70,7 +70,7 @@ export default ({ context, live }: Studio): View => {
   const drawn = new Map<string, { build: unknown; stamps: string; page: Promise<Page> }>();
   const pageOf = async (name: string, mode: string | undefined) => {
     const { file, kits } = await context.theme();
-    const stamps = [file, ...kits, "breacan.config.ts"].map((path) => stamp(join(context.root, path))).join();
+    const stamps = [file, ...kits.map((kit) => kit.file), "breacan.config.ts"].map((path) => stamp(join(context.root, path))).join();
     const key = `${name}\0${mode ?? ""}`;
     const kept = drawn.get(key);
     if (kept && kept.build === live.current() && kept.stamps === stamps) return kept.page;

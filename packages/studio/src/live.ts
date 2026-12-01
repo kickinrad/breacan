@@ -67,7 +67,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     let permutations: Permutation[] = [];
     try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    let chains: Awaited<ReturnType<typeof context.theme>> = { file, statesModes: false, bases: [], platformBases: {}, kits: [] };
+    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> = { statesModes: false, bases: [], platformBases: {}, kits: [] };
     try { chains = await context.theme(); } catch (error) { fail(error); }
     const { statesModes, bases, platformBases, kits } = chains;
     const problems: Problem[] = await context.problems();

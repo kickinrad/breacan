@@ -17,7 +17,7 @@ The core's command line and its lint rules.
 | `init` | Sets up the current folder, which has no project yet. |
 | `add [<addon>]` | Installs an addon and wires it into `breacan.config.ts`. With no addon, lists the index. |
 | `build` | Builds every output, writes `breacan.receipt.json` and prints a line for each file it writes, the receipt last. |
-| `check` | Fails when a file differs from the receipt. |
+| `check` | Fails when a file differs from the receipt. `--json` prints the result as data (see [check --json](commands.md#check---json)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`). It also takes `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
@@ -34,6 +34,41 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 
 `bun scripts/addon-index.mjs` fails CI on a stale copy. It also fails on a bad entry (an unknown type, a name that breaks the naming rule, a missing field or a duplicate). `--write` refreshes the copy.
 
+### check --json
+
+`breacan check --json` prints one JSON object, the `CheckReport` type the core exports, and exits 1 when it finds a problem:
+
+```json
+{
+  "ok": true,
+  "problems": [],
+  "theme": {
+    "foundation": "material",
+    "kits": [{ "file": "design/theme.toml", "name": "tokyo" }],
+    "sources": {
+      "night": {
+        "color.text.default": { "source": "kit", "kit": "design/theme.toml" },
+        "color.accent.default": { "source": "yours" },
+        "type.body.size": { "source": "yours" }
+      }
+    }
+  }
+}
+```
+
+| Field | Holds |
+| --- | --- |
+| `ok` | Whether the check passes. |
+| `problems` | Each problem as `{ kind, message, token?, file?, mode?, platform? }`, as a command's [`problems()`](addons.md#addons-and-parts) gives it. |
+| `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
+| `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
+| `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
+
+A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `yours` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
+
+A source is `{ "source": "yours" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
+
+`theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. When the build fails before either, its problem says why.
 
 ## Lint
 

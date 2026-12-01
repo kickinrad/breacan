@@ -14,6 +14,10 @@ import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { loadRules } from "./rules.ts";
 
+const CHECK_FLAGS = {
+  json: { type: "boolean", description: "Print the result as JSON: whether it passes, each problem, and the theme's foundation, kits and the source of each value (docs/commands.md#check---json)." },
+} as const;
+
 const LINT_FLAGS = {
   rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as the agent-plugin's breacan.rules.json. Repeat it for each file." },
 } as const;
@@ -84,7 +88,14 @@ export const builtins = defineAddon({
     defineCommand({
       name: "check",
       summary: "Fail when an output or input differs from breacan.receipt.json.",
-      run: ({ check }) => check(),
+      help: `breacan check [--json]\n\n${describeFlags(CHECK_FLAGS)}`,
+      run: async ({ args, check, report }) => {
+        const { flags } = readFlags("check", args, CHECK_FLAGS);
+        if (!flags.json) return check();
+        const found = await report();
+        console.log(JSON.stringify(found));
+        if (!found.ok) throw new Error(`check found ${found.problems.length} problem${found.problems.length === 1 ? "" : "s"}`);
+      },
     }),
     defineCommand({
       name: "lint",
