@@ -1,11 +1,11 @@
 {
   "tokyo-material": {
     "plugins/tokyo-material/.claude-plugin/plugin.json": "609c35c89421a625339c212d83fa2915f1b147c52087e2f3243c6ed01d6c725b",
-    "plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md": "2322c285eada51a2483664c1dbb0b1e5fe11997edbd905c501542e60db49089e",
-    "plugins/tokyo-material/skills/tokyo-material/references/breacan.rules.json": "3c7c5f6550d57fdd761a60fd34c33859025dac6d765e25eee0fd71d7c098036f",
+    "plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md": "cfc72ae1a2aaebafcfb5dc4d881240cdb2a0405b2b182b7330781c96a2e72a99",
+    "plugins/tokyo-material/skills/tokyo-material/references/breacan.rules.json": "a8bd4ed1a1b0ffb7dcac53bfac8f52156296b53b8271e528b701698fc4119a3d",
     "plugins/tokyo-material/skills/tokyo-material/references/components.md": "0c0f4bc12085194d55556c6f5955b0fbafce5de2b5ece33b6cad94d03673ff32",
     "plugins/tokyo-material/skills/tokyo-material/references/index.md": "c25a19306f2ade045f737e9d8584d4a07c190ac206f46861c29e48d5a753cca4",
-    "plugins/tokyo-material/skills/tokyo-material/references/notes.md": "a71364945c398c6aa551060f2f7b74f9658c820dcea635391f81011b027c9fa9",
-    "plugins/tokyo-material/skills/tokyo-material/references/theme.toml": "fc281cebf17c89008fb5efc66cfd1be568d3c4be33a1f6bd4c0f3aa073ff9fd9"
+    "plugins/tokyo-material/skills/tokyo-material/references/notes.md": "db5cb63ec51e69fc750eb095ebcd44d5acfdeafbb5a1e06bd60b3a7fafc1aff5",
+    "plugins/tokyo-material/skills/tokyo-material/references/theme.toml": "755de0324a3561e517cebba86f57017c79612267e804c7208b598a3f97361359"
   }
 }

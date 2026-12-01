@@ -67,7 +67,7 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
       // Tokyo's guidance shows from its notes.md.
       await page.goto(`${url}#view=theme`);
       await page.waitForSelector("#theme-guidance h4");
-      expect(await page.$$eval("#theme-guidance h4", (list) => list.map((each) => each.textContent))).toContain("Character");
+      expect(await page.$$eval("#theme-guidance h4", (list) => list.map((each) => each.textContent))).toEqual(["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"]);
     }
     await page.close();
   }, 90_000);

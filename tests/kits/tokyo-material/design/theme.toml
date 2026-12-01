@@ -1,21 +1,25 @@
-# Tokyo Material: Material 3 (Breacán's built-in, from Google's androidx token files) on the Tokyo Mono palette, with
-# a few named exceptions. base.toml is Tokyo Mono's theme file at the version this kit builds on (its palette and
-# faces); this file adds the ink tones, fills Material's roles and holds the exceptions. Breacán builds every output.
+# Tokyo Material: Material 3 (Breacán's built-in, from Google's androidx token files) on the Tokyo Mono palette.
+# base.toml is Tokyo Mono's theme file at the version this kit builds on (its palette and faces); this file adds the
+# ink tones and fills Material's roles. Breacán builds every output.
 name = "tokyo-material"
 title = "Tokyo Material"
 tagline = "Material 3 on Tokyo Night's accents and the Windows 11 greys."
 icon = "style"
 extends = "base.toml"
 
-# The ink tones: blue and red at a tone that reads as text on every surface, for Material's primary and error.
+# The ink tones: blue, red, teal and purple at a tone that reads as text on every surface, for Material's primary, error, secondary and tertiary.
 # Tokyo Mono's blue and red stay as they are for the terminal and editor themes.
 [palette.night]
 blue-ink = "#7ea6fb"  # One tone above blue, the nearest that holds 4.5:1 on the filled card
 red-ink = "#f79178"  # Red already holds 4.5:1 in Night
+teal-ink = "#73daca"  # Teal already holds 4.5:1 in Night
+purple-ink = "#bb9af7"  # Purple already holds 4.5:1 in Night
 
 [palette.day]
 blue-ink = "#0058b3"  # Tone 38 of blue's hue, the nearest that holds 4.5:1 on every Day surface, the filled card included
 red-ink = "#cb290d"  # Tone 45 of red's hue, the nearest that holds 4.5:1 as error text on the page and the card
+teal-ink = "#10856e"  # Darker than teal (#118c74), the nearest that holds 4.5:1 under white on a filled secondary
+purple-ink = "#9351ea"  # Darker than purple (#9854f1), the nearest that holds 4.5:1 under white on a filled tertiary
 
 # Material colours from the palette: the surfaces are the five Fluent greys, not Material's neutral tones.
 [roles]
@@ -35,8 +39,8 @@ red-ink = "#cb290d"  # Tone 45 of red's hue, the nearest that holds 4.5:1 as err
 "md.sys.color.inverse-on-surface" = "day.text"  # Day text, for snackbars and tooltips on inverse-surface
 "md.sys.color.scrim" = "night.crust"  # Fluent crust, not pure black: Tokyo Mono never uses #000
 "md.sys.color.primary" = "blue-ink"  # Interactive: buttons, links, focus rings; blue at a tone that reads as text
-"md.sys.color.secondary" = "teal"  # Less prominent components: filter chips, tonal buttons, selection
-"md.sys.color.tertiary" = "purple"  # Contrasting accents beside primary and secondary
+"md.sys.color.secondary" = "teal-ink"  # Less prominent components: filter chips, tonal buttons, selection
+"md.sys.color.tertiary" = "purple-ink"  # Contrasting accents beside primary and secondary
 "md.sys.color.error" = "red-ink"  # Errors and destructive actions only; red at a tone that reads as text
 "md.sys.color.inverse-primary" = "day.blue"  # The other mode's primary, for actions on inverse-surface
 "md.sys.color.shadow" = "night.crust"  # Material's shadow role (ColorDarkTokens.kt and ColorLightTokens.kt: Shadow = PaletteTokens.Neutral0), which the vendored token files omit: Tokyo's deepest grey rather than pure black, so an elevation shadow stays in the grey scale.
@@ -79,15 +83,3 @@ container-opacity = 0.16  # A container is its accent at this fraction over surf
 [contrast]
 text = 4.5
 graphics = 3
-
-[[contrast.exceptions]]
-fg = "md.sys.color.on-secondary"
-bg = "md.sys.color.secondary"
-min = 4.3
-why = "Day's teal reaches 4.31 with any palette neutral; a filled secondary carries a label, not body text"
-
-[[contrast.exceptions]]
-fg = "md.sys.color.on-tertiary"
-bg = "md.sys.color.tertiary"
-min = 4.3
-why = "Day's purple reaches 4.41 with any palette neutral; a filled tertiary carries a label, not body text"

@@ -155,6 +155,23 @@ for (const key of [
   MOVES[key] += " The kit states foundation = \"material\", so each value it does not set is Material 3's, status colours harmonized toward its primary.";
 }
 
+// Tokyo Material's theme.toml states Night and Day, with teal and purple ink tones that pass every floor in both, so its
+// contrast exceptions are gone: these files moved for the Day mode and the two accents, and the notes and theme copies
+// for the guidance and the removed exceptions.
+const DAY = " The kit's theme.toml now states its Day mode and the teal and purple accents (Day's teal-ink and purple-ink hold 4.5:1 under white), where it stated Night and no accents.";
+MOVES["dtcg/tokyo-material/ports/tokens/tokyo-material.day.tokens.json"] = "The new core writes the neutral roles for Day, where the old file held Material's md.sys.* tokens." + DAY;
+for (const key of [
+  "css/tokyo-material/docs/playground/tokyo-material.css",
+  "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json",
+  "tailwind/tokyo-material/ports/tailwind/tokyo-material.css",
+  "claude-design/tokyo-material/ports/claude-design/project/components/bundle.css",
+  "claude-design/tokyo-material/ports/claude-design/project/tokens.css",
+  "claude-design/tokyo-material/ports/claude-design/project/tokens.json",
+]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += DAY;
+}
+
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
 // the component spec, so each file below differs for the reason beside it. Removed and added paths need none.
 function agentMoves(): Record<string, string> {
@@ -166,8 +183,8 @@ function agentMoves(): Record<string, string> {
     [`${references}/breacan.rules.json`]: "the rules file is the core's data format (usage, variables and emoji-icon records) over the neutral role variables, not the kit's usage over --md-sys-*",
     [`${references}/components.md`]: "written from the component spec and its Material and Apple rows, not Beer's specimens",
     [`${references}/index.md`]: "names the theme tokyo-material (it has a name and no title), lists DESIGN.md, and the header names the output agent-plugin",
-    [`${references}/notes.md`]: "the header names the output agent-plugin, where the old one said plugin",
-    [`${references}/theme.toml`]: "the header says this is a copy of the theme file, where the old one was the generic header",
+    [`${references}/notes.md`]: "the header names the output agent-plugin, where the old one said plugin; the text is the kit's nine guidance sections, marked not reviewed",
+    [`${references}/theme.toml`]: "the header says this is a copy of the theme file, where the old one was the generic header; Day's teal and purple have ink tones that pass 4.5:1, so the two contrast exceptions are gone",
     [`${design}/README.md`]: "the 'Exceptions to Material 3' section is gone, since it lists Material tokens the neutral base does not set",
     [`${design}/tokens.json`]: "the colour, type, corner, space and state roles by neutral name, with a value per mode",
     [`${design}/tokens.css`]: "the neutral roles' variables, with a [data-theme] block per mode, and the type styles as classes",
