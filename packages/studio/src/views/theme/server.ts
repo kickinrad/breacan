@@ -25,6 +25,22 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
   try { return await work(); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 };
 
+/**
+ * Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name. A
+ * report with no sources fails, so no value reads as the foundation's for want of one.
+ */
+export const sourceWords = async (context: Studio["context"]) => {
+  const report = await context.report();
+  if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
+  const kits = new Map(report.theme.kits.map((kit) => [kit.file, kit.name]));
+  const foundation = languageName(report.theme.foundation);
+  const words = (all: Sources[string] = {}) => (path: string) => {
+    const source = all[path];
+    return !source ? foundation : source.source === "yours" ? "Yours" : kits.get(source.kit) ?? source.kit;
+  };
+  return { foundation, of: (mode: string) => words(report.theme!.sources![mode]) };
+};
+
 /** Where a part of a component is in studio: the component's page and the part the inspector opens. */
 const partLink = (token: string, mode: string) => {
   const [, component, ...rest] = token.split(".");
@@ -107,19 +123,7 @@ export default ({ context, live }: Studio): View => {
     return undefined;
   };
 
-  // Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name. A
-  // report with no sources fails, so no value reads as the foundation's for want of one.
-  const sources = async () => {
-    const report = await context.report();
-    if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
-    const kits = new Map(report.theme.kits.map((kit) => [kit.file, kit.name]));
-    const foundation = languageName(report.theme.foundation);
-    const words = (all: Sources[string] = {}) => (path: string) => {
-      const source = all[path];
-      return !source ? foundation : source.source === "yours" ? "Yours" : kits.get(source.kit) ?? source.kit;
-    };
-    return { foundation, of: (mode: string) => words(report.theme!.sources![mode]) };
-  };
+  const sources = () => sourceWords(context);
 
   // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
   const specimen = async () => {

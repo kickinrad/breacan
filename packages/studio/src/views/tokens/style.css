@@ -1,0 +1,29 @@
+/*
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+/* The Tokens page: two rows of filters over one list. */
+.tokens { display: grid; gap: 1rem; align-content: start; padding: 1.5rem; }
+.tokens h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin: 0; font-size: 1.5rem; }
+.tokens .count { color: var(--ink-3); font-size: 0.875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.tokens .build { white-space: pre-wrap; }
+.tokens .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tokens .choices button { display: inline-flex; gap: 0.5rem; align-items: center; min-block-size: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.tokens .choices button:hover { border-color: var(--mark); }
+.tokens .choices button[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); font-weight: 600; }
+.tokens .choices .n { color: var(--ink-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.tokens .token-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.tokens .token { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 8rem; gap: 0.25rem 1rem; align-items: center; padding: 0.5rem 1rem; }
+.tokens .token + .token { border-block-start: 1px solid var(--line); }
+.tokens .name { display: flex; gap: 0.75rem; align-items: center; min-inline-size: 0; }
+.tokens .token b { font-weight: 500; overflow-wrap: anywhere; }
+.tokens .token code { color: var(--ink-2); overflow-wrap: anywhere; }
+.tokens .token .badge { justify-self: end; }
+.tokens .swatch { flex: none; inline-size: 1.5rem; block-size: 1.5rem; border: 1px solid var(--line-strong); border-radius: 6px; }
+@media (max-width: 40rem) {
+  .tokens { padding: 1rem; }
+  .tokens .token { grid-template-columns: minmax(0, 1fr) auto; }
+  .tokens .name { grid-column: 1 / -1; }
+}
