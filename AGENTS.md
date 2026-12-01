@@ -8,6 +8,7 @@ Builds a project's `theme.toml` (DTCG 2025.10 tokens underneath) into files for 
 - `bun test` in `packages/core` tests the core alone.
 - `mise run pack-smoke` installs the packed core in an empty folder as a consumer would.
 - `mise run local-registry` runs a local npm registry with every workspace package published to it, for trying a first-run flow before the packages are on npm (`bunx breacan init`, then `bunx breacan studio`). It prints the environment that points bun at it. Run `bunx` with no `breacan` on the PATH, or it runs that one.
+- `mise run preview-release` packs every public package and uploads each changed one to the rolling `preview` prerelease (`docs/preview.md`); the release workflow runs it on each push to `main`.
 - `mise run links` fails on a broken relative link or heading anchor in the Markdown; CI runs it.
 
 ## Docs
