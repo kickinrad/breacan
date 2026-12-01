@@ -98,7 +98,7 @@ ${styles.map((style) => `<link rel="stylesheet" href="/${style}">`).join("\n")}
 <body>
 <header class="bar">
 <a class="brand" href="#view=theme">Breacán <span>studio</span></a>
-<div class="project"><strong id="project-name">${esc(name)}</strong><span class="foundation" id="foundation"></span></div>
+<div class="project"><h1 id="project-name">${esc(name)}</h1><span class="foundation" id="foundation"></span></div>
 <div class="tools">
 <fieldset class="modes" id="modes"><legend>Mode</legend></fieldset>
 <a class="check" id="check" href="#view=theme"></a>

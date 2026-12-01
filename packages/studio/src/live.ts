@@ -7,7 +7,7 @@
 // `breacan check` finds, read again after each build. It runs one change at a time, tells every open page when the
 // theme changed or failed, and rebuilds when theme.toml changes on disk.
 import { watch } from "node:fs";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
 import { NO_STORE } from "./respond.ts";
@@ -103,7 +103,14 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
 
   // The text studio last wrote or built from: a change on disk to anything else rebuilds.
   let known: string | undefined = current.text;
-  const write = async (text: string) => { known = text; await writeFile(themeFile, text); };
+  // Atomic: the text goes to a file beside theme.toml, which then replaces it, so a crash mid-write never leaves it
+  // empty or half written.
+  const write = async (text: string) => {
+    known = text;
+    const temporary = join(dirname(themeFile), `.${basename(themeFile)}.${process.pid}.tmp`);
+    await writeFile(temporary, text);
+    await rename(temporary, themeFile);
+  };
 
   // theme.toml changed by hand: rebuild and reload, or say why it does not build.
   let pending: ReturnType<typeof setTimeout> | undefined;

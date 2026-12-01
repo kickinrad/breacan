@@ -6,7 +6,7 @@
 // colour roles, palette, type, corners, spacing, live components and guidance), the check's problems in full, and the
 // routes that rebuild and open an output's file.
 import { expect, test } from "bun:test";
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import themeView, { attempt, readGuidance } from "../src/views/theme/server.ts";
 import { breacan, browser, here, open, project, read, route, setup, studio } from "./harness.ts";
@@ -138,12 +138,22 @@ test("a new palette colour added on the Theme page writes its one line of theme.
   await page.waitForSelector('[data-palette="foam"]');
   expect(await page.$eval('[data-palette="foam"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("unused");
   expect(await page.textContent('[data-palette="foam"] small')).toBe("Yours");
-  // A colour with no name is refused before it is sent, and theme.toml stays.
+  // theme.toml was replaced whole, with no temporary file left beside it.
+  expect(readdirSync(dir).filter((file) => file.endsWith(".tmp"))).toEqual([]);
+  // A colour with no name, a name the palette has, or no hex is refused before it is sent, and theme.toml stays.
   const after = read(dir, "theme.toml");
-  await page.fill("#palette-new-text", "#112233");
-  await page.click('#theme-palette form.add button[type="submit"]');
-  await page.waitForSelector("#status.problem:text('A new colour needs a name')");
+  const add = async (name: string, hex: string, says: string) => {
+    await page.fill("#palette-new-name", name);
+    await page.fill("#palette-new-text", hex);
+    await page.click('#theme-palette form.add button[type="submit"]');
+    await page.waitForSelector(`#status.problem:text("${says}")`);
+  };
+  await add("", "#112233", "A new colour needs a name");
+  await add("sea", "#112233", "sea is already a colour; pick it above to change it");
+  await add("reef", "", "A new colour needs a hex like #rrggbb");
   expect(read(dir, "theme.toml")).toBe(after);
+  // The picker and the field are named for what they set.
+  expect([await page.getAttribute("#palette-new", "aria-label"), await page.getAttribute("#palette-new-text", "aria-label")]).toEqual(["New colour", "New hex"]);
   await page.close();
 }, 60_000);
 

@@ -5,7 +5,7 @@
 // What studio's browser tests share: the fixture as a project, the real CLI, `breacan studio` on a free port, and a
 // Chrome that playwright-core drives. A test file calls `setup()` once at its top.
 import { afterAll, beforeAll } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Frame, type Page } from "playwright-core";
@@ -54,6 +54,15 @@ export const project = (config?: string) => {
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
   for (const addon of ["material", "apple"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
   if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
+  return dir;
+};
+/** The Tokyo Material kit (tests/kits) as a project with studio's renderers: its theme.toml, on Material 3, and its
+ * guidance as notes.md beside it, where the Theme page reads it. */
+export const tokyo = () => {
+  const dir = project();
+  const kit = join(here, "../../../tests/kits/tokyo-material");
+  copyFileSync(join(kit, "theme.toml"), join(dir, "theme.toml"));
+  copyFileSync(join(kit, "design/notes.md"), join(dir, "notes.md"));
   return dir;
 };
 export const breacan = (dir: string, ...args: string[]) => {

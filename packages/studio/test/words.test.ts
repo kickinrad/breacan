@@ -7,26 +7,14 @@
 // theme.toml table. No frame or studio page puts a description under a component or screen title; a component's
 // source shows as a badge.
 import { expect, test } from "bun:test";
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { breacan, frameOf, open, project, route, setup, studio } from "./harness.ts";
+import { breacan, frameOf, open, project, route, setup, studio, tokyo } from "./harness.ts";
 
 setup();
 
-const TOKYO = join(import.meta.dir, "../../../tests/kits/tokyo-material");
 // Words that name plumbing: the base Breacán's foundation is built from, the old chain arrow, contrast floors, the
 // old "Built on" line, and any theme.toml table by its name.
 const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /\[(palette|roles|modes|contrast|platform|components|tokens|fonts|derived)[\].]/];
-
-// The Tokyo kit as a project: its theme on Material 3, with its guidance beside it, and studio's renderers.
-// shortcut: the test sets the kit's `foundation`, upgrade when the kit states it itself (the Plan's task 16).
-const tokyo = () => {
-  const dir = project();
-  writeFileSync(join(dir, "theme.toml"), readFileSync(join(TOKYO, "theme.toml"), "utf8").replace('name = "tokyo-material"\n', 'name = "tokyo-material"\nfoundation = "material"\n'));
-  copyFileSync(join(TOKYO, "design/notes.md"), join(dir, "notes.md"));
-  return dir;
-};
 
 // Every view the navigator offers, each place's pages included, and a component with its inspector open.
 const routes = async (page: Page) => [...new Set([...await page.$$eval("#navigator a[data-view]", (links) => links.map((each) => each.getAttribute("href")!)), "#view=component&name=button&part=root"])];
@@ -51,6 +39,8 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
       await page.goto(`${url}${each}`);
       await page.waitForSelector("body[data-ready]");
       await page.waitForTimeout(300);
+      // Every page has one level-one heading: the project's name in the header.
+      expect([each, await page.$$eval("h1", (list) => list.map((one) => one.textContent))]).toEqual([each, [label === "the Tokyo kit" ? "tokyo-material" : "harbour"]]);
       // innerText leaves out the frames, which draw the theme's own sample screens, not studio's text.
       // The check is for studio's plumbing words: the kit author's guidance ("Keep it neutral") is plain English, kept as written.
       expect(plumbingIn(await page.evaluate(() => {

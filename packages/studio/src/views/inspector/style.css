@@ -35,7 +35,7 @@ SPDX-License-Identifier: Apache-2.0
 .inspector .refusal p { margin: 0 0 0.25rem; overflow-wrap: anywhere; }
 .inspector .refusal ul { display: block; padding-inline-start: 1rem; list-style: disc; }
 .inspector .refusal li { overflow-wrap: anywhere; }
-.inspector input[aria-invalid="true"] { outline: 2px solid var(--bad-soft); }
+.inspector input[aria-invalid="true"] { outline: 2px solid var(--bad); }
 /* The skip link shows only while it has the focus. */
 .skip { position: absolute; inset-inline-start: 0.5rem; z-index: 1; padding: 0.25rem 0.5rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--mark); border-radius: 0.25rem; }
 .skip:not(:focus) { clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; padding: 0; border: 0; }

@@ -32,9 +32,9 @@
     "ports/claude-design/project/components/Tabs/preview.html": "4686fd99011f63024eac91d1124926d228b85ad261414a5b4116b9e9401064af",
     "ports/claude-design/project/components/TextField/README.md": "c0d63e17ba50b885682840812b83ac206e2135b3fffe6ac7f378da59d5446535",
     "ports/claude-design/project/components/TextField/preview.html": "e54b156df21340f49cbe83da9e4ded6f0e0e4c5a1536c0b8d1eb8878e8e17301",
-    "ports/claude-design/project/components/bundle.css": "a3c0da99b231a594ea4a033929a8152ac171f571c8c9e61c496ba23b95eda499",
+    "ports/claude-design/project/components/bundle.css": "21e059e21021ca43a61700f7f600c9303e0df4c4651b53129e593161b62940ce",
     "ports/claude-design/project/components/bundle.js": "341342192a5b998249f7d5b1f950c258ec7374b75296043b9f70d4dd5ec54f5d",
-    "ports/claude-design/project/tokens.css": "66c379f5cc9cf8cf192ee3a923280e2ac96af9ee50b21c0fb5995c7fd5858cc8",
-    "ports/claude-design/project/tokens.json": "028d145ccea0fda3dd0c767227be04da3fe99ba84390ce6b660f4ed13752f78d"
+    "ports/claude-design/project/tokens.css": "301f832c91adfba3213bf3efca9bcc4afa30e5c917cb267206f16b3dfc29edd3",
+    "ports/claude-design/project/tokens.json": "75212cbd8127300acc6085a2367178210771a340b6e04b41785823e839ca22e3"
   }
 }

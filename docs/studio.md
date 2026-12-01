@@ -36,7 +36,7 @@ Studio opens on the Theme page, a specimen of the theme from `GET /api/theme`. A
 
 Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: yours, each kit's, and the foundation's, from the sources `report()` gives. A role links to its field on the Roles page.
 
-The palette shows each colour in every mode side by side, grouped by what its roles colour: accents, status colours, surfaces and text, on colours, and those no role uses. Each names its source. Picking one opens its editor in the mode the header shows, which names the modes an edit reaches and how many roles it colours. A refused edit's reason shows in that editor.
+The palette shows each colour in every mode side by side, grouped by what its roles colour: accents, status colours, surfaces and text, on colours, and those no role uses. Each names its source. Picking one opens its editor in the mode the header shows, which names the modes an edit reaches and how many roles it colours. A refused edit's reason shows in that editor. A form below the palette adds a colour in that mode. It refuses a name the palette has and a missing hex before it sends anything.
 
 Type draws each text style in its own face, size, weight and tracking, with the style's job as its sample. Studio loads the faces it ships, from `/fonts.css` and `/fonts/<file>`. Corners and Spacing draw each size. Live components draws the button, switch and text field, each with its source badge. They draw in the frame of the output that draws the theme on its foundation, or else the theme as it is.
 
@@ -80,7 +80,7 @@ The Roles page sets each role `[roles]` takes, in folded groups, and says which 
 
 Every edit, from the inspector, the palette or the Roles page, is in the chosen mode. It writes the theme's plain tables for the default mode, or `[modes.<mode>.palette]` and `[modes.<mode>.roles]` for another. A theme with no `[modes]` of its own has one set of tables for every mode. A role set back to "As it starts" loses its line.
 
-Each edit changes one line of theme.toml (`packages/core/src/toml-edit.ts`, which `breacan review` shares). A key already set keeps its spelling and comment. A new key joins its own table in the spelling the table uses, or a new table beside its kin. Then studio builds, as `breacan build` does, and every open page reloads its frames. An edit whose build fails puts theme.toml back as it was and shows the build's message.
+Each edit changes one line of theme.toml (`packages/core/src/toml-edit.ts`, which `breacan review` shares). A key already set keeps its spelling and comment. A new key joins its own table in the spelling the table uses, or a new table beside its kin. Studio writes the new text to a file beside theme.toml and renames it over the old one, so a crash never leaves theme.toml half written. Then studio builds, as `breacan build` does, and every open page reloads its frames. An edit whose build fails puts theme.toml back as it was and shows the build's message.
 
 A change to theme.toml on disk also rebuilds and reloads. One that does not build, or a file that cannot be read, shows why and writes nothing. The problem stays on screen until a build succeeds, in a page opened later too. If an edit's build fails after theme.toml changed on disk, studio leaves the file as it is and builds it in turn. An edit that cannot reach the server, or a page that loses it, says so in the status line.
 

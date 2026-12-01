@@ -210,12 +210,17 @@ const palette = () => {
 // A new colour, named and picked here, written in the mode the header shows; a refusal shows beside the form.
 const addColour = (current, names) => {
   const name = make("input", { type: "text", id: "palette-new-name", placeholder: "name", "aria-label": "New colour's name", size: 10, spellcheck: "false" });
-  const [picker, text] = colourPair("palette-new", "New colour", undefined, () => {});
+  const [picker, text] = colourPair("palette-new", "New", undefined, () => {});
   const failed = refused && refused.mode === current.name && !names.includes(refused.name);
   return make("form", { class: "colour-editor add", "aria-label": `Add a colour in ${current.name}`, onsubmit: (event) => {
     event.preventDefault();
-    if (!name.value.trim()) return status("A new colour needs a name", true);
-    send(name.value.trim(), (/^#[0-9a-fA-F]{6}$/.test(text.value) ? text.value : picker.value).toLowerCase());
+    const given = name.value.trim();
+    if (!given) return status("A new colour needs a name", true);
+    // A name the palette has would overwrite that colour: its own editor changes it.
+    if (names.includes(given)) return status(`${given} is already a colour; pick it above to change it`, true);
+    // The picker starts black, so only a hex the person gave is sent.
+    if (!/^#[0-9a-fA-F]{6}$/.test(text.value)) return status("A new colour needs a hex like #rrggbb", true);
+    send(given, text.value.toLowerCase());
   } }, make("label", { for: "palette-new-name", text: `Add a colour in ${current.name}` }), name, picker, text, make("button", { type: "submit", class: "button", text: "Add" }),
   ...(failed ? [refusal("palette-new-refusal", refused.value, refused.outcome)] : []));
 };

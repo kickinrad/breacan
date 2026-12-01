@@ -3,16 +3,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The new core's config for the kit: the css output goes where the old one did, the dtcg addon writes ports/tokens, the tailwind addon ports/tailwind, and the agent addons write the kit's DESIGN.md, Claude Design System and plugin.
-import { defineConfig } from "breacan";
+import { defineAddon, defineConfig } from "breacan";
 import dtcg from "breacan/dtcg";
 import agentPlugin from "@breacan/agent-plugin";
 import claudeDesign from "@breacan/claude-design";
 import designMd from "@breacan/design-md";
+import material from "@breacan/material";
 import tailwind from "@breacan/tailwind";
+
+// The kit stands on Material 3: the material addon's base alone, since the kit writes no Material web files.
+const foundation = defineAddon({ name: "material-foundation", parts: material.parts.filter((part) => part.kind === "base") });
 
 export default defineConfig({
   paths: { version: "VERSION" },
-  addons: [dtcg, tailwind, designMd, claudeDesign, agentPlugin],
+  addons: [dtcg, tailwind, designMd, claudeDesign, agentPlugin, foundation],
   options: {
     breacan: { path: "docs/playground/tokyo-material.css" },
     "@breacan/tailwind": { path: "ports/tailwind/tokyo-material.css" },
