@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0
 
 `packages/material/test/md-sys.test.ts` compares two builds of the Tokyo Material kit: the 0.33 binary's, kept in `packages/material/test/fixtures/0.33` (held to its golden digest first), and the core's. The core's build runs on `packages/material/test/fixtures/tokyo-material`. It has the same palettes and roles in the new shape on the `material` base. It compares names and values in both modes.
 
-The same 309 `--md-sys-*` names come out of both. The css output writes the colours and the type scale parts no role carries. `md-sys` writes the rest, and the type scale parts too. 255 of them have the same value in Night and Day. Every type scale, shape, motion, state and elevation value agrees except the faces.
+The same 309 `--md-sys-*` names come out of both, and the core adds the six `--md-sys-elevation-shadow-level*`. The css output writes the colours and the type scale parts no role carries. `md-sys` writes the rest, and the type scale parts too. 255 of them have the same value in Night and Day. Every type scale, shape, motion, state and elevation value agrees except the faces.
 
 The old dtcg output's `md.sys` type scale, shape, motion, state and elevation tokens also match name for name and value for value. The faces are the exception. `md-sys-differences.json` lists the 54 that differ, each with one of three reasons:
 
@@ -27,7 +27,7 @@ The old dtcg output's `md.sys` type scale, shape, motion, state and elevation to
 - The base publishes lengths only. Material's slider geometry is expressive (a 16px track and a 4×44 handle). The spec's 4px track and round thumb do not fit it, so the slider publishes its corners only. The dialog's elevation (Material level 3) has no core role, so the dialog keeps `elevation.overlay`.
 - The button's padding, gap and the list item's padding already equal Material's (`space.md`, `space.xs`), so the base sets none of them.
 - Material 3 has no `md.sys.color` roles beyond the vendored baseline plus `shadow`, which the vendored files lack (`PaletteTokens.Neutral0` in androidx's `ColorDarkTokens.kt` and `ColorLightTokens.kt`).
-- `md.sys.state.focus-indicator.thickness` and `.outer-offset` (3px and 2px) come from Google's material-web library tokens, which the vendored androidx files lack. A spring's `easing` and `settle` are in the CSS only, since DTCG has no type for them.
+- `md.sys.state.focus-indicator.thickness` and `.outer-offset` (3px and 2px) come from Google's material-web library tokens, which the vendored androidx files lack. So do the elevation shadows (`elevation/internal/_elevation.scss`): androidx draws elevation natively and publishes heights only. A spring's `easing` and `settle` are in the CSS only, since DTCG has no type for them.
 - The renderer adds the Material 3 anatomy of a handful of components. It does not draw the switch handle's icon, the pressed handle growth, the slider's expressive handle or the list item's selected shape. Its text field floats the label on the outline always, not only when the field has focus or a value.
 - The renderer writes its own role variables from the Material family (`variables` in `render.ts`), since the css output holds the theme's own resolution. It repeats the core css output's layout of `:root`, `@media` and `[data-theme]` blocks, so a change there needs the same change here.
 - The renderer edits the core web renderer's page (it inserts the stylesheet layer and each section's source data). A change to that page's markup fails the material test until the renderer follows.

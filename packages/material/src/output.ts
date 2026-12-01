@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { defineOutput, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
 import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
+import { harmonize } from "./harmonize.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
 // An addon's parts share one options block, so each output names its folder option apart.
@@ -15,11 +16,11 @@ const sysOptions = { sysPath: { type: "string", description: "The folder the md.
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" } } as const;
 
 // The Material family of the project: the theme's resolutions over Material's own base, which the core builds for an
-// output that names the platform.
+// output that names the platform, with its status colours harmonized to the theme's primary.
 const family = ({ platforms }: OutputContext<unknown>): Permutation[] => {
   const material = platforms.material;
   if (!material) throw new Error("material: the core gave this output no Material resolution");
-  return material.permutations;
+  return harmonize(material.permutations);
 };
 
 export const mdSysOutput = defineOutput({

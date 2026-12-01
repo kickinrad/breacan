@@ -10,6 +10,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROLES, type BasePart, type Token } from "breacan";
+import { Hct, argbFromHex } from "@material/material-color-utilities";
+import { contrast } from "breacan/color";
 import { cssValue } from "breacan/css";
 import { builtins } from "../../core/src/builtins.ts";
 import { neutral } from "../../core/src/neutral.ts";
@@ -162,4 +164,64 @@ test("material builds a dark scheme from the mode's scheme, whatever the mode is
 test("a mode of a material theme with no scheme of its own and no Material name fails, naming both lists", () => {
   const { stderr } = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "midnight"\n');
   expect(stderr).toContain('the mode "midnight" has no scheme: give it scheme = "light" or "dark", or name one of the modes the base chain declares (theme modes: midnight; chain modes: light, dark)');
+});
+
+test("material publishes Material's two-layer shadow for each elevation level 0 to 5, cited", () => {
+  const { tokens, mapping } = materialTokens(false);
+  const shadows = Object.entries(mapping).filter(([path, row]) => path.startsWith("md.sys.elevation.shadow.") && row.source === "published");
+  console.log(`material: ${shadows.length} elevation shadows published`);
+  expect(shadows.map(([path]) => path)).toEqual([0, 1, 2, 3, 4, 5].map((level) => `md.sys.elevation.shadow.level${level}`));
+  for (const [, row] of shadows) expect(row.cite).toContain("material-web/blob/main/elevation/internal/_elevation.scss");
+  // Level 3 is 6dp, md.sys.elevation.level3, at material-web's 0 1px 3px key and 0 4px 8px 3px ambient shadows.
+  const css = (level: number) => cssValue({ type: "shadow", value: (tokens as any).md.sys.elevation.shadow[`level${level}`].$value } as Token);
+  expect(css(3)).toBe("0px 1px 3px 0px rgba(0, 0, 0, 0.3), 0px 4px 8px 3px rgba(0, 0, 0, 0.15)");
+  expect(new Set([0, 1, 2, 3, 4, 5].map(css)).size).toBe(6);
+});
+
+// Each colour variable the page sets on :root and in a mode's [data-theme] block, by mode: `#rrggbb` values only.
+const pageColours = (html: string, modes: string[]) => {
+  const block = (selector: string) => {
+    const at = html.indexOf(`${selector} {\n`);
+    if (at < 0) throw new Error(`the page has no ${selector} block`);
+    const body = html.slice(at, html.indexOf("\n}", at));
+    return new Map([...body.matchAll(/^\s*--([a-z0-9-]+): (#[0-9a-f]{6});$/gm)].map(([, name, hex]) => [name!, hex!]));
+  };
+  const root = block(":root");
+  return Object.fromEntries(modes.map((mode) => [mode, new Map([...root, ...block(`[data-theme="${mode}"]`)])]));
+};
+const variable = (path: string) => path.replaceAll(".", "-");
+const hueOf = (hex: string) => Hct.fromInt(argbFromHex(hex)).hue;
+const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+
+test("the Material outputs harmonize every status colour toward the theme's primary at the same tone, and every pair holds", () => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-material-"));
+  dirs.push(dir);
+  cpSync(join(import.meta.dir, "fixtures/material"), dir, { recursive: true });
+  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(core, join(dir, "node_modules/breacan"));
+  symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));
+  const built = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir });
+  expect(built.stderr.toString()).toBe("");
+  const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
+  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const status = ROLES.filter((role) => /^color\.(on-)?status\./.test(role.path));
+  expect(status.length).toBe(16);
+  for (const mode of ["light", "dark"]) {
+    const primary = hueOf(page[mode]!.get("md-sys-color-primary")!);
+    for (const { path } of status) {
+      const [was, now] = [theme[mode]!.get(variable(path))!, page[mode]!.get(variable(path))!];
+      // Blend.harmonize turns the hue by half the gap to the primary's, at most 15°, and keeps the tone. White and
+      // black (on-error is white) have no hue to turn.
+      const gap = apart(hueOf(was), primary);
+      if (gap > 1 && Hct.fromInt(argbFromHex(was)).chroma > 4) expect(apart(hueOf(now), primary), `${path} in ${mode}`).toBeLessThan(gap);
+      expect(Math.abs(Hct.fromInt(argbFromHex(now)).tone - Hct.fromInt(argbFromHex(was)).tone), `${path} in ${mode}`).toBeLessThan(0.5);
+    }
+    // The theme's own colours stay the theme's: only the Material outputs harmonize.
+    expect(page[mode]!.get("color-status-success-default")).not.toBe(theme[mode]!.get("color-status-success-default"));
+    for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
+      const [fg, bg] = [page[mode]!.get(variable(path)), page[mode]!.get(variable(on))];
+      if (!status.some((role) => role.path === path || role.path === on) || !fg || !bg) continue;
+      expect(contrast(fg, bg), `${path} on ${on} in ${mode}`).toBeGreaterThanOrEqual(pairs!.ratio);
+    }
+  }
 });

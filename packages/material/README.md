@@ -63,11 +63,15 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 
 Both outputs name the `material` platform. So the core resolves Material's family for them (the theme's resolutions over Material's own base). This holds even when the theme starts from another base. A theme's own roles still win.
 
-The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is the page it writes as `index.html`. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks.
+The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is the page it writes as `index.html`. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
 
 It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, and each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
 
-The layer sets no colour of its own. It reads the core's role variables, so the contrast the build holds the roles to holds here too.
+A raised part, such as a card, draws Material's two shadows for its height. The key shadow is 30% black, and the ambient one 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels. Transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one.
+
+The layer sets no colour of its own beyond the black of a shadow. It reads the core's role variables, so the contrast the build holds the roles to holds here too.
+
+Both outputs harmonize the status colours to the theme's primary, as Material does on Android. These are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities). A pair that would drop below its floor fails the build. The theme's own stylesheet keeps its colours unharmonized.
 
 Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
 

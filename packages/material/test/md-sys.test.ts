@@ -63,12 +63,13 @@ test("the kept 0.33 files are the frozen golden's bytes, so the comparison below
   expect(sha("tokyo-material.tokens.json")).toBe(readGolden("old", "dtcg")["tokyo-material"][TOKENS]);
 });
 
-test("the new core's build of the fixture writes exactly the --md-sys-* names the old css output wrote", () => {
+test("the new core's build of the fixture writes exactly the --md-sys-* names the old css output wrote, and each elevation level's shadows", () => {
   expect(fresh.stderr).toBe("");
   expect(fresh.ok).toBe(true);
   const names = new Set([...sysNames(read(fresh.dir, CSS)), ...sysNames(read(fresh.dir, "ports/md-sys/md-sys.css"))]);
-  expect([...names].sort()).toEqual([...new Set(sysNames(oldCss))].sort());
-  expect(names.size).toBe(309);
+  const shadows = [0, 1, 2, 3, 4, 5].map((level) => `--md-sys-elevation-shadow-level${level}`);
+  expect([...names].sort()).toEqual([...new Set([...sysNames(oldCss), ...shadows])].sort());
+  expect(names.size).toBe(309 + shadows.length);
 });
 
 test("every --md-sys-* value agrees with the old css in both modes, except the names md-sys-differences.json lists, each with its reason", () => {
