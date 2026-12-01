@@ -222,8 +222,9 @@ test("a bad dial, a misspelled part or one in both lists fails and names its opt
     return run.out;
   };
   expect(fail({ dial: "native-ish" })).toContain('the option dial is "native-ish"; it can be native, tinted, branded, signature');
-  expect(fail({ keep: "colours" })).toContain("the option keep names colours, which is not a part of the look; the parts are colour, type, shape, spacing, motion, elevation, icons");
-  expect(fail({ keep: "type", take: "type" })).toContain("the options keep and take both name type; name each part in one of them");
+  expect(fail({ dial: "native", keep: "colours" })).toContain("the option keep names colours, which is not a part of the look; the parts are colour, type, shape, spacing, motion, elevation, icons");
+  expect(fail({ keep: "type" })).toContain("the options keep and take move the dial's parts, and the dial is unset; set look instead");
+  expect(fail({ dial: "native", keep: "type", take: "type" })).toContain("the options keep and take both name type; name each part in one of them");
   expect(fail({ nope: "x" })).toContain("nope");
   expect(() => readDial("tinted", "", "bogus")).toThrow("the option take names bogus");
 });
@@ -312,11 +313,17 @@ test("a type part takes Apple's text styles whole, face included, though the the
 });
 
 test("a bad Look fails the build, naming the output, the option and what a Look can be", () => {
-  // A bare list of parts is no Look: each part after a preset says which side it takes.
-  expect(breacan(project(BRAND, { look: "colour, type" }), "build").out).toContain('output apple: the option look: "colour" is not a preset');
-  const run = breacan(project(BRAND, { look: "colours" }), "build");
-  expect(run.exitCode).toBe(1);
-  expect(run.out).toContain('output apple: the option look: "colours" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
+  const shape = 'a Look is one preset (apple, tinted, branded, yours), then each part that differs from it, once, such as "branded, colour=apple"';
+  const out = (look: string) => {
+    const run = breacan(project(BRAND, { look }), "build");
+    expect(run.exitCode).toBe(1);
+    return run.out;
+  };
+  // The first setting is a preset; a bare list of parts is no Look.
+  expect(out("colour, type")).toContain(`output apple, option look: "colour, type" starts with "colour", which is not a preset; ${shape}`);
+  expect(out("branded, tinted")).toContain(`output apple, option look: "branded, tinted" has "tinted" after its preset; ${shape}`);
+  expect(out("branded, colour=apple, colour=yours")).toContain(`output apple, option look: "branded, colour=apple, colour=yours" sets colour twice; ${shape}`);
+  expect(out("branded, colours=apple")).toContain('output apple, option look: "colours=apple" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
 });
 
 test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
@@ -397,4 +404,11 @@ test("an output with two Looks for one platform fails when the project loads, na
   const run = breacan(dir, "build");
   expect(run.exitCode).toBe(1);
   expect(run.out).toContain('twice: the output "twice" has two Looks for the platform apple, "a" and "b"; give it one');
+});
+
+test("with neither look nor dial set, the Apple page draws yours: the theme's tint and corner, and nothing changed", () => {
+  const { html } = built({});
+  expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
+  expect(varOf(html, "corner-control")).toBe("2px");
+  expect(html).toContain('data-dial-changes="0"');
 });

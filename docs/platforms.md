@@ -47,9 +47,7 @@ Each section has the spec's Apple row as data: `data-source` and, for a `publish
 
 It shows the component's states and axes like the web page does, then the 4 screens. They are static specimens: no script, no tab roles, no `aria-pressed` and no dead links. It honours `data-theme` for every mode.
 
-The page draws the theme in its [Look](look.md), the `look` option. Each value the Look took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
-
-`shortcut: while look is unset, the old dial applies. Task 18 of plans/studio-kit-flow.md removes it.` The dial's options are `dial` (`native`, `tinted`, `branded` or `signature`, default `native`), `keep` and `take`. It replaces only a token the base chain gave (`setBy: "base"`), and below `signature` it leaves the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) as the theme has it. After the dial, the output holds the dialled tokens to the roles' contrast floors, failing with the pair, the mode and the dial.
+The page draws the theme in its [Look](look.md), the `look` option, or in [the old dial](look.md#the-old-dial) while a project still sets one. Each value the Look took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
 
 The page follows iOS's accessibility settings through their media queries:
 

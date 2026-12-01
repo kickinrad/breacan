@@ -135,9 +135,7 @@ const looksOf = (
 ): Record<string, LookResult> => Object.fromEntries(Object.entries(output.looks ?? {}).flatMap(([option, platform]) => {
   const value = options[option];
   if (value === undefined) return [];
-  let parts;
-  try { parts = readLook(value as string, platform, option); }
-  catch (error) { throw new Error(`output ${output.name}: ${(error as Error).message}`, { cause: error }); }
+  const parts = readLook(value as string, platform, `output ${output.name}, option ${option}`);
   const family = platforms[platform];
   if (!family) {
     if (given[option] === undefined) return [];

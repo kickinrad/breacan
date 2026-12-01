@@ -39,7 +39,7 @@ Four presets name the common settings.
 
 A Look option holds a preset, then each part that differs from it, comma-separated: `"branded, colour=apple"` is Branded with Apple's colour. `breacan look` writes the nearest preset and the fewest parts.
 
-An output with no Look set draws yours: every part keeps your theme's values. The `apple` output is the one exception: while its `look` is unset, the old `dial` applies (see [the old dial](#the-old-dial)).
+An output with no Look set draws yours: every part keeps your theme's values. That holds for the `apple` output too, unless the project sets its old `dial` (see [the old dial](#the-old-dial)).
 
 ## The Look options
 
@@ -53,8 +53,10 @@ An output with no Look set draws yours: every part keeps your theme's values. Th
 
 Options sit in one block per addon, so each Look of an addon has its own key. The Material outputs follow their Looks beyond the tokens:
 
-- Material's colour harmonizes Material's status colours toward your theme's primary, as Material does on Android. A status whose harmonized colours would break a contrast rule in a mode keeps Material's own there, and the build warns. Your colour harmonizes nothing: the status colours stay as your theme sets them.
-- Material's motion moves each component on the M3 Expressive springs. Your motion keeps your theme's easing and durations.
+- Material's colour harmonizes Material's status colours toward your theme's primary, as Material does on Android ([Harmonize colors](https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors), `Blend.harmonize` in material-color-utilities). A status whose harmonized colours would break a contrast rule in a mode keeps Material's own there, and the build warns. Your colour harmonizes nothing: the status colours stay as your theme sets them.
+- Material's motion moves each component on the M3 Expressive springs: `md.sys.motion.spring.expressive.default.effects` for a colour change and `md.sys.motion.spring.expressive.fast.spatial` for the switch's thumb (androidx's `ExpressiveMotionTokens.kt`, vendored in `material/material.tokens.json`). Your motion keeps your theme's easing and durations.
+
+The `react-native` output harmonizes nothing and has no springs: its Looks move the tokens only.
 
 ## Set a Look
 
@@ -76,7 +78,7 @@ An output declares each Look it has in `looks`, from a string option to the plat
 
 ## The old dial
 
-The `apple` output's `dial` reads while its `look` is unset, until the dial is removed. Each level maps to its nearest Look:
+`shortcut: an old dial the project sets on the apple output reads while its look is unset. Task 18 of plans/studio-kit-flow.md removes it.` The dial's options are `dial` (`native`, `tinted`, `branded` or `signature`, with no default), `keep` and `take`, which move one part against the level. After the dial, the output holds the changed tokens to the roles' contrast floors, failing with the pair, the mode and the dial. Each level maps to its nearest Look:
 
 | Dial | Nearest Look |
 | --- | --- |

@@ -34,7 +34,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
 | platform | Where an output lands, such as the web, Android or iOS. | |
-| Look | For one output, which of its seven parts (colour, type, shape, spacing, motion, elevation, icons) take the design language's values and which keep yours. Presets: the language's name, tinted, branded and yours. See [The Look](look.md). | dial, foundations (as the dial's parts) |
+| Look | For one output, which of its seven parts (colour, type, shape, spacing, motion, elevation, icons) take the design language's values and which keep yours. See [The Look](look.md). | dial, foundations (as the dial's parts) |
 
 ## Components and screens
 

@@ -72,13 +72,23 @@ export const setLook = (look: Look, language: string, settings: string[], where 
 };
 
 /**
- * A Look option's value read as the parts it takes from `language`: a preset, then the parts that differ from it,
- * comma-separated, such as `"branded, colour=apple"`. A bad value fails, naming `option`.
+ * A Look option's value read as the parts it takes from `language`: one preset first, then each part that differs
+ * from it, once, comma-separated, such as `"branded, colour=apple"`. A bad value fails, naming `where`, such as
+ * `output apple, option look`.
  */
-export const readLook = (value: string, language: string, option: string): Look => {
-  const settings = value.split(",").map((each) => each.trim()).filter(Boolean);
-  if (!settings.length) throw new Error(`the option ${option} is empty; a Look is a preset (${lookPresets(language).join(", ")}), then any part that differs, such as "branded, colour=${language}"`);
-  return setLook(lookFrom([]), language, settings, `the option ${option}`);
+export const readLook = (value: string, language: string, where: string): Look => {
+  const [first, ...parts] = value.split(",").map((each) => each.trim()).filter(Boolean);
+  const shape = `a Look is one preset (${lookPresets(language).join(", ")}), then each part that differs from it, once, such as "branded, colour=${language}"`;
+  if (first === undefined) throw new Error(`${where} is empty; ${shape}`);
+  if (first !== language && !Object.hasOwn(PRESETS, first)) throw new Error(`${where}: ${JSON.stringify(value)} starts with ${JSON.stringify(first)}, which is not a preset; ${shape}`);
+  const seen = new Set<string>();
+  for (const each of parts) {
+    const part = each.split("=")[0]!.trim();
+    if (!each.includes("=")) throw new Error(`${where}: ${JSON.stringify(value)} has ${JSON.stringify(each)} after its preset; ${shape}`);
+    if (seen.has(part)) throw new Error(`${where}: ${JSON.stringify(value)} sets ${part} twice; ${shape}`);
+    seen.add(part);
+  }
+  return setLook(presetLook(first, language), language, parts, where);
 };
 
 /** A Look as an option's value: the preset nearest to it, the first of a tie, then each part that differs from it. */
@@ -168,21 +178,27 @@ export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>
   if (!chosen) throw new Error(`look: the output "${name}" has a Look in ${looks.map(([, language]) => language).join(" and ")}; say which with --language`);
   const [option, language] = chosen;
   const current = output.options[option] as string | undefined;
-  const parts = readLook(current ?? LOOK_DEFAULT, language, option);
+  const where = `output ${name}, option ${option}`;
+  const parts = readLook(current ?? LOOK_DEFAULT, language, where);
   if (!settings.length) {
     console.log(`${name}  ${option} (${language}): ${current ?? `unset; a setting starts from ${LOOK_DEFAULT}`}`);
     return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "yours"}`).join("\n"));
   }
-  const value = lookValue(setLook(parts, language, settings), language);
+  const value = lookValue(setLook(parts, language, settings, where), language);
   const file = join(root, CONFIG);
   if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the Look to`);
   // The config is written where it really is, so a link that leads out of the project is refused before any write.
   await inProject(root, new Set(), "look: the config", CONFIG);
-  const before = await readFile(file, "utf8");
-  await writeFile(file, setOptions(before, output.addon, { [option]: value }));
+  const before = await readFile(file);
+  await writeFile(file, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
   let built: string;
   try { built = buildFresh(root); }
-  catch (error) { await writeFile(file, before); throw error; }
+  catch (error) {
+    // The config goes back byte for byte; a restore that fails keeps the build's error as its cause.
+    try { await writeFile(file, before); }
+    catch (restore) { throw new Error(`look: the build failed and ${CONFIG} could not be put back (${(restore as Error).message})`, { cause: error }); }
+    throw error;
+  }
   console.log(`set ${option} of ${output.addon} to ${JSON.stringify(value)} in ${CONFIG}`);
   process.stdout.write(built);
 };

@@ -71,6 +71,8 @@ const textStyles = (tokens: Token[]): Tree => Object.fromEntries(tokens.flatMap(
 // The native platform each platform base is: Apple's is iOS, Material's Android.
 const NATIVE: Record<string, string> = { apple: "ios", material: "android" };
 
+const fail = (message: string): never => { throw new Error(`react-native: ${message}`); };
+
 const write = ({ permutations, platforms, looks, options: { path }, warn }: OutputContext<{ path: string }>) => {
   if (!path.endsWith(".ts")) throw new Error("react-native: path must end in .ts");
   const tokens: Record<string, Tree> = {};
@@ -80,11 +82,11 @@ const write = ({ permutations, platforms, looks, options: { path }, warn }: Outp
     styles[mode.name] = textStyles(resolved);
   }
   const themes: Record<string, Record<string, { tokens: Tree; textStyles: Tree }>> = {};
-  for (const [name, family] of Object.entries(platforms)) {
+  for (const name of Object.keys(platforms)) {
     // A platform React Native has no name for is left out, with a warning: the theme declares it for another output.
     if (!Object.hasOwn(NATIVE, name)) { warn(`the platform ${JSON.stringify(name)} has no React Native name (apple is ios, material is android), so it is left out of themes`); continue; }
-    // A platform's theme is its family in the Look of its option.
-    const own = looks[name]?.permutations ?? family.permutations;
+    // A platform's theme is its family in the Look of its option, which has a default, so the core always gives it.
+    const own = (looks[name] ?? fail(`the core gave no Look for the platform ${name}`)).permutations;
     for (const { mode, tokens: resolved } of own) (themes[NATIVE[name]] ??= {})[mode.name] = { tokens: tokenTree(resolved), textStyles: textStyles(resolved) };
   }
   const content = [

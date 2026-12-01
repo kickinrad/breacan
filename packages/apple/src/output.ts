@@ -8,10 +8,12 @@
 // (`context.looks.apple`). The core's resolver document has one modifier, the mode, and the resolver spec bars a modifier
 // from reading another's, so a Look is applied over each mode's resolved tokens rather than as resolver sets.
 //
-// shortcut: the old `dial`, `keep` and `take` options still read while `look` is unset, as an alias-only layer that
-// replaces only a value the base chain gave (`dialled`). Task 18 of plans/studio-kit-flow.md removes them.
+// With neither `look` nor `dial` set, the page draws yours.
+//
+// shortcut: an old `dial` the project sets (with `keep` and `take`) still reads while `look` is unset, as an alias-only
+// layer that replaces only a value the base chain gave (`dialled`). Task 18 of plans/studio-kit-flow.md removes them.
 import { join } from "node:path";
-import { LOOK_PARTS, ROLES, type ContrastException, type ContrastPair, type Mapping, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
+import { LOOK_PARTS, ROLES, lookPartOf, type ContrastException, type ContrastPair, type Mapping, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
 import { contrast } from "breacan/color";
 import { cssValue, cssVar, withTracking } from "breacan/css";
 import { increased } from "./contrast.ts";
@@ -30,13 +32,11 @@ const TINT = /^color\.(on-)?accent\.|^color\.text\.accent$|^color\.focus$/;
 
 export const OPTIONS = {
   path: { type: "string", description: "The folder the apple renderer's files go in, from the project root.", default: "ports/apple" },
-  look: { type: "string", description: "The iOS rendering's Look: a preset (apple, tinted, branded or yours), then any part that differs, such as \"branded, colour=apple\" (docs/look.md). Unset, the dial applies." },
-  dial: { type: "string", description: `Replaced by look, and read only while look is unset: how much of the theme's look the iOS rendering keeps, ${LEVELS.join(", ")}.`, default: "native" },
+  look: { type: "string", description: "The iOS rendering's Look: a preset (apple, tinted, branded or yours), then any part that differs, such as \"branded, colour=apple\" (docs/look.md). With neither look nor dial set, it draws yours." },
+  dial: { type: "string", description: `Replaced by look, and read only while look is unset: how much of the theme's look the iOS rendering keeps, ${LEVELS.join(", ")}.` },
   keep: { type: "string", description: `Replaced by look: parts to keep from the theme whatever the dial says, comma-separated: ${PARTS.join(", ")}.`, default: "" },
   take: { type: "string", description: "Replaced by look: parts to take from Apple whatever the dial says, comma-separated.", default: "" },
 } as const;
-
-const partOf = (path: string) => Object.entries(LOOK_PARTS).find(([, groups]) => (groups as readonly string[]).includes(path.split(".")[0]!))?.[0];
 
 const listed = (option: string, value: string) => {
   const names = value.split(",").map((name) => name.trim()).filter(Boolean);
@@ -66,7 +66,7 @@ export const dialled = (tokens: Token[], apple: Token[], mode: string, level: Le
   const native = new Map(apple.filter((token) => token.set === "apple" || token.set.startsWith("apple.")).map((token) => [token.path, token]));
   const changes: Change[] = [];
   const out = tokens.map((token) => {
-    const part = partOf(token.path);
+    const part = lookPartOf(token.path);
     const own = native.get(token.path);
     if (!part || !own || !takes[part] || token.setBy !== "base" || (level !== "signature" && TINT.test(token.path))) return token;
     const [from, to] = [cssValue(token), cssValue(own)];
@@ -136,7 +136,7 @@ const withStandIn = (tokens: Token[]): Token[] => tokens.map((token) => {
   return token;
 });
 
-type Context = OutputContext<{ path: string; look?: string; dial: string; keep: string; take: string }>;
+type Context = OutputContext<{ path: string; look?: string; dial?: string; keep: string; take: string }>;
 
 // Each mode's tokens as the Look gives them, with what it changed; or, while look is unset, as the dial does.
 const adapted = ({ theme, permutations, platforms, looks, options }: Context) => {
@@ -146,6 +146,11 @@ const adapted = ({ theme, permutations, platforms, looks, options }: Context) =>
   if (look) {
     const modes = look.permutations.map((permutation) => ({ permutation, tokens: permutation.tokens }));
     return { modes, at: `look ${look.value}`, changes: look.changes.map((each) => ({ ...each, symbol: symbol(each.path) })) };
+  }
+  if (options.dial === undefined) {
+    if (options.keep || options.take) fail("the options keep and take move the dial's parts, and the dial is unset; set look instead (docs/look.md)");
+    // Neither look nor dial: yours, the platform family as the core resolved it.
+    return { modes: family.permutations.map((permutation) => ({ permutation, tokens: permutation.tokens })), at: "look yours", changes: [] };
   }
   const { level, takes } = readDial(options.dial, options.keep, options.take);
   const modes = permutations.map((permutation) => {

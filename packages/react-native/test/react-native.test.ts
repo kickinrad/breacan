@@ -227,7 +227,7 @@ test("each platform's theme takes its own Look: androidLook colour takes Materia
 test("a misspelled Look fails naming its option, and one set for a platform the theme does not declare fails saying so", () => {
   const bad = breacan(project('{ iosLook: "tinted, colur=apple" }'), "build");
   expect(bad.exitCode).toBe(1);
-  expect(bad.stderr).toContain('output react-native: the option iosLook: "colur=apple" is not a preset');
+  expect(bad.stderr).toContain('output react-native, option iosLook: "colur=apple" is not a preset');
   const undeclared = breacan(project('{ iosLook: "apple" }'), "build");
   expect(undeclared.exitCode).toBe(1);
   expect(undeclared.stderr).toContain("output react-native: the option iosLook sets a Look in apple, which this theme does not declare; add a [platform.apple] table to theme.toml, or remove the option");
