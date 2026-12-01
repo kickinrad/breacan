@@ -9,7 +9,7 @@
 // value and origin, and the part's contrast pair, and edits a role through the Palette page's `edit`, saying first
 // which table it writes, the modes that read it and how many parts use the role. In the frames it marks the part and
 // outlines the other parts that use the role being edited. The part sits in the hash as `part`.
-import { $, make, region, status } from "/client/dom.js";
+import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
 import { onFrameLoad } from "/views/compare/client.js";
 import { edit, keeping, reachOf, reachText, refusal } from "/views/editor/client.js";
@@ -140,7 +140,8 @@ let focusOnOpen = false;
 // The frame the inspector reads its values from: the platform tab's, else the frame last clicked, else the first.
 let clicked;
 const frameShown = () => (state.renderers.includes(route.tab) ? route.tab : state.renderers.includes(clicked) ? clicked : state.renderers[0]);
-const title = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+// A frame as the compare row names it: by its platform, or as the frame that draws the theme with no platform.
+const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name])}` : `your theme's ${name}`);
 
 // Opens a part; the same part from another frame reads that frame's values.
 const open = (path) => {
@@ -300,7 +301,7 @@ const property = (row) => {
     make("dt", { text: "Token" }), make("dd", {}, make("code", { text: row.token })),
     make("dt", { text: "Role" }), make("dd", { class: "role", "data-role": row.role }, row.role ? make("code", { text: row.role }) : "None: the spec sets the value"),
     make("dt", { text: "Value" }), make("dd", { class: "value" }, drawn && HEX.test(drawn) && make("span", { class: "swatch", style: `background: ${drawn}`, "aria-hidden": "true" }), make("code", { text: drawn ?? "Not a single value" })),
-    own && make("dd", { class: "platform-value" }, `The ${title(details.frame)} resolution's own value is `, make("code", { text: own }), ". The frame draws another."),
+    own && make("dd", { class: "platform-value" }, `${frameName(details.frame).replace(/^the /, "The ")} resolution's own value is `, make("code", { text: own }), ". The frame draws another."),
     make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) }),
     // The base's own source for the role, from the frame's base chain: published, derived, judged or kept.
     row.source && make("dt", { text: "Source" }),
@@ -338,7 +339,7 @@ const detailsOf = () => {
     make("div", { class: "head" },
       make("h3", { id: "inspect-heading", tabindex: "-1", text: `${details.component} ${details.part}` }),
       make("button", { type: "button", class: "close", text: "Close", title: "Esc", onclick: close })),
-    make("p", { class: "where", text: `${extra.length ? `${extra.join(", ")}. ` : ""}In the ${title(details.frame)} frame, in the ${details.mode} mode.` }),
+    make("p", { class: "where", text: `${extra.length ? `${extra.join(", ")}. ` : ""}In ${frameName(details.frame)} frame, in the ${details.mode} mode.` }),
     pair && make("p", { class: "contrast", "data-ratio": pair.ratio, "data-passes": pair.passes === undefined ? undefined : String(pair.passes), text: contrastText(pair) }),
     legend(),
     ...details.properties.map(property),

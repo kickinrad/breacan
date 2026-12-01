@@ -110,6 +110,63 @@ test("the Theme page lists the bases, modes, each platform's chain, dial and cov
   await page.close();
 }, 60_000);
 
+// Which platform each fixture output serves, as the config declares it; the rest serve none.
+const PLATFORM_OF: Record<string, string | undefined> = { "md-sys": "material", material: "material", apple: "apple" };
+
+test("the Theme page opens on the three layers with their counts, and sets each output file under the platform of the output that wrote it", async () => {
+  const dir = project(CONFIG);
+  onMaterial(dir);
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}${DERIVED}`);
+  const built = breacan(dir, "build");
+  expect(built.exitCode, built.out).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme`);
+  await page.waitForSelector("#theme-layers");
+  const receipt = JSON.parse(read(dir, "breacan.receipt.json")) as { contrast?: unknown[]; outputs: { path: string; output: string }[] };
+  const filesOf = (...names: string[]) => receipt.outputs.filter((each) => names.includes(each.output)).length;
+  const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+  const text = (selector: string) => page.textContent(`#theme-layers ${selector}`);
+
+  // Three steps, in order: the base chain and the roles it gives, the values theme.toml sets in each mode and its exceptions,
+  // and each platform with its dial and the files its outputs write. The two role counts add up to every core role.
+  expect(await page.$$eval("#theme-layers [data-layer]", (list) => list.map((each) => each.getAttribute("data-layer")))).toEqual(["base", "theme", "platforms"]);
+  expect(await page.$$eval("#theme-layers h3", (list) => list.map((each) => each.textContent))).toEqual(["Starts from", "Your theme", "Platforms"]);
+  expect(await text("#theme-layers-chain")).toBe("material ← neutral");
+  const toml = Bun.TOML.parse(read(dir, "theme.toml")) as Toml;
+  // Where the roles' values come from: the roles theme.toml's [roles] and [tokens] state are the theme's, and the rest the chain's,
+  // which add up to every core role. A palette colour is no role, so [palette] and [derived] are counted apart.
+  const roleSet = ROLES.filter((role) => [...flat(toml.roles ?? {}), ...flat(toml.tokens ?? {})].includes(role.path)).length;
+  const palette = flat(toml.palette ?? {}).length + Object.keys(toml.derived ?? {}).length;
+  expect(roleSet).toBeGreaterThan(0);
+  expect(palette).toBeGreaterThan(0);
+  const [fromBase, set] = [await text('[data-part="roles"]'), await text('[data-part="set"]')];
+  expect(fromBase).toBe(`${plural(ROLES.length - roleSet, "role")} from material ← neutral`);
+  expect(set).toBe(`${plural(roleSet, "role")} set, plus ${plural(palette, "palette colour")}`);
+  expect(Number(fromBase!.match(/^\d+/)![0]) + Number(set!.match(/^\d+/)![0])).toBe(ROLES.length);
+  expect(await text('[data-part="values"]')).toBe(["day", "night"].map((mode) => `${mode}: ${plural(expectedRows(toml, mode, "day").length, "value")}`).join(", "));
+  expect(await text('[data-part="exceptions"]')).toBe(plural(receipt.contrast?.length ?? 0, "contrast exception"));
+  expect(await page.$$eval("#theme-layers [data-platform]", (list) => list.map((each) => [each.getAttribute("data-platform"), each.textContent]))).toEqual([
+    ["material", `material: no dial, ${plural(filesOf("md-sys", "material"), "file")}`],
+    ["apple", `apple: dial tinted, keep type, take none, ${plural(filesOf("apple"), "file")}`],
+    ["", `web: as is, it draws your theme with no platform, ${plural(filesOf("web"), "file")}`],
+  ]);
+  // Each title leads to the section that holds its detail.
+  for (const [layer, section] of [["base", "bases"], ["theme", "overrides"], ["platforms", "platforms"]]) {
+    await page.click(`#theme-layers [data-layer="${layer}"] h3 a`);
+    expect(await page.evaluate(() => document.activeElement?.id), layer).toBe(`theme-${section}-heading`);
+  }
+
+  // Every file sits under the output that wrote it, as the receipt names the writer, and that output under the platform it serves.
+  expect(await page.$$eval("#theme-outputs .group h4", (list) => list.map((each) => each.textContent))).toEqual(["Your theme", "Material platform", "Apple platform"]);
+  const placed = await page.$$eval("#theme-outputs a", (links) => links.map((link) => [decodeURIComponent(link.getAttribute("href")!.slice("/file/".length)), link.closest("li[data-output]")!.getAttribute("data-output"), link.closest(".group")!.getAttribute("data-layer")]));
+  expect(placed.length).toBe(receipt.outputs.length);
+  for (const { path, output } of receipt.outputs) expect(placed.find(([file]) => file === path), path).toEqual([path, output, PLATFORM_OF[output] ?? "theme"]);
+  // The platform the page groups by is the one the output's own part declares.
+  const served = Object.fromEntries(((await (await fetch(new URL("/api/theme", url))).json()) as { outputs: { name: string; platform?: string }[] }).outputs.map((each) => [each.name, each.platform]));
+  expect(served).toEqual({ css: undefined, web: undefined, "md-sys": "material", material: "material", apple: "apple" });
+  await page.close();
+}, 60_000);
+
 test("the Theme page shows the contrast exceptions the build measured, and what the check finds, in full", async () => {
   const dir = project(CONFIG);
   // A grey for muted text reads below its floor on some surfaces; each pair it misses, which the build names, gets an exception.
@@ -127,6 +184,7 @@ test("the Theme page shows the contrast exceptions the build measured, and what 
   await page.waitForSelector("#theme-contrast");
   expect(await page.$$eval("#theme-contrast li", (items) => items.map((each) => each.textContent))).toEqual(misses.map((bg, at) =>
     expect.stringMatching(new RegExp(`^quiet-${at}: color\\.text\\.muted on ${bg.replaceAll(".", "\\.")} may read 2:1, below its [\\d.]+:1 floor\\. It reads [\\d.]+:1 in \\w+\\. Muted text on ${bg.replaceAll(".", "\\.")}\\.$`))));
+  expect(await page.textContent('#theme-layers [data-part="exceptions"]')).toBe(`${misses.length} contrast exception${misses.length === 1 ? "" : "s"}`);
   // Each problem the check prints, once, under its kind.
   expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(printed.map(plain));
   expect(await page.$$eval("#theme-check h4", (items) => items.map((each) => each.textContent))).toEqual(["Files"]);

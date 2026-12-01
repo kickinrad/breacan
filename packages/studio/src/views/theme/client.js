@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Theme page: the theme's facts. It lists the check's problems, the base chain, the modes, each platform's chain,
+// The Theme page: the theme's facts. It opens on the three layers a build draws from (what the theme starts from, what
+// theme.toml sets, and the platforms), then lists the check's problems, the base chain, the modes, each platform's chain,
 // dial and coverage, every output with the files it wrote, the contrast exceptions, and every value the theme sets over
 // its base. The shell's state holds the first three; /api/theme holds the rest.
-import { make, region } from "/client/dom.js";
+import { layerName, make, region } from "/client/dom.js";
 
 export const order = 10;
 export const pages = () => [{ view: "theme", label: "Theme" }];
@@ -94,6 +95,39 @@ const checks = () => {
   return shown.length ? make("div", {}, ...shown) : make("p", { text: "Check passes: every mode holds, and every file matches the receipt." });
 };
 
+const count = (number, noun) => `${number} ${noun}${number === 1 ? "" : "s"}`;
+const dialLine = (dial) => (dial ? Object.entries(dial).map(([key, value]) => `${key} ${value === "" ? "none" : value}`).join(", ") : "no dial");
+// A link to a section of this page, which scrolls there: the address holds the route, so a bare #id would leave the page.
+const toSection = (id, text) => make("a", { href: "#view=theme", onclick: (event) => {
+  event.preventDefault();
+  const target = document.getElementById(`theme-${id}-heading`);
+  target?.scrollIntoView({ block: "start" });
+  target?.setAttribute("tabindex", "-1");
+  target?.focus({ preventScroll: true });
+} }, text);
+
+// The three layers a build draws from, left to right: the base the theme starts from, the values theme.toml sets over it,
+// and each platform the outputs apply on top. Each title links to the section below that holds its detail.
+const layers = () => {
+  const written = state.themeParsed === false ? unparsed() : make("p", { "data-part": "values" }, facts.overrides.map(({ mode, values }) => `${mode}: ${count(values.length, "value")}`).join(", "));
+  const exceptionCount = facts.contrast.error ? undefined : facts.contrast.exceptions.length;
+  const files = (name) => (Array.isArray(facts.outputs) ? facts.outputs.filter((each) => (name === undefined ? each.platform === undefined : each.name === name)).flatMap((each) => each.files ?? []).length : undefined);
+  const wrote = (number) => (number === undefined ? "" : `, ${count(number, "file")}`);
+  const own = state.renderers.filter((name) => !state.platformOf[name]);
+  return make("section", { id: "theme-layers", "aria-label": "Layers" },
+    make("ol", { class: "layers" },
+      make("li", { "data-layer": "base" }, make("h3", {}, toSection("bases", "Starts from")),
+        make("p", { "data-part": "roles" }, `${count(facts.roles.fromBase, "role")} from `, make("span", { id: "theme-layers-chain", text: state.bases.join(" ← ") })),
+        facts.theme.error ? failure(facts.theme) : undefined),
+      make("li", { "data-layer": "theme" }, make("h3", {}, toSection("overrides", "Your theme")),
+        state.themeParsed === false ? undefined : make("p", { "data-part": "set", text: `${count(facts.roles.set, "role")} set, plus ${count(facts.roles.palette, "palette colour")}` }), written,
+        exceptionCount === undefined ? failure(facts.contrast) : make("p", { "data-part": "exceptions", text: count(exceptionCount, "contrast exception") })),
+      make("li", { "data-layer": "platforms" }, make("h3", {}, toSection("platforms", "Platforms")),
+        facts.platforms.error ? failure(facts.platforms) : make("ul", {},
+          ...facts.platforms.map((each) => make("li", { "data-platform": each.platform, text: `${each.platform}: ${each.error ? "not read" : dialLine(each.dial)}${wrote(Array.isArray(facts.outputs) ? facts.outputs.filter((output) => output.platform === each.platform).flatMap((output) => output.files ?? []).length : undefined)}` })),
+          ...own.map((name) => make("li", { "data-platform": "", "data-renderer": name, text: `${name}: as is, it draws your theme with no platform${wrote(files(name))}` }))))));
+};
+
 const bases = () => section("bases", "Bases",
   make("p", { id: "theme-chain", text: state.bases.join(" ← ") }),
   facts.theme.error ? failure(facts.theme) : make("p", { text: facts.theme.kits.length ? `Kits: ${facts.theme.kits.join(", ")}` : "No kits." }));
@@ -129,10 +163,13 @@ const outputs = () => {
   for (const each of facts.outputs) if (worth(each.error)) counts.set(each.error, (counts.get(each.error) ?? 0) + 1);
   const shared = [...counts].filter(([, count]) => count > 1).map(([error]) => error);
   return section("outputs", "Outputs", make("p", { text: "Each file opens in a new tab, as plain text." }), ...shared.map((error) => make("p", { class: "build", text: plain(error) })),
-    make("ul", { class: "outputs" }, ...facts.outputs.map((each) => make("li", { "data-output": each.name },
-      make("strong", { text: each.name }), each.platform ? make("span", { text: ` (platform: ${each.platform})` }) : undefined,
-      worth(each.error) && !shared.includes(each.error) ? make("p", { class: "build", text: plain(each.error) }) : undefined,
-      each.files?.length ? make("ul", {}, ...each.files.map((file) => make("li", {}, make("a", { href: `/file/${file.split("/").map(encodeURIComponent).join("/")}`, target: "_blank", rel: "noopener" }, ...breakable(file), make("span", { class: "hint", text: " (opens in a new tab)" }))))) : each.files ? make("p", { text: "No files." }) : undefined))));
+    // Each output sits under the platform it serves; an output with none sits under "Your theme".
+    ...[...new Set(facts.outputs.map((each) => each.platform ?? ""))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0)).map((platform) => make("div", { class: "group", "data-layer": platform || "theme" },
+      make("h4", { text: layerName(platform || undefined) }),
+      make("ul", { class: "outputs" }, ...facts.outputs.filter((each) => (each.platform ?? "") === platform).map((each) => make("li", { "data-output": each.name },
+        make("strong", { text: each.name }),
+        worth(each.error) && !shared.includes(each.error) ? make("p", { class: "build", text: plain(each.error) }) : undefined,
+        each.files?.length ? make("ul", {}, ...each.files.map((file) => make("li", {}, make("a", { href: `/file/${file.split("/").map(encodeURIComponent).join("/")}`, target: "_blank", rel: "noopener" }, ...breakable(file), make("span", { class: "hint", text: " (opens in a new tab)" }))))) : each.files ? make("p", { text: "No files." }) : undefined))))));
 };
 
 const exceptions = () => {
@@ -151,7 +188,7 @@ const overrides = () => section("overrides", "Values the theme sets", ...(state.
 
 const show = () => {
   const root = region("theme", "main", { "aria-labelledby": "theme-heading" });
-  root.replaceChildren(make("h2", { id: "theme-heading", text: "Theme" }), section("check", "Check", checks()), ...(facts ? [bases(), modes(), platforms(), outputs(), exceptions(), overrides()] : [make("p", { text: "Reading the theme." })]));
+  root.replaceChildren(make("h2", { id: "theme-heading", text: "Theme" }), ...(facts ? [layers()] : []), section("check", "Check", checks()), ...(facts ? [bases(), modes(), platforms(), outputs(), exceptions(), overrides()] : [make("p", { text: "Reading the theme." })]));
 };
 
 // The facts are read when the page is open and the theme has changed since.

@@ -141,6 +141,18 @@ export default ({ context, live }: Studio): View => {
   // needs a preflight this server never grants.
   const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
 
+  // Where the core roles' values come from in the default mode, as the build resolved them: each role the build gives a token
+  // is the theme's when theme.toml's [roles] or [tokens] states it and the build took the value as the theme's, and the base
+  // chain's (or a kit's it starts from) otherwise. Palette colours are not roles: they are counted apart, from [palette] and [derived].
+  const roleOrigins = () => {
+    const { permutations, toml } = live.current();
+    const tokens = new Map((permutations[0]?.tokens ?? []).map((token) => [token.path, token]));
+    const stated = new Set([...Object.keys(flatten(toml.roles)), ...Object.keys(flatten(toml.tokens))]);
+    const roles = ROLES.filter((role) => tokens.has(role.path));
+    const set = roles.filter((role) => stated.has(role.path) && tokens.get(role.path)!.setBy === "theme").length;
+    return { total: roles.length, set, fromBase: roles.length - set, palette: Object.keys(flatten(toml.palette)).length + (isTable(toml.derived) ? Object.keys(toml.derived).length : 0) };
+  };
+
   return {
     // Whether theme.toml parses: the modes and values the page lists come from its text, so they are not read when it does not.
     state: () => ({ themeParsed: live.current().parsed }),
@@ -153,7 +165,7 @@ export default ({ context, live }: Studio): View => {
       }
       if (url.pathname === "/api/theme") {
         const [theme, found, platforms, exceptions, problems] = await Promise.all([attempt(() => context.theme()), attempt(outputs), attempt(coverage), attempt(contrast), live.fresh()]);
-        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), check: grouped(problems) });
+        return json({ theme, outputs: found, platforms, contrast: exceptions, overrides: overrides(), roles: roleOrigins(), check: grouped(problems) });
       }
       const opened = url.pathname.match(/^\/file\/(.+)$/);
       if (!opened) return undefined;

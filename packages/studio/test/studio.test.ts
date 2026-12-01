@@ -87,6 +87,24 @@ test("studio opens on the first screen in every frame; a component shows alone a
   await page.close();
 }, 60_000);
 
+test("the compare row names the web column the theme and every other column a platform, on its tab too", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  const labels = ["Your theme web", "Material platform", "Apple platform"];
+  expect(await page.$$eval("#tabs a", (links) => links.map((each) => each.textContent))).toEqual(["Compare", ...labels]);
+  expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(labels);
+  // The same label heads the one frame a platform's tab shows.
+  for (const [tab, label] of [["web", labels[0]], ["material", labels[1]], ["apple", labels[2]]]) {
+    await page.click(`#tabs a[data-tab="${tab}"]`);
+    await page.waitForSelector(`#tabs a[data-tab="${tab}"][aria-current]`);
+    expect(await page.$$eval("#frames figure", (list) => list.filter((each) => !each.hidden).map((each) => each.querySelector("strong")!.textContent))).toEqual([label]);
+    expect(await page.textContent(`#tabs a[data-tab="${tab}"]`)).toBe(label);
+  }
+  await page.close();
+}, 60_000);
+
 test("the header shows the base chain and a check badge that counts what breacan check prints and opens the Theme page", async () => {
   const dir = project();
   writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));
@@ -99,7 +117,7 @@ test("the header shows the base chain and a check badge that counts what breacan
   expect(printed).toHaveLength(2);
   const { url } = await studio(dir);
   const page = await open(url);
-  expect(await page.textContent("#chain")).toBe("Base material ← neutral");
+  expect(await page.textContent("#chain")).toBe("Starts from material ← neutral");
   expect(await page.getAttribute("#check", "data-count")).toBe(String(printed.length));
   expect(await page.textContent("#check")).toBe("2 problems");
   await page.click("#check");
