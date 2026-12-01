@@ -128,12 +128,21 @@ test("the Theme page opens on the three layers with their counts, and sets each 
   const text = (selector: string) => page.textContent(`#theme-layers ${selector}`);
 
   // Three steps, in order: the base chain and the roles it gives, the values theme.toml sets in each mode and its exceptions,
-  // and each platform with its dial and the files its outputs write. The neutral base gives every core role.
+  // and each platform with its dial and the files its outputs write. The two role counts add up to every core role.
   expect(await page.$$eval("#theme-layers [data-layer]", (list) => list.map((each) => each.getAttribute("data-layer")))).toEqual(["base", "theme", "platforms"]);
   expect(await page.$$eval("#theme-layers h3", (list) => list.map((each) => each.textContent))).toEqual(["Starts from", "Your theme", "Platforms"]);
   expect(await text("#theme-layers-chain")).toBe("material ← neutral");
-  expect(await text('[data-part="roles"]')).toBe(`gives ${plural(ROLES.length, "role")}`);
   const toml = Bun.TOML.parse(read(dir, "theme.toml")) as Toml;
+  // Where the roles' values come from: the roles theme.toml's [roles] and [tokens] state are the theme's, and the rest the chain's,
+  // which add up to every core role. A palette colour is no role, so [palette] and [derived] are counted apart.
+  const roleSet = ROLES.filter((role) => [...flat(toml.roles ?? {}), ...flat(toml.tokens ?? {})].includes(role.path)).length;
+  const palette = flat(toml.palette ?? {}).length + Object.keys(toml.derived ?? {}).length;
+  expect(roleSet).toBeGreaterThan(0);
+  expect(palette).toBeGreaterThan(0);
+  const [fromBase, set] = [await text('[data-part="roles"]'), await text('[data-part="set"]')];
+  expect(fromBase).toBe(`${plural(ROLES.length - roleSet, "role")} from material ← neutral`);
+  expect(set).toBe(`${plural(roleSet, "role")} set, plus ${plural(palette, "palette colour")}`);
+  expect(Number(fromBase!.match(/^\d+/)![0]) + Number(set!.match(/^\d+/)![0])).toBe(ROLES.length);
   expect(await text('[data-part="values"]')).toBe(["day", "night"].map((mode) => `${mode}: ${plural(expectedRows(toml, mode, "day").length, "value")}`).join(", "));
   expect(await text('[data-part="exceptions"]')).toBe(plural(receipt.contrast?.length ?? 0, "contrast exception"));
   expect(await page.$$eval("#theme-layers [data-platform]", (list) => list.map((each) => [each.getAttribute("data-platform"), each.textContent]))).toEqual([

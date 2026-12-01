@@ -30,7 +30,7 @@ A panel file's path must be relative. It may start with one `./` but has no othe
 
 The Theme page holds the theme's facts, from `GET /api/theme`. A fact that cannot be read says why beside the others.
 
-The page opens on three layers joined by arrows, each titled with a link to the section below that holds its detail. Starts from gives the base chain and how many core roles it gives. Your theme gives how many values `theme.toml` sets in each mode and how many contrast exceptions it holds. Platforms gives one row per platform with its dial and the number of files its outputs write, and a row for each renderer that serves no platform, which reads "as is".
+The page opens on three layers joined by arrows, each titled with a link to the section below that holds its detail. Starts from gives how many core roles take their value from the base chain, and the chain. Your theme gives how many core roles `theme.toml` sets in its `[roles]` and `[tokens]`, as the build resolved them in the default mode, which with the base chain's roles adds up to every core role. It adds how many palette colours the theme sets, which are not roles, how many values it sets in each mode, and how many contrast exceptions it holds. Platforms gives one row per platform with its dial and the number of files its outputs write, and a row for each renderer that serves no platform, which reads "as is".
 
 Check lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the floor, and each mode and platform it fails in, with that place's own ratio.
 
