@@ -8,7 +8,6 @@ import { expect, test } from "bun:test";
 import { chmodSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
-import type { Frame } from "playwright-core";
 import { SPEC } from "breacan/components";
 import { breacan, browser, changed, frameOf, here, open, post, project, read, route, setup, shown, studio, unresolved } from "./harness.ts";
 
@@ -40,9 +39,6 @@ test("studio shows web, material and apple frames, each with every component and
   await page.close();
 }, 60_000);
 
-// What a frame shows: the screens and the component sections (not the instances inside them) that are visible.
-const visibleSections = (frame: Frame) => frame.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-screen], [data-component]:not([data-variant])")]
-  .filter((each) => each.checkVisibility()).map((each) => each.dataset.screen ?? each.dataset.component));
 test("a screen opens alone in every frame; a component shows alone at the top of each; the frames scroll together", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -79,7 +75,7 @@ test("a screen opens alone in every frame; a component shows alone at the top of
   await page.click('#navigator a.place[data-place="library"]');
   await page.waitForFunction(() => location.hash.includes("view=component"));
   expect(route(page)).toEqual({ view: "component", name: Object.keys(SPEC.components)[0], mode: "day" });
-  expect(await visibleSections(await frameOf(page, "material"))).toEqual([Object.keys(SPEC.components)[0]]);
+  await shown(await frameOf(page, "material"), [Object.keys(SPEC.components)[0]!]);
   await page.close();
 }, 60_000);
 
@@ -540,7 +536,6 @@ test("a bad edit fails naming what is wrong, and writes nothing", async () => {
 
 // A config with the web renderer and an addon of its own, whose output `own` renders as `render` says.
 const own = (render: string) => `import { defineAddon, defineConfig, defineOutput } from "breacan";
-import type { Frame } from "playwright-core";
 import { SPEC } from "breacan/components";
 import web, { anatomyTable, renderComponent } from "breacan/web";
 import studio from "@breacan/studio";
