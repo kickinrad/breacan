@@ -41,8 +41,16 @@ const SWATCHES: Record<string, Pair> = {
   // HIG Color, increased-contrast swatches.
   systemGray: ["#6c6c70", "#aeaeb2"],
 };
-// The increased-contrast blue and red, where the default fails 4.5:1 and the role's derivation needs a start.
-const INCREASED: Record<"blue" | "red", Pair> = { blue: ["#1e6ef4", "#5cb8ff"], red: ["#e9152d", "#ff6165"] };
+// HIG Color, "System colors", the increased-contrast columns: the swatches iOS draws when Increase Contrast is on. A
+// scheme at increased contrast takes these in place of the defaults above, and the roles derived from them follow. The
+// blue and red also start the accent and danger text, where the default fails 4.5:1.
+const INCREASED: Record<string, Pair> = {
+  systemBlue: ["#1e6ef4", "#5cb8ff"],
+  systemRed: ["#e9152d", "#ff6165"],
+  systemGreen: ["#008932", "#4ad968"],
+  systemOrange: ["#c55300", "#ffa056"],
+  systemCyan: ["#007eae", "#6dd9ff"],
+};
 // The translucent system colours as [r, g, b, alpha], light then dark.
 const TRANSLUCENT: Record<string, [Pair, Pair]> = {
   secondaryLabel: [["#3c3c43", "#ebebf5"], ["0.6", "0.6"]],
@@ -90,13 +98,13 @@ export interface Value { type: string; value: unknown }
 
 /**
  * Every role Apple has a value for, in a scheme, fully resolved: no aliases. The role is absent where the row is
- * kept. `index` is 0 for light, 1 for dark.
+ * kept. `index` is 0 for light, 1 for dark. `increased` gives the scheme at increased contrast (HIG Color, "System colors").
  */
-export const appleValues = (dark: boolean): Map<string, Value> => {
+export const appleValues = (dark: boolean, increased = false): Map<string, Value> => {
   const index = dark ? 1 : 0;
   const values = new Map<string, Value>();
   const set = (role: string, value: unknown) => values.set(role, { type: roleAt(role)!.type, value });
-  const swatch = (token: string) => (SWATCHES[token] ?? fail(`no swatch for ${token}`))[index]!;
+  const swatch = (token: string) => ((increased && INCREASED[token]) || SWATCHES[token] || fail(`no swatch for ${token}`))[index]!;
   const base = swatch("systemBackground");
   // A translucent system colour over the base surface, as an opaque hex.
   const over = (token: string) => {
@@ -128,8 +136,8 @@ export const appleValues = (dark: boolean): Map<string, Value> => {
   const underText = [...surfaces, hex("color.fill.default")];
   set("color.text.muted", colour(textSafe(over("secondaryLabel"), label, underText, 4.5).value));
   set("color.text.subtle", colour(textSafe(over("tertiaryLabel"), label, underText, 3).value));
-  set("color.text.accent", colour(textSafe(INCREASED.blue[index], label, surfaces, 4.5).value));
-  set("color.text.danger", colour(textSafe(INCREASED.red[index], label, surfaces, 4.5).value));
+  set("color.text.accent", colour(textSafe(INCREASED.systemBlue![index], label, surfaces, 4.5).value));
+  set("color.text.danger", colour(textSafe(INCREASED.systemRed![index], label, surfaces, 4.5).value));
   const family = (accent: string, onAccent: string, fillHex: string) => {
     const muted = mix(base, fillHex, 15);
     set(`color.${accent}.muted`, colour(muted));

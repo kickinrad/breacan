@@ -51,6 +51,14 @@ It replaces only a token the base chain gave (`setBy: "base"`) and leaves a toke
 
 Below `signature` the tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`) is left as the theme has it. The core holds the platform family to the roles' contrast floors. After the dial, the output holds the dialled tokens to them too, failing with the pair, the mode and the dial.
 
+The page follows iOS's accessibility settings through their media queries:
+
+- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme set, and the tint, stay. The output holds these colours to the contrast floors too.
+- The segmented control's bar and the alert are Liquid Glass: a translucent surface that blurs what is behind it ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). They turn opaque under `prefers-reduced-transparency: reduce` and `prefers-contrast: more`, and where the browser has no `backdrop-filter`.
+- `prefers-reduced-motion: reduce` stops the switch's slide ([HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
+- Corners are continuous, as SwiftUI's [`RoundedCornerStyle.continuous`](https://developer.apple.com/documentation/swiftui/roundedcornerstyle/continuous), through `corner-shape: squircle` where the browser has it. Elsewhere they are the plain radius.
+- Chips are 44 pt tall, iOS's default control size in HIG Accessibility. A segment draws shorter, by eye, as iOS's does, and its hit area reaches 44 pt.
+
 
 ## Platforms
 
