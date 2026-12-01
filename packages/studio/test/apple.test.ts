@@ -5,8 +5,8 @@
 // The Apple frame follows iOS's accessibility settings: through the real CLI and `breacan studio` on the fixture, it
 // takes the increased-contrast system colours under `prefers-contrast: more` (HIG Color, "System colors"), drops Liquid
 // Glass's blur under `prefers-reduced-transparency` (HIG Materials), stops the switch's slide under
-// `prefers-reduced-motion` (HIG Accessibility), rounds its corners continuously where the browser can, and makes chips
-// and segments 44 pt tall (HIG Accessibility, "Minimum control size").
+// `prefers-reduced-motion` (HIG Accessibility), rounds its corners continuously where the browser can, and lets chips
+// and segments take taps across iOS's 44 pt default control size (HIG Accessibility).
 import { expect, test } from "bun:test";
 import type { Frame, Page } from "playwright-core";
 import { breacan, frameOf, open, project, setup, studio } from "./harness.ts";
@@ -33,7 +33,7 @@ const read = (frame: Frame) => frame.evaluate(() => {
   };
 });
 
-test("the Apple frame follows increased contrast, reduced transparency and reduced motion, rounds continuously, and keeps 44 pt targets", async () => {
+test("the Apple frame follows increased contrast, reduced transparency and reduced motion, rounds continuously, and keeps 44 pt hit areas", async () => {
   const dir = project();
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
@@ -74,8 +74,9 @@ test("the Apple frame follows increased contrast, reduced transparency and reduc
   expect(await apple.evaluate(() => getComputedStyle(document.querySelector(".ios-button")!).getPropertyValue("corner-shape"))).toBe("superellipse(2)");
   await page.close();
 
-  // Chips and segments meet the 44 pt hit target, measured where each component shows alone. The hit box is what the
-  // pointer lands on: each pixel row through the control's middle that hits it. A segment draws 32 pt and hits 44.
+  // Chips and segments take taps across the 44 pt default control size, measured where each component shows alone. The
+  // hit box is what the pointer lands on: each pixel row through the control's middle that hits it. A segment draws
+  // shorter than it hits.
   for (const [name, selector, drawn] of [["chip", ".ios-chip", 44], ["tabs", ".ios-tabs__tab", 32]] as const) {
     const alone = await open(`${url}#view=component&name=${name}`);
     const frame = await frameOf(alone, "apple");
