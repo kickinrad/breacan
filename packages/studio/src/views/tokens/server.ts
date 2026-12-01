@@ -23,7 +23,7 @@ export default ({ live }: Studio): View => {
   const tokens = () => {
     const at = live.current();
     if (at.unbuilt !== undefined) throw new Error(at.unbuilt);
-    const sources = sourceWords(at.report);
+    const sources = sourceWords(at.report, at.reportError);
     const modes = at.permutations.map(({ mode, tokens: all }) => {
       const map = new Map<string, Token>(all.map((token) => [token.path, token]));
       const source = sources.identify(mode.name);

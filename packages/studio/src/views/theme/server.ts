@@ -30,8 +30,8 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
  * report with no sources fails, so no value reads as the foundation's for want of one. `identify` also gives each
  * source's identity, which two sources never share: a kit named "Yours" reads "Yours (kit)", beside the project's own.
  */
-export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined) => {
-  if (!report) throw new Error("the check gave no sources");
+export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined, why = "the check gave no sources") => {
+  if (!report) throw new Error(why);
   if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
   const foundation = languageName(report.theme.foundation);
   const named = [["yours", "Yours"], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
