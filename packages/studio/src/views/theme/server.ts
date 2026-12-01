@@ -9,7 +9,7 @@
 // output wrote. Each fact is read on its own, so one that fails says so and the others still show.
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
-import { ROLES, type Problem, type Sources, type Token, type TokenValues } from "breacan";
+import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { faceSheet } from "../../fonts.ts";
@@ -23,6 +23,32 @@ const byGroup = (group: string) => ROLES.filter((role) => role.path.startsWith(`
 
 export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: string }> => {
   try { return await work(); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
+};
+
+/**
+ * Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name. A
+ * report with no sources fails, so no value reads as the foundation's for want of one. `identify` also gives each
+ * source's identity, which two sources never share: a kit named "Yours" reads "Yours (kit)", beside the project's own.
+ */
+export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined) => {
+  if (!report) throw new Error("the check gave no sources");
+  if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
+  const foundation = languageName(report.theme.foundation);
+  const named = [["yours", "Yours"], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
+  const labels = new Map<string, string>();
+  for (const [id, name] of named) {
+    const clash = named.some(([other, same]) => other !== id && same === name);
+    const what = id === "foundation" ? "foundation" : "kit";
+    let label = clash && id !== "yours" ? `${name} (${what})` : name;
+    for (let n = 2; [...labels.values()].includes(label); n++) label = `${name} (${what} ${n})`;
+    labels.set(id, label);
+  }
+  const identify = (mode: string) => (path: string) => {
+    const source = report.theme!.sources![mode]?.[path];
+    const id = !source ? "foundation" : source.source === "yours" ? "yours" : `kit:${source.kit}`;
+    return { id, label: labels.get(id) ?? (source?.source === "kit" ? source.kit : id) };
+  };
+  return { foundation, identify, of: (mode: string) => (path: string) => identify(mode)(path).label };
 };
 
 /** Where a part of a component is in studio: the component's page and the part the inspector opens. */
@@ -107,19 +133,7 @@ export default ({ context, live }: Studio): View => {
     return undefined;
   };
 
-  // Who supplied each value, by mode, in the page's words: "Yours", a kit by its name, or the foundation's name. A
-  // report with no sources fails, so no value reads as the foundation's for want of one.
-  const sources = async () => {
-    const report = await context.report();
-    if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
-    const kits = new Map(report.theme.kits.map((kit) => [kit.file, kit.name]));
-    const foundation = languageName(report.theme.foundation);
-    const words = (all: Sources[string] = {}) => (path: string) => {
-      const source = all[path];
-      return !source ? foundation : source.source === "yours" ? "Yours" : kits.get(source.kit) ?? source.kit;
-    };
-    return { foundation, of: (mode: string) => words(report.theme!.sources![mode]) };
-  };
+  const sources = async () => sourceWords(await context.report());
 
   // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
   const specimen = async () => {
