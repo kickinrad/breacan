@@ -95,7 +95,9 @@ test("init --from an image on the apple foundation builds and checks, and leaves
   expect(JSON.parse(breacan(dir, "check", "--json").stdout).theme.foundation).toBe("apple");
 });
 
-test("init --from a website on the apple foundation reads the page, builds and checks", async () => {
+// Reading a page needs Chrome, which the macOS runner does not have; the website package's own test needs it too.
+const chrome = [process.env.CHROME, ...["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"].map((name) => Bun.which(name))].some(Boolean);
+test.skipIf(!chrome)("init --from a website on the apple foundation reads the page, builds and checks", async () => {
   const server = Bun.serve({ port: 0, fetch: () => new Response(Bun.file(join(packages, "website/test/index.html")), { headers: { "content-type": "text/html" } }) });
   try {
     const dir = project();
