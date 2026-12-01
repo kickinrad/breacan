@@ -63,6 +63,7 @@ test("check --json gives the failing pair as data: its id, check, background, ra
   });
   // The role names the palette's sand, so the fix changes sand and keeps the name.
   expect(problems[0]!.fix!.key).toBe("palette.sand");
+  expect(problems[0]!.fix!.moves).toEqual(["roles.color.text.inverse"]);
   expect(problems[0]!.fix!.value).toMatch(/^#[0-9a-f]{6}$/);
   expect(report(dir).problems[0]!.id).toBe(ID);
 });
@@ -73,7 +74,7 @@ test("review lists the pair with fix, edit and approve; approving the pair with 
   const listed = breacan(dir, "review");
   expect(listed.exitCode).toBe(1);
   expect(listed.stdout).toContain(ID);
-  expect(listed.stdout).toContain(`fix      breacan review --fix ${ID}, which sets palette.sand = "#`);
+  expect(listed.stdout).toMatch(new RegExp(`fix      breacan review --fix ${ID}, which sets palette.sand = "#[0-9a-f]{6}" and so moves roles.color.text.inverse\n`));
   expect(listed.stdout).toContain("edit     theme.toml palette.sand, by hand or with the agent");
   expect(listed.stdout).toContain(`approve  breacan review --approve ${PAIR} --reason "…", which lets color.text.inverse on color.surface.inverse read down to 1.54:1 in every mode and family, clearing ${ID}`);
   expect(listed.stderr).toContain("review: 1 problem to resolve");
@@ -208,6 +209,7 @@ test("review refuses an unknown id, and a problem no exception covers", () => {
   writeFileSync(join(receipt, "styles/tokens.css"), "/* edited */\n");
   const [stale] = report(receipt).problems;
   expect(stale).toMatchObject({ kind: "receipt", id: "receipt:styles/tokens.css", file: "styles/tokens.css" });
+  expect(breacan(receipt, "review").stdout).toContain("fix      no automatic fix; edit styles/tokens.css");
   expect(breacan(receipt, "review", "--approve", stale!.id, "--reason", "r").stderr).toContain(`review: ${stale!.id} cannot be approved: only a contrast pair takes an exception`);
 });
 
@@ -217,4 +219,18 @@ test("review on a theme.toml that does not read lists its build problem", () => 
   expect(listed.exitCode).toBe(1);
   expect(listed.stdout).toContain("build\n  theme.toml: not valid TOML");
   expect(listed.stdout).toContain("approve  only a contrast pair takes an exception");
+  const fix = breacan(dir, "review", "--fix", ID);
+  expect(fix.exitCode).toBe(1);
+  expect(fix.stderr).toContain("review: nothing was written, since the theme does not read: theme.toml: not valid TOML");
+});
+
+test("an approval never takes the name of another pair's exception", () => {
+  // A pending exception for the label on the accent already has the name the inverse pair would take.
+  const dir = project(`\n[contrast.exceptions.text-inverse-on-surface-inverse]\nfg = "color.on-accent.default"\nbg = "color.accent.default"\nmin = 3\n`);
+  writeFileSync(join(dir, "theme.toml"), theme(dir).replace('color.accent.default = "rust"', 'color.accent.default = "rust"\ncolor.on-accent.default = "sand"'));
+  const approved = breacan(dir, "review", "--approve", PAIR, "--reason", REASON);
+  expect(approved.stdout).toContain("set contrast.exceptions.text-inverse-on-surface-inverse-2.fg");
+  expect(theme(dir)).toContain('[contrast.exceptions.text-inverse-on-surface-inverse]\nfg = "color.on-accent.default"\nbg = "color.accent.default"\nmin = 3\n');
+  expect(theme(dir)).toContain(`[contrast.exceptions.text-inverse-on-surface-inverse-2]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 1.54\nwhy = "${REASON}"\n`);
+  expect(report(dir).problems.some((each) => each.pair?.id === PAIR)).toBe(false);
 });

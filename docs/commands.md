@@ -82,13 +82,15 @@ A source is `{ "source": "yours" }` for a value from the project's own theme.tom
 | edit | Names the theme.toml key to change by hand or with the agent, or the file the problem names. |
 | approve | `breacan review --approve <pair> --reason "…"` records the role pair in `[contrast.exceptions]`, then builds. |
 
-It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor. Review reads theme.toml before the check and again before it writes. When the file changed in between, it writes nothing and fails with a conflict.
+It exits 1 while any problem is left and prints `nothing to review` when the check passes. Each write changes one line of theme.toml through the same write-back as studio's editor. Review fails with a conflict, and writes nothing, if the file changed since it was read before the check. It takes no lock, so an edit saved in the instant between that last read and the write is still lost. A theme.toml that does not read stops `--fix` and `--approve` with its build problem, before any write.
 
-The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode. When the theme gives the colour as a palette name, the fix changes that palette entry and keeps the name. A drawn component pair that draws its roles' own colours is fixed on the role. Review offers a fix only when the theme, resolved again with it set, loses the problem and gains none in any mode or family.
+The fix keeps the colour's hue and chroma and moves its HCT tone the least that passes. It passes every pair the colour is held to in that mode. When the theme gives the colour as a palette name, the fix changes that palette entry and keeps the name. The listing names every role and derived colour that moves with it.
+
+A drawn component pair that draws its roles' own colours is fixed on the role. Review offers a fix only when the theme, resolved again with it set, loses the problem and gains none in any mode or family.
 
 An approval names a role pair, as `pair:<fg>:<bg>`, and the exception it records holds in every mode and family. So the listing shows every problem the pair clears and the `min` it records: the lowest ratio the pair reads in any of them. A problem's own id is refused, with the pair that covers it.
 
-Only a role pair, or a component pair that draws its roles' own colours, takes an approval. A required pair in `[[contrast.pairs]]` changes its own `min` instead. The exception takes the name of the pair's existing one, or one made from the two roles, such as `text-inverse-on-surface-inverse`.
+Only a role pair, or a component pair that draws its roles' own colours, takes an approval. A required pair in `[[contrast.pairs]]` changes its own `min` instead. The exception takes the name of the pair's existing one, or one made from the two roles, such as `text-inverse-on-surface-inverse`. When another pair's exception, a kit's included, has that name, it takes the first free name with `-2`, `-3` and on.
 
 An approval needs a reason, and only a person gives one. With `--yes`, for an agent working alone, `--approve` writes nothing: the pair stays pending, and `breacan check` still fails. `--fix` runs with `--yes`.
 

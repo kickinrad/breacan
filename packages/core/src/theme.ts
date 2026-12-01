@@ -125,7 +125,9 @@ export interface ModeTables {
 export type TokenSpec = string | number | { value: unknown; type?: string; description?: string };
 
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const fail = (message: string): never => { throw new Error(`theme.toml: ${message}`); };
+/** An error in what theme.toml says, as distinct from a failure of the code that reads it. */
+export class ThemeError extends Error {}
+const fail = (message: string): never => { throw new ThemeError(`theme.toml: ${message}`); };
 
 // TOML nests a dotted key (color.surface.default = …) into tables; a role is the path down to a value.
 const flatten = (table: Record<string, unknown>, at: string[] = []): [string, unknown][] => Object.entries(table).flatMap(([key, value]) =>
@@ -653,7 +655,7 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
   // A mode whose values cannot be traced (an alias that refers to itself) is left out, unless every mode is.
   const failed: unknown[] = [];
   const traced = stacks.flatMap(([mode, refs]) => {
-    try { return [traceMode(mode, refs)]; } catch (error) { failed.push(error); return []; }
+    try { return [traceMode(mode, refs)]; } catch (error) { if (!(error instanceof ThemeError)) throw error; failed.push(error); return []; }
   });
   if (!traced.length && failed.length) throw failed[0];
   return Object.fromEntries(traced);
@@ -1263,7 +1265,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
   const kept = [modes[0]!];
   for (const mode of modes.slice(1)) {
     try { add(`theme.${mode.name}`, layer(mode.name, theme.modes && Object.hasOwn(theme.modes, mode.name) ? theme.modes[mode.name] : { palette: {}, roles: {}, platform: {} }, `modes.${mode.name}.`), "theme"); }
-    catch (error) { if (!partial) throw error; continue; }
+    catch (error) { if (!partial || !(error instanceof ThemeError)) throw error; continue; }
     kept.push(mode);
   }
   const ref = (name: string) => ({ $ref: `#/sets/${name}` });
@@ -1377,6 +1379,23 @@ export const withValue = (theme: Theme, key: string, value: string): Theme => {
  * entry the value names when it names one, or undefined when it names something else, such as a derived colour or
  * another token, whose own value is not one a fix sets.
  */
+/**
+ * What else a palette fix moves: each table key whose value names the entry, in the plain tables and every mode's, and
+ * each [derived] colour that reads it. A mode whose own palette has the name keeps its own colour for a plain-table fix.
+ */
+export const movedBy = (theme: Theme, key: string): string[] => {
+  const [, mode, table, , name] = key.match(FIX_KEY) ?? [];
+  if (table !== "palette") return [];
+  const users = (tables: Theme | ModeTables, at: string) => [
+    ...["roles", "components"].flatMap((each) => Object.entries(tablesAt(tables, each, false) ?? {}).filter(([, value]) => value === name).map(([path]) => `${at}${each}.${path}`)),
+    ...Object.entries({ ...tables.platform }).flatMap(([platform, values]) => Object.entries(values).filter(([, value]) => value === name).map(([path]) => `${at}platform.${platform}.roles.${path}`)),
+    ...Object.entries(tables.derived ?? {}).filter(([, rule]) => JSON.stringify(rule).includes(JSON.stringify(name))).map(([derived]) => `${at}derived.${derived}`),
+  ];
+  const modes = Object.entries(theme.modes ?? {}).filter(([each, tables]) => (mode === undefined ? !Object.hasOwn(tables.palette ?? {}, name!) : each === mode));
+  // The plain tables reach every mode, so a mode's palette entry moves the plain roles that name it there too.
+  return [...users(theme, ""), ...modes.flatMap(([each, tables]) => users(tables, `modes.${each}.`))];
+};
+
 export const fixTarget = (theme: Theme, key: string): string | undefined => {
   const [, mode, table, , path] = key.match(FIX_KEY) ?? [];
   if (table === undefined || table === "palette") return key;

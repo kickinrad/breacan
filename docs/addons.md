@@ -81,7 +81,7 @@ A command's `problems()` runs `check()` and returns every problem it found as a 
 | `reads`, `needs` | A contrast pair's ratio, rounded down to two places, and the ratio it must reach. |
 | `pair` | The approval that covers the problem, when one can: `{ id, fg, bg, min, covers }`, the role pair, its id for `--approve`, the `min` it would record, and the id of every problem it clears in any mode or family. |
 | `exception`, `pending` | The pair's `[contrast.exceptions]` entry, when the theme has one, and `true` when that entry has no `why` yet. |
-| `fix` | The nearest passing value, as `{ key, value }`: the theme.toml key, such as `palette.sand` or `modes.night.roles.color.text.accent`, and the hex. It is there only when the theme, resolved again with it set, gains no problem. `report()` gives it, and `problems()` leaves it out. |
+| `fix` | The nearest passing value, as `{ key, value, moves? }`: the theme.toml key, such as `palette.sand` or `modes.night.roles.color.text.accent`, and the hex. A palette fix lists in `moves` each table key and derived colour that names the entry. It is there only when the theme, resolved again with it set, gains no problem. `report()` gives it, and `problems()` leaves it out. |
 
 | Kind | Problem | Names |
 | --- | --- | --- |

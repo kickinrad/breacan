@@ -414,8 +414,9 @@ export interface Problem {
   pending?: boolean;
   /** The nearest value that passes, as the theme.toml key to set and its value, when one exists: a palette entry when
    * the value names one. A full resolve with it set adds no problem in any mode or family. `report()` and `check
-   * --json` give it; `problems()` leaves it out, since each one costs a resolve. */
-  fix?: { key: string; value: string };
+   * --json` give it; `problems()` leaves it out, since each one costs a resolve. A palette fix lists in `moves` every
+   * table key and derived colour that names the entry, since each moves with it. */
+  fix?: { key: string; value: string; moves?: string[] };
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */

@@ -9,6 +9,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { CommandContext, Problem } from "./addon.ts";
 import { describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { readTheme, type Theme } from "./theme.ts";
 import { setValue } from "./toml-edit.ts";
 
 export const REVIEW_FLAGS = {
@@ -44,10 +45,20 @@ const approveOf = (problem: Problem) => {
   return problem.pending ? `pending: [contrast.exceptions.${problem.exception}] has no why; a person approves it with ${how}, which ${reach}` : `${how}, which ${reach}`;
 };
 
+// The fix a problem has: the value it sets and what else moves with a palette entry, or why there is none.
+const fixOf = (problem: Problem, theme: string | undefined) => {
+  if (problem.fix) {
+    const { key, value, moves = [] } = problem.fix;
+    return `breacan review --fix ${problem.id}, which sets ${key} = "${value}"${moves.length ? ` and so moves ${moves.join(", ")}` : ""}`;
+  }
+  if (problem.kind === "contrast") return "no value passes in every mode and family; edit it";
+  return `no automatic fix; edit ${problem.file ?? theme ?? "the file its message names"}`;
+};
+
 const listed = (problems: Problem[], theme: string | undefined) => problems.map((problem) => [
   problem.id,
   `  ${problem.message}`,
-  `  fix      ${problem.fix ? `breacan review --fix ${problem.id}, which sets ${problem.fix.key} = "${problem.fix.value}"` : "no value passes in every mode and family; edit it"}`,
+  `  fix      ${fixOf(problem, theme)}`,
   `  edit     ${editOf(problem, theme)}`,
   `  approve  ${approveOf(problem)}`,
 ].join("\n")).join("\n\n");
@@ -60,7 +71,7 @@ const find = (problems: Problem[], id: string) => {
 
 // The values to set in theme.toml for an action: a fix's one key, or an approval's exception, its floor the lowest ratio
 // the pair reads in any mode or family.
-const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string; reason?: string; yes?: boolean }): [string, string | number][] => {
+const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string; reason?: string; yes?: boolean }, exceptions: Theme["contrast"] = {}): [string, string | number][] => {
   if (flags.fix !== undefined) {
     const problem = find(problems, flags.fix);
     if (!problem.fix) throw new Error(`review: ${problem.id} has no value that passes in every mode and family; edit it`);
@@ -78,7 +89,11 @@ const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string;
   }
   const { id, fg, bg, min } = problem.pair!;
   if (flags.yes) throw new Error(`review: only a person approves, so ${id} stays pending and breacan check still fails; a person runs breacan review --approve ${id} --reason "…" without --yes`);
-  const at = `contrast.exceptions.${problem.exception ?? nameFor({ fg, bg })}`;
+  // A new exception takes a name no exception of another pair has, the kits' included, so it replaces none.
+  const taken = (name: string) => Object.hasOwn(exceptions, name);
+  let name = problem.exception ?? nameFor({ fg, bg });
+  for (let n = 2; !problem.exception && taken(name); n++) name = `${nameFor({ fg, bg })}-${n}`;
+  const at = `contrast.exceptions.${name}`;
   return [[`${at}.fg`, fg], [`${at}.bg`, bg], [`${at}.min`, min], [`${at}.why`, flags.reason!.trim()]];
 };
 
@@ -90,11 +105,17 @@ export const review = async (context: CommandContext<Record<string, unknown>>) =
   // A theme.toml that does not read has only its build problem to list, which names the file itself.
   const theme = await context.theme().then((layers) => layers.file, () => undefined);
   if (flags.fix !== undefined || flags.approve !== undefined) {
-    // A problem with a fix or a pair comes from a theme that reads. The text is read before the report, so a change made
-    // while it runs (studio, an editor, an input) shows as a conflict, and the write never replaces it.
-    const path = resolve(context.root, theme!);
+    if (theme === undefined) {
+      const failed = (await context.report()).problems.find((problem) => problem.kind === "build");
+      throw new Error(`review: nothing was written, since the theme does not read: ${failed?.message ?? "run breacan check"}`);
+    }
+    // The text is read before the report, so a change made while it runs (studio, an editor, an input) shows as a
+    // conflict. shortcut: a change in the moment between that last read and the write is not caught; lock the file
+    // when two writers share a project.
+    const path = resolve(context.root, theme);
     const read = await readFile(path, "utf8");
-    const writes = writesFor((await context.report()).problems, flags);
+    const held = await readTheme(context.root, theme, context.parts("base").map((base) => base.name));
+    const writes = writesFor((await context.report()).problems, flags, held.contrast);
     let text = read;
     for (const [key, value] of writes) text = setValue(text, key, value);
     if (await readFile(path, "utf8") !== read) throw new Error(`review: ${theme} changed while review read it, so nothing was written; run breacan review again`);

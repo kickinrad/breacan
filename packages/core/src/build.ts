@@ -15,7 +15,7 @@ import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
+import { chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -306,7 +306,8 @@ const withFixes = async (project: Project, prepared: Prepared, problems: Problem
     if (!fix || key === undefined) return problem;
     const ids = await idsWith(key, fix.value);
     const holds = ids !== undefined && !ids.has(problem.id) && [...ids].every((id) => before.has(id));
-    return holds ? { ...problem, fix: { key, value: fix.value } } : problem;
+    const moves = movedBy(prepared.theme, key);
+    return holds ? { ...problem, fix: { key, value: fix.value, ...(moves.length && { moves }) } } : problem;
   }));
 };
 
