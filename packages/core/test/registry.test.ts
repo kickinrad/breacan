@@ -7,7 +7,7 @@
 // packages the core depends on; it never publishes to npm. The studio and design-md packages are still stubs, so
 // init and add wire them but they build no files of their own; tailwind is real.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRegistry } from "../../../scripts/local-registry.mjs";
@@ -117,7 +117,7 @@ test("init --from a kit stands on the kit's foundation, takes it again when name
   copyFileSync(join(packages, "material/test/fixtures/tokyo-material/theme.toml"), join(dir, "kit/theme.toml"));
   const refused = breacan(dir, "init", "--from", "kit/theme.toml", "--foundation", "apple", "--yes");
   expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toContain("the kit kit/theme.toml stands on material, so --foundation apple would give the theme two platform bases (material and apple)");
+  expect(refused.stderr).toContain("the kit kit/theme.toml stands on material, so --foundation apple does not fit it: apple would give the theme two platform bases (material and apple)");
   expect(() => readFileSync(join(dir, "theme.toml"))).toThrow();
   const init = breacan(dir, "init", "--from", "kit/theme.toml", "--foundation", "material", "--name", "app", "--yes");
   expect(init.stderr).not.toContain("error");
@@ -125,3 +125,43 @@ test("init --from a kit stands on the kit's foundation, takes it again when name
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe('name = "app"\nfoundation = "material"\nbase = "kit/theme.toml"\n');
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
+
+// Every file under a folder with its bytes, so a test can say init left it as it found it.
+const snapshot = (dir: string, at = ""): Record<string, string> => Object.fromEntries(readdirSync(join(dir, at)).flatMap((entry) => {
+  const path = join(at, entry);
+  return statSync(join(dir, path)).isDirectory() ? Object.entries(snapshot(dir, path)) : [[path, readFileSync(join(dir, path), "base64")]];
+}));
+
+test("a refused package kit and a failed website import each leave the folder as it was", async () => {
+  // A kit published to the local registry, standing on material.
+  const kit = project();
+  const bunfig = readFileSync(join(registry.env.HOME, ".bunfig.toml"), "utf8");
+  const [, token] = bunfig.match(/token = "([^"]+)"/)!;
+  writeFileSync(join(kit, "package.json"), JSON.stringify({ name: "@breacan/acme-kit", version: "1.0.0", exports: { "./theme.toml": "./theme.toml" } }));
+  writeFileSync(join(kit, "theme.toml"), 'name = "acme"\nfoundation = "material"\n');
+  writeFileSync(join(kit, ".npmrc"), `//${new URL(registry.url).host}/:_authToken=${token}\n`);
+  writeFileSync(join(kit, "bunfig.toml"), `[install]\nregistry = "${registry.url}"\n`);
+  const published = Bun.spawnSync(["bun", "publish"], { cwd: kit, env: registry.env });
+  expect(published.stderr.toString() + published.stdout.toString()).toContain("@breacan/acme-kit");
+  expect(published.stderr.toString()).toBe("");
+  expect(published.exitCode).toBe(0);
+
+  const dir = project();
+  writeFileSync(join(dir, "package.json"), '{ "name": "mine" }\n');
+  const before = snapshot(dir);
+  const refused = breacan(dir, "init", "--from", "@breacan/acme-kit", "--foundation", "apple", "--yes");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain("the kit @breacan/acme-kit stands on material, so --foundation apple does not fit it");
+  expect(snapshot(dir)).toEqual(before);
+
+  const failed = await breacanAsync(dir, "init", "--from", "http://localhost:9/", "--yes");
+  expect(failed.exitCode).toBe(1);
+  expect(snapshot(dir)).toEqual(before);
+
+  // The same kit, taken as it stands, builds and checks.
+  const init = breacan(dir, "init", "--from", "@breacan/acme-kit", "--yes");
+  expect(init.stderr).not.toContain("breacan:");
+  expect(init.exitCode).toBe(0);
+  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toContain('foundation = "material"\nbase = "@breacan/acme-kit"');
+  expect(breacan(dir, "check").exitCode).toBe(0);
+}, 240_000);

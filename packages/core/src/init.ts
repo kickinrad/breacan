@@ -4,8 +4,8 @@
 
 // `breacan init`: sets a project up in place. It installs the core and the default addons, writes theme.toml and
 // breacan.config.ts, and builds.
-import { existsSync, readFileSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { addonModule, buildFresh, install, installable } from "./add.ts";
 import type { Addon } from "./addon.ts";
@@ -17,11 +17,12 @@ import { THEME } from "./theme.ts";
 import { CONFIG, STARTER, wire } from "./wire.ts";
 
 const DEFAULT_ADDONS = "studio,design-md";
-const HEX = /^#?[0-9a-fA-F]{6}$/;
+const HEX = /^#[0-9a-fA-F]{6}$/;
 const IMAGE = /\.(png|jpe?g|webp|gif|avif|bmp|tiff?)$/i;
 const FOUNDATIONS = ["breacan", "material", "apple"];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const NOTES = "notes.md";
+const SNAPSHOT = "design/site.json";
 const DESIGN_MD = "@breacan/design-md";
 
 export const INIT_FLAGS = {
@@ -51,10 +52,10 @@ type Source =
   | { kind: "website"; url: string }
   | { kind: "kit"; ref: string };
 
-// What `--from` names: an address is a website, a hex a colour, an image's extension an image, and anything else a kit.
-const sourceOf = (root: string, from: string): Source => {
+// What `--from` names: an address is a website, a hex with its # a colour, an image's extension an image, and anything else a kit.
+export const sourceOf = (root: string, from: string): Source => {
   if (/^https?:\/\//.test(from)) return { kind: "website", url: from };
-  if (HEX.test(from)) return { kind: "colour", seed: from.startsWith("#") ? from : `#${from}` };
+  if (HEX.test(from)) return { kind: "colour", seed: from };
   if (IMAGE.test(from)) {
     const file = relative(root, resolve(root, from));
     if (file.startsWith("..") || isAbsolute(file)) throw new Error(`init: --from ${from} lies outside ${root}; an image is read from the project, so move it in`);
@@ -95,17 +96,16 @@ const kitFile = (root: string, ref: string) => {
   return file;
 };
 
-// A kit brings its foundation. Naming another puts two platform bases in one chain, which a theme cannot have.
+// A kit brings its foundation, so any `--foundation` that is not the kit's is refused, one of breacan included.
 const foundationFor = (ref: string, kit: string, given: string | undefined) => {
-  if (given !== undefined && kit !== "breacan" && given !== kit) {
-    throw new Error(`init: the kit ${ref} stands on ${kit}, so --foundation ${given} would give the theme two platform bases (${kit} and ${given}), and a theme has one foundation; drop --foundation, or use --foundation ${kit}`);
-  }
-  return given ?? kit;
+  if (given === undefined || given === kit) return kit;
+  const why = kit === "breacan" ? "a kit on breacan takes no platform base" : `${given} would give the theme two platform bases (${kit} and ${given}), and a theme has one foundation`;
+  throw new Error(`init: the kit ${ref} stands on ${kit}, so --foundation ${given} does not fit it: ${why}; drop --foundation, or use --foundation ${kit}`);
 };
 
 // The colour the scheme grows from: the first colour the image's palette gives, which the addon ranks by how well it seeds.
-const imageSeed = async (root: string, from: string, file: string) => {
-  const part = ((await import(Bun.resolveSync(from, root))).default as Addon).parts.find((each) => each.kind === "input");
+const imageSeed = async (stage: string, from: string, file: string, root: string) => {
+  const part = ((await import(Bun.resolveSync(from, stage))).default as Addon).parts.find((each) => each.kind === "input");
   if (part?.kind !== "input") throw new Error(`init: ${from} has no input`);
   const { palette } = await part.load({ options: { file }, read: async (path: string) => readFileSync(join(root, path), "utf8"), log: () => {}, warn: console.warn });
   const [first] = Object.values(palette ?? {});
@@ -115,7 +115,7 @@ const imageSeed = async (root: string, from: string, file: string) => {
 
 // The primary colour `breacan site` kept from the page.
 const readSnapshot = (root: string, url: string) => {
-  const [first] = (JSON.parse(readFileSync(join(root, "design/site.json"), "utf8")) as { seeds: string[] }).seeds;
+  const [first] = (JSON.parse(readFileSync(join(root, SNAPSHOT), "utf8")) as { seeds: string[] }).seeds;
   if (!first) throw new Error(`init: ${url} gave no primary colour to start from; start from a colour with --from <hex>`);
   return first;
 };
@@ -135,81 +135,119 @@ export const init = async (root: string, args: string[]) => {
   const yes = flags.yes ?? false;
   const name = flags.name ?? ask("Theme name", basename(root).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "") || "theme", yes);
   if (!NAME.test(name)) throw new Error(`init: the name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
-  const taken = planned(name).filter((file) => existsSync(join(root, file)));
-  if (taken.length) throw new Error(`init: a build would overwrite ${taken.join(", ")}; move ${taken.length === 1 ? "it" : "them"} first`);
   const from = flags.from ?? ask("Start from (a colour like #3b5bdb, an image file, a website address or a kit; empty for none)", "", yes);
   const source: Source = from ? sourceOf(root, from) : { kind: "none" };
   if (flags.foundation !== undefined && !FOUNDATIONS.includes(flags.foundation)) throw new Error(`init: --foundation is one of ${FOUNDATIONS.join(", ")}, not ${JSON.stringify(flags.foundation)}`);
   const addons = (flags.addons ?? ask("Addons to install", DEFAULT_ADDONS, yes)).split(",").map((each) => each.trim()).filter((each) => each && each !== "none").map(addonModule);
+  const guidance = addons.includes(DESIGN_MD);
 
-  // A kit stands on a foundation of its own. A kit by path is read now, before anything is installed; a kit's package
-  // is installed first, since its theme.toml comes with it.
+  // Init changes nothing until it will succeed, so it refuses every path it would write that already exists.
+  const taken = [...planned(name), ...(guidance ? [NOTES] : []), ...(source.kind === "website" ? [SNAPSHOT] : [])].filter((file) => existsSync(join(root, file)));
+  if (taken.length) throw new Error(`init: it would overwrite ${taken.join(", ")}; move ${taken.length === 1 ? "it" : "them"} first`);
+
+  // The install, the page read and the first build run in a staging folder. Only when they pass is the project written.
+  const stage = mkdtempSync(join(tmpdir(), "breacan-init-"));
+  let plan;
+  try { plan = await trial(root, stage, { flags, name, source, addons, guidance }); }
+  finally { rmSync(stage, { recursive: true, force: true }); }
+
+  const saved = ["package.json", "bun.lock", "bun.lockb"].map((file) => [file, existsSync(join(root, file)) ? readFileSync(join(root, file)) : undefined] as const);
+  const hadModules = existsSync(join(root, "node_modules"));
+  const hadDesign = existsSync(join(root, "design"));
+  const written: string[] = [];
+  const put = (file: string, text: string) => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+    written.push(file);
+  };
+  try {
+    install(root, plan.packages);
+    console.log(`installed ${plan.packages.join(", ")}`);
+    put(THEME, plan.theme);
+    put(CONFIG, plan.config);
+    console.log(`wrote ${THEME}\nwrote ${CONFIG}`);
+    if (plan.notes) { put(NOTES, plan.notes); console.log(`wrote ${NOTES}`); }
+    if (plan.snapshot) put(SNAPSHOT, plan.snapshot);
+    process.stdout.write(buildFresh(root));
+  } catch (error) {
+    // The stage held the same build, so this is a surprise; leave the folder as it was found.
+    for (const file of written) rmSync(join(root, file), { force: true });
+    if (!hadDesign) rmSync(join(root, "design"), { recursive: true, force: true });
+    if (!hadModules) rmSync(join(root, "node_modules"), { recursive: true, force: true });
+    for (const [file, bytes] of saved) bytes ? writeFileSync(join(root, file), bytes) : rmSync(join(root, file), { force: true });
+    throw error;
+  }
+  console.log(`
+Next:
+  breacan check    holds the files to the receipt and runs each addon's checks; build does not run them, so run check before you commit${guidance ? `\n  ${NOTES}         fill in its sections so an app's agent gets the kit's rules in DESIGN.md` : ""}
+  breacan add      lists the outputs you can add`);
+};
+
+interface Choices { flags: { foundation?: string }; name: string; source: Source; addons: string[]; guidance: boolean }
+
+// Everything init does that can fail, in a folder of its own: the kit's foundation, the install, the colour from an
+// image or a page, and the first build. It returns what the project is made of.
+const trial = async (root: string, stage: string, { flags, name, source, addons, guidance }: Choices) => {
+  // A kit stands on a foundation of its own. A kit by path is read in place; a kit's package is installed to be read.
   let foundation = flags.foundation ?? "breacan";
+  const kitPackage = source.kind === "kit" && !isPath(source.ref) ? [source.ref] : [];
   if (source.kind === "kit") {
-    if (isPath(source.ref)) foundation = foundationFor(source.ref, kitFoundation(kitFile(root, source.ref)), flags.foundation);
+    if (!kitPackage.length) foundation = foundationFor(source.ref, kitFoundation(kitFile(root, source.ref)), flags.foundation);
     else {
-      install(root, ["breacan", source.ref]);
+      install(stage, ["breacan", source.ref], true);
       let file: string;
-      try { file = kitFile(root, source.ref); }
+      try { file = kitFile(stage, source.ref); }
       catch (error) { throw new Error(`init: the kit ${source.ref} does not export ./theme.toml (${(error as Error).message}); give the path to its theme.toml instead`, { cause: error }); }
       foundation = foundationFor(source.ref, kitFoundation(file), flags.foundation);
     }
   }
   const platform = foundation === "breacan" ? [] : [addonModule(foundation)];
   const input = source.kind === "image" || source.kind === "website" ? [addonModule(source.kind)] : [];
+  const packages = [...new Set(["breacan", ...kitPackage, ...[...input, ...platform, ...addons].filter(installable)])];
+  install(stage, packages, true);
 
-  const packages = [...new Set(["breacan", ...[...input, ...platform, ...addons].filter(installable)])];
-  install(root, packages);
-  console.log(`installed ${packages.join(", ")}`);
-
-  // An image or a website gives a colour for the scheme to grow from, and stays an input, so its other colours
-  // are palette names a role can use. A website is read once, into the snapshot every build then reads.
-  const wired = async (seed?: string) => {
+  const configOf = (seed?: string) => {
     let config = STARTER;
     if (seed) config = wire(config, { from: "breacan/scheme", name: "scheme", options: { seed } });
     if (source.kind === "image") config = wire(config, { from: input[0], name: input[0], options: { file: source.file } });
     if (source.kind === "website") config = wire(config, { from: input[0], name: input[0], options: { url: source.url } });
     for (const from of ["breacan/dtcg", ...platform, ...addons]) config = wire(config, { from });
-    const guidance = addons.includes(DESIGN_MD);
-    if (guidance) config = wire(config, { from: DESIGN_MD, name: DESIGN_MD, options: { notes: NOTES } });
-    await writeFile(join(root, CONFIG), config);
-    return guidance;
+    return guidance ? wire(config, { from: DESIGN_MD, name: DESIGN_MD, options: { notes: NOTES } }) : config;
   };
-  const theme = (base?: string) => [
+  const themeOf = (base?: string) => [
     `name = ${JSON.stringify(name)}`,
     ...(foundation === "breacan" ? [] : [`foundation = ${JSON.stringify(foundation)}`]),
     ...(base ? [`base = ${JSON.stringify(base)}`] : []),
   ].join("\n") + "\n";
 
+  // An image or a website gives a colour for the scheme to grow from, and stays an input, so its other colours are
+  // palette names a role can use. A website is read once, into the snapshot every build then reads.
   let seed = source.kind === "colour" ? source.seed : undefined;
+  let snapshot: string | undefined;
+  if (source.kind === "image") {
+    seed = await imageSeed(stage, input[0], source.file, root);
+    mkdirSync(dirname(join(stage, source.file)), { recursive: true });
+    writeFileSync(join(stage, source.file), readFileSync(join(root, source.file)));
+  }
   if (source.kind === "website") {
-    // `breacan site` needs a project to run in, so a bare one is written first, and removed if the page cannot be read.
-    await writeFile(join(root, THEME), theme());
-    await wired();
-    try {
-      process.stdout.write(run(root, "site"));
-      seed = readSnapshot(root, source.url);
-    } catch (error) {
-      await Promise.all([THEME, CONFIG].map((file) => rm(join(root, file))));
-      throw error;
-    }
+    // `breacan site` needs a project to run in, so a bare one is written first.
+    writeFileSync(join(stage, THEME), themeOf());
+    writeFileSync(join(stage, CONFIG), configOf());
+    run(stage, "site");
+    seed = readSnapshot(stage, source.url);
+    snapshot = readFileSync(join(stage, SNAPSHOT), "utf8");
   }
-  if (source.kind === "image") seed = await imageSeed(root, input[0], source.file);
   const base = seed ? "scheme" : source.kind === "kit" ? source.ref : foundation === "breacan" ? "neutral" : undefined;
-  await writeFile(join(root, THEME), theme(base));
-  const guidance = await wired(seed);
-  console.log(`wrote ${THEME}\nwrote ${CONFIG}`);
-
-  // The guidance template: the kit's rules for an app's agent, which a person fills in. design-md copies each section into DESIGN.md.
-  if (guidance && !existsSync(join(root, NOTES))) {
-    const template = join(dirname(Bun.resolveSync(`${DESIGN_MD}/package.json`, root)), "template", NOTES);
-    await writeFile(join(root, NOTES), (await Bun.file(template).text()).replace(/^# .*/, `# ${name}`));
-    console.log(`wrote ${NOTES}`);
+  const config = configOf(seed);
+  // A kit by path lies in the project, not the stage: the stage builds without it, and the project's build reads it.
+  writeFileSync(join(stage, THEME), themeOf(source.kind === "kit" && isPath(source.ref) ? (foundation === "breacan" ? "neutral" : undefined) : base));
+  writeFileSync(join(stage, CONFIG), config);
+  let notes: string | undefined;
+  if (guidance) {
+    const template = join(dirname(Bun.resolveSync(`${DESIGN_MD}/package.json`, stage)), "template", NOTES);
+    notes = (await Bun.file(template).text()).replace(/^# .*/, `# ${name}`);
+    writeFileSync(join(stage, NOTES), notes);
   }
-
-  process.stdout.write(buildFresh(root));
-  console.log(`
-Next:
-  breacan check    holds the files to the receipt and runs each addon's checks; build does not run them, so run check before you commit${guidance ? `\n  ${NOTES}         fill in its sections so an app's agent gets the kit's rules in DESIGN.md` : ""}
-  breacan add      lists the outputs you can add`);
+  buildFresh(stage);
+  return { packages, theme: themeOf(base), config, notes, snapshot };
 };

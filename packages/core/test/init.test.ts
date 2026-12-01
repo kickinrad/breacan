@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addonModule } from "../src/add.ts";
 import { readFlags } from "../src/cli.ts";
+import "../src/builtins.ts"; // before init.ts, which they import each other through
+import { sourceOf } from "../src/init.ts";
 import { identOf, STARTER, wire } from "../src/wire.ts";
 
 const core = join(import.meta.dir, "..");
@@ -154,7 +156,7 @@ test("init refuses a folder where its build would overwrite a file, naming it, b
   writeFileSync(join(dir, "breacan.receipt.json"), "{}\n");
   const { exitCode, stderr } = breacan(dir, "init", "--name", "mine", "--yes");
   expect(exitCode).toBe(1);
-  expect(stderr).toContain("init: a build would overwrite breacan.receipt.json, src/styles/tokens.css; move them first");
+  expect(stderr).toContain("init: it would overwrite breacan.receipt.json, src/styles/tokens.css; move them first");
   expect(existsSync(join(dir, "package.json"))).toBe(false);
   expect(existsSync(join(dir, "theme.toml"))).toBe(false);
   expect(readFileSync(join(dir, "src/styles/tokens.css"), "utf8")).toBe("mine\n");
@@ -195,7 +197,33 @@ test("init --from <kit> with a foundation the kit does not stand on is refused, 
   for (const kit of ["stated", "chained", "nested"]) {
     const { exitCode, stderr } = breacan(dir, "init", "--from", `./kits/${kit}.toml`, "--foundation", "apple", "--yes");
     expect(exitCode).toBe(1);
-    expect(stderr).toBe(`breacan: init: the kit ./kits/${kit}.toml stands on material, so --foundation apple would give the theme two platform bases (material and apple), and a theme has one foundation; drop --foundation, or use --foundation material\n`);
+    expect(stderr).toBe(`breacan: init: the kit ./kits/${kit}.toml stands on material, so --foundation apple does not fit it: apple would give the theme two platform bases (material and apple), and a theme has one foundation; drop --foundation, or use --foundation material\n`);
   }
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml")) || existsSync(join(dir, "package.json"))).toBe(false);
+});
+
+test("init refuses a kit that stands on breacan when another foundation is named", () => {
+  const dir = folder();
+  writeFileSync(join(dir, "plain.toml"), 'name = "plain"\nfoundation = "breacan"\n');
+  writeFileSync(join(dir, "unstated.toml"), 'name = "unstated"\n');
+  for (const kit of ["plain", "unstated"]) {
+    expect(breacan(dir, "init", "--from", `./${kit}.toml`, "--foundation", "apple", "--yes").stderr).toBe(`breacan: init: the kit ./${kit}.toml stands on breacan, so --foundation apple does not fit it: a kit on breacan takes no platform base; drop --foundation, or use --foundation breacan\n`);
+  }
+  expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "package.json"))).toBe(false);
+});
+
+test("a colour starts with #, and any other bare word is a kit", () => {
+  expect(sourceOf("/x", "#3b5bdb")).toEqual({ kind: "colour", seed: "#3b5bdb" });
+  expect(sourceOf("/x", "facade")).toEqual({ kind: "kit", ref: "facade" });
+  expect(sourceOf("/x", "3b5bdb")).toEqual({ kind: "kit", ref: "3b5bdb" });
+});
+
+test("init refuses a notes.md or a site snapshot that is already there, before it installs anything", () => {
+  const dir = folder();
+  mkdirSync(join(dir, "design"));
+  writeFileSync(join(dir, "design/site.json"), "{}");
+  writeFileSync(join(dir, "notes.md"), "mine\n");
+  expect(breacan(dir, "init", "--from", "http://localhost:9/", "--yes").stderr).toBe("breacan: init: it would overwrite notes.md, design/site.json; move them first\n");
+  expect(readFileSync(join(dir, "design/site.json"), "utf8")).toBe("{}");
+  expect(existsSync(join(dir, "node_modules"))).toBe(false);
 });
