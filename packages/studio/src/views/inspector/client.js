@@ -307,7 +307,7 @@ const editor = (row) => {
 };
 
 // The value the frame draws a role with: its custom property on the frame's root, which the renderer may set from
-// more than the platform's resolution, as Apple's dial does. None when the frame sets no such property.
+// more than the platform's resolution, as an output's Look does. None when the frame sets no such property.
 const drawnIn = (role) => {
   const doc = role && docOf(details.frame, details.mode);
   const value = doc?.documentElement && doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(`--${role.replaceAll(".", "-")}`).trim();

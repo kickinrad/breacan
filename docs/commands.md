@@ -20,6 +20,7 @@ The core's command line and its lint rules.
 | `check` | Fails when a file differs from the receipt, or an addon's check finds a problem (see [Checks](addons.md#checks)). `--json` prints the result as data (see [check --json](commands.md#check---json)). |
 | `review` | Lists each problem the check finds with its ways out, and fixes or approves one (see [Review](commands.md#review)). |
 | `action [<name>]` | Lists the project's actions, or runs one once a person says yes (see [Action](commands.md#action)). |
+| `look [<output>] [<setting>…]` | Shows each output's Look, or sets which parts take the design language's values, then builds (see [The Look](look.md#set-a-look)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--from`, `--foundation`, `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.

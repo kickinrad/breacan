@@ -1581,6 +1581,21 @@ const inPlatform = (error: unknown, platform: string | undefined) => {
   return new Error(`in the platform ${platform}: ${message}`, { cause: error });
 };
 
+// The theme with none of its own values: its name, chain and modes only, so it resolves to its bases alone.
+const bare = (theme: Theme): Theme => ({
+  file: theme.file, name: theme.name, base: theme.base, palette: {}, roles: {}, platform: {},
+  ...(theme.modes && { modes: Object.fromEntries(Object.entries(theme.modes).map(([name, { scheme, media }]) => [name, { ...(scheme && { scheme }), ...(media && { media }), palette: {}, roles: {}, platform: {} }])) }),
+});
+
+/**
+ * The problems of resolutions an output adapted, such as a family with a Look applied, held to the theme's own checks
+ * (its approved exceptions and required pairs) as the build holds the theme's own resolutions. Each names its mode.
+ */
+export const adaptedProblems = (theme: Theme, permutations: Permutation[], platform?: string) => {
+  const checks = checksOf(theme, permutations[0]?.mode.name ?? "");
+  return permutations.flatMap((each) => problemsIn(each.mode, each.tokens, each.components, checks, platform).map((problem) => ({ ...problem, mode: each.mode.name })));
+};
+
 /** What a build resolves: the theme's own resolutions, and one family for each platform it declares or an output needs. */
 export interface Resolved {
   modes: ThemeMode[];
@@ -1639,7 +1654,10 @@ export const resolveAll = async (
       if (held.some((each) => lookup(each!.tree, path))) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
     }
     Object.assign(resolved.mappings, loaded.mappings);
-    resolved.platforms[name] = { permutations: holding(() => permutationsOf(theme, loaded, inputs, name)), mapping: loaded.mappings[name] ?? {} };
+    // The language alone: the platform base's own chain, in the theme's modes, with none of the theme's bases or tables.
+    const alone = new Set(chain(name, bases).map((base) => base.name));
+    const languageBases = { ...loaded, byMode: Object.fromEntries(Object.entries(loaded.byMode).map(([mode, list]) => [mode, list.filter((each) => alone.has(each.name))])) };
+    resolved.platforms[name] = { permutations: holding(() => permutationsOf(theme, loaded, inputs, name)), mapping: loaded.mappings[name] ?? {}, language: permutationsOf(bare(theme), languageBases, [], name) };
   }
   if (failing.length) throw unheld(failing, theme.contrast);
   const families: [string | undefined, Permutation[]][] = [[undefined, resolved.permutations], ...Object.entries(resolved.platforms).map(([name, { permutations }]): [string, Permutation[]] => [name, permutations])];

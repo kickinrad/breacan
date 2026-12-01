@@ -12,7 +12,9 @@ The page has a header, a navigator and the views. The header shows the theme's n
 
 The navigator lists six places: Theme, Library, Adaptations, Outputs, Project and Tokens. Each place's link opens its first page. While a place is open, its other pages show under it: Roles under Theme and the addons' panels under Outputs. The Library lists its own pages in its panel.
 
-Adaptations, Outputs, Project and Tokens each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
+Adaptations, Outputs and Project each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
+
+The Tokens page lists the core roles and the palette colours in the header's mode, filtered first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by the sources that kind holds. Each row has the token, its value and one source badge: "Yours", a kit by its name, or the foundation's. The sources come from `breacan check --json` (see [check --json](commands.md#check---json)); a token with no entry is the foundation's. A text style is one row per field, so each value has one source. Two sources with the same name, such as a kit called "Yours", read apart, and filter apart. While the theme does not build, the page shows the last good build and says so.
 
 The Library opens on the first component. A panel beside the navigator lists the spec's components and screens, and each output's own previews, such as Material's elevation levels. A preview is a section of a renderer's page with an `id` that marks no component or screen, named by its heading. The panel filters by source: All, Shared (the spec's own), an output that adds previews, or Project, which lists the project's own screens once the Project place adds them. Below 48rem a select stands in for the panel's lists.
 
@@ -77,7 +79,7 @@ The hash's `part` is the part's component token path without `comp.` and the pro
 
 For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says who set that value: Yours (theme.toml or an input), a kit, a design language by name, or the component's default. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
 
-The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A platform's frame reads them from that platform's resolution (`platforms()`). The source comes from that frame's chain, through `mappings()`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as Apple's dial can, the inspector names both.
+The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A platform's frame reads them from that platform's resolution (`platforms()`). The source comes from that frame's chain, through `mappings()`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as an output's [Look](look.md) can, the inspector names both.
 
 A theme's `[contrast.exceptions]` entry for that pair lowers the floor, as the build's check does, and the inspector names the exception.
 

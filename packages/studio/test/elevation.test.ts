@@ -53,8 +53,11 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
 }, 60_000);
 
 test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
-  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow and its own red.
-  const dir = project();
+  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow and its own red. Both Material
+  // outputs take Material's colour, so their red is Material's, harmonized toward the theme's primary (docs/look.md).
+  const config = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8").replace('"@breacan/material": { webLook: "branded" }', '"@breacan/material": { sysLook: "material", webLook: "material" }');
+  expect(config).toContain("sysLook");
+  const dir = project(config);
   expect(breacan(dir, "build").out).toContain("wrote");
   const [tokens, components, sys, html] = ["styles/tokens.css", "ports/material/components.css", "ports/md-sys/md-sys.css", "ports/material/index.html"].map((path) => readFileSync(join(dir, path), "utf8"));
   expect(tokens).not.toContain("--md-sys-color-shadow");
