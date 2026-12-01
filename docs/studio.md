@@ -10,21 +10,34 @@ SPDX-License-Identifier: Apache-2.0
 
 The page has a header, a navigator and the views. The header shows the theme's name, its foundation ("Foundation: Material 3") and the kits it uses by name, the mode switch, and a check badge. The badge counts the problems `breacan check` finds, or says the build fails, and opens the Theme page. Studio's own chrome takes the scheme of the mode the header shows.
 
-The navigator lists six places: Theme, Library, Adaptations, Outputs, Project and Tokens. Each place's link opens its first page. While a place is open, its other pages show under it: Roles under Theme, the spec's screens and components under Library, and the addons' panels under Outputs. Adaptations, Outputs, Project and Tokens each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
+The navigator lists six places: Theme, Library, Adaptations, Outputs, Project and Tokens. Each place's link opens its first page. While a place is open, its other pages show under it: Roles under Theme and the addons' panels under Outputs. The Library lists its own pages in its panel.
 
-A screen or a component opens in the compare row, under Library. It holds a frame for each output that has a renderer (see [Renderers](addons.md#renderers)), side by side, in the config's order. The frames are `web` from `breacan/web`, `material` from `@breacan/material` and `apple` from `@breacan/apple` when the project lists those addons.
+Adaptations, Outputs, Project and Tokens each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
 
-Each frame shows only the chosen screen's section (`data-screen`) or component's section (`data-component` with no `data-variant`), at its top, and the frames scroll together. A frame whose page has no such section says so in its caption. The column of an output that serves no platform reads "Your theme", with the output's name (`web`) small beside it, since it draws the theme with no platform applied. Each other column reads its design language's name, such as "Material 3".
+The Library opens on the first component. A panel beside the navigator lists the spec's components and screens, and each output's own previews, such as Material's elevation levels. A preview is a section of a renderer's page with an `id` that marks no component or screen, named by its heading. The panel filters by source: All, Shared (the spec's own) or an output that adds previews.
 
-A component's caption shows a source badge, such as "From Material 3 · Radio button". It comes from the frame's section (`data-source`, `data-source-name`, `data-source-cite`) and links to the spec when the section cites it. A tab above the row has the same labels and switches to one platform's whole page, scrolled to the choice. Below 48rem wide, the row opens on the first platform's tab, since frames side by side do not fit. The tabs follow the window: crossing 48rem in either direction shows or hides the Compare tab and settles the route again, with no reload.
+The compare bar above the frames picks four things:
+
+- **Columns:** Yours and each adaptation, one column per output that has a renderer (see [Renderers](addons.md#renderers)), in the config's order. The column of an output that serves no platform reads "Yours", since it draws the theme with no platform applied. Each other column reads its design language's name, such as "Material 3". One column always stays ticked.
+- **Mode:** one of the theme's modes, or Both (All past two), which gives each column a frame per mode. A theme with one mode offers no choice.
+- **Size:** Phone (390 px wide), Tablet (820 px) or Desktop (1280 px). Each frame draws at that width and is scaled down to fit its column.
+- **States and variants:** for a component, a chip for each case the renderers' galleries draw (`data-case`). With no chip pressed, the frames show every case; each chip pressed narrows them to the cases chosen, and All clears them.
+
+`shortcut: there is no Project live column. Upgrade when the Project place lands with the project's own screens.`
+
+The frames are `web` from `breacan/web`, `material` from `@breacan/material` and `apple` from `@breacan/apple` when the project lists those addons. Each frame shows only the chosen screen's section (`data-screen`), component's section (`data-component` with no `data-variant`) or preview, at its top, and the frames scroll together. A frame whose page has no such section says so in its column's caption.
+
+A component's caption shows a source badge, such as "From Material 3 · Radio button". It comes from the frame's section (`data-source`, `data-source-name`, `data-source-cite`) and links to the spec when the section cites it. Below 48rem wide, the panel, the bar and the columns stack.
 
 Each frame is the page the core's `render(name)` returns, drawn from theme.toml as it is now. It is served at `/frame/<output>/`, with the page's own files beside it at `/frame/<output>/<path>`. Studio loads each face the page's stylesheets name that it ships (Google Sans Flex, Roboto Flex, Inter and Material Symbols Outlined), with its files at `/frame/<output>/fonts/`. The Apple frame draws in SF Pro on an Apple device and in Inter elsewhere.
 
-A renderer that fails gets a frame that shows its message, and the other frames still draw. While theme.toml does not build, each frame keeps the last page it drew, and a note above the row says so. A project with no renderer gets a line that says to add one.
+A renderer that fails gets a frame that shows its message, and the other frames still draw. While theme.toml does not build, each frame keeps the last page it drew, and a note above the frames says so. A project with no renderer gets a line that says to add one.
 
-The mode switch pins every frame to one of the theme's modes, through `data-theme` on the frame's root. `--dev <url>` adds a tab with the project's own pages from its dev server. That frame is another origin, so the mode switch does not reach it.
+The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. `--dev <url>` adds a Dev server column with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
 
-The address's hash holds the view, the tab, the mode and the inspected part, so a copied link opens the same view. An example is `#view=component&name=slider&tab=material&mode=night`. A link with no view, or one studio does not have, opens the Theme page. At 390 px wide the navigator, the frame and the inspector stack, and every control stays on screen.
+The address's hash holds the view, the name and the inspected part. It also holds every choice the Library makes, so a reload or a copied link opens the same view. An example is `#view=component&name=switch&cols=web,material&mode=day&modes=all&size=tablet&show=selected&from=shared`. A choice left at its default stays out of the hash.
+
+A link with no view, or one studio does not have, opens the Theme page. A link with a column, size or source studio lacks says so and shows the rest. At 390 px wide the navigator, the Library and the inspector stack, and every control stays on screen.
 
 An addon's panel opens under Outputs, listed by its title. It draws in a frame with `sandbox` and no `allow-same-origin` or `allow-scripts`. The frame has an opaque origin, so the panel cannot call the edit API. It draws the mode the header shows. Studio serves it at `/panel/<output>/?mode=<mode>`, with its files at `/panel/<output>/<path>`, apart from the frames' `/frame/` paths.
 
@@ -56,9 +69,9 @@ A hand edit to an output shows once, in Check. Studio rebuilds when theme.toml c
 
 Studio opens on a theme that does not build. That covers a missed contrast floor, a theme.toml that does not parse and a base that is missing. The frames say that no build has drawn yet, and the Theme page gives the reason in place of the specimen. The modes come from theme.toml. The first build that works draws the frames.
 
-Each view is a folder in `packages/studio/src/views/`, which studio lists at start, so a new view changes no other file. It may hold `server.ts` (its share of the state and its routes), `client.js` (its part of the page) and `style.css`. The comments in `server.ts` and `client/main.js` give each file's shape. The compare view's `onFrameLoad` hands another view each frame's page as it loads.
+Each view is a folder in `packages/studio/src/views/`, which studio lists at start, so a new view changes no other file. It may hold `server.ts` (its share of the state and its routes), `client.js` (its part of the page) and `style.css`. The comments in `server.ts` and `client/main.js` give each file's shape. The Library view's `onFrameLoad` hands another view each frame's page as it loads.
 
-The inspector is the column beside the compare row and the platform tabs. A click on a part in any frame opens it, matched against the renderer's anatomy table (see [Renderers](addons.md#renderers)) and the instance's `data-variant` and `data-state`. When one spot holds several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.
+The inspector is the column beside the Library's frames. A click on a part in any frame opens it, matched against the renderer's anatomy table (see [Renderers](addons.md#renderers)) and the instance's `data-variant` and `data-state`. When one spot holds several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.
 
 For the keyboard, a skip link after the navigator leads to the list of the chosen component's parts, and Enter on one opens it. Enter on a focused part in a frame opens that part. Esc in a changed field puts its value back, and otherwise closes the inspector.
 
@@ -66,7 +79,7 @@ The hash's `part` is the part's component token path without `comp.` and the pro
 
 For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says who set that value: Yours (theme.toml or an input), a kit, a design language by name, or the component's default. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
 
-The values are the inspected frame's: the platform tab's, else the frame last clicked. A platform's frame reads them from that platform's resolution (`platforms()`). The source comes from that frame's chain, through `mappings()`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as Apple's dial can, the inspector names both.
+The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A platform's frame reads them from that platform's resolution (`platforms()`). The source comes from that frame's chain, through `mappings()`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as Apple's dial can, the inspector names both.
 
 A theme's `[contrast.exceptions]` entry for that pair lowers the floor, as the build's check does, and the inspector names the exception.
 

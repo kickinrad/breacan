@@ -2,19 +2,38 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The compare row's server part: the screens and components to pick from, and the frames. A frame is the page an
-// output part with `render` draws from theme.toml as it holds it now, at /frame/<output>/, with the files it names
-// beside it under that folder, with the faces it names loaded (fonts.ts). When theme.toml stops building, a frame keeps
-// the last page that drew, so the row still shows the last good build.
+// The Library's server part: what its panel lists and its compare bar offers, and the frames. The panel lists the
+// spec's screens and components (Shared) and each output's own previews: a section of its renderer's page with an `id`
+// that is neither a screen nor a component, such as Material's elevation levels. The compare bar's states and variants
+// are each component's gallery cases, named as every renderer's gallery names them (`data-case`).
+//
+// A frame is the page an output part with `render` draws from theme.toml as it holds it now, at /frame/<output>/, with
+// the files it names beside it under that folder, with the faces it names loaded (fonts.ts). When theme.toml stops
+// building, a frame keeps the last page that drew, so the Library still shows the last good build.
 import { extname } from "node:path";
 import type { RenderedPage } from "breacan";
-import { SPEC } from "breacan/components";
+import { axes, combos, INTERACTION, SPEC } from "breacan/components";
 import { withFaces } from "../../fonts.ts";
 import { esc, html, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".json": "application/json" };
 
-export default ({ context, live, dev }: Studio): View => {
+// Each component's gallery cases, as the renderers label them: the default, each other combination of its axes by its
+// non-default values, then its own states and the interaction states. A component with one combination has no
+// variants to pick, so its default leads its states.
+const CASES = Object.fromEntries(Object.entries(SPEC.components).map(([name, component]) => {
+  const variants = ["default", ...combos(component).slice(1).map((combo) => axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" "))];
+  const states = [...Object.keys(component.states ?? {}), ...(component.interactive ? INTERACTION : [])];
+  return [name, variants.length > 1 ? { variants, states } : { variants: [], states: ["default", ...states] }];
+}));
+
+// A renderer page's own previews: each top-level section with an id that marks no screen or component, by its heading.
+const SECTION = /<section\b([^>]*)>\s*<h2[^>]*>([^<]*)<\/h2>/g;
+const previewsIn = (page: string) => [...page.matchAll(SECTION)]
+  .filter(([, attributes]) => !/\bdata-(component|screen)=/.test(attributes!))
+  .flatMap(([, attributes, title]) => { const id = attributes!.match(/\bid="([^"]+)"/)?.[1]; return id ? [{ id, title: title!.trim() || id }] : []; });
+
+export default async ({ context, live, dev }: Studio): Promise<View> => {
   // Every output of the project with a renderer, in the config's order. A project without one gets none.
   const renderers = context.renderers();
   // The platform each renderer's output serves, or null for one that draws the theme with no platform applied.
@@ -32,9 +51,12 @@ export default ({ context, live, dev }: Studio): View => {
       throw error;
     }
   };
+  // Each renderer draws once now, so the panel lists its previews before any frame loads; one that fails lists none.
+  await Promise.all(renderers.map((name) => page(name).catch(() => undefined)));
+  const previews = () => renderers.flatMap((output) => previewsIn(lastGood.get(output)?.html ?? "").map(({ id, title }) => ({ name: `${output}.${id}`, output, id, title })));
   return {
     // `kept`: the renderers whose frame shows the last page that drew, while theme.toml does not build.
-    state: () => ({ screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), renderers, platformOf, dev, kept: live.problem() === undefined ? [] : [...lastGood.keys()] }),
+    state: () => ({ screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), cases: CASES, previews: previews(), renderers, platformOf, dev, kept: live.problem() === undefined ? [] : [...lastGood.keys()] }),
     async route(_, url) {
       const framed = url.pathname.match(/^\/frame\/([^/]+)\/(.*)$/);
       if (!framed) return undefined;

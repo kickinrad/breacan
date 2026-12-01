@@ -16,8 +16,10 @@ setup();
 // old "Built on" line, and any theme.toml table by its name.
 const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /\[(palette|roles|modes|contrast|platform|components|tokens|fonts|derived)[\].]/];
 
-// Every view the navigator offers, each place's pages included, and a component with its inspector open.
-const routes = async (page: Page) => [...new Set([...await page.$$eval("#navigator a[data-view]", (links) => links.map((each) => each.getAttribute("href")!)), "#view=component&name=button&part=root"])];
+// Every view the navigator offers, each place's pages included, and the Library's, which its own panel lists: a
+// component with its inspector open, a screen in every mode and an output's preview.
+const routes = async (page: Page) => [...new Set([...await page.$$eval("#navigator a[data-view]", (links) => links.map((each) => each.getAttribute("href")!)),
+  "#view=component&name=button&part=root", "#view=screen&name=settings&modes=all", "#view=preview&name=material.elevation"])];
 
 const plumbingIn = (text: string) => PLUMBING.filter((word) => word.test(text)).map((word) => `${word}: ${text.match(word)![0]} in "${text.slice(Math.max(0, text.search(word) - 40), text.search(word) + 40).replaceAll("\n", " ")}"`);
 

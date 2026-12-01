@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The inspector, beside the compare row and the platform tabs. A click on a part in any frame, or Enter on a part
-// that has the focus, opens it, through the compare view's onFrameLoad and each renderer's anatomy table; a spot that
+// The inspector, beside the Library's frames. A click on a part in any frame, or Enter on a part
+// that has the focus, opens it, through the Library view's onFrameLoad and each renderer's anatomy table; a spot that
 // holds several parts, such as a slider's track, fill and thumb, lists them to pick from. For a keyboard, it lists the
 // chosen component's parts: Enter on one opens it, and Esc closes it. It shows each property's component token, role,
 // value and origin, and the part's contrast pair, and edits a role through the Palette page's `edit`, saying first
@@ -11,7 +11,7 @@
 // outlines the other parts that use the role being edited. The part sits in the hash as `part`.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
-import { onFrameLoad } from "/views/compare/client.js";
+import { columnsShown, onFrameLoad } from "/views/library/client.js";
 import { edit, keeping, list, reachOf, refusal } from "/views/editor/client.js";
 
 export const order = 80;
@@ -87,8 +87,13 @@ const partsAt = (target, anatomy) => {
   return [];
 };
 
-// Each renderer's frame page, as it last loaded, for marking the part.
+// Each frame's page, as it last loaded, by its iframe, for marking the part: a column shows a frame per mode shown.
 const docs = new Map();
+// The page of a renderer's frame in a mode, else in any mode.
+const docOf = (renderer, mode) => {
+  const found = [...docs].filter(([iframe, doc]) => iframe.dataset.renderer === renderer && doc.defaultView);
+  return (found.find(([iframe]) => iframe.dataset.mode === mode) ?? found[0])?.[1];
+};
 // The role whose parts the frames outline: the focused property's, else the first property's with an edit.
 let activeRole;
 const MARKS = `[data-studio-part] { outline: 3px solid Highlight !important; outline-offset: 2px; }
@@ -112,8 +117,9 @@ const mark = async () => {
   const failed = [];
   const shownPart = shown && details && !details.error && details.path === fullPath() ? details : undefined;
   const row = (activeRole && shownPart?.properties.find((each) => each.role === activeRole)) || shownPart?.properties.find((each) => each.writes);
-  for (const [renderer, doc] of docs) {
-    if (!doc.defaultView) { docs.delete(renderer); continue; }
+  for (const [iframe, doc] of docs) {
+    const renderer = iframe.dataset.renderer;
+    if (!doc.defaultView || !iframe.isConnected) { docs.delete(iframe); continue; }
     for (const each of doc.querySelectorAll("[data-studio-part], [data-studio-use]")) { each.removeAttribute("data-studio-part"); each.removeAttribute("data-studio-use"); }
     if (!shownPart) continue;
     let anatomy;
@@ -137,10 +143,13 @@ const mark = async () => {
 // A part opened from a frame takes the focus to its heading, scrolled into view: on a narrow screen the inspector
 // sits below the frames.
 let focusOnOpen = false;
-// The frame the inspector reads its values from: the platform tab's, else the frame last clicked, else the first.
+// The frame the inspector reads its values from: the one last clicked while its column shows, else the first column's.
 let clicked;
-const frameShown = () => (state.renderers.includes(route.tab) ? route.tab : state.renderers.includes(clicked) ? clicked : state.renderers[0]);
-// A frame as the compare row names it: by its platform, or as the frame that draws the theme with no platform.
+const frameShown = () => {
+  const columns = columnsShown(route).filter((each) => state.renderers.includes(each));
+  return columns.includes(clicked) ? clicked : columns[0];
+};
+// A frame as the Library names it: by its platform, or as the frame that draws the theme with no platform.
 const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name], state.languages)}` : `your theme's ${name}`);
 
 // Opens a part; the same part from another frame reads that frame's values.
@@ -185,7 +194,7 @@ const pick = async (target, renderer) => {
 };
 
 onFrameLoad((iframe, doc, renderer) => {
-  docs.set(renderer, doc);
+  docs.set(iframe, doc);
   mark();
   // The inspected frame drew again, after a build: show the values it draws now.
   if (shown && details && !details.error && details.frame === renderer) keeping(paint);
@@ -296,7 +305,7 @@ const editor = (row) => {
 // The value the frame draws a role with: its custom property on the frame's root, which the renderer may set from
 // more than the platform's resolution, as Apple's dial does. None when the frame sets no such property.
 const drawnIn = (role) => {
-  const doc = role && docs.get(details.frame);
+  const doc = role && docOf(details.frame, details.mode);
   const value = doc?.documentElement && doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(`--${role.replaceAll(".", "-")}`).trim();
   return value || undefined;
 };
@@ -422,7 +431,7 @@ export const update = (next, page) => {
   route = next;
   shown = page.view === "screen" || page.view === "component";
   skip();
-  if (!before || before.part !== route.part || before.tab !== route.tab || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
+  if (!before || before.part !== route.part || before.cols !== route.cols || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
     if (before && (before.name !== route.name || before.view !== route.view)) { choices = undefined; reasons.clear(); }
     activeRole = undefined;
     return load();

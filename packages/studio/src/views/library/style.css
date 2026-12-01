@@ -1,0 +1,58 @@
+/*
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+/* The Library: its panel beside the navigator, then the compare bar over the columns of frames. */
+.library { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); overflow: hidden; }
+.library-panel { display: grid; align-content: start; gap: 0.75rem; min-block-size: 0; overflow: auto; padding: 0.75rem 0.75rem 3rem; border-inline-end: 1px solid var(--line); }
+.library-panel ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.library-panel h2 { margin: 0 0 0.125rem; padding-inline: 0.5rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
+.library-panel a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--ink-2); text-decoration: none; overflow-wrap: anywhere; }
+.library-panel a:hover { background: var(--raise); color: var(--ink); }
+.library-panel a[aria-current] { background: var(--mark-soft); color: var(--ink); }
+.sources { justify-self: start; flex-wrap: wrap; }
+.sources span { padding-inline: 0.5rem; }
+.work { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; }
+
+/* The compare bar: one row of choices that wraps, each a segmented control or a group of filter chips. */
+.compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 1rem; border-block-end: 1px solid var(--line); }
+.cases { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1rem; }
+.cases:empty { display: none; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.cases .legend { margin-inline-end: 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
+.chip { padding: 0.125rem 0.625rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink-2); font-weight: 500; }
+.chip:hover { border-color: var(--line-strong); color: var(--ink); }
+.chip[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); color: var(--ink); }
+.kept { margin: 0; padding: 0.375rem 1rem; color: var(--ink); background: var(--bad-soft); }
+
+/* The columns, side by side; each holds a pane per mode shown, and each pane a frame scaled to fit it. */
+.frames { grid-row: 3; display: grid; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--modes, 1), minmax(18rem, 1fr)); gap: 0 1px; min-block-size: 0; overflow: auto; background: var(--line); }
+/* Each column spans the rows: its caption, then a pane per mode, so the panes line up across the columns. */
+.frame { display: grid; grid-row: span calc(var(--modes, 1) + 1); grid-template-rows: subgrid; margin: 0; min-block-size: 0; background: var(--bg); }
+.frame figcaption { display: flex; flex-wrap: wrap; align-content: start; gap: 0.25rem 0.5rem; align-items: center; padding: 0.5rem 0.75rem; }
+.frame .missing, .frame .address { color: var(--ink-2); font-size: 0.75rem; }
+.frame .address { font-family: var(--mono); }
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; }
+.pane + .pane { border-block-start: 1px solid var(--line); }
+.pane .mode { margin: 0; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-2); text-transform: capitalize; }
+.pane .mode:empty { display: none; }
+.viewport { grid-row: 2; position: relative; overflow: hidden; }
+.viewport iframe { position: absolute; inset-block-start: 0; inset-inline-start: 0; border: 0; transform-origin: 0 0; }
+.frame--dev .pane { grid-row: span var(--modes, 1); grid-template-rows: minmax(0, 1fr); }
+.frame--dev iframe { inline-size: 100%; block-size: 100%; border: 0; }
+.none { margin: 0; padding: 1rem; background: var(--bg); }
+
+@media (max-width: 64rem) {
+  .library { overflow: visible; }
+  .frames { grid-template-rows: none; }
+  .viewport { block-size: 70vh; }
+}
+@media (max-width: 48rem) {
+  .library { grid-template-columns: minmax(0, 1fr); }
+  .library-panel { max-block-size: 14rem; padding: 0.5rem 0.75rem; border-inline-end: 0; border-block-end: 1px solid var(--line); }
+  .library-panel ul { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .compare-bar { padding-inline: 0.75rem; }
+  .frames { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+}
