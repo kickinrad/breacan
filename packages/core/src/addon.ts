@@ -7,6 +7,8 @@
 // An addon's parts share one options block, keyed by the addon's name in the config and checked against the
 // union of the parts' schemas. Write a part with defineBase, defineOutput or defineCommand to get its options typed.
 
+import type { Look, LookChange } from "./look.ts";
+
 /** The contract version this core reads. defineAddon stamps it; an addon without one is read as this version. */
 export const CONTRACT = 1;
 
@@ -124,6 +126,24 @@ export interface PlatformResolution {
    * (Apple's `Color.accentColor`) reads the symbols here.
    */
   mapping: Mapping;
+  /**
+   * The language alone: the platform base's chain resolved in the theme's modes with none of the theme's tables, kits or
+   * inputs. A Look takes its language's values from here (`context.looks`).
+   */
+  language: Permutation[];
+}
+
+/** One Look an output has, as the core applied it to the output's platform family (`OutputContext.looks`). */
+export interface LookResult {
+  /** The option that holds it, and its value as the project gives it. */
+  option: string;
+  value: string;
+  /** For each part, true when it takes the language's values (docs/look.md). */
+  parts: Look;
+  /** The platform family with the Look applied, held to the theme's contrast rules in every mode. */
+  permutations: Permutation[];
+  /** Each value the Look took from the language where the family's differs, by mode. */
+  changes: LookChange[];
 }
 
 /** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
@@ -271,6 +291,11 @@ export interface OutputContext<O> extends Talk {
    * when there is none. `permutations` is the theme's own, without a platform.
    */
   platforms: Record<string, PlatformResolution>;
+  /**
+   * Each Look the output declares (`looks`), by platform, applied to that platform's family. A Look whose platform the
+   * build did not resolve, or whose option is unset, has no entry.
+   */
+  looks: Record<string, LookResult>;
   /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
@@ -287,7 +312,7 @@ export interface PanelContext<O> extends OutputContext<O> {
 }
 
 /**
- * An output as `outputs()` lists it: its `name`, the `platform` it needs, its own `options` (the keys of its schema,
+ * An output as `outputs()` lists it: its `name`, its `addon`, the `platform` it needs, its own `options` (the keys of its schema,
  * not the rest of its addon's block) and, from the receipt of the last build, the `files` it wrote. `error` says why
  * the list cannot be trusted. With no `files`, the receipt cannot speak for the output: it is missing, from an older
  * engine, or does not list the output. With `files`, an input or one of the output's files differs from the receipt
@@ -295,8 +320,12 @@ export interface PanelContext<O> extends OutputContext<O> {
  */
 export interface OutputSummary {
   name: string;
+  /** The addon that provides it, whose name keys its options in the config. */
+  addon: string;
   platform?: string;
   options: Record<string, unknown>;
+  /** Each Look option of the output (`OutputPart.looks`) and its platform. */
+  looks?: Record<string, string>;
   files?: string[];
   error?: string;
 }
@@ -564,8 +593,15 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    */
   platform?: string;
   /**
+   * The output's Looks: each option that holds one, to the platform base whose language it adapts the theme into, such
+   * as `{ look: "apple" }`. Each option is a string option of the part. The core reads it (`readLook`), applies it to
+   * that platform's family and gives the result in `context.looks`; a bad value fails the build, naming the option.
+   * An output with two Looks, or an addon with two outputs that each have one, gives each its own option key.
+   */
+  looks?: Record<string, string>;
+  /**
    * The output's renderer: the HTML page studio frames, drawn from the same context `write` gets, so the page shows
-   * what the output would write (an Apple output's dial applies in the page as it does in its files). The contract:
+   * what the output would write (an output's Look applies in the page as it does in its files). The contract:
    * the page opens by itself, its styles inline, and any files it needs come back in `files`; it draws static specimens,
    * never script-driven widgets; it honours `data-theme="<mode>"` on its root element for every mode of the theme
    * (`context.theme.modes`), so studio can show a mode by setting the attribute; it marks each component's section

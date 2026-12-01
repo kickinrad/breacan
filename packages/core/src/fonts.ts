@@ -9,9 +9,8 @@
 // The core does not depend on the packages (they weigh megabytes); they are its optional peers. They resolve from the
 // folder a caller names (the project for a build, studio's own install for its frames), then from where the core is
 // installed, which is where a peer dependency sits. A face whose package is not installed is reported, not written.
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, relative } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import type { OutputFile, Page, PageFile, Token } from "./addon.ts";
 
 /** Each face served, by family, and the @fontsource package that holds it. Roboto loads from Roboto Flex, its variable
@@ -26,6 +25,20 @@ export const FACES: Record<string, string> = {
 
 interface Loaded { pkg: string; license: string; css: string; files: { name: string; content: Uint8Array }[] }
 
+// The folder of `pkg` as node_modules holds it, looking up from `place` like node does. Not `require.resolve`, which
+// Bun answers from a cache that remembers a miss. Only a package that is not there is a miss: any other failure to read
+// the folder says which package and why.
+const find = (pkg: string, place: string): string | undefined => {
+  for (let dir = resolve(place); ; dir = dirname(dir)) {
+    const at = join(dir, "node_modules", pkg);
+    try { if (statSync(join(at, "package.json")).isFile()) return at; }
+    catch (error) {
+      if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) throw new Error(`fonts: cannot read ${pkg} at ${at}: ${(error as Error).message}`, { cause: error });
+    }
+    if (dirname(dir) === dir) return undefined;
+  }
+};
+
 // One package's faces, read once per process and folder: its default stylesheet (the weight axis), with each font
 // file's url as `{dir}/<file>`, and the files it names by their own names. Undefined when `from` cannot resolve it.
 const loaded = new Map<string, Loaded | undefined>();
@@ -33,15 +46,9 @@ const load = (family: string, from: string, also: string): Loaded | undefined =>
   const pkg = FACES[family]!;
   const key = `${from}\0${also}\0${family}`;
   if (loaded.has(key)) return loaded.get(key);
-  let root: string | undefined;
-  for (const place of [from, also]) {
-    try { root = dirname(createRequire(join(place, "package.json")).resolve(`${pkg}/package.json`)); break; }
-    catch (error) {
-      // Only a package that is not there is optional; any other failure says which package and why.
-      if ((error as NodeJS.ErrnoException).code !== "MODULE_NOT_FOUND") throw new Error(`fonts: cannot resolve ${pkg} from ${place}: ${(error as Error).message}`, { cause: error });
-    }
-  }
-  if (!root) { loaded.set(key, undefined); return undefined; }
+  const root = [from, also].map((place) => find(pkg, place)).find((found) => found !== undefined);
+  // A missing package is not remembered, so one added later (`bun add`) is found by a studio that is already open.
+  if (!root) return undefined;
   const files: Loaded["files"] = [];
   const css = readFileSync(join(root, "index.css"), "utf8")
     .replace(/font-family: '[^']+';/g, `font-family: ${JSON.stringify(family)};`)

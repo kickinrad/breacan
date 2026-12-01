@@ -4,6 +4,8 @@
 
 // The core's own addon, the same shape as any other: the neutral base, the css output, and the build and check
 // commands. Every project has it, first, and its options block in the config is `breacan`.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { defineAddon, defineBase, defineCommand, defineOutput, type Token } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
 import { cssValue, cssVar, withTracking } from "./css.ts";
@@ -11,6 +13,7 @@ import { fontFiles, importLine } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
+import { look, LOOK_HELP } from "./look.ts";
 import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { review, REVIEW_HELP } from "./review.ts";
@@ -46,7 +49,8 @@ export const builtins = defineAddon({
       // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
       // Each text style's tracking is a variable of its own beside it (`withTracking`).
       // After the stylesheet, which comes first, it writes the files of each served face the theme names (./fonts.ts).
-      snippet: ({ fonts, fontsFrom }) => importLine({ path: fonts, from: fontsFrom }),
+      // Only when a build wrote fonts.css: the theme may name no served face, and then there is nothing to import.
+      snippet: ({ fonts, fontsFrom }) => existsSync(join(process.cwd(), fonts, "fonts.css")) ? importLine({ path: fonts, from: fontsFrom }) : "",
       write: ({ permutations: resolved, options, warn }) => {
         const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);
         const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
@@ -134,6 +138,12 @@ export const builtins = defineAddon({
         });
         console.log(ran ? `ran ${name}` : `did not run ${name}`);
       },
+    }),
+    defineCommand({
+      name: "look",
+      summary: "Show each output's Look, or set which parts take the design language's values.",
+      help: LOOK_HELP,
+      run: look,
     }),
     defineCommand({
       name: "lint",

@@ -57,6 +57,12 @@ test("the build writes each face the theme names, as bytes, with @font-face rule
   expect(notice).toContain("SIL Open Font License, Version 1.1");
   expect(existsSync(join(dir, "src/styles/fonts/licenses/material-symbols-outlined.txt"))).toBe(true);
   expect(css).toContain("/* inter: SIL Open Font License 1.1, from @fontsource-variable/inter; see licenses/inter.txt */");
+  // Material Symbols' font and both licences are the packages' own, byte for byte.
+  const symbols = named.find((file) => file.startsWith("material-symbols-outlined-"))!;
+  expect(new Uint8Array(readFileSync(join(dir, "src/styles/fonts/files", symbols)))).toEqual(new Uint8Array(packaged("@fontsource-variable/material-symbols-outlined", symbols)));
+  for (const [pkg, name] of [["@fontsource-variable/inter", "inter"], ["@fontsource-variable/material-symbols-outlined", "material-symbols-outlined"]] as const) {
+    expect(readFileSync(join(dir, `src/styles/fonts/licenses/${name}.txt`), "utf8")).toBe(readFileSync(join(dirname(fileURLToPath(import.meta.resolve(`${pkg}/package.json`))), "LICENSE"), "utf8"));
+  }
   expect(breacan(dir, "check").exitCode).toBe(0);
   writeFileSync(join(dir, "src/styles/fonts/files/inter-latin-wght-normal.woff2"), new Uint8Array([0]));
   expect(breacan(dir, "check").stderr).toContain("src/styles/fonts/files/inter-latin-wght-normal.woff2 was edited by hand");
@@ -73,6 +79,8 @@ test("a face Breacán does not serve is the viewer's own: nothing is written and
 test("the snippet imports fonts.css from the folder of the stylesheet that loads it", async () => {
   const dir = project('body = ["Inter", "sans-serif"]');
   expect(breacan(dir, "build").exitCode).toBe(0);
+  const cwd = process.cwd();
+  process.chdir(dir);
   const part = builtins.parts.find((each) => each.kind === "output" && each.name === "css");
   const snippet = part?.kind === "output" ? part.snippet : undefined;
   for (const options of [{ fonts: "src/styles/fonts", fontsFrom: "src/styles" }, { fonts: "src/styles/fonts", fontsFrom: "app/css" }]) {
@@ -82,6 +90,11 @@ test("the snippet imports fonts.css from the folder of the stylesheet that loads
     expect(existsSync(resolve(dir, options.fontsFrom, at!))).toBe(true);
   }
   expect(snippet!({ fonts: "src/styles/fonts", fontsFrom: "src/styles" } as never)).toBe('@import "./fonts/fonts.css";');
+  // A theme that names no served face writes no fonts.css, so there is nothing to import.
+  process.chdir(project('body = ["Comic Neue", "sans-serif"]'));
+  expect(breacan(process.cwd(), "build").exitCode).toBe(0);
+  expect(snippet!({ fonts: "src/styles/fonts", fontsFrom: "src/styles" } as never)).toBe("");
+  process.chdir(cwd);
 });
 
 test("a theme naming only Inter writes Inter's files alone", () => {

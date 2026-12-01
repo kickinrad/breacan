@@ -375,7 +375,7 @@ h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; mar
 
 /** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
 export interface Change { mode: string; path: string; from: string; to: string; symbol?: string }
-const changed = (changes: Change[]) => `<details class="ios-changes" data-dial-changes="${changes.length}"><summary>Dial changed ${changes.length} value${changes.length === 1 ? "" : "s"}</summary><ul>${changes.map((each) =>
+const changed = (changes: Change[]) => `<details class="ios-changes" data-dial-changes="${changes.length}"><summary>Took ${changes.length} value${changes.length === 1 ? "" : "s"} from Apple</summary><ul>${changes.map((each) =>
   `<li data-changed="${esc(each.path)}" data-mode="${esc(each.mode)}"><code>${esc(each.path)}</code> (${esc(each.mode)}): ${esc(each.from)} to ${esc(each.to)}${each.symbol ? ` <code>${esc(each.symbol)}</code>` : ""}</li>`).join("")}</ul></details>`;
 
 export const page = ({ name, variables, changes = [] }: { name: string; variables: string; changes?: Change[] }): string => {

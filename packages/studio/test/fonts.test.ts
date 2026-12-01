@@ -6,8 +6,10 @@
 // faces its stylesheets name, served beside the page, and keeps each text style's tracking as letter-spacing. The
 // Material frame draws its icons as Material Symbols glyphs. Apple's frame stands Inter in for SF Pro off Apple devices.
 import { expect, test } from "bun:test";
-import { appendFileSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import type { Frame } from "playwright-core";
 import { breacan, frameOf, open, project, setup, studio } from "./harness.ts";
 
@@ -83,3 +85,15 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
   for (const written of ["ports/web/index.html", "ports/material/index.html", "ports/apple/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
   await page.close();
 }, 60_000);
+
+test("a font package that is not installed fails naming it, and one added later is found", async () => {
+  const { faceSheet } = await import("../src/views/theme/server.ts");
+  const none = mkdtempSync(join(tmpdir(), "studio-fonts-none-"));
+  try {
+    expect(() => faceSheet(["Inter"], none, none)).toThrow("@fontsource-variable/inter is not installed");
+    // Nothing is remembered about the miss: once the package is there, the same call finds it.
+    mkdirSync(join(none, "node_modules/@fontsource-variable"), { recursive: true });
+    symlinkSync(dirname(fileURLToPath(import.meta.resolve("@fontsource-variable/inter/package.json"))), join(none, "node_modules/@fontsource-variable/inter"));
+    expect(faceSheet(["Inter"], none, none).files.length).toBeGreaterThan(0);
+  } finally { rmSync(none, { recursive: true, force: true }); }
+});

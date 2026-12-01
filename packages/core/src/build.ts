@@ -9,14 +9,15 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Problem, Talk, ThemeMode } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, LookResult, OutputFile, OutputPart, OutputSummary, Part, Permutation, PlatformResolution, Problem, Talk, ThemeMode } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
+import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
+import { applyLook, readLook } from "./look.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -64,14 +65,14 @@ type Prepared = Awaited<ReturnType<typeof prepare>>;
 const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
   const { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf } = prepared ?? await prepare(project, say);
   const resolved = await resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project));
-  return { theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
+  return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
 const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say, prepared);
+  const { raw, theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say, prepared);
   const parts = partsOf(project, "output");
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
@@ -88,10 +89,19 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return undefined;
   };
+  // Each output's Looks, applied once however often its context is asked for.
+  const looks = new Map<OutputPart, Record<string, LookResult>>();
+  const looked = (output: OutputPart) => {
+    const addon = project.addons.find((each) => each.parts.includes(output))!.name;
+    const given = (project.config.options?.[addon] ?? {}) as Record<string, unknown>;
+    if (!looks.has(output)) looks.set(output, looksOf(output, project.optionsFor(output), given, platforms, (each, platform) => adaptedProblems(raw, each, platform)));
+    return looks.get(output)!;
+  };
   const contextFor = (output: OutputPart) => ({
     theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [] },
     permutations,
     platforms,
+    looks: looked(output),
     options: project.optionsFor(output),
     ...talk(output, read, say),
     output: async (name: string) => {
@@ -115,6 +125,29 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
   };
   return { theme, inputs, permutations, parts, files, contextFor, contrast };
 };
+
+// Each Look the output declares, by platform: its option read (a bad value fails, naming the output and the option),
+// applied to the platform's family, and the result held to the theme's contrast rules, which the build refuses to break.
+// A Look the project sets for a platform the build did not resolve fails, saying so; a default one is left out.
+const looksOf = (
+  output: OutputPart, options: Record<string, unknown>, given: Record<string, unknown>, platforms: Record<string, PlatformResolution>,
+  problems: (looked: Permutation[], platform: string) => { message: string; mode?: string }[],
+): Record<string, LookResult> => Object.fromEntries(Object.entries(output.looks ?? {}).flatMap(([option, platform]) => {
+  const value = options[option];
+  if (value === undefined) return [];
+  const parts = readLook(value as string, platform, `output ${output.name}, option ${option}`);
+  const family = platforms[platform];
+  if (!family) {
+    if (given[option] === undefined) return [];
+    throw new Error(`output ${output.name}: the option ${option} sets a Look in ${platform}, which this theme does not declare; add a [platform.${platform}] table to theme.toml, or remove the option`);
+  }
+  const { permutations, changes } = applyLook(family.permutations, family.language, parts);
+  const broken = problems(permutations, platform);
+  if (broken.length) {
+    throw new Error(`output ${output.name}: the Look ${JSON.stringify(value)} (option ${option}) does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nKeep the part that breaks as yours, or set the theme's colours to read on the language's.`);
+  }
+  return [[platform, { option, value: value as string, parts, permutations, changes }]];
+}));
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
   const { theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
@@ -238,7 +271,9 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   const parts = partsOf(project, "output");
   const summary = (output: OutputPart) => ({
     name: output.name,
+    addon: project.addons.find((addon) => addon.parts.includes(output))!.name,
     ...(output.platform && { platform: output.platform }),
+    ...(output.looks && { looks: output.looks }),
     options: Object.fromEntries(Object.keys(output.options ?? {}).map((key) => [key, project.optionsFor(output)[key]])),
   });
   const entries = read === undefined && isTable(held?.outputs) ? Object.entries(held.outputs as Record<string, { output?: string }>) : [];
