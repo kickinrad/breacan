@@ -53,7 +53,7 @@ The kit's tables lie under the theme's own, table by table. Each of the theme's 
 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
 
-A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A dial keeps them as it keeps the theme's.
+A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A [Look](look.md) treats them as yours.
 
 ### Fonts
 
@@ -113,7 +113,7 @@ why = "Day's teal reaches 4.41 with any palette neutral; a filled secondary carr
 
 An exception with no `why`, or an empty one, is pending: it lowers nothing, so the pair still fails at its own floor. Its problem says the exception waits for a person's approval, and the check fails until one gives the reason. An exception whose pair reads at its floor or above in every mode and family excepts nothing, and fails.
 
-The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The `apple` output's check after the dial takes the exception too.
+The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The check of a family with a [Look](look.md) applied takes the exception too.
 
 One pair has one exception. Two for the same `fg` and `bg` fail, naming both, whether one file or a kit and its theme gave them. A theme's exception replaces its kit's of the same name, and `drop = true` alone under a kit exception's name removes it.
 
@@ -128,7 +128,7 @@ min = 4.5
 
 The build holds it in every mode and family that has both tokens, as it holds the roles' pairs. A pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely.
 
-Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The `apple` output's check after the dial holds them too.
+Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a family with a [Look](look.md) applied holds them too.
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 

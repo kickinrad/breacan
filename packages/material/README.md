@@ -44,8 +44,9 @@ It writes the `md.sys.*` names Material consumers read, as the 0.x CLI wrote the
 | Option | Default | Folder it writes |
 | --- | --- | --- |
 | `sysPath` | `ports/md-sys` | `md-sys.css` (`--md-sys-*`) and `md-sys.tokens.json` (`md.sys.*`, DTCG 2025.10) |
+| `sysLook` | `yours` | The output's [Look](../../docs/look.md): which parts take Material 3's values |
 
-The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them harmonized to the primary, in each mode.
+The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them itself, in each mode, harmonized when its Look takes Material's colour.
 
 `md-sys` writes the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
 
@@ -62,22 +63,27 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 | Option | Default | Files |
 | --- | --- | --- |
 | `webPath` | `ports/material` | `components.css` and `index.html` |
+| `webLook` | `yours` | The output's [Look](../../docs/look.md): which parts take Material 3's values |
 
-Both outputs name the `material` platform. So the core resolves Material's family for them (the theme's resolutions over Material's own base). This holds even when the theme starts from another base. A theme's own roles still win.
+Both outputs name the `material` platform. So the core resolves Material's family for them (the theme's resolutions over Material's own base). This holds even when the theme starts from another base. A theme's own roles win in each part the output's Look keeps as yours.
 
 The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is the page it writes as `index.html`. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
 
 It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, and each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
 
-A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels. Transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one. Under `prefers-reduced-motion: reduce` every change lands at once, and the thumb drops its overshoot.
+A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels.
+
+Where the Look takes Material's motion, transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one. Under `prefers-reduced-motion: reduce` every change lands at once, and the thumb drops its overshoot.
 
 The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too. `components.css` sets `--md-sys-color-shadow` from the Material family in each mode, so the shadows draw beside a theme on any base.
 
 The Material outputs own the harmonized status colours, and the theme's own `tokens.css` keeps its colours. So `components.css` also sets each harmonized status colour, and every token it moves, in each mode. Load `md-sys.css` and `components.css` after `tokens.css`, so they win, and every Material file draws the same red as `index.html`.
 
-Both outputs harmonize the status colours to the theme's primary, as Material does on Android. These are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities).
+Where its Look takes Material's colour, each output harmonizes Material's status colours to the theme's primary, as Material does on Android. Where the Look keeps your colour, nothing is harmonized.
 
-Harmonizing is polish, so it never fails a theme that passes. The harmonized colours are held to the build's contrast rules (`problemsIn` in the core). If a status's harmonized colours would break a pair in a mode, it keeps the theme's own there. The build warns, naming the pair. The theme's own stylesheet keeps its colours unharmonized. Material has no names for success, warning and info, so the md-sys files hold none of them.
+The status colours are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities).
+
+Harmonizing is polish, so it never fails a theme that passes. The harmonized colours are held to the build's contrast rules (`problemsIn` in the core). If a status's harmonized colours would break a pair in a mode, it keeps Material's own there. The build warns, naming the pair. The theme's own stylesheet keeps its colours unharmonized. Material has no names for success, warning and info, so the md-sys files hold none of them.
 
 Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
 

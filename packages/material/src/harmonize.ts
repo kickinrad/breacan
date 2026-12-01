@@ -2,16 +2,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The status colours harmonized to the theme's primary, as Material does on Android: HarmonizedColorsOptions'
+// Material's status colours harmonized to the theme's primary, as Material does on Android: HarmonizedColorsOptions'
 // Material defaults harmonize the error roles, and MaterialColors.harmonizeWithPrimary any colour of an app's own,
 // such as success, warning and info. Each is material-color-utilities' Blend.harmonize: the colour's hue turns toward
 // the primary's by half their difference, at most 15°, at the same tone.
 // https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors
 // https://github.com/material-foundation/material-color-utilities/blob/main/typescript/blend/blend.ts
 //
+// It runs only where the output's Look takes Material's colour (docs/look.md): Material's own status colours turn toward
+// the primary of the theme's family, before the Look. Where the Look keeps your colour, nothing is harmonized.
+//
 // Harmonizing is polish, so it never fails a theme that passes. The core held the family to its contrast rules
-// (problemsIn) before any output ran. A status whose harmonized colours would break any of them in a mode keeps the
-// theme's own colours there, and the build says so.
+// (problemsIn) once the Look applied. A status whose harmonized colours would break any of them in a mode keeps
+// Material's own colours there, and the build says so.
 import { Blend, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
 import { problemsIn, type ContrastException, type ContrastPair, type Permutation, type Token } from "breacan";
 import { srgb } from "breacan/color";
@@ -25,9 +28,9 @@ const PRIMARY = "md.sys.color.primary";
 export interface Checks { contrast: ContrastException[]; pairs: ContrastPair[] }
 
 // One resolution with its status roles harmonized where every contrast rule still holds.
-const harmonized = (each: Permutation, { contrast, pairs }: Checks, warn: (message: string) => void): Permutation => {
+const harmonized = (each: Permutation, theme: Permutation, { contrast, pairs }: Checks, warn: (message: string) => void): Permutation => {
   const byPath = new Map(each.tokens.map((token) => [token.path, token]));
-  const primary = hexOf(byPath.get(PRIMARY));
+  const primary = hexOf(theme.tokens.find((token) => token.path === PRIMARY));
   if (!primary) throw new Error(`material: the mode ${each.mode.name} has no opaque ${PRIMARY} colour to harmonize the status colours to`);
   // The theme's approved exceptions, as the core gives them to an output.
   const exceptionFor = (fg: string, bg: string) => contrast.find((exception) => exception.fg === fg && exception.bg === bg);
@@ -54,25 +57,40 @@ const harmonized = (each: Permutation, { contrast, pairs }: Checks, warn: (messa
   };
   const kept = KINDS.filter((kind) => {
     const missed = problems(turn([kind]));
-    if (missed.length) warn(`kept the theme's own ${kind} colours in the mode ${each.mode.name}: harmonized to the primary (${primary}), ${missed[0]!.message}`);
+    if (missed.length) warn(`kept Material's own ${kind} colours in the mode ${each.mode.name}: harmonized to the primary (${primary}), ${missed[0]!.message}`);
     return !missed.length;
   });
   const result = turn(kept);
   // Two statuses that hold alone could only clash in a pair that reads both; then none is harmonized in the mode.
   const together = problems(result);
   if (!together.length) return result;
-  warn(`kept the theme's own status colours in the mode ${each.mode.name}: harmonized together (${kept.join(", ")}), ${together[0]!.message}`);
+  warn(`kept Material's own status colours in the mode ${each.mode.name}: harmonized together (${kept.join(", ")}), ${together[0]!.message}`);
   return each;
 };
 
-// Each build's family, harmonized once: the md-sys and material outputs and studio's render all read it.
+// Each build's family, harmonized once: the md-sys and material outputs and studio's render all read it. Two outputs
+// with different Looks harmonize apart, and each warning is said once a build all the same.
 const done = new WeakMap<Permutation[], Permutation[]>();
+const said = new WeakMap<Permutation[], Set<string>>();
 
-/** Each resolution with its status colours harmonized to its own primary, wherever the theme's contrast rules hold. */
-export const harmonize = (permutations: Permutation[], checks: Checks, warn: (message: string) => void): Permutation[] => {
+/**
+ * Each resolution with its status colours harmonized to the primary of the same mode in `theme` (the family before the
+ * Look), wherever the theme's contrast rules hold.
+ */
+export const harmonize = (permutations: Permutation[], theme: Permutation[], checks: Checks, warn: (message: string) => void): Permutation[] => {
   const cached = done.get(permutations);
   if (cached) return cached;
-  const result = permutations.map((each) => harmonized(each, checks, warn));
+  if (!said.has(theme)) said.set(theme, new Set());
+  const once = (message: string) => {
+    if (said.get(theme)!.has(message)) return;
+    said.get(theme)!.add(message);
+    warn(message);
+  };
+  const result = permutations.map((each) => {
+    const own = theme.find((other) => other.mode.name === each.mode.name);
+    if (!own) throw new Error(`material: the theme's family has no mode ${each.mode.name} to harmonize to`);
+    return harmonized(each, own, checks, once);
+  });
   done.set(permutations, result);
   return result;
 };

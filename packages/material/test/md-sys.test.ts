@@ -83,9 +83,8 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
     }
   }
   expect(Object.keys(differ).sort()).toEqual(Object.keys(differences).sort());
-  expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast", "harmonized"]));
-  // The md-sys file harmonizes Material's error roles to the primary; on-error is near-white or near-black, so it holds.
-  expect(Object.keys(differences).filter((name) => differences[name] === "harmonized").sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error-container"]);
+  // The md-sys output's Look keeps the kit's colour (branded), so nothing is harmonized (docs/look.md).
+  expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast"]));
   // A face differs because the fixture states none, so the name is a font and the value is a family list.
   for (const [name, reason] of Object.entries(differences)) if (reason === "faces") expect(name).toMatch(/^--md-sys-typescale-[a-z-]+-font$/);
   // The same names, the same values: the type scale, shape, motion, state and elevation are Material's own in both.
@@ -95,8 +94,7 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
 });
 
 test("the colours the kit sets agree: its roles reach the same --md-sys-color-* values in both modes", () => {
-  // Its error is harmonized to the primary in the md-sys file, so it differs on purpose (md-sys-differences.json).
-  for (const name of ["surface", "on-surface", "on-surface-variant", "primary", "outline", "outline-variant", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "inverse-surface", "inverse-on-surface", "inverse-primary", "scrim", "shadow", "surface-tint"]) {
+  for (const name of ["surface", "on-surface", "on-surface-variant", "primary", "error", "outline", "outline-variant", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "inverse-surface", "inverse-on-surface", "inverse-primary", "scrim", "shadow", "surface-tint"]) {
     expect(`--md-sys-color-${name}` in differences).toBe(false);
   }
 });

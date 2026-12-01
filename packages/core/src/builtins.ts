@@ -10,6 +10,7 @@ import { cssValue, cssVar, withTracking } from "./css.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
+import { look, LOOK_HELP } from "./look.ts";
 import { mapping, neutralTokens } from "./neutral.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { review, REVIEW_HELP } from "./review.ts";
@@ -128,6 +129,12 @@ export const builtins = defineAddon({
         });
         console.log(ran ? `ran ${name}` : `did not run ${name}`);
       },
+    }),
+    defineCommand({
+      name: "look",
+      summary: "Show each output's Look, or set which parts take the design language's values.",
+      help: LOOK_HELP,
+      run: look,
     }),
     defineCommand({
       name: "lint",
