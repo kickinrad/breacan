@@ -44,23 +44,26 @@ test("a bare breacan and --help list the commands, outside a project too", () =>
 
 test("a command's --help lists its options", () => {
   const dir = folder();
-  expect(breacan(dir, "init", "--help").stdout).toMatch(/--name .*\n.*--seed <hex> .*\n.*--addons <list> .*\n.*--yes /);
+  expect(breacan(dir, "init", "--help").stdout).toMatch(/--name .*\n.*--from <source> .*\n.*--foundation <name> .*\n.*--addons <list> .*\n.*--yes /);
   expect(breacan(dir, "add", "--help").stdout).toContain("--option <name=value>");
   expect(breacan(dir, "build", "--help").stdout).toContain("Build every output");
 });
 
 test("a misspelled option fails and lists the known ones", () => {
   const dir = folder();
-  expect(breacan(dir, "init", "--sed", "#3b5bdb")).toMatchObject({ exitCode: 1, stderr: 'breacan: init: unknown option "--sed"; the known options are --name, --seed, --addons, --yes\n' });
+  expect(breacan(dir, "init", "--sed", "#3b5bdb")).toMatchObject({ exitCode: 1, stderr: 'breacan: init: unknown option "--sed"; the known options are --name, --from, --foundation, --addons, --yes\n' });
   expect(breacan(folder("name = \"p\"\nbase = \"neutral\"\n"), "add", "dtcg", "--opton", "x").stderr).toContain('unknown option "--opton"; the known options are --option');
   expect(() => readFlags("init", ["--yes", "--nope"], { yes: { type: "boolean", description: "" } })).toThrow('init: unknown option "--nope"; the known options are --yes');
 });
 
-test("init refuses a folder that is already a project, and a bad seed or name, before it installs anything", () => {
+test("init refuses a folder that is already a project, and a bad foundation, kit, image or name, before it installs anything", () => {
   const project = folder('name = "p"\nbase = "neutral"\n');
   expect(breacan(project, "init", "--yes").stderr).toContain("already has theme.toml; to install an addon, run breacan add");
   const dir = folder();
-  expect(breacan(dir, "init", "--seed", "blue", "--yes").stderr).toContain('init: the seed must be a hex like #3b5bdb, not "blue"');
+  expect(breacan(dir, "init", "--foundation", "fluent", "--yes").stderr).toContain('init: --foundation is one of breacan, material, apple, not "fluent"');
+  expect(breacan(dir, "init", "--from", "../nope/theme.toml", "--yes").stderr).toContain("init: the kit ../nope/theme.toml does not exist");
+  expect(breacan(dir, "init", "--from", "logo.png", "--yes").stderr).toContain("init: --from logo.png: there is no such file");
+  expect(breacan(dir, "init", "--from", "/tmp/logo.png", "--yes").stderr).toContain("lies outside");
   expect(breacan(dir, "init", "--name", "a b", "--yes").stderr).toContain('init: the name "a b" must be letters, digits, "-" or "_"');
   expect(breacan(dir, "init", "extra", "--yes").stderr).toContain('init: takes no arguments, not "extra"');
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml"))).toBe(false);
@@ -179,4 +182,20 @@ test("--help falls back to the core's help only where there is no project; any o
     expect(stdout).toBe("");
   }
   expect(breacan(folder(), "build", "--help").exitCode).toBe(0);
+});
+
+// A kit stands on a foundation, by its own `foundation` or through the platform base its chain names. Each is refused
+// before anything is installed, so the folder is left as it was.
+test("init --from <kit> with a foundation the kit does not stand on is refused, and installs nothing", () => {
+  const dir = folder();
+  mkdirSync(join(dir, "kits"));
+  writeFileSync(join(dir, "kits/stated.toml"), 'name = "stated"\nfoundation = "material"\n');
+  writeFileSync(join(dir, "kits/chained.toml"), 'name = "chained"\nbase = "material"\n');
+  writeFileSync(join(dir, "kits/nested.toml"), 'name = "nested"\nbase = "./chained.toml"\n');
+  for (const kit of ["stated", "chained", "nested"]) {
+    const { exitCode, stderr } = breacan(dir, "init", "--from", `./kits/${kit}.toml`, "--foundation", "apple", "--yes");
+    expect(exitCode).toBe(1);
+    expect(stderr).toBe(`breacan: init: the kit ./kits/${kit}.toml stands on material, so --foundation apple would give the theme two platform bases (material and apple), and a theme has one foundation; drop --foundation, or use --foundation material\n`);
+  }
+  expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml")) || existsSync(join(dir, "package.json"))).toBe(false);
 });

@@ -22,7 +22,13 @@ The core's command line and its lint rules.
 | `action [<name>]` | Lists the project's actions, or runs one once a person says yes (see [Action](commands.md#action)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
-`breacan init` takes `--name` (default: the folder's name), `--seed` (a hex that the `scheme` base grows the colours from; with none the theme starts from `neutral`). It also takes `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
+`breacan init` takes `--name` (default: the folder's name), `--from`, `--foundation`, `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
+
+`--from` is what the theme starts from, told apart by its form: a hex such as `#3b5bdb`, an image file in the project (`.png`, `.jpg`, `.webp` and the like), an `http` or `https` address, or a kit, either the path to its theme.toml or its npm package. A colour, an image's first colour or a website's primary colour is the seed the `scheme` base grows the colours from. An image and a website also stay inputs, so their other colours are palette names (`image-1` to `image-3`, `site-1` to `site-3`). A website is read once, by `breacan site`, into `design/site.json`. With no `--from` the theme starts from `neutral`.
+
+`--foundation` is `breacan` (the default), `material` or `apple`. Init installs and wires that platform's addon and writes `foundation` in theme.toml. A kit brings its own, named by its `foundation` or by the platform base its chain starts from. `--from <kit>` takes it by default, and a different `--foundation` fails before anything is installed, since a chain with two platform bases fails. A kit that is a package is installed first, to read it.
+
+With `design-md` among the addons, init copies its template as `notes.md` and points the output at it, so a person fills in the kit's guidance. Init ends by saying that `breacan check` runs the addons' checks, which `build` does not.
 
 It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write. Those are the receipt, the css file and the two DTCG files. It names each, before it installs anything.
 

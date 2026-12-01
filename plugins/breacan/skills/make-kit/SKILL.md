@@ -7,7 +7,7 @@ description: Make or change design tokens and a design kit with Breacán. Use wh
 
 A kit is one look that Breacán builds into every platform's files. The core's [reference](https://github.com/kickinrad/breacan/blob/main/docs/core.md) is the authority for every option, addon and check; read the section you need before configuring.
 
-1. **Start.** In a new folder, run `breacan init --seed <hex> --yes`. The base fills type, spacing, shape, motion and icons, so one seed already builds whole. An existing kit keeps its `theme.toml` and `breacan.config.ts`.
+1. **Start.** In a new folder, run `breacan init --from <hex> --yes`. The base fills type, spacing, shape, motion and icons, so one seed already builds whole. An existing kit keeps its `theme.toml` and `breacan.config.ts`.
 2. **Change the look in one place.** Palette, roles, faces and tokens live in `theme.toml`; `breacan studio` edits them with a live preview. Write only what differs from the base, with a comment wherever a value departs from Material saying why. Never edit a generated file.
 3. **Choose outputs.** `init` installs `studio` and `design-md`. Add the rest with `breacan add <addon>` (`agent-plugin`, `tailwind`, `react-native`, `template`, and more; a bare `breacan add` lists them).
 4. **Write the guidance** in `notes.md`. DESIGN.md's body is its text.
