@@ -10,4 +10,4 @@ export const LANGUAGES: Record<string, string> = { breacan: "Breacán", neutral:
 export const languageName = (base: string) => LANGUAGES[base] ?? base;
 
 /** What studio calls the project's own side of a value: the theme's name, or "This theme" when theme.toml states none. */
-export const themeLabel = (name?: string) => (!name || name === "theme" ? "This theme" : name);
+export const themeLabel = (name?: string) => name ?? "This theme";

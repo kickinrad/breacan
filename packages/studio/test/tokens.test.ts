@@ -212,3 +212,16 @@ test("a theme that never built says so in plain words, with no file, table or pa
   expect(await page.textContent('#tokens [role="alert"]')).toBe("The theme has not built yet, so there are no tokens to show.");
   await page.close();
 });
+
+for (const [what, name, label] of [["no name", undefined, "This theme"], ["the name theme", "theme", "theme"]] as const) {
+  test(`a theme.toml with ${what} labels its own values ${JSON.stringify(label)}`, async () => {
+    const dir = project();
+    writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "harbour"\n', name ? `name = "${name}"\n` : ""));
+    expect(breacan(dir, "build").exitCode).toBe(0);
+    const { url } = await studio(dir);
+    const page = await open(`${url}#view=tokens&mode=day`);
+    await page.waitForSelector("#tokens .token");
+    expect(await page.textContent('#token-sources button[data-value="theme"] span')).toBe(label);
+    await page.close();
+  });
+}

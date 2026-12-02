@@ -167,3 +167,11 @@ test("check --help lists --json, and check refuses an unknown flag", () => {
   expect(breacan(dir, "check", "--help").stdout).toContain("--json");
   expect(breacan(dir, "check", "--jsn").stderr).toContain('check: unknown option "--jsn"; the known options are --json');
 });
+
+test("check --json gives the theme's name only when theme.toml states one, and a stated name of theme counts", () => {
+  const kit = `${readFileSync(join(fixture, "theme.toml"), "utf8")}`;
+  const nameless = project(kit.replace(/^name = .*\n/m, ""));
+  expect(checkJson(nameless).report.theme).not.toHaveProperty("name");
+  expect(checkJson(project(kit.replace(/^name = .*\n/m, 'name = "theme"\n'))).report.theme!.name).toBe("theme");
+  expect(checkJson(project()).report.theme!.name).toBe("foundation");
+});

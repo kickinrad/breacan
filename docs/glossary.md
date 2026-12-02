@@ -23,11 +23,10 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 | Term | Meaning | Old names |
 | --- | --- | --- |
-| theme | A project's decisions, written in `theme.toml`. | look |
+| theme | A project's decisions, written in `theme.toml`: its colours, type and the rest, brought on top of a foundation. Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. `theme = ` in theme.toml names the themes a theme brings in. See [Kits](theme.md#kits). | look; base (for a kit) |
 | palette | A theme's named raw colours. | |
 | role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
 | foundation | The full set a theme stands on: Breacán, Material 3 or Apple. A kit is never a foundation. See [theme.toml](theme.md#project-files). | base, built on |
-| theme | What a project brings: its colours, type and the rest. Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. `theme = ` in theme.toml names the themes a theme brings in. See [Kits](theme.md#kits). | base (for a kit) |
 | adaptation | The theme expressed in another design language, such as Apple iOS for an app on that device. It is native when its language is in the theme's foundation. See [Studio](studio.md). | |
 | source | Who supplied a value, following aliases to the table that writes it: the theme (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
 | base | A part a foundation's chain is built from. Bases chain. A theme.toml never names one but through `foundation`. | extends, include, builtin |

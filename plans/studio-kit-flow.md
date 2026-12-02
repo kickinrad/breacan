@@ -73,14 +73,14 @@ The work reuses what exists:
 - The addon contract (`packages/core/src/addon.ts`) gains `checks`, `snippet` and `actions` beside `render` and `panel`. It stays one shape. `shortcut: actions get the type and the confirm step only, with no built-in action, until the first consumer (Penpot push, #229) lands.`
 - Studio's view folders (`packages/studio/src/views/<name>/`) stay the unit. The Library panel and compare bar replace `compare/`'s fixed tabs. The URL route keeps state, as it does today.
 - The editor's write-back (`toml-edit`) also writes approvals. Look edits write `breacan.config.ts` through `packages/core/src/wire.ts` (magicast), which `breacan add` already uses.
-- The Apple dial code (`packages/apple/src/output.ts`: `LEVELS`, `FOUNDATIONS`, `readDial`) becomes the shared Look in the core. Its `FOUNDATIONS` become Look parts. Material and react-native have no dial today, so giving them a Look is new work.
-- `base` in `theme.toml` can be a list that mixes a platform base and kits (`theme.ts:27,54`). The rule: the platform base in the chain is the foundation (Breacán when there is none), and every kit is a source.
+- The Apple dial code became the shared Look in the core (`packages/core/src/look.ts`), and the dial, with `keep` and `take`, is gone from the Apple output. Material and react-native got a Look as new work.
+- `theme.toml` names the foundation with `foundation` (Breacán when there is none) and the themes it brings in with `theme`, a list when several. Every kit is a source. The old `base` key fails and says to write both.
 - The layout demos in `.worktrees/studio-ia-demos/` (Library first) are the visual reference, adapted to the panel and the compare bar.
 - Fonts load from `@fontsource` packages (Google Sans Flex, Roboto Flex, Material Symbols, Inter), all OFL and self-hosted. Apple previews use `system-ui` with Inter as the stand-in, because SF Pro's licence forbids web use.
 
 **Seam:** the studio Playwright suite (`packages/studio/test/`) against the fixture and the Tokyo kit, plus a new CLI fixture test that runs `breacan check --json` and `breacan review` (task 2's prefactor). The golden harness (`tests/kits.test.ts`) only compares bytes, so each task that moves CSS or DESIGN.md bytes adds its `MOVES` entries.
 
-The core words change as expand, migrate, contract. A new theme key (`foundation`) and output option (`look`) read beside the old ones (`base`, the Apple output's `dial`). The kits move over, and then the old keys go. Nothing is on npm yet, so no consumer breaks.
+The core words change as expand, migrate, contract. A new theme key (`foundation`) and output option (`look`) read beside the old ones (`base`, the Apple output's `dial`). The kits moved over, and then the old keys went, with `theme` taking over from `base` for the kits. Nothing is on npm yet, so no consumer breaks.
 
 ## Out of scope
 

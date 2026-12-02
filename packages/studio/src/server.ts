@@ -44,7 +44,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
     return {
       name: current.name,
       // What the theme's own values are called: its name, the source badges and the Look's switch say it.
-      theme: themeLabel(current.name),
+      theme: themeLabel(current.named ? current.name : undefined),
       // The foundation and the kits by name, for the header; none while theme.toml does not read.
       ...(current.foundation !== undefined && { foundation: { base: current.foundation, name: languageName(current.foundation) } }),
       kits: current.kits.map((kit) => kit.name),

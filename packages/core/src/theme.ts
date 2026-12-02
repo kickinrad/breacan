@@ -55,6 +55,8 @@ export interface Theme {
   /** theme.toml's path from the root. */
   file: string;
   name: string;
+  /** Whether theme.toml states its `name`; `name` is `theme` when it does not. */
+  named?: boolean;
   /** `foundation`, as this file states it: "breacan" or a base part's name. A kit's lies in its own file. */
   foundation?: string;
   /** The base parts the theme starts from, in order, later over earlier: its foundation's, then each theme's (a kit's) own. */
@@ -245,7 +247,7 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
     }
   } else modes = kit.modes;
   return {
-    file: own.file, name: own.name, base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }),
+    file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }),
     palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
     components: merge(kit.components, own.components), tokens: merge(kit.tokens, own.tokens), platformComponents: byPlatform(kit.platformComponents, own.platformComponents),
     fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), ...contrastOver(kit, own, path),
@@ -300,19 +302,20 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   const name = toml.name ?? "theme";
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const foundation = readFoundation(toml.foundation, bases);
-  // The foundation's base part roots the chain, and each theme (a kit) lies over it. "breacan" is Breacán's own, which the
-  // seeded base replaces in a project that seeds its colours.
-  const part = foundation !== undefined && foundation !== BREACAN ? foundation : bases?.includes(SEEDED_BASE) ? SEEDED_BASE : DEFAULT_BASE;
+  // The foundation's base part roots the chain, and each theme (a kit) lies over it. A project that seeds its colours
+  // (the scheme addon) lays the seeded base over its foundation, as Breacán's own foundation or a platform's.
+  const parts = [...(foundation !== undefined && foundation !== BREACAN ? [foundation] : []), ...(bases?.includes(SEEDED_BASE) ? [SEEDED_BASE] : [])];
+  if (!parts.length) parts.push(DEFAULT_BASE);
   const given = toml.theme;
   const stated = given === undefined ? [] : Array.isArray(given) ? given : [given];
   if (given !== undefined && (!stated.length || stated.some((each) => typeof each !== "string" || !each))) fail('theme must name a kit by its theme.toml\'s path or an installed package, or list them in order, such as ["../brand/theme.toml", "../app/theme.toml"]');
-  const base = part;
-  const entries = [{ name: part, kit: undefined as { path: string; scope: string[] } | undefined }, ...(stated as string[]).map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }))];
+  const base = parts.length === 1 ? parts[0]! : parts;
+  const entries = [...parts.map((name) => ({ name, kit: undefined as { path: string; scope: string[] } | undefined })), ...(stated as string[]).map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }))];
   const read = readModes(toml.modes, entries.some((entry) => entry.kit));
   const modes = read?.modes;
   const platforms = readPlatforms("platform", toml.platform);
   const theme: Theme = {
-    file, name: name as string, base, ...(foundation !== undefined && { foundation }), palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
+    file, name: name as string, ...(toml.name !== undefined && { named: true }), base, ...(foundation !== undefined && { foundation }), palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
     components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: platforms.components,
     fonts: readFonts(toml.fonts), derived: readDerived("derived", toml.derived), ...readContrast(toml.contrast), ...(modes && { modes }),
   };

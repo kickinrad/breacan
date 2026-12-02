@@ -78,7 +78,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, reportError, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme" };
+    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, reportError, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }) };
   };
   // The tokens, the sources and the problems are read apart, each from the file on disk. A theme.toml that changed
   // while they were read pairs values with sources of another build, so the snapshot is taken again.

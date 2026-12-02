@@ -83,8 +83,8 @@ export interface Kit { file: string; name: string }
 
 /** A theme's name, its foundation, "breacan" or the platform base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
 export interface ThemeLayers {
-  /** The `name` in theme.toml, `theme` when it states none. */
-  name: string;
+  /** The `name` in theme.toml; absent when theme.toml states none, even though the theme is then called `theme` in its headers. */
+  name?: string;
   foundation: string;
   kits: Kit[];
 }

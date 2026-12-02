@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OutputSummary } from "../src/addon.ts";
-import { writeLook } from "../src/look.ts";
+import { readLook, setLook, writeLook } from "../src/look.ts";
 
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
@@ -68,4 +68,13 @@ test("writeLook names the output and option of a bad setting and writes nothing"
   const dir = project();
   await expect(writeLook(dir, OUTPUT, "look", ["colour=material"])).rejects.toThrow('output apple, option look: "colour=material" is not a preset');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(CONFIG);
+});
+
+test("only the retired word yours fails, and names theme; a platform whose name holds it still works", () => {
+  expect(() => readLook("yours", "apple", "look")).toThrow('"yours" says yours, which is now theme: write "theme"');
+  expect(() => readLook("branded, colour=yours", "apple", "look")).toThrow('write "branded, colour=theme"');
+  expect(() => setLook(readLook("apple", "apple", "look"), "apple", ["type=yours"], "look")).toThrow('write "type=theme"');
+  expect(readLook("brand-yours", "brand-yours", "look").colour).toBe(true);
+  expect(readLook("theme, colour=brand-yours", "brand-yours", "look").colour).toBe(true);
+  expect(readLook("brand-yours, type=theme", "brand-yours", "look").type).toBe(false);
 });

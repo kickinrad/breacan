@@ -29,9 +29,14 @@ export const LOOK_PARTS = {
 export type LookPart = keyof typeof LOOK_PARTS;
 const PARTS = Object.keys(LOOK_PARTS) as LookPart[];
 
-// `yours` was the name of the theme's own side of a Look: a setting that still says it fails and names `theme`.
+// `yours` was the name of the theme's own side of a Look: a preset or a switch value that is exactly it fails and names
+// `theme`. Any other word that holds it, such as a platform `brand-yours`, is not it.
 const retired = (text: string, where: string) => {
-  if (/\byours\b/.test(text)) throw new Error(`${where}: ${JSON.stringify(text)} says yours, which is now theme: write ${JSON.stringify(text.replace(/\byours\b/g, "theme"))}`);
+  const old = (each: string) => { const [part, to] = each.split("=").map((one) => one.trim()); return to === undefined ? part === "yours" : to === "yours"; };
+  const pieces = text.split(",").map((each) => each.trim());
+  if (!pieces.some(old)) return;
+  const fixed = pieces.map((each) => (old(each) ? each.replace(/yours$/, "theme") : each)).join(", ");
+  throw new Error(`${where}: ${JSON.stringify(text)} says yours, which is now theme: write ${JSON.stringify(fixed)}`);
 };
 
 /** For each part, true when it takes the language's values, false when it keeps the theme's. */
