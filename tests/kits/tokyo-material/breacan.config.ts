@@ -20,6 +20,7 @@ export default defineConfig({
   options: {
     breacan: { path: "docs/playground/tokyo-material.css" },
     "@breacan/tailwind": { path: "ports/tailwind/tokyo-material.css" },
+    "@breacan/design-md": { notes: "design/notes.md" },
     "@breacan/claude-design": { path: "ports/claude-design", notes: "design/notes.md" },
     // The skill, evals and interop are hand-owned; the manifest and the skill's references are generated.
     "@breacan/agent-plugin": {

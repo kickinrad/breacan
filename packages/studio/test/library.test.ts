@@ -6,6 +6,8 @@
 // source, and its compare bar, which picks the columns, the mode, the size and the states and variants, all held in
 // the address so a reload restores the view.
 import { expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Frame, Page } from "playwright-core";
 import { breacan, browser, open, project, route, setup, studio, tokyo } from "./harness.ts";
 
@@ -45,12 +47,12 @@ const libraryCheck = async (dir: string, { modes }: { modes: string[] }) => {
   expect(await columns(page)).toEqual(["web", "material", "apple"]);
   expect(await page.$$eval("#frames figure:not([hidden]) figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Yours", "Material 3", "Apple"]);
   if (modes.length > 1) {
-    // Both modes: a frame per mode in each column, then Day alone.
-    expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web day", "web night", "material day", "material night", "apple day", "apple night"]);
+    // Both modes: a frame per mode in each column, then the default mode alone.
+    expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web", "material", "apple"].flatMap((column) => modes.map((each) => `${column} ${each}`)));
     // The header owns the mode; the bar only shows every mode at once.
     await page.click('#bar-modes label:has-text("Both modes")');
     await page.waitForFunction(() => !location.hash.includes("modes="));
-    expect(await page.isChecked('input[name="mode"][value="day"]')).toBe(true);
+    expect(await page.isChecked(`input[name="mode"][value="${modes[0]}"]`)).toBe(true);
   }
   const [mode] = modes;
   await page.click('#bar-cases button[data-case="selected"]');
@@ -72,7 +74,7 @@ const libraryCheck = async (dir: string, { modes }: { modes: string[] }) => {
   expect(await page.$$eval('input[name="library-cols"]:checked', (list) => list.map((each) => (each as HTMLInputElement).value))).toEqual(["web", "material", "apple"]);
   expect(await page.getAttribute('#bar-cases button[data-case="selected"]', "aria-pressed")).toBe("true");
   expect(await page.getAttribute('#bar-cases button[data-case=""]', "aria-pressed")).toBe("false");
-  if (modes.length > 1) expect([await page.isChecked('input[name="mode"][value="day"]'), await page.isChecked('input[name="library-modes"]')]).toEqual([true, false]);
+  if (modes.length > 1) expect([await page.isChecked(`input[name="mode"][value="${modes[0]}"]`), await page.isChecked('input[name="library-modes"]')]).toEqual([true, false]);
   await page.close();
 };
 
@@ -80,10 +82,15 @@ test("on the fixture, ticking Yours, Material 3 and Apple shows three columns; D
   await libraryCheck(project(), { modes: ["day", "night"] });
 }, 90_000);
 
-test("on Tokyo Material, ticking Yours, Material 3 and Apple shows three columns; the selected state reaches all three, and a reload restores them", async () => {
-  // Tokyo Material has one mode, night, so the bar offers no mode to pick.
-  const dir = tokyo();
-  await libraryCheck(dir, { modes: ["night"] });
+test("on Tokyo Material, ticking Yours, Material 3 and Apple shows three columns; Night and the selected state reach all three, and a reload restores them", async () => {
+  // Tokyo Material has Night and Day, Night first, so the bar offers to show both.
+  await libraryCheck(tokyo(), { modes: ["night", "day"] });
+}, 90_000);
+
+test("a theme with one mode hides the mode bar", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "theme.toml"), `name = "harbour"\n\n[modes]\ndefault = "day"\nscheme = "light"\n\n[palette]\npaper = "#f7f9fb"\nink = "#1b2430"\nsea = "#0b5cad"\n\n[roles]\ncolor.accent.default = "sea"\ncolor.text.accent = "sea"\ncolor.on-accent.default = "paper"\n`);
+  expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=switch`);
   expect(await page.$("#bar-modes")).toBeNull();

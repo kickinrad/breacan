@@ -1,6 +1,7 @@
 {
   "tokyo-material": {
-    "ports/tokens/tokyo-material.resolver.json": "5c19858a9fc66aa336c60759ae97e00c0b6f421f8ffcaafb6443ec395e33d36d",
-    "ports/tokens/tokyo-material.tokens.json": "3127ca728198d800c99330ccad1011a9a9dba0444f87332b99a371840e0cb1f4"
+    "ports/tokens/tokyo-material.day.tokens.json": "569572a826e653168f1f0ebf3ff32e996135b978bfbfad033845fe8f2bf1eb93",
+    "ports/tokens/tokyo-material.resolver.json": "ab92f501fb3d8784db4cec38bf0fbd91d304437f660b593d3dfeed22d4135b85",
+    "ports/tokens/tokyo-material.tokens.json": "3a12c0fc3ac0935fb1ee21a537e1c313dfa9e5fc64564a262ff0e100519b9ccc"
   }
 }
