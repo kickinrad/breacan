@@ -127,7 +127,7 @@ export const applyReview = async (context: CommandContext<Record<string, unknown
   if (file !== theme) await writable(context.root, new Set((await context.outputs()).flatMap((each) => each.files ?? [])), "review: the", file);
   const read = file === theme ? own : await readStore(context.root, file);
   let text = read;
-  for (const [key, value] of writes) text = setValue(text, key, value);
+  for (const [key, value] of writes) text = setValue(text, key, value, file);
   if (await readStore(context.root, file) !== read) throw new Error(`review: ${file} changed while review read it, so nothing was written; run breacan review again`);
   await writeFile(resolve(context.root, file), text);
   return writes.map(([key, value]) => `set ${key} = ${JSON.stringify(value)} in ${file}`);

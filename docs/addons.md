@@ -151,7 +151,7 @@ Its parts, checks, actions and options work as any addon's do. It sets `own: tru
 
 ### Renderers
 
-An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face it knows (see [Build](build.md#limits)).
+An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face the core serves (see [Build](build.md#limits)).
 
 The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and an output's [Look](look.md) applies in the page as it does in its files. The contract a page keeps:
 
@@ -219,7 +219,7 @@ The verbs `init`, `add`, `build`, `check`, `review`, `action`, `look` and `lint`
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
+The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It also takes `fonts` (default `src/styles/fonts`) and `fontsFrom` (default `src/styles`), for the font files it writes beside the stylesheet: see [Build](build.md#limits). Its stylesheet is the first file it writes, and the rest are font files, so an output that reads `output("css")` takes the first. It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
 
 ### Colour helpers
 

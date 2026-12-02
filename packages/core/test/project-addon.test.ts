@@ -184,3 +184,9 @@ test("a store reached through a link is checked where it leads: out of the proje
   symlinkSync(join(dir, "styles/tokens.css"), join(dir, "approvals.toml"));
   expect(report(dir).problems[0]!.message).toBe("the check app/brand's approval file approvals.toml leads to a file the build writes");
 });
+
+test("an approval stored as a bare value, not a table, fails naming its file and key", () => {
+  const dir = project();
+  writeFileSync(join(dir, "brand.toml"), `${brand(dir)}\n[approvals]\naccent = "yes"\n`);
+  expect(report(dir).problems[0]!.message).toBe(`the check app/brand's approval is stored in brand.toml at approvals.accent, which holds "yes", not a table of the record and its why`);
+});

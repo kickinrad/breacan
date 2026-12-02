@@ -5,6 +5,10 @@
     "": {
       "name": "breacan",
       "devDependencies": {
+        "@fontsource-variable/google-sans-flex": "latest",
+        "@fontsource-variable/inter": "latest",
+        "@fontsource-variable/material-symbols-outlined": "latest",
+        "@fontsource-variable/roboto-flex": "latest",
         "@google/design.md": "latest",
         "@terrazzo/parser": "latest",
         "happy-dom": "latest",
@@ -43,6 +47,18 @@
         "@material/material-color-utilities": "latest",
         "magicast": "latest",
       },
+      "peerDependencies": {
+        "@fontsource-variable/google-sans-flex": "*",
+        "@fontsource-variable/inter": "*",
+        "@fontsource-variable/material-symbols-outlined": "*",
+        "@fontsource-variable/roboto-flex": "*",
+      },
+      "optionalPeers": [
+        "@fontsource-variable/google-sans-flex",
+        "@fontsource-variable/inter",
+        "@fontsource-variable/material-symbols-outlined",
+        "@fontsource-variable/roboto-flex",
+      ],
     },
     "packages/design-md": {
       "name": "@breacan/design-md",

@@ -290,7 +290,7 @@ const show = () => {
   // Live frames stay across a redraw, so they do not load again.
   const kept = root.querySelector("#theme-live");
   const parts = facts.specimen.error ? [failure(facts.specimen)] : [colours(), palette(), make("div", { class: "foundations" }, type(), shapes())];
-  root.replaceChildren(...head(), ...parts, kept && kept.dataset.version === String(version) ? kept : components(), guidance());
+  root.replaceChildren(...head(), ...(facts.fonts?.error ? [section("fonts", "Fonts", failure(facts.fonts))] : []), ...parts, kept && kept.dataset.version === String(version) ? kept : components(), guidance());
   root.querySelector("#theme-live").dataset.version = String(version);
   for (const iframe of root.querySelectorAll("iframe[data-live]")) pin(iframe);
   if (focused) document.getElementById(focused)?.focus();

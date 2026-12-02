@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
-import { faceSheet } from "../../fonts.ts";
+import { facesOf } from "breacan/fonts";
 import { languageName } from "../../names.ts";
 import { fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
@@ -20,6 +20,15 @@ import { fromPage, json, NO_STORE, type Studio, type View } from "../../respond.
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
 const COLOURS = ROLES.filter((role) => role.type === "color").map((role) => role.path);
 const byGroup = (group: string) => ROLES.filter((role) => role.path.startsWith(`${group}.`) && role.type === "dimension").map((role) => role.path);
+
+/** The `@font-face` rules and font files of the served faces among `families`, from studio's own @fontsource packages.
+ * A face whose package is missing fails naming it. GET /api/theme carries that error for the page to show, and the
+ * font routes answer 500 with it, so the page never draws in system fonts without saying why. */
+export const faceSheet = (families: string[], from = import.meta.dir, also?: string) => {
+  const sheet = facesOf(families, "fonts", from, also);
+  if (sheet.missing.length) throw new Error(`fonts: ${sheet.missing.join(", ")} is not installed, and the Theme page names its faces`);
+  return sheet;
+};
 
 export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: string }> => {
   try { return await work(); } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
@@ -119,7 +128,7 @@ export const readGuidance = (text: string) => {
   return sections.filter((section) => section.blocks.length);
 };
 
-export default ({ context, live }: Studio): View => {
+export default ({ context, live }: Studio, fonts: { from?: string; also?: string } = {}): View => {
   const outputs = () => context.outputs();
 
   // The kit's guidance: notes.md beside theme.toml, else beside the nearest kit's theme.toml that has one.
@@ -171,7 +180,7 @@ export default ({ context, live }: Studio): View => {
     const families = (live.current().permutations[0]?.tokens ?? []).filter((token) => token.type === "typography")
       .flatMap((token) => { const family = (token.value as TokenValues["typography"]).fontFamily; return Array.isArray(family) ? family : [family]; })
       .map(String);
-    return faceSheet(families);
+    return faceSheet(families, fonts.from, fonts.also);
   };
 
   // The frame the live components draw in: the output that draws the theme on its foundation, else the one that
@@ -205,14 +214,19 @@ export default ({ context, live }: Studio): View => {
       }
       if (url.pathname === "/api/theme") {
         const [shown, notes, problems] = await Promise.all([attempt(specimen), attempt(guidance), live.fresh()]);
-        return json({ specimen: shown, guidance: notes ?? null, live: liveFrame() ?? null, check: grouped(problems) });
+        // `{}` when the faces load, `{ error }` naming the missing package when they cannot.
+        const loaded = await attempt(async () => { faces(); return {}; });
+        return json({ specimen: shown, fonts: loaded, guidance: notes ?? null, live: liveFrame() ?? null, check: grouped(problems) });
       }
       if (url.pathname === "/fonts.css") {
-        return new Response(faces().css, { headers: { ...NO_STORE, "Content-Type": "text/css; charset=utf-8" } });
+        try { return new Response(faces().css, { headers: { ...NO_STORE, "Content-Type": "text/css; charset=utf-8" } }); }
+        catch (error) { return new Response(error instanceof Error ? error.message : String(error), { status: 500, headers: NO_STORE }); }
       }
       const font = url.pathname.match(/^\/fonts\/([\w.-]+\.woff2)$/);
       if (font) {
-        const file = faces().files.find((each) => each.path === `fonts/${font[1]}`);
+        let file;
+        try { file = faces().files.find((each) => each.path === `fonts/${font[1]}`); }
+        catch (error) { return new Response(error instanceof Error ? error.message : String(error), { status: 500, headers: NO_STORE }); }
         return file ? new Response(file.content, { headers: { ...NO_STORE, "Content-Type": "font/woff2" } }) : new Response("Not found", { status: 404 });
       }
       const opened = url.pathname.match(/^\/file\/(.+)$/);
