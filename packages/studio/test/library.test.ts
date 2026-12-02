@@ -6,6 +6,8 @@
 // source, and its compare bar, which picks the columns, the mode, the size and the states and variants, all held in
 // the address so a reload restores the view.
 import { expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Frame, Page } from "playwright-core";
 import { breacan, browser, open, project, route, setup, studio, tokyo } from "./harness.ts";
 
@@ -83,6 +85,16 @@ test("on the fixture, ticking Yours, Material 3 and Apple shows three columns; D
 test("on Tokyo Material, ticking Yours, Material 3 and Apple shows three columns; Night and the selected state reach all three, and a reload restores them", async () => {
   // Tokyo Material has Night and Day, Night first, so the bar offers to show both.
   await libraryCheck(tokyo(), { modes: ["night", "day"] });
+}, 90_000);
+
+test("a theme with one mode hides the mode bar", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "theme.toml"), `name = "harbour"\n\n[modes]\ndefault = "day"\nscheme = "light"\n\n[palette]\npaper = "#f7f9fb"\nink = "#1b2430"\nsea = "#0b5cad"\n\n[roles]\ncolor.accent.default = "sea"\ncolor.text.accent = "sea"\ncolor.on-accent.default = "paper"\n`);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=switch`);
+  expect(await page.$("#bar-modes")).toBeNull();
+  await page.close();
 }, 90_000);
 
 test("a component's variants are a chip group per axis and its states one more: none pressed shows every case, All clears them, and another component keeps only its own", async () => {

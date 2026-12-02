@@ -17,17 +17,22 @@ const dir = scratch("tokyo-material-");
 prepare(kits.find((one) => one.name === "tokyo-material")!, dir);
 const run = (...args: string[]) => Bun.spawnSync([...command, ...args], { cwd: dir, stderr: "pipe", stdout: "pipe" });
 
+// Each build must succeed, with its diagnostics, before a test reads what it wrote.
+const built = () => {
+  const build = run("build");
+  expect([build.exitCode, build.stderr.toString()]).toEqual([0, ""]);
+};
+
 test("Tokyo Material builds and checks in Night and Day with no contrast exceptions", () => {
   for (const file of ["theme.toml", "design/theme.toml"]) expect(readFileSync(join(kit, file), "utf8")).not.toMatch(/contrast\.exceptions/);
   expect(readFileSync(join(kit, "theme.toml"), "utf8")).toContain("[modes.day]");
-  const build = run("build");
-  expect([build.exitCode, build.stderr.toString()]).toEqual([0, ""]);
+  built();
   const check = run("check");
   expect([check.exitCode, check.stderr.toString()]).toEqual([0, ""]);
 });
 
 test("its DESIGN.md has the nine guidance sections and no per-role list", () => {
-  run("build");
+  built();
   const body = readFileSync(join(dir, "DESIGN.md"), "utf8").split(/^---$/m).slice(2).join("---");
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
   expect(headings).toEqual(["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"]);
@@ -35,7 +40,7 @@ test("its DESIGN.md has the nine guidance sections and no per-role list", () => 
 });
 
 test.skipIf(!Bun.which("prose"))("its DESIGN.md passes prose check", () => {
-  run("build");
+  built();
   const result = Bun.spawnSync(["prose", "check", join(dir, "DESIGN.md")]);
   expect([result.exitCode, result.stdout.toString()]).toEqual([0, ""]);
 });
