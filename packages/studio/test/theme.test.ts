@@ -26,7 +26,7 @@ export default defineConfig({
   options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { look: "tinted" } },
 });
 `;
-const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));
+const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));
 // What studio shows of a line `breacan check` prints: studio rebuilds, so it does not tell the reader to run the build.
 const plain = (line: string) => line.replace(/^breacan: /, "").replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
 
@@ -59,14 +59,14 @@ test("the Theme page is a specimen: foundation, check, each mode's colour roles,
     expect(Object.fromEntries(chips)["color.accent.default"], mode).toBe(mode === "day" ? "#0b5cad" : "#6cb6ff");
   }
   // Who set the roles: the fixture sets a few, and Material 3 gives the rest.
-  expect(await page.textContent("#theme-colours .count")).toMatch(/^\d+ yours · \d+ from Material 3$/);
+  expect(await page.textContent("#theme-colours .count")).toMatch(/^\d+ from harbour · \d+ from Material 3$/);
   // A role links to its field on the Roles page.
   expect(await page.getAttribute('#theme-colours [data-mode="night"] [data-role="color.accent.default"] a', "href")).toBe("#view=roles&mode=night");
 
   // The palette: each colour in both modes, grouped by what it colours, with its source.
   expect(await page.$eval('[data-palette="sea"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("accents");
   expect(await page.$eval('[data-palette="paper"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("on");
-  expect(await page.textContent('[data-palette="sea"] small')).toBe("Yours");
+  expect(await page.textContent('[data-palette="sea"] small')).toBe("harbour");
 
   // The type scale in its real faces: each style's sample draws in its family, size and tracking, and the face loads.
   const styles = await page.$$eval("#theme-type li", (list) => list.map((each) => { const sample = each.querySelector<HTMLElement>(".sample")!; const style = getComputedStyle(sample); return [each.getAttribute("data-style"), style.fontFamily, style.fontSize, style.letterSpacing]; }));
@@ -102,10 +102,10 @@ test("a palette colour opens its editor in the header's mode, says what it reach
   const page = await open(`${url}#view=theme&mode=day`);
   await page.click("#swatch-sea");
   // Night sets its own sea, so a day edit of sea reaches day alone; paper is shared, so it reaches both.
-  expect(await page.textContent('[data-palette="sea"] .reach')).toBe("Yours. A change holds in day and colours 5 roles there.");
+  expect(await page.textContent('[data-palette="sea"] .reach')).toBe("harbour. A change holds in day and colours 5 roles there.");
   await page.click("#swatch-paper");
   expect(await page.$('[data-palette="sea"] .reach')).toBeNull();
-  expect(await page.textContent('[data-palette="paper"] .reach')).toStartWith("Yours. A change holds in day and night");
+  expect(await page.textContent('[data-palette="paper"] .reach')).toStartWith("harbour. A change holds in day and night");
   await page.click("#swatch-sea");
   // A refused edit says why once, in the colour's editor, and the status line only names it.
   await page.fill("#palette-sea-text", "#ffffff");
@@ -138,7 +138,7 @@ test("a new palette colour added on the Theme page writes its one line of theme.
   // The new colour shows in the palette, among the colours no role uses, with its source.
   await page.waitForSelector('[data-palette="foam"]');
   expect(await page.$eval('[data-palette="foam"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("unused");
-  expect(await page.textContent('[data-palette="foam"] small')).toBe("Yours");
+  expect(await page.textContent('[data-palette="foam"] small')).toBe("harbour");
   // theme.toml was replaced whole, with no temporary file left beside it.
   expect(readdirSync(dir).filter((file) => file.endsWith(".tmp"))).toEqual([]);
   // A colour with no name, a name the palette has, or no hex is refused before it is sent, and theme.toml stays.
@@ -418,7 +418,7 @@ test("a rebuild comes only from the studio page", async () => {
 });
 
 test("studio opens on a theme.toml that does not parse, or names a base that is missing, and the Theme page says why", async () => {
-  for (const [broken, reason] of [["[roles\n", /theme\.toml does not build, and no build has drawn yet: .+/], ['name = "harbour"\nbase = "nowhere"\n', /no build has drawn yet: .*nowhere/]] as const) {
+  for (const [broken, reason] of [["[roles\n", /theme\.toml does not build, and no build has drawn yet: .+/], ['name = "harbour"\nfoundation = "nowhere"\n', /no build has drawn yet: .*nowhere/]] as const) {
     const dir = project(CONFIG);
     writeFileSync(join(dir, "theme.toml"), broken);
     const { url } = await studio(dir);
@@ -483,7 +483,7 @@ test("every read of the state is the check as it stands: a tree that changes und
   writeFileSync(join(dir, "styles/tokens.css"), before);
   expect(await state()).toEqual([]);
   // The theme names a kit that is not there, then it is, then it breaks a contrast floor: the read has every problem each time.
-  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "./kit/theme.toml"\n'));
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\ntheme = "./kit/theme.toml"\n'));
   // Studio rebuilds when theme.toml changes: wait until it has tried and failed, so it does not build the kit that comes next.
   for (let waited = 0; ((await (await fetch(new URL("/api/state", url))).json()) as { problem?: string }).problem === undefined; waited++) { expect(waited).toBeLessThan(100); await Bun.sleep(100); }
   const missing = await state();
@@ -501,7 +501,7 @@ test("every read of the state is the check as it stands: a tree that changes und
 
 test("a kit created where theme.toml names one changes what studio reports, with theme.toml untouched", async () => {
   const dir = project(CONFIG);
-  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "./kit/theme.toml"\n')}`);
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\ntheme = "./kit/theme.toml"\n')}`);
   const { url } = await studio(dir);
   const state = async () => (await (await fetch(new URL("/api/state", url))).json()) as { problems: { kind: string; message: string }[] };
   const missing = await state();

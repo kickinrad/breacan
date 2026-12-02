@@ -35,7 +35,7 @@ test("a click on the button's root in the Material frame opens the inspector wit
   expect(await text(page, `${background} dd code`)).toBe("comp.button.root.background");
   expect(await text(page, `${background} dd.role`)).toBe("color.accent.default");
   expect(await text(page, `${background} .value`)).toBe("#0b5cad");
-  expect(await text(page, `${background} [data-origin]`)).toBe("Yours");
+  expect(await text(page, `${background} [data-origin]`)).toBe("harbour");
   // Material's own source for the role, in the words of the adaptation's sources.
   expect(await text(page, `${background} .source`)).toBe("From Material 3, as md.sys.color.primary");
   expect(await text(page, "#inspector .where")).toBe("In the Material 3 frame, in the day mode.");

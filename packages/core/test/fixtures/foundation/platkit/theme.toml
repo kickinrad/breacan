@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# A kit that stands on the plat foundation, for a theme that names another.
+name = "platkit"
+foundation = "plat"

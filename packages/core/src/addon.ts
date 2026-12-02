@@ -72,17 +72,19 @@ interface TokenShape {
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
 
 /**
- * Who supplied a resolved value, found by following each alias and palette name to the table that writes it: "yours"
+ * Who supplied a resolved value, found by following each alias and palette name to the table that writes it: "theme"
  * is the project's own theme.toml or an input it runs, and "kit" a kit it starts from (`kit` is that kit's theme.toml,
  * from the project root). A value with no source is the foundation's.
  */
-export type Source = { source: "yours" } | { source: "kit"; kit: string };
+export type Source = { source: "theme" } | { source: "kit"; kit: string };
 
 /** A kit a theme starts from: its theme.toml from the project root, and the `name` it gives itself. */
 export interface Kit { file: string; name: string }
 
-/** A theme's foundation, "breacan" or the platform base its chain holds such as "material", and its kits, nearest first. */
+/** A theme's name, its foundation, "breacan" or the platform base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
 export interface ThemeLayers {
+  /** The `name` in theme.toml, `theme` when it states none. */
+  name: string;
   foundation: string;
   kits: Kit[];
 }

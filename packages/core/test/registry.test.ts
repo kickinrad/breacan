@@ -49,7 +49,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   expect(init.stdout).toContain("installed breacan, @breacan/studio, @breacan/design-md");
   for (const file of ["package.json", "bun.lock", "breacan.receipt.json"]) expect(init.stdout.split("\n")).toContain(`wrote ${file}`);
   for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
-  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${name}"\nbase = "scheme"\n`);
+  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${name}"\n`);
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   expect(config).toContain("addons: [scheme, dtcg, studio, designMd]");
   expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).devDependencies).toHaveProperty(["@breacan/design-md"]);
@@ -84,7 +84,7 @@ test("init --from an image on the apple foundation builds and checks, and leaves
   expect(init.stderr).not.toContain("breacan:");
   expect(init.exitCode).toBe(0);
   expect(init.stdout).toContain("installed breacan, @breacan/image, @breacan/apple, @breacan/studio, @breacan/design-md");
-  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe('name = "bands"\nfoundation = "apple"\nbase = "scheme"\n');
+  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe('name = "bands"\nfoundation = "apple"\n');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('"@breacan/image": {\n      file: "bands.png"');
   const notes = readFileSync(join(dir, "notes.md"), "utf8");
   expect(notes).toStartWith("# bands\n");
@@ -107,7 +107,7 @@ test.skipIf(!chrome)("init --from a website on the apple foundation reads the pa
     expect(init.stderr).not.toContain("breacan:");
     expect(init.exitCode).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, "design/site.json"), "utf8")).url).toBe(url);
-    expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${dir.split("/").pop()}"\nfoundation = "apple"\nbase = "scheme"\n`);
+    expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${dir.split("/").pop()}"\nfoundation = "apple"\n`);
     expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('seed: "#1f6f8b"');
     expect((await breacanAsync(dir, "check")).exitCode).toBe(0);
   } finally { server.stop(true); }
@@ -124,7 +124,7 @@ test("init --from a kit stands on the kit's foundation, takes it again when name
   const init = breacan(dir, "init", "--from", "kit/theme.toml", "--foundation", "material", "--name", "app", "--yes");
   expect(init.stderr).not.toContain("error");
   expect(init.exitCode).toBe(0);
-  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe('name = "app"\nfoundation = "material"\nbase = "kit/theme.toml"\n');
+  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe('name = "app"\nfoundation = "material"\ntheme = "kit/theme.toml"\n');
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
@@ -149,7 +149,7 @@ test("a refused package kit and a failed website import each leave the folder as
     expect(published.exitCode).toBe(0);
   };
   publish("@breacan/acme-kit", 'name = "acme"\nfoundation = "material"\n');
-  publish("@breacan/acme-top", 'name = "top"\nbase = "@breacan/acme-kit"\n', { "@breacan/acme-kit": "1.0.0" });
+  publish("@breacan/acme-top", 'name = "top"\ntheme = "@breacan/acme-kit"\n', { "@breacan/acme-kit": "1.0.0" });
 
   const dir = project();
   writeFileSync(join(dir, "package.json"), '{ "name": "mine" }\n');
@@ -173,6 +173,6 @@ test("a refused package kit and a failed website import each leave the folder as
   const init = breacan(dir, "init", "--from", "@breacan/acme-kit", "--yes");
   expect(init.stderr).not.toContain("breacan:");
   expect(init.exitCode).toBe(0);
-  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toContain('foundation = "material"\nbase = "@breacan/acme-kit"');
+  expect(readFileSync(join(dir, "theme.toml"), "utf8")).toContain('foundation = "material"\ntheme = "@breacan/acme-kit"');
   expect(breacan(dir, "check").exitCode).toBe(0);
 }, 240_000);

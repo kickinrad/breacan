@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Library: a panel that lists the components, the screens and each output's own previews, filtered by source, and
-// a compare bar over the frames. The bar picks the columns (Yours, each adaptation and Project live), whether every mode
+// a compare bar over the frames. The bar picks the columns (the theme, each adaptation and Project live), whether every mode
 // shows (the header picks the one mode otherwise), the size each frame draws at (phone, tablet or desktop), and, for a
 // component, the states and variants to show. The address holds every choice (route.js), so a reload or a copied link
 // opens the same view. Below 48rem the panel is a select and the chips fold away.
@@ -29,12 +29,12 @@ let state;
 
 // The columns a project offers, in the bar's order: each renderer's, then Project live's.
 const columnsOf = (current) => [...current.renderers, ...(current.dev ? ["project"] : [])];
-// What a column is called: its design language, Yours for one that draws the theme with no platform applied (with its
+// What a column is called: its design language, the theme's name for one that draws the theme with no platform applied (with its
 // output's name when there are several), or Project live.
 const labelOf = (column) => {
   if (column === "project") return "Project live";
   if (state.platformOf[column]) return layerName(state.platformOf[column], state.languages);
-  return state.renderers.filter((each) => !state.platformOf[each]).length > 1 ? `Yours (${column})` : "Yours";
+  return state.renderers.filter((each) => !state.platformOf[each]).length > 1 ? `${state.theme} (${column})` : state.theme;
 };
 const previewOf = (name) => state.previews.find((each) => each.name === name);
 /** The columns the route shows: an output's own preview in that output's alone, else those the route names, else every renderer's. */

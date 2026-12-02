@@ -167,7 +167,7 @@ const run = (dir: string, verb: string) => {
 };
 
 test("a project builds on the apple base with breacan build, and check passes", () => {
-  const dir = project('name = "ios"\nbase = "apple"\n');
+  const dir = project('name = "ios"\nfoundation = "apple"\n');
   const built = run(dir, "build");
   expect(built.exitCode, built.out).toBe(0);
   const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");

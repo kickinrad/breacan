@@ -157,11 +157,11 @@ const colourMode = (mode) => {
         make("span", { class: "label" }, roleLink(`color.${name}`, mode.name, name), make("code", { text: value(name) }))))))));
 };
 
-// Who set the colour roles, in the default mode: yours, each kit's, and the foundation's.
+// Who set the colour roles, in the default mode: the theme's, each kit's, and the foundation's.
 const sourceCounts = (mode) => {
   const tally = new Map();
   for (const role of Object.values(mode.roles)) if (role.source) tally.set(role.source, (tally.get(role.source) ?? 0) + 1);
-  return [...tally].sort(([a], [b]) => (a === "Yours" ? -1 : b === "Yours" ? 1 : 0)).map(([source, number]) => `${number} ${source === "Yours" ? "yours" : `from ${source}`}`).join(" · ");
+  return [...tally].sort(([a], [b]) => (a === state.theme ? -1 : b === state.theme ? 1 : 0)).map(([source, number]) => `${number} from ${source}`).join(" · ");
 };
 
 // Where the values come from, or why that cannot be read: the values still show without it.

@@ -39,7 +39,7 @@ export const appleTokens = (dark: boolean) => {
   return { tokens, mapping };
 };
 
-/** The apple addon: `addons: [apple]` in breacan.config.ts, then `base = "apple"` in theme.toml, and its `apple` output. */
+/** The apple addon: `addons: [apple]` in breacan.config.ts, then `foundation = "apple"` in theme.toml, and its `apple` output. */
 export default defineAddon({
   name: "@breacan/apple",
   parts: [

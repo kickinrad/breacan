@@ -31,9 +31,9 @@ The owner settled these in the grill on 2026-12-01.
 **The model**
 
 - **Foundation:** the full set every theme stands on: colour, type, spacing, corners, motion and every shared component. A theme picks one: Breacán, Material 3 or Apple. An import sets what it can, and the foundation fills the rest. "Foundation" replaces "base" and "Built on" in every interface. A kit a theme uses, such as Tokyo Mono, is one of the theme's sources and never a foundation.
-- **Adaptation:** the theme expressed in another design language, which an app on that device uses (iPhone → Apple iOS). An adaptation is **Native** when its language is in the theme's foundation chain, kits included. Its sources read "From Apple" (or "From Material 3"), "Computed", "Our pick" and "Yours".
+- **Adaptation:** the theme expressed in another design language, which an app on that device uses (iPhone → Apple iOS). An adaptation is **Native** when its language is in the theme's foundation chain, kits included. Its sources read "From Apple" (or "From Material 3"), "Computed", "Our pick" and the theme's name.
 - **Output:** a file set for one framework. Studio groups outputs as **Apps** (Web CSS, Material web, SwiftUI, React Native, Tailwind), **Tools** (DTCG tokens) and **Agents** (DESIGN.md, agent plugin, Claude Design).
-- **Look:** this replaces the dial. Every output that uses an adaptation has its own Look. The Look has seven parts (colour, type, shape, spacing, motion, elevation, icons), and each part is a switch between the language's value and Yours. Four presets sit above them: Apple (or the language's name), Tinted, Branded and Yours. A part set to the language's value takes that value even where the theme set its own.
+- **Look:** this replaces the dial. Every output that uses an adaptation has its own Look. The Look has seven parts (colour, type, shape, spacing, motion, elevation, icons), and each part is a switch between the language's value and the theme's. Four presets sit above them: Apple (or the language's name), Tinted, Branded and Theme. A part set to the language's value takes that value even where the theme set its own.
 - **Review:** every failed check from the build, an import or an edit is listed with three ways out. Fix takes the nearest passing value. Edit changes it by hand or with the agent. Approve records an exception with a reason. Only a person approves; an agent working alone may fix but leaves approvals pending. Nothing is lowered silently. `[contrast.exceptions]` becomes the store for approved exceptions.
 - **Extensions:** outputs and projects extend Breacán in one shape. An output is an addon on npm. A project is an app that uses a kit: a Breacán project whose foundation chain includes the kit, with its own `breacan.config.ts` and a local addon file of the same shape. Either one can add previews, panels, checks, a usage snippet, actions and live pages. Each is typed and declared in the config. Panels run sandboxed, and an action asks before it runs.
 - **Names:** "addon" means an npm part, and "plugin" means a Claude Code plugin. The breacan plugin's `make-kit` skill writes kit guidance.
@@ -53,7 +53,7 @@ The owner settled these in the grill on 2026-12-01.
 - **Places:** Theme (the landing page), Library, Adaptations, Outputs, Project and Tokens.
 - **Theme:** a visual specimen. It shows the foundation and sources line, the check status, colour roles as Night and Day swatches with palette editing, the type scale, corners, spacing, live components, and the kit's guidance.
 - **Library:** a side panel beside the nav lists components and screens, filtered by source (Shared, an output, Project). A compare bar picks:
-  - the columns: Yours, each adaptation, and Project live;
+  - the columns: the theme, each adaptation, and Project live;
   - Both modes, which shows Night and Day side by side; the header's switch owns the one mode otherwise (the owner, 2026-12-01);
   - the size: phone, tablet or desktop;
   - the states and variants to show.
@@ -61,7 +61,7 @@ The owner settled these in the grill on 2026-12-01.
   The URL holds every choice.
 - **Adaptations:** each one shows its translation table and the outputs that use it.
 - **Outputs:** each one shows what it is for, a usage snippet to copy, its files and whether they are current, its Look, and what it adds.
-- **Tokens:** a browser filtered first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by source (Yours, a kit, the foundation). A source names who supplied the value, through aliases and palette names. A value with no recorded source is the foundation's. Type styles split so that each value has one source.
+- **Tokens:** a browser filtered first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by source (the theme, a kit, the foundation). A source names who supplied the value, through aliases and palette names. A value with no recorded source is the foundation's. Type styles split so that each value has one source.
 - **Text:** every visible string comes from data and passes `prose check`. No string names an internal mechanism.
 - **No loose subtext:** previews and pages drop descriptive sentences such as a component's one-line description and "Material: published, Radio button. Material 3 has this component; drawn to its spec." Information that matters becomes a UI element: a source badge ("From Material 3 · Radio button", linked to the spec), a state chip, or a status dot. The renderers' gallery pages lose their description lines (`material/src/render.ts:81` and the others), and studio shows the same facts as badges. Each component's `job` stays in `components.json` for DESIGN.md and agents, and studio no longer prints it.
 - **DESIGN.md:** the tokens stay only in its machine-readable header. The body carries the kit author's guidance in these sections: Character, Colour use, Type, Layout, Shape, Components, Motion, Writing, and Do and Don't. Breacán adds only the rules it can derive, such as which text goes on which fill. The kit's `notes.md` is the source, and the agent skill reuses the same text.
@@ -94,7 +94,7 @@ The core words change as expand, migrate, contract. A new theme key (`foundation
 Each check fails at today's main (5bb5535):
 
 - [ ] Studio opens on the Theme page. Its header reads "Foundation: Material 3" for Tokyo Material. No visible text of studio's own contains "neutral", "←", "floors" or a theme.toml section name; a kit's guidance shows as its author wrote it (the owner, 2026-12-01). The studio-prose script reports no errors on every view. No preview frame or studio page has a description paragraph under a component or screen title; its source shows as a badge.
-- [ ] Library: choosing a component and ticking Yours, Material 3 and Apple shows three columns. Narrowing to Day and the selected state updates all three, and reloading the URL restores the view.
+- [ ] Library: choosing a component and ticking the theme, Material 3 and Apple shows three columns. Narrowing to Day and the selected state updates all three, and reloading the URL restores the view.
 - [ ] Setting the iOS output's Look colour switch to Apple changes the Apple column's accent from Tokyo blue to systemBlue. The change is written to `breacan.config.ts`, and `breacan check` passes.
 - [ ] On a fixture with a failing pair, `breacan check` exits non-zero. `breacan review` lists the pair with fix, edit and approve. `breacan review --approve <id> --reason "…"` records it, and an agent run with no person (`--yes`) leaves it pending and still fails.
 - [ ] A project fixture with a local addon shows its screen under Project, its check in Review, and its panel. Its action asks before it runs.
@@ -153,6 +153,7 @@ Lane: here. This session orchestrates while the owner watches.
 
 - 2026-12-01: build started. Task 2 and task 12 run first, in parallel: task 12 touches only the renderers and has no blocker.
 - 2026-12-01/02: tasks 1-15 and 17 merged (PRs #250-#271, boombox-design #23), plus fonts as a core module (#263), the no-npm preview (#259), PT Mono (#274). Owner decisions: kit guidance may say 'neutral'; Tokyo states foundation = material; approvals: only --yes blocks; Look default is Yours, Apple included; harmonizing only on Material's own colours; fonts are a core module; header owns Night/Day; whole-page view dropped; a same-user local process is inside the action trust boundary. The DESIGN.md acceptance has nine sections, not eight. Retro routed by Atlas (#272, workflows#155-#157, dispatch#108-#109).
+- 2026-12-02: vocabulary. A kit is a foundation plus a theme: `theme` in theme.toml replaces `base` for the kits a theme brings in, and `foundation` names the base. "Yours" is gone: a value's source is the theme's name ("This theme" with no name), the Look's switch and preset are `theme`, and check --json says `"source": "theme"`.
 
 ## Related
 

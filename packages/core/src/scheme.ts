@@ -116,7 +116,7 @@ const tokens = async ({ options, scheme, read, warn }: BaseContext<{ seed?: stri
   return { tokens: fromFile(parsed), mapping: FILE_MAPPING };
 };
 
-/** The scheme addon: `addons: [scheme]` in breacan.config.ts, then `base = "scheme"` in theme.toml. */
+/** The scheme addon: `addons: [scheme]` in breacan.config.ts, and a theme with no foundation of its own builds on it. */
 export default defineAddon({
   name: "scheme",
   parts: [defineBase({ name: "scheme", base: "neutral", modes: ({ dark }) => ({ default: dark ? "dark" : "light" }), options, tokens })],

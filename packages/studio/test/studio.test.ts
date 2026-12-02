@@ -79,12 +79,12 @@ test("a screen opens alone in every frame; a component shows alone at the top of
   await page.close();
 });
 
-test("the Library names the web column Yours and every other column its design language, in the bar too", async () => {
+test("the Library names the web column for the theme and every other column its design language, in the bar too", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  const labels = ["Yours", "Material 3", "Apple"];
+  const labels = ["harbour", "Material 3", "Apple"];
   expect(await page.$$eval("#bar-cols label", (list) => list.map((each) => each.textContent))).toEqual(labels);
   expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(labels);
   await page.close();
@@ -92,7 +92,7 @@ test("the Library names the web column Yours and every other column its design l
 
 test("the header shows the foundation and a check badge that counts what breacan check prints and opens the Theme page", async () => {
   const dir = project();
-  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   // Two outputs edited by hand: check prints a line for each.
   for (const file of ["styles/tokens.css", "ports/apple/index.html"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
@@ -125,7 +125,7 @@ test("a link copied from the address bar reopens the same view, columns, mode an
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=slider&part=thumb`);
   await page.check('input[name="mode"][value="night"]');
-  await page.click('#bar-cols label:has-text("Yours")');
+  await page.click('#bar-cols label:has-text("harbour")');
   await page.waitForFunction(() => location.hash.includes("cols="));
   const link = page.url();
   expect(route(page)).toEqual({ view: "component", name: "slider", cols: "material,apple", mode: "night", part: "thumb" });
@@ -467,7 +467,7 @@ test("on a theme whose modes come from its kit, an edit in another mode goes to 
   // The fixture's theme becomes the kit; the project's own theme.toml only starts from it.
   mkdirSync(join(dir, "kit"));
   writeFileSync(join(dir, "kit/theme.toml"), read(dir, "theme.toml"));
-  writeFileSync(join(dir, "theme.toml"), 'name = "harbour"\nbase = "kit/theme.toml"\n');
+  writeFileSync(join(dir, "theme.toml"), 'name = "harbour"\ntheme = "kit/theme.toml"\n');
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const response = await post(url, { mode: "night", table: "palette", key: "sea", value: "#5ba4ef" });
@@ -576,8 +576,8 @@ test("an output that fails to draw gets a frame that says why, keeps its group i
   expect(await failed.textContent("body[data-error] p")).toBe("own could not be drawn:");
   expect(await failed.textContent("body[data-error] pre")).toContain("own cannot draw this");
   expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
-  expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Yours (web)", "Yours (own)"]);
-  expect(await page.textContent('#library-panel .group[data-source="own"]')).toBe("Yours (own)Not drawn. Its column says why.");
+  expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["harbour (web)", "harbour (own)"]);
+  expect(await page.textContent('#library-panel .group[data-source="own"]')).toBe("harbour (own)Not drawn. Its column says why.");
   await page.close();
   server.kill();
   expect(await new Response(server.stderr).text()).toContain("studio: own could not be drawn: own cannot draw this");
@@ -593,7 +593,7 @@ test("an output that drew and then fails under a theme that still builds keeps i
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   const group = '#library-panel .group[data-source="own"]';
-  expect(await page.textContent(group)).toBe("Yours (own)glow");
+  expect(await page.textContent(group)).toBe("harbour (own)glow");
   writeFileSync(join(dir, "fail"), "");
   // A change that still builds rebuilds, and the frames draw again.
   writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n# touched\n`);

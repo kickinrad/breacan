@@ -15,6 +15,7 @@ const ID = "outputs";
 const STATES = { current: "Current", stale: "Out of date", "not-built": "Not built" };
 const SHOWN_FILES = 5;
 
+let state;
 let route;
 let facts;
 let version = 0;
@@ -76,12 +77,12 @@ const lookControls = (output, look) => {
   const heading = make("h5", { text: `Look in ${look.name}` });
   if (look.error) return make("div", { class: "look" }, heading, make("p", { class: "problem", role: "alert", text: look.error }));
   const presets = make("div", { class: "choices", role: "group", "aria-label": `${output.title} ${look.name} presets` },
-    ...look.presets.map((name) => make("button", { type: "button", "aria-pressed": String(look.preset === name), "data-key": `${key}:preset:${name}`, disabled: busy, onclick: () => change(output, look, [name]), text: label(name) })));
+    ...look.presets.map((name) => make("button", { type: "button", "aria-pressed": String(look.preset === name), "data-key": `${key}:preset:${name}`, disabled: busy, onclick: () => change(output, look, [name]), text: name === "theme" ? state.theme : label(name) })));
   const parts = make("ul", { class: "parts" }, ...Object.entries(look.parts).map(([part, taken]) => make("li", {},
     make("label", {},
-      make("input", { type: "checkbox", role: "switch", checked: taken, "data-key": `${key}:part:${part}`, disabled: busy, onchange: (event) => change(output, look, [`${part}=${event.currentTarget.checked ? look.language : "yours"}`]) }),
+      make("input", { type: "checkbox", role: "switch", checked: taken, "data-key": `${key}:part:${part}`, disabled: busy, onchange: (event) => change(output, look, [`${part}=${event.currentTarget.checked ? look.language : "theme"}`]) }),
       make("span", { class: "part", text: label(part) }),
-      make("span", { class: "to", text: taken ? look.name : "Yours" })))));
+      make("span", { class: "to", text: taken ? look.name : state.theme })))));
   return make("div", { class: "look", "aria-busy": String(saving === key) }, make("div", { class: "look-head" }, heading, make("p", { class: "setting" }, make("code", { text: look.value }))), presets, parts,
     failed.has(key) ? make("pre", { class: "problem", role: "alert", text: failed.get(key) }) : undefined);
 };
@@ -137,7 +138,8 @@ const load = async () => {
   show();
 };
 
-export const draw = () => {
+export const draw = (next) => {
+  state = next;
   version++;
   if (route) show();
   load();

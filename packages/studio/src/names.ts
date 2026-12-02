@@ -8,3 +8,6 @@
 export const LANGUAGES: Record<string, string> = { breacan: "Breacán", neutral: "Breacán", material: "Material 3", apple: "Apple" };
 
 export const languageName = (base: string) => LANGUAGES[base] ?? base;
+
+/** What studio calls the project's own side of a value: the theme's name, or "This theme" when theme.toml states none. */
+export const themeLabel = (name?: string) => (!name || name === "theme" ? "This theme" : name);

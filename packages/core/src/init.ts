@@ -70,7 +70,7 @@ export const sourceOf = (root: string, from: string): Source => {
 // The bases a project of init's has, to read a kit's chain with the core's own reader. `material` and `apple` are the
 // platform ones, which is what makes a kit's foundation.
 const known = (name: string): BasePart => ({ kind: "base", name, ...(name === "neutral" ? {} : { base: "neutral" }), ...(FOUNDATIONS.includes(name) && { platform: true }) } as BasePart);
-const KNOWN = ["neutral", "scheme", ...FOUNDATIONS.filter((each) => each !== "breacan")];
+const KNOWN = ["neutral", ...FOUNDATIONS.filter((each) => each !== "breacan")];
 
 // The foundation a kit stands on, read as the build reads it: its own `foundation`, else the platform base its chain
 // holds, through the kits it starts from. `file` is the kit's theme.toml from `root`.
@@ -211,10 +211,10 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
     for (const from of ["breacan/dtcg", ...platform, ...addons]) config = wire(config, { from });
     return guidance ? wire(config, { from: DESIGN_MD, name: DESIGN_MD, options: { notes: NOTES } }) : config;
   };
-  const themeOf = (base?: string) => [
+  const themeOf = (kit?: string) => [
     `name = ${JSON.stringify(name)}`,
     ...(foundation === "breacan" ? [] : [`foundation = ${JSON.stringify(foundation)}`]),
-    ...(base ? [`base = ${JSON.stringify(base)}`] : []),
+    ...(kit ? [`theme = ${JSON.stringify(kit)}`] : []),
   ].join("\n") + "\n";
 
   // An image or a website gives a colour for the scheme to grow from, and stays an input, so its other colours are
@@ -234,11 +234,11 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
     seed = readSnapshot(stage, source.url);
     snapshot = readFileSync(join(stage, SNAPSHOT), "utf8");
   }
-  const base = seed ? "scheme" : source.kind === "kit" ? source.ref : foundation === "breacan" ? "neutral" : undefined;
+  const kit = source.kind === "kit" ? source.ref : undefined;
   const config = configOf(seed);
   // A kit by path lies in the project, not the stage: the stage builds without it, and the project's own build, after
   // the install, is the first to build it.
-  writeFileSync(join(stage, THEME), themeOf(source.kind === "kit" && isPath(source.ref) ? (foundation === "breacan" ? "neutral" : undefined) : base));
+  writeFileSync(join(stage, THEME), themeOf(source.kind === "kit" && isPath(source.ref) ? undefined : kit));
   writeFileSync(join(stage, CONFIG), config);
   let notes: string | undefined;
   if (guidance) {
@@ -247,5 +247,5 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
     writeFileSync(join(stage, NOTES), notes);
   }
   buildFresh(stage);
-  return { packages, theme: themeOf(base), config, notes, snapshot };
+  return { packages, theme: themeOf(kit), config, notes, snapshot };
 };

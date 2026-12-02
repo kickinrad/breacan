@@ -33,14 +33,14 @@ const outputsList = (adaptation) => make("ul", { class: "users" }, ...adaptation
   make("a", { href: href(moved(route, { view: "outputs", name: undefined })), text: output.title }),
   ...output.looks.map((look) => make("span", { class: "look", text: look.error ? "Look cannot be read" : `Look: ${look.value}` })))));
 
-// What an output takes for a role: the language's value when its Look takes that part from the language, else yours.
-// An output with no Look keeps yours; one whose Look cannot be read says why.
+// What an output takes for a role: the language's value when its Look takes that part from the language, else the theme's.
+// An output with no Look keeps the theme's; one whose Look cannot be read says why.
 const takes = (output, part, name) => {
   // The first Look that reads; when none does, the first one's reason.
   const look = output.looks.find((each) => !each.error) ?? output.looks[0];
-  if (!look) return "Yours (no Look)";
+  if (!look) return `${state.theme} (no Look)`;
   if (look.error) return look.error;
-  return look.parts[part] ? `${name}'s` : "Yours";
+  return look.parts[part] ? `${name}'s` : state.theme;
 };
 
 const tableOf = (adaptation, mode) => {
@@ -54,7 +54,7 @@ const tableOf = (adaptation, mode) => {
         const shown = row.values[mode] ?? Object.values(row.values)[0] ?? {};
         return make("tr", { "data-role": row.path },
           make("th", { scope: "row", "data-label": "Role" }, make("code", { text: row.path })),
-          make("td", { "data-label": "Theme" }, value(row.kind, shown.yours), shown.yoursFrom && make("span", { class: "from", text: shown.yoursFrom })),
+          make("td", { "data-label": "Theme" }, value(row.kind, shown.theme), shown.themeFrom && make("span", { class: "from", text: shown.themeFrom })),
           make("td", { "data-label": `${adaptation.title} value` }, value(row.kind, shown.language), make("span", { class: "from", text: row.source })),
           ...users.map((output) => make("td", { "data-label": `${output.title} takes`, class: "takes" }, takes(output, row.part, adaptation.title))));
       })))));

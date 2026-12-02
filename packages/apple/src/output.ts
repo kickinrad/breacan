@@ -4,11 +4,11 @@
 
 // The apple output: it draws the component spec as iOS controls (render.ts) on the theme's roles as its Look adapts
 // them, and writes the page and returns it to studio (`render`). The Look (the `look` option, docs/look.md) says, part by
-// part, whether the page takes Apple's values or keeps yours; the core applies it and hands the result over
+// part, whether the page takes Apple's values or keeps the theme's; the core applies it and hands the result over
 // (`context.looks.apple`). The core's resolver document has one modifier, the mode, and the resolver spec bars a modifier
 // from reading another's, so a Look is applied over each mode's resolved tokens rather than as resolver sets.
 //
-// With no `look` set, the page draws yours.
+// With no `look` set, the page draws the theme's.
 import { join } from "node:path";
 import { ROLES, type ContrastException, type ContrastPair, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
 import { contrast } from "breacan/color";
@@ -18,14 +18,14 @@ import { anatomyTable, page, type Change } from "./render.ts";
 
 export const OPTIONS = {
   path: { type: "string", description: "The folder the apple renderer's files go in, from the project root.", default: "ports/apple" },
-  look: { type: "string", description: "The iOS rendering's Look: a preset (apple, tinted, branded or yours), then any part that differs, such as \"branded, colour=apple\" (docs/look.md). With no look set, it draws yours." },
+  look: { type: "string", description: "The iOS rendering's Look: a preset (apple, tinted, branded or theme), then any part that differs, such as \"branded, colour=apple\" (docs/look.md). With no look set, it draws the theme's." },
 } as const;
 
 /** The options the Look replaced, each with what to write instead. */
 export const REMOVED = {
-  dial: 'set look instead, a preset and any part that differs: "apple" for the old native, "tinted", "branded", or "yours" for the old signature (docs/look.md)',
-  keep: 'set look instead, naming the part as yours: "apple, type=yours" (docs/look.md)',
-  take: 'set look instead, naming the part as apple: "yours, type=apple" (docs/look.md)',
+  dial: 'set look instead, a preset and any part that differs: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/look.md)',
+  keep: 'set look instead, naming the part as theme: "apple, type=theme" (docs/look.md)',
+  take: 'set look instead, naming the part as apple: "theme, type=apple" (docs/look.md)',
 };
 
 const solid = (token: Token | undefined, role: string, mode: string) => {
@@ -97,8 +97,8 @@ const adapted = ({ platforms, looks }: Context) => {
     const modes = look.permutations.map((permutation) => ({ permutation, tokens: permutation.tokens }));
     return { modes, at: `look ${look.value}`, changes: look.changes.map((each) => ({ ...each, symbol: symbol(each.path) })) };
   }
-  // No look: yours, the platform family as the core resolved it.
-  return { modes: family.permutations.map((permutation) => ({ permutation, tokens: permutation.tokens })), at: "look yours", changes: [] };
+  // No look: the theme's, the platform family as the core resolved it.
+  return { modes: family.permutations.map((permutation) => ({ permutation, tokens: permutation.tokens })), at: "look theme", changes: [] };
 };
 
 /** The page: the gallery and the screens in the Look, with the list of what it changed. */

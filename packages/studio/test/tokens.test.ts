@@ -46,7 +46,7 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
       for (const { path, badges } of list) {
         expect([path, badges.length]).toEqual([path, 1]);
         const said = sources[path];
-        expect([path, badges[0]]).toEqual([path, !said ? foundation : said.source === "yours" ? "Yours" : report.theme.kits.find((kit: { file: string }) => kit.file === said.kit).name]);
+        expect([path, badges[0]]).toEqual([path, !said ? foundation : said.source === "theme" ? report.theme.name : report.theme.kits.find((kit: { file: string }) => kit.file === said.kit).name]);
       }
     }
     expect(total).toBeGreaterThan(60);
@@ -96,7 +96,7 @@ const onKit = (name: string) => {
   const dir = project();
   mkdirSync(join(dir, "kit"));
   writeFileSync(join(dir, "kit/theme.toml"), `name = ${JSON.stringify(name)}\n\n[palette]\nkitred = "#b3261e"\n\n[roles]\ncolor.border.default = "kitred"\n`);
-  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "harbour"\n', 'name = "harbour"\nbase = "./kit/theme.toml"\n'));
+  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "harbour"\n', 'name = "harbour"\ntheme = "./kit/theme.toml"\n'));
   return dir;
 };
 
@@ -110,7 +110,7 @@ const chipContrast = (page: Page) => page.evaluate(() => {
   return [ratio(style.borderTopColor, getComputedStyle(document.body).backgroundColor), ratio(style.borderTopColor, style.backgroundColor)];
 });
 
-for (const name of ["Yours", "Colour", "a-kit-whose-name-runs-on-and-on-past-the-width-of-a-phone"]) {
+for (const name of ["harbour", "Colour", "a-kit-whose-name-runs-on-and-on-past-the-width-of-a-phone"]) {
   test(`a kit named "${name}" filters apart from the project's own values, keeps focus, and keeps each value visible at 390 wide`, async () => {
     const dir = onKit(name);
     const built = breacan(dir, "build");
@@ -120,19 +120,19 @@ for (const name of ["Yours", "Colour", "a-kit-whose-name-runs-on-and-on-past-the
     await page.waitForSelector("#tokens .token");
     const own = await page.$$eval("#token-sources button", (list) => list.map((each) => [each.getAttribute("data-value")!, each.querySelector("span")!.textContent!]));
     const kit = own.find(([id]) => id.startsWith("kit:"))!;
-    const yours = own.find(([id]) => id === "yours")!;
-    // Two sources, two chips, two labels, though the kit may be called "Yours".
+    const own1 = own.find(([id]) => id === "theme")!;
+    // Two sources, two chips, two labels, though the kit may be called like the theme.
     expect(new Set(own.map(([, label]) => label)).size).toBe(own.length);
-    expect(yours[1]).toBe("Yours");
+    expect(own1[1]).toBe("harbour");
     expect(kit[1].startsWith(name)).toBe(true);
     await pick(page, "token-sources", kit[0]);
     const fromKit = await rows(page);
     expect(fromKit.map((row) => row.path)).toContain("color.border.default");
     expect(fromKit.every((row) => row.badges[0] === kit[1])).toBe(true);
-    await pick(page, "token-sources", "yours");
+    await pick(page, "token-sources", "theme");
     const fromYou = await rows(page);
     expect(fromYou.length).toBeGreaterThan(0);
-    expect(fromYou.every((row) => row.badges[0] === "Yours")).toBe(true);
+    expect(fromYou.every((row) => row.badges[0] === "harbour")).toBe(true);
     expect(fromYou.map((row) => row.path)).not.toContain("color.border.default");
 
     // A chip keeps the focus when the list draws again: the same group and value.

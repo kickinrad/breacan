@@ -59,7 +59,7 @@ test("a misspelled option fails and lists the known ones", () => {
 });
 
 test("init refuses a folder that is already a project, and a bad foundation, kit, image or name, before it installs anything", () => {
-  const project = folder('name = "p"\nbase = "neutral"\n');
+  const project = folder('name = "p"\n');
   expect(breacan(project, "init", "--yes").stderr).toContain("already has theme.toml; to install an addon, run breacan add");
   const dir = folder();
   expect(breacan(dir, "init", "--foundation", "fluent", "--yes").stderr).toContain('init: --foundation is one of breacan, material, apple, not "fluent"');
@@ -73,18 +73,18 @@ test("init refuses a folder that is already a project, and a bad foundation, kit
 
 test("a bare add lists the bundled index, in or out of a project, and add --option with no addon still asks for one", () => {
   const index: { name: string; type: string; description: string }[] = JSON.parse(readFileSync(join(core, "src/addon-index.json"), "utf8"));
-  for (const dir of [folder(), folder('name = "p"\nbase = "neutral"\n')]) {
+  for (const dir of [folder(), folder('name = "p"\n')]) {
     const { exitCode, stdout } = breacan(dir, "add");
     expect(exitCode).toBe(0);
     const lines = stdout.trimEnd().split("\n");
     expect(lines).toHaveLength(index.length);
     for (const entry of index) expect(lines.some((line) => line.startsWith(entry.name) && line.includes(`  ${entry.type}  `) && line.endsWith(entry.description))).toBe(true);
   }
-  expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
+  expect(breacan(folder('name = "p"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
 });
 
 test("a bare add lists the index without loading the project's config, so a throwing config does not block it", () => {
-  const dir = folder('name = "p"\nbase = "neutral"\n');
+  const dir = folder('name = "p"\n');
   writeFileSync(join(dir, "breacan.config.ts"), 'throw new Error("config ran");\n');
   const { exitCode, stdout, stderr } = breacan(dir, "add");
   expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
@@ -93,11 +93,11 @@ test("a bare add lists the index without loading the project's config, so a thro
 
 test("add outside a project says to run init, and add with only an option says to name an addon", () => {
   expect(breacan(folder(), "add", "tailwind").stderr).toContain("run breacan init to start one");
-  expect(breacan(folder('name = "p"\nbase = "neutral"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
+  expect(breacan(folder('name = "p"\n'), "add", "--option", "x=y").stderr).toContain("add: name one addon");
 });
 
 test("add wires an addon the core ships into a new breacan.config.ts, builds, and check passes", () => {
-  const dir = folder('name = "p"\nbase = "neutral"\n');
+  const dir = folder('name = "p"\n');
   const added = breacan(dir, "add", "dtcg");
   expect(added.stderr).toBe("");
   expect(added.stdout.split("\n")).toEqual(["added breacan/dtcg to breacan.config.ts", "wrote src/styles/tokens.css", "wrote ports/tokens/p.tokens.json", "wrote ports/tokens/p.resolver.json", "wrote breacan.receipt.json", ""]);
@@ -106,26 +106,26 @@ test("add wires an addon the core ships into a new breacan.config.ts, builds, an
 });
 
 test("add keeps the config's own code, takes options, and adding twice lists the addon once", () => {
-  const dir = folder('name = "p"\nbase = "neutral"\n');
+  const dir = folder('name = "p"\n');
   breacan(dir, "add", "dtcg");
   expect(breacan(dir, "add", "scheme", "--option", "seed=#3b5bdb").stderr).toBe("");
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   expect(config).toContain("addons: [dtcg, scheme]");
   expect(config).toMatch(/options: \{\s*scheme: \{\s*seed: "#3b5bdb",?\s*\},?\s*\}/);
-  writeFileSync(join(dir, "theme.toml"), 'name = "p"\nbase = "scheme"\n');
+  writeFileSync(join(dir, "theme.toml"), 'name = "p"\n');
   expect(breacan(dir, "add", "dtcg", "--option", "path=out").stdout).toContain("wrote out/p.tokens.json");
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("addons: [dtcg, scheme]");
 });
 
 test("add puts the config back when the build refuses it, and lists the known options", () => {
-  const dir = folder('name = "p"\nbase = "neutral"\n');
+  const dir = folder('name = "p"\n');
   breacan(dir, "add", "dtcg");
   const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   const refused = breacan(dir, "add", "dtcg", "--option", "pth=out");
   expect(refused).toMatchObject({ exitCode: 1, stderr: 'breacan: dtcg: unknown option "pth"; the known options are path\n' });
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
   // With no config to go back to, the one add made is removed.
-  const fresh = folder('name = "p"\nbase = "neutral"\n');
+  const fresh = folder('name = "p"\n');
   expect(breacan(fresh, "add", "dtcg", "--option", "pth=out").exitCode).toBe(1);
   expect(existsSync(join(fresh, "breacan.config.ts"))).toBe(false);
 });
@@ -167,7 +167,7 @@ test("init refuses a folder where its build would overwrite a file, naming it, b
 });
 
 test("a boolean option takes true or false, and a number takes a number", () => {
-  const dir = folder('name = "p"\nbase = "neutral"\n');
+  const dir = folder('name = "p"\n');
   expect(breacan(dir, "add", "scheme", "--option", "dark=yes").stderr).toBe('breacan: add: the option "dark" is true or false, not "yes"\n');
   expect(existsSync(join(dir, "breacan.config.ts"))).toBe(false);
   expect(breacan(dir, "add", "scheme", "--option", "seed=#3b5bdb", "--option", "dark=true").stderr).toBe("");
@@ -175,7 +175,7 @@ test("a boolean option takes true or false, and a number takes a number", () => 
 });
 
 test("--help falls back to the core's help only where there is no project; any other failure is shown", () => {
-  const broken = folder('name = "p"\nbase = "neutral"\n');
+  const broken = folder('name = "p"\n');
   writeFileSync(join(broken, "breacan.config.ts"), 'throw new Error("boom");\n');
   for (const args of [["--help"], ["build", "--help"]]) {
     const { exitCode, stderr, stdout } = breacan(broken, ...args);
@@ -192,8 +192,8 @@ test("init --from <kit> with a foundation the kit does not stand on is refused, 
   const dir = folder();
   mkdirSync(join(dir, "kits"));
   writeFileSync(join(dir, "kits/stated.toml"), 'name = "stated"\nfoundation = "material"\n');
-  writeFileSync(join(dir, "kits/chained.toml"), 'name = "chained"\nbase = "material"\n');
-  writeFileSync(join(dir, "kits/nested.toml"), 'name = "nested"\nbase = "./chained.toml"\n');
+  writeFileSync(join(dir, "kits/chained.toml"), 'name = "chained"\nfoundation = "material"\n');
+  writeFileSync(join(dir, "kits/nested.toml"), 'name = "nested"\ntheme = "./chained.toml"\n');
   for (const kit of ["stated", "chained", "nested"]) {
     const { exitCode, stderr } = breacan(dir, "init", "--from", `./kits/${kit}.toml`, "--foundation", "apple", "--yes");
     expect(exitCode).toBe(1);

@@ -17,8 +17,10 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
-| `foundation` | The full set the theme stands on: `"breacan"`, or a platform base the project has, such as `"material"` or `"apple"`. It roots the chain, so `base` then names only kits or Breacán's own bases. A theme with no `foundation` stands on the platform base its chain holds, kits' chains included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
-| `base` | The base the theme starts from: a base part, or a kit (see [Kits](theme.md#kits)), or a list of them in order. The default is `neutral`, the core's built-in base. |
+| `foundation` | The full set the theme stands on: `"breacan"`, or a platform base the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the platform base its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
+| `theme` | The theme or themes this one brings in: a kit's theme.toml by its path, or an installed package that exports one (see [Kits](theme.md#kits)). A list layers several, later over earlier. A kit is a foundation plus a theme, and `theme` names the theme part: Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. |
+
+An old `base` key fails and says to write `foundation` and `theme`.
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
@@ -41,19 +43,19 @@ A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the
 
 ### Kits
 
-A kit is a theme published for other projects to use as a base. `base` names one by its theme.toml's path from the theme's own file (`base = "../../design/theme.toml"`), or by an installed package that exports `./theme.toml` (`base = "acme-kit"`). A value that starts with `./` or `../`, or ends in `.toml`, is a path, and an absolute path fails. Any other name is a base part when the project has one of that name, and a package otherwise. A name that is neither fails, listing the project's bases.
+A kit is a foundation plus a theme, published for other projects to use. `theme` names one by its theme.toml's path from the theme's own file (`theme = "../../design/theme.toml"`), or by an installed package that exports `./theme.toml` (`theme = "acme-kit"`). A value that starts with `./` or `../`, or ends in `.toml`, is a path, and an absolute path fails. Any other name is a package. A name that is a foundation, such as `material`, fails and says to write `foundation` instead.
 
-A kit named by path must lie, by its real path, inside the project or the git repository that holds it, so `material/` may start from `../design/theme.toml`. A symlink that leads elsewhere fails. A kit from elsewhere is an installed package. A package resolves from the folder of the file that names it, as an import does. So a package kit's own `base` is that package's dependency.
+A kit named by path must lie, by its real path, inside the project or the git repository that holds it, so `material/` may start from `../design/theme.toml`. A symlink that leads elsewhere fails. A kit from elsewhere is an installed package. A package resolves from the folder of the file that names it, as an import does. So a package kit's own `theme` is that package's dependency.
 
 A path kit named from inside a package must lie inside that package. The receipt holds each kit's file by its path from the project root.
 
-`base` may list several, applied in order, later over earlier: `base = ["material", "../../design/theme.toml"]` starts from Material, then takes the root kit's decisions. Each entry's chain joins in turn, and a base two entries share appears once, at its first place, so `neutral` stays the one root. A later kit's tables lie over an earlier one's, and it keeps the earlier kit's default mode. A kit's tables lie over every base part, so a base part listed after a kit fails, naming both.
+`theme` may list several, applied in order, later over earlier: `foundation = "material"` with `theme = ["../../brand/theme.toml", "../../design/theme.toml"]` stands on Material, then takes the brand's decisions, then the design's. Each entry's chain joins in turn, and a base two entries share appears once, at its first place, so `neutral` stays the one root. A later kit's tables lie over an earlier one's, and it keeps the earlier kit's default mode. A kit's tables lie over the foundation.
 
-The kit's tables lie under the theme's own, table by table. Each of the theme's tables adds to the kit's and wins a clash. The kit's own `base` continues the chain, so a kit may start from another kit. The theme keeps its own `name`. The receipt holds each kit's file, so `breacan check` fails when a kit changes.
+The kit's tables lie under the theme's own, table by table. Each of the theme's tables adds to the kit's and wins a clash. The kit's own `foundation` and `theme` continue the chain, so a kit may start from another kit. The theme keeps its own `name`. The receipt holds each kit's file, so `breacan check` fails when a kit changes.
 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
 
-A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A [Look](look.md) treats them as yours.
+A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A [Look](look.md) treats them as the theme's.
 
 ### Fonts
 

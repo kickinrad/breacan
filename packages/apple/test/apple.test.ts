@@ -44,7 +44,7 @@ const varOf = (html: string, name: string, block = ":root {") => html.slice(html
 
 // A theme with a look of its own, on the neutral base: a warm surface, a rust tint and its own corner.
 const BRAND = `name = "harbour"
-base = "neutral"
+
 
 [palette]
 paper = "#fbf7f0"
@@ -64,7 +64,7 @@ const built = (options: Record<string, string>) => {
 };
 
 const base = (() => {
-  const dir = project('name = "ios"\nbase = "apple"\n');
+  const dir = project('name = "ios"\nfoundation = "apple"\n');
   const run = breacan(dir, "build");
   return { dir, run, html: run.exitCode === 0 ? page(dir) : "" };
 })();
@@ -162,8 +162,8 @@ test("in a two-mode theme the Look changes each mode's values, and lists them by
   expect(varOf(apple, "color-surface-raised")).toBe("#f2f2f7");
   expect(varOf(apple, "color-surface-raised", '[data-theme="night"] {')).toBe("#1c1c1e");
   expect(varOf(apple, "font-body", '[data-theme="night"] {')).toContain("SF Pro");
-  expect([...twoModes({ look: "yours" }).matchAll(/data-changed=/g)]).toEqual([]);
-  const shape = twoModes({ look: "yours, shape=apple" });
+  expect([...twoModes({ look: "theme" }).matchAll(/data-changed=/g)]).toEqual([]);
+  const shape = twoModes({ look: "theme, shape=apple" });
   expect(modes(shape, "corner.control")).toEqual(["day", "night"]);
   expect(modes(shape, "color.surface.default")).toEqual([]);
 });
@@ -175,14 +175,14 @@ test("an old dial, keep or take fails and says what to write instead", () => {
     return run.out;
   };
   expect(fail({ dial: "native" })).toContain('the option "dial" is gone; set look instead');
-  expect(fail({ dial: "signature" })).toContain('"yours" for the old signature');
-  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set look instead, naming the part as yours');
+  expect(fail({ dial: "signature" })).toContain('"theme" for the old signature');
+  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set look instead, naming the part as theme');
   expect(fail({ take: "type" })).toContain('the option "take" is gone; set look instead, naming the part as apple');
   expect(fail({ nope: "x" })).toContain("nope");
 });
 
 test("a theme whose own roles fail on the platform's family fails in the core, naming the platform", () => {
-  const theme = 'name = "harbour"\nbase = "neutral"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.text.accent = "#878787"\n';
+  const theme = 'name = "harbour"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.text.accent = "#878787"\n';
   const run = breacan(project(theme, { look: "tinted" }), "build");
   expect(run.exitCode).toBe(1);
   expect(run.out).toContain('the mode "night" of the platform apple does not hold');
@@ -211,7 +211,7 @@ test("the recheck holds the theme's required pairs where the Look's tokens have 
 // The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
 // accent of its own, for the Look's colour part.
 const BLUE = `name = "harbour"
-base = "neutral"
+
 
 [roles]
 color.accent.default = "#1d4ed8"
@@ -224,19 +224,19 @@ const looked = (theme: string, look: string) => {
   return page(dir);
 };
 
-test("the Look takes each part it names from Apple, even where the theme set its own, and keeps yours in the rest", () => {
+test("the Look takes each part it names from Apple, even where the theme set its own, and keeps the theme's in the rest", () => {
   // Apple's systemBlue (#0088ff in light, values.ts) and its control corner.
   const apple = looked(BRAND, "apple");
   expect(varOf(apple, "color-accent-default")).toBe("#0088ff");
   expect(varOf(apple, "corner-control")).not.toBe("2px");
-  // Yours keeps the theme's tint and corner; Branded keeps them too and takes Apple's spacing.
-  for (const look of ["yours", "branded"]) {
+  // Theme keeps the theme's tint and corner; Branded keeps them too and takes Apple's spacing.
+  for (const look of ["theme", "branded"]) {
     const html = looked(BRAND, look);
     expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
     expect(varOf(html, "corner-control")).toBe("2px");
   }
   // Only the parts it names: Apple's colour, the theme's corner.
-  const colour = looked(BRAND, "yours, colour=apple");
+  const colour = looked(BRAND, "theme, colour=apple");
   expect(varOf(colour, "color-accent-default")).toBe("#0088ff");
   expect(varOf(colour, "corner-control")).toBe("2px");
   // Each value the Look took from Apple is listed with its symbol.
@@ -245,16 +245,16 @@ test("the Look takes each part it names from Apple, even where the theme set its
 
 test("a type part takes Apple's text styles whole, face included, though the theme set one field of a style", () => {
   const theme = `${BRAND}type.body.tracking = "0.02rem"\n`;
-  const yours = looked(theme, "yours");
-  expect(varOf(yours, "type-body-tracking")).toBe("0.02rem");
-  const apple = looked(theme, "yours, type=apple");
+  const own = looked(theme, "theme");
+  expect(varOf(own, "type-body-tracking")).toBe("0.02rem");
+  const apple = looked(theme, "theme, type=apple");
   expect(varOf(apple, "type-body-tracking")).not.toBe("0.02rem");
   expect(varOf(apple, "font-body")).toContain("SF Pro");
   expect(varOf(apple, "type-body")).toContain("SF Pro");
 });
 
 test("a bad Look fails the build, naming the output, the option and what a Look can be", () => {
-  const shape = 'a Look is one preset (apple, tinted, branded, yours), then each part that differs from it, once, such as "branded, colour=apple"';
+  const shape = 'a Look is one preset (apple, tinted, branded, theme), then each part that differs from it, once, such as "branded, colour=apple"';
   const out = (look: string) => {
     const run = breacan(project(BRAND, { look }), "build");
     expect(run.exitCode).toBe(1);
@@ -263,8 +263,11 @@ test("a bad Look fails the build, naming the output, the option and what a Look 
   // The first setting is a preset; a bare list of parts is no Look.
   expect(out("colour, type")).toContain(`output apple, option look: "colour, type" starts with "colour", which is not a preset; ${shape}`);
   expect(out("branded, tinted")).toContain(`output apple, option look: "branded, tinted" has "tinted" after its preset; ${shape}`);
-  expect(out("branded, colour=apple, colour=yours")).toContain(`output apple, option look: "branded, colour=apple, colour=yours" sets colour twice; ${shape}`);
-  expect(out("branded, colours=apple")).toContain('output apple, option look: "colours=apple" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
+  expect(out("branded, colour=apple, colour=theme")).toContain(`output apple, option look: "branded, colour=apple, colour=theme" sets colour twice; ${shape}`);
+  // The old word for the theme's side fails and names the new one.
+  expect(out("yours")).toContain('says yours, which is now theme: write "theme"');
+  expect(out("branded, colour=yours")).toContain('which is now theme: write "branded, colour=theme"');
+  expect(out("branded, colours=apple")).toContain('output apple, option look: "colours=apple" is not a preset (apple, tinted, branded, theme) or a part set to apple or theme, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
 });
 
 test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
@@ -278,7 +281,7 @@ test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent 
   const shown = look("apple");
   expect(shown.exitCode, shown.out).toBe(0);
   expect(shown.out).toContain("apple  look (apple): branded");
-  expect(shown.out).toMatch(/colour\s+yours/);
+  expect(shown.out).toMatch(/colour\s+theme/);
   const set = look("apple", "colour=apple");
   expect(set.exitCode, set.out).toBe(0);
   expect(set.out).toContain('set look of @breacan/apple to "branded, colour=apple" in breacan.config.ts');
@@ -289,7 +292,7 @@ test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent 
   const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   const bad = look("apple", "colour=material");
   expect(bad.exitCode).toBe(1);
-  expect(bad.out).toContain('look: "colour=material" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
+  expect(bad.out).toContain('look: "colour=material" is not a preset (apple, tinted, branded, theme) or a part set to apple or theme, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
   expect(look().out).toContain("apple  look (apple): branded, colour=apple");
 });
@@ -326,28 +329,28 @@ test("breacan look refuses a breacan.config.ts that links outside the project, a
 });
 
 test("the language is its platform base's chain alone: a base the theme starts from that sets the accent does not reach Apple's colour", () => {
-  const dir = project('name = "rusty"\nbase = "rust"\n', { look: "apple" });
+  const dir = project('name = "rusty"\nfoundation = "rust"\n', { look: "apple" });
   writeFileSync(join(dir, "rust.ts"), `import { defineAddon, defineBase } from "breacan";\nexport default defineAddon({ name: "rust", parts: [defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: "#9c3a15" } }, "on-accent": { default: { $type: "color", $value: "#ffffff" } } } } }) })] });\n`);
   writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport rust from "./rust.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [rust, apple], options: { "@breacan/apple": { look: "apple" } } });\n`);
   const run = breacan(dir, "build");
   expect(run.exitCode, run.out).toBe(0);
   expect(varOf(page(dir), "color-accent-default")).toBe("#0088ff");
-  // Yours keeps the base's rust.
-  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace('look: "apple"', 'look: "yours"'));
+  // Theme keeps the base's rust.
+  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace('look: "apple"', 'look: "theme"'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(varOf(page(dir), "color-accent-default")).toBe("#9c3a15");
 });
 
 test("an output with two Looks for one platform fails when the project loads, naming both options", () => {
   const dir = project(BLUE);
-  writeFileSync(join(dir, "twice.ts"), `import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "twice", parts: [defineOutput({ name: "twice", platform: "apple", options: { a: { type: "string", default: "yours" }, b: { type: "string", default: "yours" } }, looks: { a: "apple", b: "apple" }, write: () => [] })] });\n`);
+  writeFileSync(join(dir, "twice.ts"), `import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "twice", parts: [defineOutput({ name: "twice", platform: "apple", options: { a: { type: "string", default: "theme" }, b: { type: "string", default: "theme" } }, looks: { a: "apple", b: "apple" }, write: () => [] })] });\n`);
   writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport twice from "./twice.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple, twice] });\n`);
   const run = breacan(dir, "build");
   expect(run.exitCode).toBe(1);
   expect(run.out).toContain('twice: the output "twice" has two Looks for the platform apple, "a" and "b"; give it one');
 });
 
-test("with no look set, the Apple page draws yours: the theme's tint and corner, and nothing changed", () => {
+test("with no look set, the Apple page draws the theme's: the theme's tint and corner, and nothing changed", () => {
   const { html } = built({});
   expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
   expect(varOf(html, "corner-control")).toBe("2px");

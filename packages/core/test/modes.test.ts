@@ -258,7 +258,7 @@ test("a part name with a dot is refused, so a set made for a mode cannot meet a 
 
 test("a colour the checks cannot measure fails, rather than skipping its pair", async () => {
   const ghost = defineBase({ name: "ghost", base: "neutral", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0], alpha: 0 } } } } } }) });
-  const theme = await readTheme(project('name = "g"\nbase = "ghost"\n'), "theme.toml");
+  const theme = await readTheme(project('name = "g"\nfoundation = "ghost"\n'), "theme.toml");
   const loaded = await loadBases(theme, [...bases, ghost], tokensOf);
   expect(() => permutationsOf(theme, loaded)).toThrow("color.text.default is not an opaque colour, so no ratio can be measured for it");
 });
@@ -287,7 +287,7 @@ test("a media feature with no value, or with a separator in it, is no media quer
 test("a colour with a `none` component, or a hex that is no #rrggbb fails, naming the token, rather than reading as NaN", async () => {
   const base = (value: unknown) => defineBase({ name: "odd", base: "neutral", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: value } } } } }) });
   for (const [what, value] of [["none", { colorSpace: "srgb", components: ["none", 0, 0] }], ["a bad hex", { colorSpace: "srgb", components: [0, 0, 0], hex: "#12" }]] as const) {
-    const theme = await readTheme(project('name = "o"\nbase = "odd"\n'), "theme.toml");
+    const theme = await readTheme(project('name = "o"\nfoundation = "odd"\n'), "theme.toml");
     const loaded = await loadBases(theme, [...bases, base(value)], tokensOf);
     expect(() => permutationsOf(theme, loaded), what).toThrow("color.text.default is not an opaque colour, so no ratio can be measured for it");
   }

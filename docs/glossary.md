@@ -27,15 +27,16 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | palette | A theme's named raw colours. | |
 | role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
 | foundation | The full set a theme stands on: Breacán, Material 3 or Apple. A kit is never a foundation. See [theme.toml](theme.md#project-files). | base, built on |
+| theme | What a project brings: its colours, type and the rest. Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. `theme = ` in theme.toml names the themes a theme brings in. See [Kits](theme.md#kits). | base (for a kit) |
 | adaptation | The theme expressed in another design language, such as Apple iOS for an app on that device. It is native when its language is in the theme's foundation. See [Studio](studio.md). | |
-| source | Who supplied a value, following aliases to the table that writes it: yours (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
-| base | A part a theme's chain is built from. Bases chain. | extends, include, builtin |
+| source | Who supplied a value, following aliases to the table that writes it: the theme (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
+| base | A part a foundation's chain is built from. Bases chain. A theme.toml never names one but through `foundation`. | extends, include, builtin |
 | platform base | A base that a platform addon supplies, such as Material's or Apple's. | language |
-| kit | A theme published for other projects to use as a base. | |
+| kit | A foundation plus a theme, published for other projects to use. | |
 | input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
 | platform | Where an output lands, such as the web, Android or iOS. | |
-| Look | For one output, which of its seven parts (colour, type, shape, spacing, motion, elevation, icons) take the design language's values and which keep yours. See [The Look](look.md). | |
+| Look | For one output, which of its seven parts (colour, type, shape, spacing, motion, elevation, icons) take the design language's values and which keep the theme's. See [The Look](look.md). | |
 
 ## Components and screens
 
@@ -70,4 +71,4 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 ## theme.toml sections
 
-`base`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[platform.<name>]`. The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.
+`foundation`, `theme`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[platform.<name>]`. The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.

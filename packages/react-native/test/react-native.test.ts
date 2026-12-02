@@ -203,7 +203,7 @@ test("a theme's [tokens] reach the file: the kit's own spacing, durations and ea
   expect(module.tokens.default.kit.easing.land).toEqual([0.25, 1, 0.5, 1]);
 });
 
-test("each platform's theme takes its own Look: androidLook colour takes Material's accent, and the default keeps yours", async () => {
+test("each platform's theme takes its own Look: androidLook colour takes Material's accent, and the default keeps the theme's", async () => {
   const theme = `${TWO_PLATFORMS}\n[roles]\ncolor.accent.default = "#1d4ed8"\ncolor.on-accent.default = "#ffffff"\n\n[modes.dark.roles]\ncolor.accent.default = "#93c5fd"\ncolor.on-accent.default = "#000000"\n`;
   const built = async (options: string) => {
     const dir = platformProject(theme);
@@ -215,10 +215,10 @@ test("each platform's theme takes its own Look: androidLook colour takes Materia
   };
   const branded = await built("{}");
   expect(branded.themes.android.light.tokens.color.accent.default).toBe("#1d4ed8");
-  const material = await built('{ androidLook: "yours, colour=material" }');
+  const material = await built('{ androidLook: "theme, colour=material" }');
   const accent = material.themes.android.light.tokens.color.accent.default;
   expect(accent).not.toBe("#1d4ed8");
-  // A token that aliases the accent follows it, and the theme's own tokens and the other platform keep yours.
+  // A token that aliases the accent follows it, and the theme's own tokens and the other platform keep the theme's.
   expect(material.themes.android.light.tokens.md.sys.color.primary).toBe(accent);
   expect(material.tokens.light.color.accent.default).toBe("#1d4ed8");
   expect(material.themes.ios.light.tokens.color.accent.default).toBe("#1d4ed8");

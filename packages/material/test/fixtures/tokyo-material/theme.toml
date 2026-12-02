@@ -5,7 +5,7 @@
 # Tokyo Material in the new core's shape: the kit's palettes and the roles its design/theme.toml sets, taken from the
 # Material roles they stand for (tests/kits/tokyo-material/design/theme.toml). Night is the default, as in the kit.
 name = "tokyo-material"
-base = "material"
+foundation = "material"
 
 [modes]
 default = "night"
