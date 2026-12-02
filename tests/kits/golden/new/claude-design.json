@@ -1,6 +1,6 @@
 {
   "tokyo-material": {
-    "ports/claude-design/project/README.md": "39c6f8980f36083be3c9243dbbf71db909d742743196ee804599b276d36b78f0",
+    "ports/claude-design/project/README.md": "234eb73edc4ee9f33d435b06c06aa4e10973e707a68136373d7b02e99d560450",
     "ports/claude-design/project/components/Banner/README.md": "9cf2188bf41b3893af7cf31d9340b1312ea7a455e1a705cd676861166498aaaf",
     "ports/claude-design/project/components/Banner/preview.html": "024bebbaef984d5f96526f470203dde9af275667f2cada3f0d85a8b1e6ff2791",
     "ports/claude-design/project/components/Button/README.md": "4ac787a616c33c2b7d989764aad8416745a9aa0858587ee06fc8eac7d8d9d79c",
@@ -32,9 +32,9 @@
     "ports/claude-design/project/components/Tabs/preview.html": "4686fd99011f63024eac91d1124926d228b85ad261414a5b4116b9e9401064af",
     "ports/claude-design/project/components/TextField/README.md": "c0d63e17ba50b885682840812b83ac206e2135b3fffe6ac7f378da59d5446535",
     "ports/claude-design/project/components/TextField/preview.html": "e54b156df21340f49cbe83da9e4ded6f0e0e4c5a1536c0b8d1eb8878e8e17301",
-    "ports/claude-design/project/components/bundle.css": "d28060a84b31125078c94d3d0212a8077d8a950ad1d81ce1a3bb249ebcb29cd2",
+    "ports/claude-design/project/components/bundle.css": "701ccfcaa6eb72dada10ad47a43fd6cd1a6884e82b752b03e53129f7fc946074",
     "ports/claude-design/project/components/bundle.js": "341342192a5b998249f7d5b1f950c258ec7374b75296043b9f70d4dd5ec54f5d",
-    "ports/claude-design/project/tokens.css": "c1bf54dc8d5524c297eae628a70a34b078cb3e2309c6004f9c990bfd94a37dc9",
-    "ports/claude-design/project/tokens.json": "050311885ac7d4acd45c4bb501b139cd2a885f148b5402cffad3f2faf4a04874"
+    "ports/claude-design/project/tokens.css": "2d97bbdb181f82bf406b925f9ec853223b19e27268cdb0f180a4d46275a5b8bd",
+    "ports/claude-design/project/tokens.json": "94ab45f7710ca0e9ce18a9d06dc76a51b14e0a2b6124a80263342f32749b49bf"
   }
 }

@@ -2,7 +2,7 @@
 title: "Studio and the kit flow, rebuilt"
 slug: studio-kit-flow
 type: plan
-status: in-review
+status: done
 priority: high
 project: breacan
 run: here
@@ -133,12 +133,12 @@ Waves run in order. Wave 1 runs one task at a time, because tasks 3 to 5 all edi
 **Wave 3: guidance and kits**
 
 - [x] 15. Rebuild the design-md output so the body comes from `notes.md` sections plus derived rules, with its `MOVES` entries. Teach the breacan plugin's `make-kit` skill to draft that guidance to the Prose rules, and give `init` a template for CLI users. Route: implementation. Demo: the Acceptance DESIGN.md check on the fixture. Blocked by: 2.
-- [ ] 16. Tokyo Material: add Day teal and purple ink tones so that every pair passes, remove its two exceptions, and write its guidance with the owner. Then move it to `foundation` and `look`, and update its studio test. Route: implementation. Demo: the Tokyo Acceptance checks. Blocked by: 3, 5, 15.
+- [x] 16. Tokyo Material: add Day teal and purple ink tones so that every pair passes, remove its two exceptions, and write its guidance with the owner. Then move it to `foundation` and `look`, and update its studio test. Route: implementation. Demo: the Tokyo Acceptance checks. Blocked by: 3, 5, 15.
 - [x] 17. Move the Boombox kit branch to `foundation` and `look` on its PR, for the owner's approval. Route: implementation. Demo: its studio test. Blocked by: 3, 5.
 
 **Wave 4: contract**
 
-- [ ] 18. Remove the old `base` key and `dial` option, update the docs and the glossary, run the full prose pass over studio and the docs, and run the outside audit. Route: docs-sweep. Demo: every Acceptance check passes. Blocked by: 8–17.
+- [x] 18. Remove the old `base` key and `dial` option, update the docs and the glossary, run the full prose pass over studio and the docs, and run the outside audit. Route: docs-sweep. Demo: every Acceptance check passes. Blocked by: 8–17.
 
 ## Run
 
@@ -154,6 +154,8 @@ Lane: here. This session orchestrates while the owner watches.
 - 2026-12-01: build started. Task 2 and task 12 run first, in parallel: task 12 touches only the renderers and has no blocker.
 - 2026-12-01/02: tasks 1-15 and 17 merged (PRs #250-#271, boombox-design #23), plus fonts as a core module (#263), the no-npm preview (#259), PT Mono (#274). Owner decisions: kit guidance may say 'neutral'; Tokyo states foundation = material; approvals: only --yes blocks; Look default is Yours, Apple included; harmonizing only on Material's own colours; fonts are a core module; header owns Night/Day; whole-page view dropped; a same-user local process is inside the action trust boundary. The DESIGN.md acceptance has nine sections, not eight. Retro routed by Atlas (#272, workflows#155-#157, dispatch#108-#109).
 - 2026-12-02: vocabulary. A kit is a foundation plus a theme: `theme` in theme.toml replaces `base` for the kits a theme brings in, and `foundation` names the base. "Yours" is gone: a value's source is the theme's name ("This theme" with no name), the Look's switch and preset are `theme`, and check --json says `"source": "theme"`.
+- 2026-12-02: task 16 merged (#279), task 18 (#278: base split into foundation and theme, dial removed, 'Yours' replaced by the theme's name). The outside impeccable audit was skipped at the owner's request. #278 and #279 merged on full local test runs during a GitHub Actions outage.
+- retro: routed by Atlas (breacan #277, #276; workflows #155-#157; dispatch #108-#109); follow-ups: tokyo-mono #128 moves to foundation/theme, Boombox swaps yours to theme, Issues #273, #280.
 
 ## Related
 
