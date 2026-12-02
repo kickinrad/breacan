@@ -362,7 +362,7 @@ test("a Look that breaks the theme's contrast rules fails the build, and breacan
   const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", "apple", "colour=apple"], { cwd: dir });
   const out = `${done.stdout}${done.stderr}`;
   expect(done.exitCode).toBe(1);
-  expect(out).toContain('output apple: the Look "branded, colour=apple" (option look) does not hold');
+  expect(out).toContain('output apple, option look: the Look "branded, colour=apple" does not hold');
   expect(out).toContain("color.accent.default");
   expect(readFileSync(join(dir, "breacan.config.ts")).equals(before)).toBe(true);
 });

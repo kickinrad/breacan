@@ -160,4 +160,4 @@ const write = async ({ theme, permutations, options, read, output }: OutputConte
 };
 
 /** The claude-design addon: `addons: [claudeDesign]` in breacan.config.ts. */
-export default defineAddon({ name: "@breacan/claude-design", parts: [defineOutput({ name: "claude-design", options, write })] });
+export default defineAddon({ name: "@breacan/claude-design", parts: [defineOutput({ name: "claude-design", title: "Claude Design", group: "agents", summary: "A design system that Claude Design reads.", options, write })] });

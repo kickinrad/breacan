@@ -173,15 +173,15 @@ test("the navigator lists studio's six places, and the inspector shows beside th
   expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
   const visible = () => page.isVisible("#inspector");
   expect(await visible()).toBe(true);
-  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "place-adaptations"], ["outputs", "place-outputs"], ["project-actions", "actions"], ["tokens", "tokens"]]) {
+  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "adaptations"], ["outputs", "outputs"], ["project-actions", "actions"], ["tokens", "tokens"]]) {
     await page.goto(`${url}#view=${view}`);
     await page.waitForSelector(`#${region}:not([hidden])`);
     expect(await visible(), view).toBe(false);
   }
-  // A place not yet built says what it will hold.
+  // Each place's first page opens: Adaptations on its first language, Outputs on the outputs.
   await page.goto(`${url}#view=adaptations`);
-  await page.waitForSelector("#place-adaptations:not([hidden])");
-  expect(await page.textContent("#place-adaptations h2")).toBe("Adaptations");
+  await page.waitForSelector("#adaptations table");
+  expect(await page.textContent("#adaptations h2")).toBe("Material 3");
   await page.close();
 }, 60_000);
 

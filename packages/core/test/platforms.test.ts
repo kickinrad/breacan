@@ -457,7 +457,7 @@ test("mappings() holds every base of every chain by name, and platforms() leaves
   expect(out.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
   expect(out.mappings.neutral["color.surface.default"].source).toBeString();
   expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
-  expect(Object.keys(out.platforms.mint)).toEqual(["permutations"]);
+  expect(Object.keys(out.platforms.mint)).toEqual(["permutations", "language"]);
   expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
 });
 

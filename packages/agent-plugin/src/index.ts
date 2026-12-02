@@ -89,4 +89,4 @@ const write = async ({ theme, permutations: [{ tokens, components: defined }], o
 };
 
 /** The agent-plugin addon: `addons: [agentPlugin]` in breacan.config.ts, beside design-md. */
-export default defineAddon({ name: "@breacan/agent-plugin", parts: [defineOutput({ name: "agent-plugin", options: schema, write })] });
+export default defineAddon({ name: "@breacan/agent-plugin", parts: [defineOutput({ name: "agent-plugin", title: "Agent plugin", group: "agents", summary: "A plugin for Claude Code and Codex that teaches agents the theme's rules.", options: schema, write })] });
