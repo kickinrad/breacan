@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The navigator: studio's six places, in order, each a link to its first page. Under a place sit its other pages: a
-// page that takes a name gets a group of links under its heading, and a page with a label one link. Each link keeps
-// the tab and the mode, so a component opens where the last one was shown.
+// page that takes a name gets a group of links under its heading, and a page with a label one link; a page that is
+// not `listed` (the Library's, which its own panel lists) gets none. Each link keeps the route's choices, so a page
+// opens as the last one was shown.
 import { $, make } from "./dom.js";
 import { href, moved } from "./route.js";
 
@@ -29,7 +30,7 @@ export const draw = (pages) => {
     const own = pages.filter((page) => page.place === place.id && usable(page));
     const [first, ...rest] = own;
     if (!first) return undefined;
-    const subs = [first.names ? first : undefined, ...rest].filter(Boolean);
+    const subs = [first.names ? first : undefined, ...rest].filter((page) => page && page.listed !== false);
     return make("li", { "data-place": place.id },
       link(first.view, first.names?.[0], make("span", { text: place.label }), { class: "place", "data-place": place.id, ...(first.names && { "data-first": "" }) }),
       ...subs.map((page) => (page.names
@@ -43,8 +44,7 @@ export const update = (route, pages) => {
   const placeOf = (view) => pages.find((page) => page.view === view)?.place;
   for (const each of $("navigator").querySelectorAll("a")) {
     const target = { view: each.dataset.view, name: each.dataset.name };
-    const tabbed = pages.find((page) => page.view === target.view)?.tabs;
-    each.href = href(moved(route, { ...target, tab: tabbed ? route.tab : undefined }));
+    each.href = href(moved(route, target));
     // A place's own link marks the place the route is in; any other link marks the page it opens.
     const current = each.classList.contains("place")
       ? placeOf(route.view) === each.dataset.place

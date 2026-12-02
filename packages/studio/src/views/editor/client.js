@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Roles page: the chosen mode's roles, each sent to /api/edit as it changes. The Theme page's palette and the
-// inspector beside the compare row edit through `edit` here, so studio has one way to write theme.toml.
+// inspector beside the Library edit through `edit` here, so studio has one way to write theme.toml.
 import { $, make, region, status } from "/client/dom.js";
 
 export const order = 15;

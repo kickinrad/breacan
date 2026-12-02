@@ -4,15 +4,16 @@
 
 // What the page shows, held in the address's hash, so a copied link opens the same view:
 // - view and name: one of the pages the views declare (a screen or a component by name, the Theme page, a panel);
-// - tab: on a page with platform tabs, "compare" or one renderer's whole page;
 // - mode: the mode every frame is pinned to;
-// - part: the part of the component the inspector shows.
+// - part: the part of the component the inspector shows;
+// - cols, modes, size, show and from: the Library's own choices, which its pages' `settle` reads.
 //
-// A view declares its pages as `{ view, place, names?, label?, heading?, noun?, tabs?, defaultTab? }`: `place`, the
-// navigator's place it sits in (navigator.js), `names` when the page
-// takes a name (and `noun`, what one is, such as "component"), `label` or `heading` for the navigator, and `tabs` when
-// it shows the platform tabs (`knownTabs` when it also takes, without a note, tabs it shows as its default).
-const KEYS = ["view", "name", "tab", "mode", "part"];
+// A view declares its pages as `{ view, place, names?, label?, heading?, noun?, listed?, settle? }`: `place`, the
+// navigator's place it sits in (navigator.js), `names` when the page takes a name (and `noun`, what one is, such as
+// "component"), `label` or `heading` for the navigator, `listed: false` when the navigator lists only its place, and
+// `settle(asked)` when it keeps choices of its own: it returns `{ route, missed }`, the choices it can show and what
+// it could not, each as `[noun, value]`.
+const KEYS = ["view", "name", "cols", "mode", "modes", "size", "show", "from", "part"];
 
 export const read = () => {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -40,20 +41,21 @@ export const go = (route, changes) => {
 
 /**
  * The route the page can show, from `pages` (the first is the one a link opens with no view), and what it could not
- * show, each as `[noun, value]`: an unknown view opens the first page, an unknown name the page's first, an unknown
- * tab the page's default, and an unknown mode `fallbackMode`.
+ * show, each as `[noun, value]`: an unknown view opens the first page, an unknown name the page's first, and an
+ * unknown mode `fallbackMode`. A page's own choices are its `settle`'s to keep; another page drops them.
  */
 export const settle = (asked, pages, modes, fallbackMode) => {
   const usable = (page) => !page.names || page.names.length > 0;
   const page = pages.find((each) => each.view === asked.view && usable(each)) ?? pages.find(usable);
   const name = page.names ? (page.names.includes(asked.name) ? asked.name : page.names[0]) : undefined;
-  const tab = page.tabs ? (page.tabs.includes(asked.tab) ? asked.tab : page.defaultTab ?? page.tabs[0]) : undefined;
   const mode = modes.includes(asked.mode) ? asked.mode : fallbackMode;
-  const route = { view: page.view, name, tab, mode, part: page.view === asked.view && name === asked.name ? asked.part : undefined };
+  const base = { view: page.view, name, mode, part: page.view === asked.view && name === asked.name ? asked.part : undefined };
+  const own = page.settle?.({ ...asked, ...base }) ?? { route: {}, missed: [] };
+  const route = { ...base, ...own.route };
   // What it could not show, each as what the thing is and the value asked: a name by the asked page's noun.
-  const nouns = { view: "view", name: ((asked) => asked.noun ?? asked.label ?? "page")(pages.find((each) => each.view === asked.view) ?? page), tab: "platform", mode: "mode", part: "part" };
-  const known = (key) => (key === "view" && pages.some((each) => each.view === asked.view)) || (key === "tab" && page.knownTabs?.includes(asked.tab));
-  const missed = KEYS.filter((key) => asked[key] !== undefined && asked[key] !== route[key] && !known(key))
+  const nouns = { view: "view", name: ((asked) => asked.noun ?? asked.label ?? "page")(pages.find((each) => each.view === asked.view) ?? page), mode: "mode", part: "part" };
+  const known = (key) => key === "view" && pages.some((each) => each.view === asked.view);
+  const missed = Object.keys(nouns).filter((key) => asked[key] !== undefined && asked[key] !== route[key] && !known(key))
     .map((key) => [nouns[key], asked[key]]);
-  return { route, page, missed };
+  return { route, page, missed: [...missed, ...own.missed] };
 };

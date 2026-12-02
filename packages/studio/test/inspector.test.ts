@@ -160,7 +160,7 @@ test("a click on another variant names its own token; a spot with several parts 
   // The parts list marks the variant's part as the one shown.
   expect(await page.getAttribute("#inspect-part-root", "aria-pressed")).toBe("true");
   // The slider's input draws its track, fill and thumb: a click there asks which.
-  await page.click('#navigator a[data-name="slider"]');
+  await page.click('#library-panel a[data-name="slider"]');
   await page.waitForFunction(() => location.hash.includes("name=slider") && !location.hash.includes("part="));
   await (await frameOf(page, "web")).click('[data-component="slider"][data-variant] .bc-slider__input');
   await page.waitForSelector("#inspector .choices");
