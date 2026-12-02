@@ -14,7 +14,7 @@ import { breacan, browser, here, open, project, read, route, setup, studio } fro
 
 setup();
 
-// The fixture's config with the apple output's dial set, so the page has one to show.
+// The fixture's config with the apple output's Look set, so the page has one to show.
 const CONFIG = `import { defineConfig } from "breacan";
 import web from "breacan/web";
 import material from "@breacan/material";
@@ -23,7 +23,7 @@ import studio from "@breacan/studio";
 
 export default defineConfig({
   addons: [web, material, apple, studio],
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { dial: "tinted", keep: "type" } },
+  options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { look: "tinted" } },
 });
 `;
 const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));

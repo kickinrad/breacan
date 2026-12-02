@@ -1,0 +1,39 @@
+/*
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+/* The Adaptations pages: the language's name, the outputs that use it, and its translation table by part. */
+.adaptations { display: grid; grid-auto-rows: max-content; gap: 1.25rem; align-content: start; padding: 1.5rem; }
+.adaptations h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0; font-size: 1.5rem; }
+.adaptations h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.adaptations .native { padding: 0.125rem 0.625rem; border: 1px solid var(--good); border-radius: 999px; color: var(--good); font-size: 0.8125rem; font-weight: 500; }
+.adaptations ul { margin: 0; padding: 0; list-style: none; }
+.adaptations .users { display: grid; gap: 0.25rem; }
+.adaptations .users li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.adaptations .users .look { color: var(--ink-2); font: 0.8125rem var(--mono); }
+.adaptations .part { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 1rem 1.25rem; }
+.adaptations table { inline-size: 100%; table-layout: fixed; border-collapse: collapse; }
+.adaptations thead th:first-child, .adaptations tbody th { inline-size: 30%; }
+.adaptations th, .adaptations td { padding: 0.5rem 0.75rem; text-align: start; vertical-align: top; border-block-start: 1px solid var(--line); }
+.adaptations thead th { border-block-start: 0; color: var(--ink-3); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.adaptations tbody th { font-weight: 400; }
+.adaptations td { display: table-cell; }
+.adaptations .value { display: inline-flex; align-items: center; gap: 0.5rem; }
+.adaptations .swatch { flex: none; inline-size: 1.25rem; block-size: 1.25rem; border: 1px solid var(--line-strong); border-radius: 5px; }
+.adaptations code { overflow-wrap: anywhere; }
+.adaptations .none { color: var(--ink-3); }
+.adaptations .from { display: block; color: var(--ink-3); font-size: 0.75rem; }
+.adaptations .takes { font-weight: 500; overflow-wrap: anywhere; }
+.adaptations .problem { margin: 0; white-space: pre-wrap; padding: 0.5rem 0.75rem; border-inline-start: 3px solid var(--bad); background: var(--bad-soft); }
+@media (max-width: 40rem) {
+  .adaptations { padding: 1rem; }
+  .adaptations .part { padding: 0.75rem 1rem; }
+  /* A row stacks: the role, then each column under its name. */
+  .adaptations thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .adaptations table, .adaptations tbody, .adaptations tr, .adaptations th, .adaptations td { display: block; }
+  .adaptations tr { padding-block: 0.5rem; border-block-start: 1px solid var(--line); }
+  .adaptations th, .adaptations td { padding: 0.125rem 0; border: 0; }
+  .adaptations td::before { content: attr(data-label) ": "; color: var(--ink-3); font-size: 0.75rem; }
+}

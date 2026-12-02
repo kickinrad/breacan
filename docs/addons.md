@@ -27,7 +27,7 @@ Its `tokens` are a token tree of primitives that join the resolution as a set na
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see [Lint](commands.md#lint)), `checks`, which `breacan check` adds to its own (see [Checks](addons.md#checks)), and `actions` (see [Actions](addons.md#actions)). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-An output's `snippet(options)` returns how an app uses what the output writes, such as the line that imports its stylesheet. Studio shows it beside the output. It gets the output's options as `outputs()` lists them, so the paths it names are the project's own.
+An output's `title` is its name as a person reads it, such as "Web CSS", which studio shows in place of `name`; with none, studio shows the name. An output's `summary` is one line, in plain words, saying what it is for. Neither holds a line break, and a value that does fails when the project loads, naming the output. An output's `group` (`apps`, `tools` or `agents`) says where studio's Outputs page lists it; a value outside those three fails when the project loads, naming the output. Both are optional, and an output with no `group` lists under Other. An output's `snippet(options)` returns how an app uses what the output writes, such as the line that imports its stylesheet. Studio shows it beside the output. It gets the output's options as `outputs()` lists them, so the paths it names are the project's own.
 
 A file an output writes holds text or bytes (`Uint8Array`), such as a font. Only a text file gets the generated header, and the receipt holds both kinds by their sha256. A `content` that is neither fails the build, naming the output and the file.
 
@@ -45,7 +45,7 @@ A command's `theme()` gives theme.toml's path from the root (`file`), its `found
 
 A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
 
-A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations, by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
+A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations and its language alone (`language`: the platform base's own values, with none of the theme's), by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
 
 To find the table that gives a role its source, walk `bases` or `platformBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
 

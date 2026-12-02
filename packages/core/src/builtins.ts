@@ -37,6 +37,9 @@ export const builtins = defineAddon({
     defineBase({ name: "neutral", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: neutralTokens(scheme), mapping }) }),
     defineOutput({
       name: "css",
+      title: "Web CSS",
+      group: "apps",
+      summary: "A stylesheet of custom properties for every role, for any web page.",
       options: {
         path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
         css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
