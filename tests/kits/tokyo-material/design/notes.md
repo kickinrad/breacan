@@ -1,7 +1,5 @@
 # Tokyo Material
 
-> Not reviewed: an agent drafted this guidance, and no person has checked it yet.
-
 ## Character
 
 Wils's default UI kit: Material 3 on the Tokyo Mono palette, Tokyo Night accents on Windows 11 Fluent 2 greys. Every Material component is here; a difference from Material 3 is a named exception that says why.
