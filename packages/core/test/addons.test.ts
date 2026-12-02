@@ -44,7 +44,7 @@ const header = `import { defineConfig } from "breacan";\nimport dtcg from "breac
 const configWith = (options: string) => `${header}export default defineConfig({ addons: [scheme, dtcg], options: ${options} });\n`;
 // The fixture's own config with its scheme options replaced.
 // A dark scheme file needs a dark mode to say so: the base declares its one mode light.
-const NIGHT = 'name = "seed"\nbase = "scheme"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n';
+const NIGHT = 'name = "seed"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n';
 const withScheme = (given: string) => configWith(`{ breacan: { path: "styles/tokens.css" }, scheme: ${given}, dtcg: { path: "tokens-out" } }`);
 
 test("the seed fixture builds CSS and DTCG files through scheme and dtcg, and checks", () => {

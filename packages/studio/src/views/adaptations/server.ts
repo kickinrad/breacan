@@ -48,7 +48,7 @@ export default ({ context, live }: Studio): View => {
       const values = Object.fromEntries(byMode.map(({ mode, tokens }) => {
         const own = tokens.get(role.path);
         const theirs = alone.get(mode.name)?.get(role.path);
-        return [mode.name, { yours: own && cssValue(own), ...(sources && { yoursFrom: sources.of(mode.name)(role.path) }), language: theirs && cssValue(theirs) }];
+        return [mode.name, { theme: own && cssValue(own), ...(sources && { themeFrom: sources.of(mode.name)(role.path) }), language: theirs && cssValue(theirs) }];
       }));
       return [{ path: role.path, kind: role.type, part, source, values }];
     });

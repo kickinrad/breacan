@@ -9,7 +9,7 @@
 // `none` one draws the spec's own design. Each component's section carries its coverage row as data (`source`).
 //
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
-// so it follows the theme, the mode and the dial. It reads no component tokens: Apple's controls take their look from
+// so it follows the theme, the mode and the Look. It reads no component tokens: Apple's controls take their look from
 // the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
 import type { AnatomyTable } from "breacan";
 import { axes, children, combos, instanceMarks, INTERACTION, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
@@ -202,7 +202,7 @@ const gallery = () => Object.entries(SPEC.components).map(([name, component]: [s
 
 // Each rule below is a part of an iOS control: sizes follow the platform's own (a 44 pt row, a 51 by 31 switch) and are
 // our imitation, since Apple publishes the 44 pt default control size and no other control geometry. Colours, type, corners and
-// spacing are the core roles, so a theme and the dial reach every control.
+// spacing are the core roles, so a theme and its Look reach every control.
 export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 .ios-l-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
 .ios-l-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-md); }
@@ -362,7 +362,6 @@ export const CSS = `.ios-l-stack { display: grid; gap: var(--space-md); }
 const FRAME = `body { margin: 0; background: var(--color-surface-default); color: var(--color-text-default); ${cssFont("type.body")}; }
 main { display: grid; gap: var(--space-2xl); max-inline-size: 72rem; margin: 0 auto; padding: var(--space-xl) var(--space-md); }
 h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; margin: 0; }
-.ios-dial { margin: 0; color: var(--color-text-muted); }
 .ios-changes { color: var(--color-text-muted); ${cssFont("type.caption")}; } .ios-changes code { color: var(--color-text-default); }
 .ios-specimen, .ios-screen { display: grid; gap: var(--space-md); }
 .ios-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--space-md); }
@@ -375,7 +374,7 @@ h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; mar
 
 /** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
 export interface Change { mode: string; path: string; from: string; to: string; symbol?: string }
-const changed = (changes: Change[]) => `<details class="ios-changes" data-dial-changes="${changes.length}"><summary>Took ${changes.length} value${changes.length === 1 ? "" : "s"} from Apple</summary><ul>${changes.map((each) =>
+const changed = (changes: Change[]) => `<details class="ios-changes" data-look-changes="${changes.length}"><summary>Took ${changes.length} value${changes.length === 1 ? "" : "s"} from Apple</summary><ul>${changes.map((each) =>
   `<li data-changed="${esc(each.path)}" data-mode="${esc(each.mode)}"><code>${esc(each.path)}</code> (${esc(each.mode)}): ${esc(each.from)} to ${esc(each.to)}${each.symbol ? ` <code>${esc(each.symbol)}</code>` : ""}</li>`).join("")}</ul></details>`;
 
 export const page = ({ name, variables, changes = [] }: { name: string; variables: string; changes?: Change[] }): string => {

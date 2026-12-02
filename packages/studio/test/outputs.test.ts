@@ -89,7 +89,7 @@ test("the Outputs page groups the project's outputs as Apps, Tools and Agents, e
   await page.waitForSelector("#outputs article");
   expect(await card(page, "brand").locator(".state").textContent()).toBe("Out of date");
   // An output with a Look shows its presets and the seven parts, and the language it adapts to links to its page.
-  expect(await card(page, "apple").locator(".choices button").allTextContents()).toEqual(["Apple", "Tinted", "Branded", "Yours"]);
+  expect(await card(page, "apple").locator(".choices button").allTextContents()).toEqual(["Apple", "Tinted", "Branded", "harbour"]);
   expect((await switches(page, "apple")).map(([part]) => part)).toEqual(["Colour", "Type", "Shape", "Spacing", "Motion", "Elevation", "Icons"]);
   expect(await card(page, "apple").locator(".languages a").getAttribute("href")).toContain("view=adaptations&name=apple");
   await page.close();
@@ -122,9 +122,9 @@ for (const [label, make] of [["the fixture", () => project()], ["Tokyo Material"
     const mode = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("mode")!;
     const table = (await (await fetch(`${url}api/adaptations`)).json()).adaptations.find((each: { name: string }) => each.name === "apple").table.parts;
     const row = table.find((group: { part: string }) => group.part === "colour").rows.find((each: { path: string }) => each.path === "color.accent.default").values[mode];
-    expect(row.yours).not.toBe(row.language);
+    expect(row.theme).not.toBe(row.language);
     await page.waitForFunction(() => document.querySelector('#frames iframe[data-renderer="apple"]'));
-    expect(await accent(page, "apple")).toBe(row.yours);
+    expect(await accent(page, "apple")).toBe(row.theme);
     // Switch the colour part on the Outputs page, from the keyboard.
     await page.click('#navigator a.place[data-place="outputs"]');
     await page.waitForSelector('#outputs article[data-output="apple"]');
@@ -133,8 +133,8 @@ for (const [label, make] of [["the fixture", () => project()], ["Tokyo Material"
     await page.keyboard.press("Space");
     await page.waitForFunction(() => document.querySelector<HTMLInputElement>('#outputs article[data-output="apple"] input[data-key$=":part:colour"]')?.checked === true && !document.querySelector("#outputs input:disabled"));
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-key"))).toMatch(/:part:colour$/);
-    expect(await card(page, "apple").locator(".setting code").textContent()).toBe("yours, colour=apple");
-    expect(read(dir, "breacan.config.ts")).toMatch(/"?look"?:\s*"yours, colour=apple"/);
+    expect(await card(page, "apple").locator(".setting code").textContent()).toBe("theme, colour=apple");
+    expect(read(dir, "breacan.config.ts")).toMatch(/"?look"?:\s*"theme, colour=apple"/);
     // The Library's Apple column draws Apple's accent now.
     await page.click('#navigator a.place[data-place="library"]');
     await page.waitForFunction(() => document.querySelector('#frames iframe[data-renderer="apple"]'));
@@ -181,7 +181,7 @@ test("a Look change comes only from a page studio serves, and names a real outpu
   const own = { Origin: url.slice(0, -1) };
   expect(await (await send(own, JSON.stringify({ output: "apple", option: "look" }))).json()).toEqual({ error: "A Look change names an output, an option and a list of settings" });
   expect(await (await send(own, JSON.stringify({ output: "nope", option: "look", settings: ["apple"] }))).json()).toEqual({ error: 'there is no output "nope"' });
-  expect((await (await send(own, JSON.stringify({ output: "apple", option: "dial", settings: ["apple"] }))).json()).error).toContain('the output "apple" has no Look in the option dial');
+  expect((await (await send(own, JSON.stringify({ output: "apple", option: "path", settings: ["apple"] }))).json()).error).toContain('the output "apple" has no Look in the option path');
   expect((await (await send(own, JSON.stringify({ output: "apple", option: "look", settings: ["colour=material"] }))).json()).error).toContain('output apple, option look: "colour=material" is not a preset');
   expect(read(dir, "breacan.config.ts")).toBe(before);
 });
@@ -223,24 +223,24 @@ test("an adaptation shows its translation table, Native when the theme stands on
   expect(await page.$$eval("#adaptations .part h3", (list) => list.map((each) => each.textContent))).toEqual(["Colour", "Type", "Shape", "Spacing", "Motion", "Elevation", "Icons"]);
   // The columns: role, theme, language, then what each output takes.
   expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Material 3 value", "Material tokens takes", "Material web takes"]);
-  // A role the theme sets reads Yours; one it leaves to the foundation names it.
+  // A role the theme sets reads the theme's name; one it leaves to the foundation names it.
   const accentCells = await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents();
-  expect(accentCells[0]).toMatch(/Yours$/);
-  expect(accentCells.slice(2)).toEqual(["Yours", "Yours"]);
+  expect(accentCells[0]).toMatch(/tokyo-material$/);
+  expect(accentCells.slice(2)).toEqual(["tokyo-material", "tokyo-material"]);
   // The page for a language the theme is not on is not Native.
   await page.goto(`${url}#view=adaptations&name=apple`);
   await page.waitForFunction(() => document.querySelector("#adaptations h2")?.textContent === "Apple");
   await page.close();
 }, 90_000);
 
-test("the translation table has a column for every output that uses the adaptation, and one with no Look keeps yours", async () => {
+test("the translation table has a column for every output that uses the adaptation, and one with no Look keeps the theme's", async () => {
   const dir = full();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=adaptations&name=apple`);
   await page.waitForSelector("#adaptations table");
   expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Apple value", "Apple preview takes", "iOS plain takes"]);
-  expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "Yours", "Yours (no Look)"]);
+  expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "harbour", "harbour (no Look)"]);
   expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Apple preview", "iOS plain"]);
   await page.close();
 });

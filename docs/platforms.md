@@ -47,11 +47,11 @@ Each section has the spec's Apple row as data: `data-source` and, for a `publish
 
 It shows the component's states and axes like the web page does, then the 4 screens. They are static specimens: no script, no tab roles, no `aria-pressed` and no dead links. It honours `data-theme` for every mode.
 
-The page draws the theme in its [Look](look.md), the `look` option, or in [the old dial](look.md#the-old-dial) while a project still sets one. Each value the Look took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
+The page draws the theme in its [Look](look.md), the `look` option. Each value the Look took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
 
 The page follows iOS's accessibility settings through their media queries:
 
-- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme kept, and the dial's tint, stay. The output holds these colours to the contrast floors too.
+- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme kept stays. The output holds these colours to the contrast floors too.
 - The segmented control's bar and the alert are Liquid Glass: a translucent surface that blurs what is behind it ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). They turn opaque under `prefers-reduced-transparency: reduce` and `prefers-contrast: more`, and where the browser has no `backdrop-filter`.
 - `prefers-reduced-motion: reduce` stops the switch's slide ([HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 - Corners are continuous, as SwiftUI's [`RoundedCornerStyle.continuous`](https://developer.apple.com/documentation/swiftui/roundedcornerstyle/continuous), through `corner-shape: squircle` where the browser has it. Elsewhere they are the plain radius.

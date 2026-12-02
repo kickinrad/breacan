@@ -142,15 +142,15 @@ test("each Material output follows its own Look: the springs only with Material'
     return (path: string) => readFileSync(join(at, path), "utf8");
   };
   const springs = `--motion-easing-standard: ${springEasing(1, 1600)}`;
-  // Yours keeps the theme's motion: no spring in the stylesheet or the page.
-  const yours = looked('{ webLook: "yours" }');
-  expect(yours("ports/material/components.css")).not.toContain(springs);
-  expect(yours("ports/material/index.html")).not.toContain(springs);
+  // Theme keeps the theme's motion: no spring in the stylesheet or the page.
+  const own = looked('{ webLook: "theme" }');
+  expect(own("ports/material/components.css")).not.toContain(springs);
+  expect(own("ports/material/index.html")).not.toContain(springs);
   // Material's colour replaces the theme's accent (Tokyo blue ink) with Material's primary in the page; the md-sys output
   // keeps its own Look, which keeps the theme's error colour.
   const material = looked('{ webLook: "material" }');
   expect(material("ports/material/index.html")).toContain(springs);
-  expect(yours("ports/material/index.html")).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
+  expect(own("ports/material/index.html")).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
   expect(material("ports/material/index.html")).toMatch(/:root \{[^}]*--color-accent-default: #(?!7ea6fb)[0-9a-f]{6};/);
   expect(material("ports/md-sys/md-sys.css")).toContain("--md-sys-color-error: #f79178;");
 });

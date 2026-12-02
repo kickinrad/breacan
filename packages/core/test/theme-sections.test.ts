@@ -104,7 +104,7 @@ bg = "color.accent-2.default"
 min = 4.3
 why = "a filled teal carries a label, not body text"
 `;
-const tokyo = (theme = "", extra: Record<string, string> = {}) => project({ "kit/theme.toml": KIT, "app/theme.toml": `name = "app"\nbase = "../kit/theme.toml"\n\n${ROLES}${theme}`, ...extra });
+const tokyo = (theme = "", extra: Record<string, string> = {}) => project({ "kit/theme.toml": KIT, "app/theme.toml": `name = "app"\ntheme = "../kit/theme.toml"\n\n${ROLES}${theme}`, ...extra });
 
 test("[fonts] sets the faces and the icon set, display follows body, and every family has them", () => {
   const { own, fruit } = dump(tokyo('\n[fonts]\nicon = "Material Symbols Outlined"\n'));
@@ -150,7 +150,7 @@ test("derived computes tints, on-colours and container text per mode, from the p
 });
 
 test("derived fails on a colour it cannot read, a name the palette has, an unknown key and a mode entry with no default", () => {
-  const with_ = (derived: string, mode = "") => says({ "kit/theme.toml": KIT, "app/theme.toml": `base = "../kit/theme.toml"\n\n[derived]\n${derived}\n${mode}` });
+  const with_ = (derived: string, mode = "") => says({ "kit/theme.toml": KIT, "app/theme.toml": `theme = "../kit/theme.toml"\n\n[derived]\n${derived}\n${mode}` });
   expect(with_('a = "b"\nb = "c"\nc = "a"')).toContain("derived a → b → c → a read each other");
   expect(with_('a = { text = "teal", toward = "nothing", on = ["crust"] }')).toContain('derived a reads "nothing", which is not a palette colour');
   expect(with_('a = "day.nothing"')).toContain("derived a reads day.nothing, but the mode day has no colour nothing");
@@ -210,9 +210,9 @@ test("a kit is a base: its modes, palette and faces lie under the theme's, and t
 test("a kit is a package that exports theme.toml, and kits chain", () => {
   const dir = project({
     "app/node_modules/acme-kit/package.json": JSON.stringify({ name: "acme-kit", exports: { "./theme.toml": "./design/theme.toml" } }),
-    "app/node_modules/acme-kit/design/theme.toml": 'base = "./root.toml"\n\n[palette]\nteal = "#73daca"\n',
+    "app/node_modules/acme-kit/design/theme.toml": 'theme = "./root.toml"\n\n[palette]\nteal = "#73daca"\n',
     "app/node_modules/acme-kit/design/root.toml": KIT,
-    "app/theme.toml": `base = "acme-kit"\n\n${ROLES}`,
+    "app/theme.toml": `theme = "acme-kit"\n\n${ROLES}`,
   });
   const { own } = dump(dir);
   expect(own.day["color.surface.default"]).toBe("#ffffff");
@@ -221,12 +221,12 @@ test("a kit is a package that exports theme.toml, and kits chain", () => {
 });
 
 test("a kit that is missing, unknown, starts from itself or moves the default mode fails, naming it", () => {
-  expect(says({ "app/theme.toml": 'base = "../nowhere/theme.toml"\n' })).toContain("theme.toml: base names the kit ../nowhere/theme.toml, which is not there (../nowhere/theme.toml)");
-  expect(says({ "app/theme.toml": 'base = "nothing-here"\n' })).toContain('base "nothing-here" is not one this project has (bases: neutral, fruit), nor a kit');
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n', "kit/theme.toml": 'base = "../app/theme.toml"\n' })).toContain("starts from itself (theme.toml → ../kit/theme.toml → theme.toml)");
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n\n[modes]\ndefault = "day"\n', "kit/theme.toml": KIT })).toContain('the default mode is "day", but the kit ../kit/theme.toml describes the mode "night"');
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n\n[modes.dusk.roles]\ncolor.text.default = "text"\n', "kit/theme.toml": KIT })).toContain('the mode dusk needs media');
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n', "kit/theme.toml": '[palette]\nx = "red"\n' })).toContain("the kit ../kit/theme.toml: palette x must be a hex");
+  expect(says({ "app/theme.toml": 'theme = "../nowhere/theme.toml"\n' })).toContain("theme.toml: theme names the kit ../nowhere/theme.toml, which is not there (../nowhere/theme.toml)");
+  expect(says({ "app/theme.toml": 'theme = "nothing-here"\n' })).toContain('theme "nothing-here" is not a kit this project has');
+  expect(says({ "app/theme.toml": 'theme = "../kit/theme.toml"\n', "kit/theme.toml": 'theme = "../app/theme.toml"\n' })).toContain("starts from itself (theme.toml → ../kit/theme.toml → theme.toml)");
+  expect(says({ "app/theme.toml": 'theme = "../kit/theme.toml"\n\n[modes]\ndefault = "day"\n', "kit/theme.toml": KIT })).toContain('the default mode is "day", but the kit ../kit/theme.toml describes the mode "night"');
+  expect(says({ "app/theme.toml": 'theme = "../kit/theme.toml"\n\n[modes.dusk.roles]\ncolor.text.default = "text"\n', "kit/theme.toml": KIT })).toContain('the mode dusk needs media');
+  expect(says({ "app/theme.toml": 'theme = "../kit/theme.toml"\n', "kit/theme.toml": '[palette]\nx = "red"\n' })).toContain("the kit ../kit/theme.toml: palette x must be a hex");
 });
 
 test("the css output can be left out, and an output that needs it then fails naming it", () => {
@@ -242,7 +242,7 @@ test("the css output can be left out, and an output that needs it then fails nam
 
 test("derived computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {
   const kit = KIT.replace("[fonts]", '[derived]\nteal-container = { tint = "ink", over = "mantle", amount = 0.16 }\n\n[fonts]');
-  const dir = project({ "kit/theme.toml": kit, "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}\n[derived]\nink = "teal"\n` });
+  const dir = project({ "kit/theme.toml": kit, "app/theme.toml": `theme = "../kit/theme.toml"\n\n${ROLES}\n[derived]\nink = "teal"\n` });
   const { own } = dump(dir);
   expect([own.night["palette.teal-container"], own.day["palette.teal-container"]]).toEqual(["#2c3d3a", "#d1e4e0"]);
 });
@@ -265,9 +265,9 @@ test("an exception that excepts nothing, two for one pair, or a drop with nothin
   const exception = (name: string, min = 4.3) => `\n[contrast.exceptions.${name}]\nfg = "color.on-accent-2.default"\nbg = "color.accent-2.default"\nmin = ${min}\nwhy = "a label"\n`;
   const kit = `${KIT}${exception("kit-label")}`;
   // The pair reads 4.41:1 at worst; one that reads above its floor everywhere excepts nothing.
-  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": `base = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n${exception("x")}` }))
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": `theme = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n${exception("x")}` }))
     .toContain("the x exception color.on-accent-2.default on color.accent-2.default reads 21.00:1 at worst, at or above its 4.5:1 floor in every mode and family, so it excepts nothing; remove it");
-  const app = (extra: string) => `base = "../kit/theme.toml"\n\n${ROLES}${DERIVED}${extra}`;
+  const app = (extra: string) => `theme = "../kit/theme.toml"\n\n${ROLES}${DERIVED}${extra}`;
   expect(says({ "kit/theme.toml": kit, "app/theme.toml": app(exception("teal-label")) })).toContain("the teal-label exception and the kit-label exception both except color.on-accent-2.default on color.accent-2.default; keep one");
   expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app(exception("a") + exception("b").replace("min = 4.3", "min = 4.2")) })).toContain("the b exception and the a exception both except");
   expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app("\n[contrast.exceptions.gone]\ndrop = true\n") })).toContain("the gone exception is dropped, but the kit ../kit/theme.toml does not have it (its exceptions: none)");
@@ -286,7 +286,7 @@ test("[[contrast.pairs]] holds a pair the kit requires in every mode and family,
   const twice = pair("palette.teal", "palette.crust", 3) + pair("palette.teal", "palette.crust", 4);
   expect(breacan(tokyo(twice), "build").stderr).toContain("required pairs 1 and 2 both require palette.teal on palette.crust; keep one");
   // A theme's pair replaces its kit's for the same colours.
-  const dir = project({ "kit/theme.toml": KIT + pair("palette.teal", "palette.crust", 4.5), "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}${pair("palette.teal", "palette.crust", 4)}` });
+  const dir = project({ "kit/theme.toml": KIT + pair("palette.teal", "palette.crust", 4.5), "app/theme.toml": `theme = "../kit/theme.toml"\n\n${ROLES}${pair("palette.teal", "palette.crust", 4)}` });
   expect(breacan(dir, "build").stderr).toBe("");
 });
 
@@ -295,26 +295,26 @@ test("a kit by path lies inside the project or its git repository, never by an a
   dirs.push(outside);
   writeFileSync(join(outside, "theme.toml"), KIT);
   const dir = project({ "app/theme.toml": "" });
-  writeFileSync(join(dir, "theme.toml"), `base = "${relative(dir, join(outside, "theme.toml"))}"\n`);
+  writeFileSync(join(dir, "theme.toml"), `theme = "${relative(dir, join(outside, "theme.toml"))}"\n`);
   expect(breacan(dir, "build").stderr).toContain("which lies outside the project and its git repository");
-  writeFileSync(join(dir, "theme.toml"), `base = "${join(outside, "theme.toml")}"\n`);
+  writeFileSync(join(dir, "theme.toml"), `theme = "${join(outside, "theme.toml")}"\n`);
   expect(breacan(dir, "build").stderr).toContain("by an absolute path; name it from this file");
   // A symlink inside the project that points outside it is outside too.
   symlinkSync(join(outside, "theme.toml"), join(dir, "linked.toml"));
-  writeFileSync(join(dir, "theme.toml"), 'base = "./linked.toml"\n');
+  writeFileSync(join(dir, "theme.toml"), 'theme = "./linked.toml"\n');
   expect(breacan(dir, "build").stderr).toContain("which lies outside the project and its git repository");
 });
 
 test("a package kit's own base resolves from the package, and a path kit inside a package stays inside it", () => {
   const files = {
     "app/node_modules/acme-kit/package.json": JSON.stringify({ name: "acme-kit", exports: { "./theme.toml": "./theme.toml" } }),
-    "app/node_modules/acme-kit/theme.toml": 'base = "acme-root"\n\n[palette]\nteal = "#73daca"\n',
+    "app/node_modules/acme-kit/theme.toml": 'theme = "acme-root"\n\n[palette]\nteal = "#73daca"\n',
     "app/node_modules/acme-kit/node_modules/acme-root/package.json": JSON.stringify({ name: "acme-root", exports: { "./theme.toml": "./theme.toml" } }),
     "app/node_modules/acme-kit/node_modules/acme-root/theme.toml": KIT,
-    "app/theme.toml": `base = "acme-kit"\n\n${ROLES}`,
+    "app/theme.toml": `theme = "acme-kit"\n\n${ROLES}`,
   };
   expect(dump(project(files)).own.day["color.surface.default"]).toBe("#ffffff");
-  expect(says({ ...files, "app/node_modules/acme-kit/theme.toml": 'base = "../../theme.toml"\n' })).toContain("which lies outside its package");
+  expect(says({ ...files, "app/node_modules/acme-kit/theme.toml": 'theme = "../../theme.toml"\n' })).toContain("which lies outside its package");
 });
 
 test("an output the last build wrote and this one does not is removed, or stops the build when edited by hand", () => {
@@ -336,7 +336,7 @@ test("an output the last build wrote and this one does not is removed, or stops 
 
 test("a theme raises a kit's pair freely, and lowering one needs why and is listed in the build and the receipt", () => {
   const pair = (min: number, why = "") => `\n[[contrast.pairs]]\nfg = "palette.teal"\nbg = "palette.crust"\nmin = ${min}\n${why && `why = "${why}"\n`}`;
-  const app = (extra: string) => ({ "kit/theme.toml": KIT + pair(4), "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}${extra}` });
+  const app = (extra: string) => ({ "kit/theme.toml": KIT + pair(4), "app/theme.toml": `theme = "../kit/theme.toml"\n\n${ROLES}${extra}` });
   expect(says(app(pair(3)))).toContain("the required pair palette.teal on palette.crust lowers the kit ../kit/theme.toml's 4:1 to 3:1, so it needs why");
   const raised = breacan(project(app(pair(4.1))), "build");
   expect(raised.stderr).toBe("");
@@ -350,7 +350,7 @@ test("a theme raises a kit's pair freely, and lowering one needs why and is list
 
 test("a kit's exception that excepts nothing says to drop it", () => {
   const exception = '\n[contrast.exceptions.kit-label]\nfg = "color.on-accent-2.default"\nbg = "color.accent-2.default"\nmin = 4.3\nwhy = "a label"\n';
-  expect(says({ "kit/theme.toml": KIT + exception, "app/theme.toml": `base = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n` }))
+  expect(says({ "kit/theme.toml": KIT + exception, "app/theme.toml": `theme = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n` }))
     .toContain("so it excepts nothing; it is the kit ../kit/theme.toml's, so drop it with drop = true in the kit-label exception");
 });
 
@@ -400,21 +400,24 @@ test("a bad text style field fails naming the style and the field", () => {
   expect(breacan(tokyo("density = inf\n"), "build").stderr).toContain("roles density must be a finite number, not Infinity");
 });
 
-test("a base part listed after a kit, two kits with different default modes, and one role given twice fail, naming them", () => {
-  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": 'base = ["../kit/theme.toml", "fruit"]\n' })).toContain('base lists the base "fruit" after the kit ../kit/theme.toml, but a kit\'s tables lie over every base part; list "fruit" before it');
+test("two kits with different default modes, and one role given twice fail, naming them", () => {
   const dusk = KIT.replace('default = "night"', 'default = "day"').replace("[modes.day]", "[modes.night]").replace("[modes.day.palette]", "[modes.night.palette]").replace('scheme = "dark"\n\n[modes.night]', 'scheme = "light"\n\n[modes.night]').replace('media = "(prefers-color-scheme: light)"\nscheme = "light"', 'media = "(prefers-color-scheme: dark)"\nscheme = "dark"');
-  expect(says({ "kit/theme.toml": KIT, "other/theme.toml": dusk, "app/theme.toml": 'base = ["../kit/theme.toml", "../other/theme.toml"]\n' }))
+  expect(says({ "kit/theme.toml": KIT, "other/theme.toml": dusk, "app/theme.toml": 'theme = ["../kit/theme.toml", "../other/theme.toml"]\n' }))
     .toContain('the kit ../other/theme.toml describes the default mode "day", but the kit ../kit/theme.toml before it describes "night"; a later kit keeps the default mode');
   expect(says({ "app/theme.toml": '[roles]\n"corner.control" = "4px"\ncorner.control = "6px"\n' })).toContain("roles corner.control is given twice, as a quoted key and as dotted keys; keep one");
   expect(says({ "app/theme.toml": '[tokens]\n"kit.gap" = "4px"\nkit.gap = "6px"\n' })).toContain("tokens kit.gap is given twice, as a quoted key and as dotted keys; keep one");
 });
 
-test("a list base chains its entries in order, later over earlier, each base once with neutral at the root", () => {
-  const dir = project({ "kit/theme.toml": KIT, "app/theme.toml": `base = ["fruit", "neutral", "../kit/theme.toml"]\n\n${ROLES}` });
+test("a list of themes chains its entries in order, later over earlier, over the foundation", () => {
+  const dir = project({ "kit/theme.toml": KIT, "app/theme.toml": `foundation = "fruit"\ntheme = "../kit/theme.toml"\n\n${ROLES}` });
   const { own } = dump(dir);
   // fruit's own token reaches the theme's own family, under the kit's faces.
   expect(own.night["fruit.face"]).toEqual(["Inter", "sans-serif"]);
   expect(own.day["color.surface.default"]).toBe("#ffffff");
-  expect(says({ "app/theme.toml": "base = []\n" })).toContain('base must name a base, such as "neutral", or a kit\'s theme.toml, or list them in order');
-  expect(says({ "app/theme.toml": 'base = ["neutral", "nothing"]\n' })).toContain('base "nothing" is not one this project has');
+  expect(says({ "app/theme.toml": "theme = []\n" })).toContain("theme must name a kit by its theme.toml's path");
+  expect(says({ "app/theme.toml": 'foundation = "nothing"\n' })).toContain('foundation "nothing" is not one this project has');
+  expect(says({ "app/theme.toml": 'theme = "fruit"\n' })).toContain('theme names "fruit", which is a foundation, not a kit: write foundation = "fruit"');
+  expect(says({ "app/theme.toml": 'foundation = "neutral"\n' })).toContain('foundation "neutral" is Breacán\'s own base; write foundation = "breacan"');
+  expect(says({ "app/theme.toml": 'base = "neutral"\n' })).toContain('base is gone: name the foundation with foundation = "breacan"');
+  expect(says({ "app/theme.toml": 'base = ["../kit/theme.toml"]\n' })).toContain("and the kit with theme = ");
 });

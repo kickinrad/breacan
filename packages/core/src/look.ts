@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Look: for an output that draws the theme in a design language (a platform base such as Apple or Material 3),
-// which parts of the look take the language's own values and which keep yours. Each of the seven parts is a switch,
+// which parts of the look take the language's own values and which keep the theme's. Each of the seven parts is a switch,
 // and four presets name the common settings. An output declares each Look it has as one of its options (`looks` on
 // the output part), and the core hands it the family with the Look applied (`context.looks`). docs/look.md has the model.
 import { existsSync } from "node:fs";
@@ -29,20 +29,30 @@ export const LOOK_PARTS = {
 export type LookPart = keyof typeof LOOK_PARTS;
 const PARTS = Object.keys(LOOK_PARTS) as LookPart[];
 
-/** For each part, true when it takes the language's values, false when it keeps yours. */
+// `yours` was the name of the theme's own side of a Look: a preset or a switch value that is exactly it fails and names
+// `theme`. Any other word that holds it, such as a platform `brand-yours`, is not it.
+const retired = (text: string, where: string) => {
+  const old = (each: string) => { const [part, to] = each.split("=").map((one) => one.trim()); return to === undefined ? part === "yours" : to === "yours"; };
+  const pieces = text.split(",").map((each) => each.trim());
+  if (!pieces.some(old)) return;
+  const fixed = pieces.map((each) => (old(each) ? each.replace(/yours$/, "theme") : each)).join(", ");
+  throw new Error(`${where}: ${JSON.stringify(text)} says yours, which is now theme: write ${JSON.stringify(fixed)}`);
+};
+
+/** For each part, true when it takes the language's values, false when it keeps the theme's. */
 export type Look = Record<LookPart, boolean>;
 
 // The presets besides the language's own, which takes every part: each with the parts it takes from the language.
-// Tinted keeps your colour, Branded your colour, type and shape, and Yours keeps everything.
+// Tinted keeps your colour, Branded your colour, type and shape, and Theme keeps everything.
 const PRESETS: Record<string, LookPart[]> = {
   tinted: PARTS.filter((part) => part !== "colour"),
   branded: ["spacing", "motion", "elevation", "icons"],
-  yours: [],
+  theme: [],
 };
-/** The preset a Look option takes when the project sets none: every part keeps yours. */
-export const LOOK_DEFAULT = "yours";
+/** The preset a Look option takes when the project sets none: every part keeps the theme's. */
+export const LOOK_DEFAULT = "theme";
 
-/** The presets of a Look in `language`, in order: the language's own name, then tinted, branded and yours. */
+/** The presets of a Look in `language`, in order: the language's own name, then tinted, branded and theme. */
 export const lookPresets = (language: string) => [language, ...Object.keys(PRESETS)];
 
 const lookFrom = (taken: readonly LookPart[]): Look => Object.fromEntries(PARTS.map((part) => [part, taken.includes(part)])) as Look;
@@ -53,18 +63,19 @@ export const lookPartOf = (path: string): LookPart | undefined => PARTS.find((pa
 
 /**
  * A Look with `settings` applied in order, from `look`: each a preset, which sets every part, or `<part>=<language>` or
- * `<part>=yours`, such as `colour=apple`, which sets one. A bad setting fails, naming `where` and what a setting can be.
+ * `<part>=theme`, such as `colour=apple`, which sets one. A bad setting fails, naming `where` and what a setting can be.
  */
 export const setLook = (look: Look, language: string, settings: string[], where = "look"): Look => {
   let result = { ...look };
   for (const setting of settings) {
+    retired(setting, where);
     const [part, to, ...rest] = setting.split("=").map((each) => each.trim());
     if (to === undefined && (part === language || Object.hasOwn(PRESETS, part!))) {
       result = presetLook(part!, language);
       continue;
     }
-    if (to === undefined || rest.length || !(PARTS as string[]).includes(part!) || (to !== language && to !== "yours")) {
-      throw new Error(`${where}: ${JSON.stringify(setting)} is not a preset (${lookPresets(language).join(", ")}) or a part set to ${language} or yours, such as colour=${language}; the parts are ${PARTS.join(", ")}`);
+    if (to === undefined || rest.length || !(PARTS as string[]).includes(part!) || (to !== language && to !== "theme")) {
+      throw new Error(`${where}: ${JSON.stringify(setting)} is not a preset (${lookPresets(language).join(", ")}) or a part set to ${language} or theme, such as colour=${language}; the parts are ${PARTS.join(", ")}`);
     }
     result[part as LookPart] = to === language;
   }
@@ -77,6 +88,7 @@ export const setLook = (look: Look, language: string, settings: string[], where 
  * `output apple, option look`.
  */
 export const readLook = (value: string, language: string, where: string): Look => {
+  retired(value, where);
   const [first, ...parts] = value.split(",").map((each) => each.trim()).filter(Boolean);
   const shape = `a Look is one preset (${lookPresets(language).join(", ")}), then each part that differs from it, once, such as "branded, colour=${language}"`;
   if (first === undefined) throw new Error(`${where} is empty; ${shape}`);
@@ -95,15 +107,15 @@ export const readLook = (value: string, language: string, where: string): Look =
 export const lookValue = (look: Look, language: string): string => {
   const ways = lookPresets(language).map((name) => {
     const preset = presetLook(name, language);
-    return [name, ...PARTS.filter((part) => preset[part] !== look[part]).map((part) => `${part}=${look[part] ? language : "yours"}`)];
+    return [name, ...PARTS.filter((part) => preset[part] !== look[part]).map((part) => `${part}=${look[part] ? language : "theme"}`)];
   });
   return ways.reduce((best, each) => (each.length < best.length ? each : best)).join(", ");
 };
 
 /**
- * A platform family with a Look applied, mode by mode. The family is yours: the theme's tables, kits and inputs over
+ * A platform family with a Look applied, mode by mode. The family is the theme's: the theme's tables, kits and inputs over
  * the language's base. A token in a part the Look takes from the language gets the language's own value (`language`,
- * the base with none of the theme's), even where the theme set its own; a part that keeps yours stays as the family has
+ * the base with none of the theme's), even where the theme set its own; a part that keeps the theme's stays as the family has
  * it. Every token that aliases a moved one follows it (`md.sys.color.primary`, a component token). A composite value,
  * such as a text style, moves whole, since all its fields lie in one part.
  */
@@ -148,10 +160,10 @@ const LOOK_FLAGS = {
 export const LOOK_HELP = `usage: breacan look [<output>] [<setting>…] [--language <name>]
 
 With no output, lists each output's Looks. With an output, shows its Look part by part: whether each part takes the
-language's values or keeps yours.
+language's values or keeps the theme's.
 
-Each setting is a preset (the language's name, such as apple, or tinted, branded or yours), or a part set to the
-language or to yours, such as colour=apple or type=yours. The parts are ${PARTS.join(", ")}. The settings apply in
+Each setting is a preset (the language's name, such as apple, or tinted, branded or theme), or a part set to the
+language or to theme, such as colour=apple or type=theme. The parts are ${PARTS.join(", ")}. The settings apply in
 order, the new Look is written to ${CONFIG}, and the project builds; a build that fails puts the config back.
 
 ${describeFlags(LOOK_FLAGS)}`;
@@ -175,7 +187,7 @@ const replaceFile = async (real: string, content: string | Uint8Array) => {
 };
 
 /**
- * Applies `settings` to the Look `option` of `output` (a preset, or a part set to the language or to yours, as `setLook`
+ * Applies `settings` to the Look `option` of `output` (a preset, or a part set to the language or to theme, as `setLook`
  * reads them), writes the new value to breacan.config.ts, builds in a new process and returns the value written and
  * what the build printed. The CLI and studio both call it. A bad setting or a build that fails changes nothing: the
  * config goes back byte for byte, and a restore that fails says so with the build's own message. `build` is the
@@ -229,7 +241,7 @@ export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>
   const parts = readLook(current ?? LOOK_DEFAULT, language, where);
   if (!settings.length) {
     console.log(`${name}  ${option} (${language}): ${current ?? `unset; a setting starts from ${LOOK_DEFAULT}`}`);
-    return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "yours"}`).join("\n"));
+    return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "theme"}`).join("\n"));
   }
   const { value, built } = await writeLook(root, output, option, settings);
   console.log(`set ${option} of ${output.addon} to ${JSON.stringify(value)} in ${CONFIG}`);

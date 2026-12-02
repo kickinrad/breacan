@@ -12,14 +12,14 @@ import { harmonize, harmonizedPaths } from "./harmonize.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
 
 // An addon's parts share one options block, so each output names its folder option and its Look apart.
-const look = (what: string) => ({ type: "string", description: `The Look of ${what}: a preset (material, tinted, branded or yours), then any part that differs, such as "branded, colour=material" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
+const look = (what: string) => ({ type: "string", description: `The Look of ${what}: a preset (material, tinted, branded or theme), then any part that differs, such as "branded, colour=material" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
 const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" }, sysLook: look("the md.sys files") } as const;
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" }, webLook: look("the Material renderer") } as const;
 
 const lookOf = ({ looks }: OutputContext<unknown>): LookResult => looks.material ?? (() => { throw new Error("material: the core gave this output no Look"); })();
 
 // The Material family of the project in the output's Look: the theme's resolutions over Material's own base, which the
-// core builds for an output that names the platform, with each part's values Material's or yours as the Look says. Where
+// core builds for an output that names the platform, with each part's values Material's or the theme's as the Look says. Where
 // the Look takes Material's colour, Material's status colours are harmonized to the theme's primary, as Material does on
 // Android, wherever the theme's contrast rules still hold.
 const family = (context: OutputContext<unknown>): Permutation[] => {

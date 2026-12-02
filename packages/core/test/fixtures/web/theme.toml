@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 name = "harbour"
-base = "neutral"
+
 
 [palette]
 paper = "#f7f9fb"

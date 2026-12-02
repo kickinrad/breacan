@@ -144,7 +144,7 @@ const looksOf = (
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
   const broken = problems(permutations, platform);
   if (broken.length) {
-    throw new Error(`output ${output.name}, option ${option}: the Look ${JSON.stringify(value)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nKeep the part that breaks as yours, or set the theme's colours to read on the language's.`);
+    throw new Error(`output ${output.name}, option ${option}: the Look ${JSON.stringify(value)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on the language's.`);
   }
   return [[platform, { option, value: value as string, parts, permutations, changes }]];
 }));
@@ -318,7 +318,7 @@ const themeOf = async (project: Project) => {
   const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
   const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
   const kits = (theme.kits ?? []).map((file) => ({ file, name: theme.kitNames![file]! }));
-  return { file: theme.file, foundation: foundationOf(theme, bases), kits, bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
+  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
 };
 
 // `breacan check --json`: the check's problems, and the theme's layers and sources from the same run of the inputs, so
@@ -332,7 +332,7 @@ const reportOf = async (project: Project): Promise<CheckReport> => {
   const theme = await settle(() => themeOf(project));
   const sources = theme && !("error" in prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
   const fixed = "error" in prepared ? problems : await withFixes(project, prepared, problems);
-  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
+  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { ...(theme.name !== undefined && { name: theme.name }), foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
 };
 
 // Each problem with its fix only where the fix holds: set where the theme keeps the value (a palette entry the value

@@ -3,8 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple output: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
-// parsed in happy-dom, the source each section carries from the spec's Apple row, and the dial's four levels
-// over a theme with its own look.
+// parsed in happy-dom, the source each section carries from the spec's Apple row, and the Look over a theme with its own look.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +11,7 @@ import { join } from "node:path";
 import { Window } from "happy-dom";
 import { SPEC } from "breacan/components";
 import { contrast, srgb } from "breacan/color";
-import { pairProblems, readDial } from "../src/output.ts";
+import { pairProblems } from "../src/output.ts";
 import { CSS } from "../src/render.ts";
 
 const core = join(import.meta.dir, "../../core");
@@ -45,7 +44,7 @@ const varOf = (html: string, name: string, block = ":root {") => html.slice(html
 
 // A theme with a look of its own, on the neutral base: a warm surface, a rust tint and its own corner.
 const BRAND = `name = "harbour"
-base = "neutral"
+
 
 [palette]
 paper = "#fbf7f0"
@@ -65,7 +64,7 @@ const built = (options: Record<string, string>) => {
 };
 
 const base = (() => {
-  const dir = project('name = "ios"\nbase = "apple"\n');
+  const dir = project('name = "ios"\nfoundation = "apple"\n');
   const run = breacan(dir, "build");
   return { dir, run, html: run.exitCode === 0 ? page(dir) : "" };
 })();
@@ -128,38 +127,6 @@ test("the page is Apple's in the light and the dark mode, with each mode's varia
   expect(varOf(base.html, "color-accent-default", "[data-theme=\"dark\"] {")).toBe("#0091ff");
 });
 
-test("the dial replaces only what the base chain gave: the theme's own values stay, and each replacement is listed", () => {
-  const at = (dial: string) => built({ dial }).html;
-  const native = at("native");
-  // The theme set its surface, tint and control corner, so they stay. The base chain gave the rest: Apple's raised surface, SF Pro, a 12 px container.
-  expect(varOf(native, "color-surface-default")).toBe("#fbf7f0");
-  expect(varOf(native, "color-accent-default")).toBe("#9c3a15");
-  expect(varOf(native, "corner-control")).toBe("2px");
-  expect(varOf(native, "color-surface-raised")).toBe("#f2f2f7");
-  expect(varOf(native, "font-body")).toContain("SF Pro");
-  expect(varOf(native, "corner-container")).toBe("12px");
-  const listed = (html: string) => [...html.matchAll(/data-changed="([^"]+)" data-mode="([^"]+)"/g)].map((match) => match[1]);
-  expect(listed(native)).toContain("color.surface.raised");
-  expect(listed(native)).toContain("corner.container");
-  expect(listed(native)).not.toContain("color.surface.default");
-  expect(listed(native)).not.toContain("corner.control");
-  expect(listed(native)).not.toContain("color.accent.default");
-  expect(native).toContain("<code>Color(.secondarySystemBackground)</code>");
-  const tinted = at("tinted");
-  expect(varOf(tinted, "color-surface-raised")).toBe("#f6f8fa");
-  expect(varOf(tinted, "font-body")).toContain("SF Pro");
-  expect(varOf(tinted, "corner-container")).toBe("12px");
-  expect(listed(tinted)).not.toContain("color.surface.raised");
-  const branded = at("branded");
-  expect(varOf(branded, "font-body")).not.toContain("SF Pro");
-  expect(varOf(branded, "corner-container")).toBe("8px");
-  expect(varOf(branded, "size-touch")).toBe("44px");
-  const signature = at("signature");
-  expect(varOf(signature, "icon-set")).toBe("Lucide");
-  expect(varOf(tinted, "icon-set")).toBe("SF Symbols");
-  expect(listed(signature)).toEqual([]);
-});
-
 // The same theme in two modes: the base's set is named for each mode in the core's resolver document. The night mode
 // states its own surface, tint and on-colour, since the theme's light ones cannot read there.
 const TWO_MODES = `${BRAND}
@@ -185,64 +152,38 @@ const twoModes = (options: Record<string, string>) => {
   return page(dir);
 };
 
-test("in a two-mode theme the dial changes each mode's values at every level, and lists them by mode", () => {
+test("in a two-mode theme the Look changes each mode's values, and lists them by mode", () => {
   const modes = (html: string, path: string) => [...html.matchAll(/data-changed="([^"]+)" data-mode="([^"]+)"/g)].filter((match) => match[1] === path).map((match) => match[2]).sort();
-  const native = twoModes({ dial: "native" });
-  expect(modes(native, "color.surface.raised")).toEqual(["day", "night"]);
-  expect(modes(native, "corner.container")).toEqual(["day", "night"]);
-  expect(modes(native, "color.surface.default")).toEqual([]);
-  expect(varOf(native, "color-surface-raised")).toBe("#f2f2f7");
-  expect(varOf(native, "color-surface-raised", '[data-theme="night"] {')).toBe("#1c1c1e");
-  expect(varOf(native, "font-body", '[data-theme="night"] {')).toContain("SF Pro");
-  const tinted = twoModes({ dial: "tinted" });
-  expect(modes(tinted, "color.surface.raised")).toEqual([]);
-  expect(modes(tinted, "corner.container")).toEqual(["day", "night"]);
-  expect(varOf(tinted, "color-surface-raised", '[data-theme="night"] {')).not.toBe("#1c1c1e");
-  const branded = twoModes({ dial: "branded" });
-  expect(modes(branded, "corner.container")).toEqual([]);
-  expect(modes(branded, "size.touch")).toEqual([]);
-  expect(modes(branded, "motion.duration.short")).toEqual([]);
-  const signature = twoModes({ dial: "signature" });
-  expect([...signature.matchAll(/data-changed=/g)]).toEqual([]);
-  // Taking a foundation at signature changes both modes.
-  expect(modes(twoModes({ dial: "signature", take: "shape" }), "corner.container")).toEqual(["day", "night"]);
+  const apple = twoModes({ look: "apple" });
+  // The theme set its surface, tint and control corner, and the Look takes Apple's over them in each mode.
+  expect(modes(apple, "color.surface.default")).toEqual(["day", "night"]);
+  expect(modes(apple, "color.accent.default")).toEqual(["day", "night"]);
+  expect(modes(apple, "corner.control")).toEqual(["day", "night"]);
+  expect(varOf(apple, "color-surface-raised")).toBe("#f2f2f7");
+  expect(varOf(apple, "color-surface-raised", '[data-theme="night"] {')).toBe("#1c1c1e");
+  expect(varOf(apple, "font-body", '[data-theme="night"] {')).toContain("SF Pro");
+  expect([...twoModes({ look: "theme" }).matchAll(/data-changed=/g)]).toEqual([]);
+  const shape = twoModes({ look: "theme, shape=apple" });
+  expect(modes(shape, "corner.control")).toEqual(["day", "night"]);
+  expect(modes(shape, "color.surface.default")).toEqual([]);
 });
 
-test("keep and take move one foundation against the level", () => {
-  expect(varOf(built({ dial: "native", keep: "shape" }).html, "corner-container")).toBe("8px");
-  const taken = built({ dial: "signature", take: "type" }).html;
-  expect(varOf(taken, "font-body")).toContain("SF Pro");
-  expect(varOf(taken, "corner-container")).toBe("8px");
-});
-
-test("a bad dial, a misspelled part or one in both lists fails and names its option", () => {
+test("an old dial, keep or take fails and says what to write instead", () => {
   const fail = (options: Record<string, string>) => {
     const run = breacan(project(BRAND, options), "build");
     expect(run.exitCode).not.toBe(0);
     return run.out;
   };
-  expect(fail({ dial: "native-ish" })).toContain('the option dial is "native-ish"; it can be native, tinted, branded, signature');
-  expect(fail({ dial: "native", keep: "colours" })).toContain("the option keep names colours, which is not a part of the look; the parts are colour, type, shape, spacing, motion, elevation, icons");
-  expect(fail({ keep: "type" })).toContain("the options keep and take move the dial's parts, and the dial is unset; set look instead");
-  expect(fail({ dial: "native", keep: "type", take: "type" })).toContain("the options keep and take both name type; name each part in one of them");
+  expect(fail({ dial: "native" })).toContain('the option "dial" is gone; set look instead');
+  expect(fail({ dial: "signature" })).toContain('"theme" for the old signature');
+  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set look instead, naming the part as theme');
+  expect(fail({ take: "type" })).toContain('the option "take" is gone; set look instead, naming the part as apple');
   expect(fail({ nope: "x" })).toContain("nope");
-  expect(() => readDial("tinted", "", "bogus")).toThrow("the option take names bogus");
-});
-
-test("a build refuses a theme tint that cannot read on the Apple surfaces the dial brings in, and names the pair, the mode and the dial", () => {
-  // In the dark scheme a gray accent reads 4.51:1 on the neutral surfaces, so the theme holds. Its accent text follows the accent
-  // and stays the theme's, and the dial's Apple surfaces are lighter, so it reads 3.88:1 on them.
-  const theme = 'name = "harbour"\nbase = "neutral"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.accent.default = "#878787"\n';
-  const run = breacan(project(theme, { dial: "native" }), "build");
-  expect(run.exitCode).toBe(1);
-  expect(run.out).toMatch(/color\.text\.accent reads 3\.\d\d:1 on color\.surface\.(raised|overlay), below 4\.5:1 \(mode night, dial native\)/);
-  // Kept from the theme, the same accent holds.
-  expect(breacan(project(theme, { dial: "tinted" }), "build").exitCode).toBe(0);
 });
 
 test("a theme whose own roles fail on the platform's family fails in the core, naming the platform", () => {
-  const theme = 'name = "harbour"\nbase = "neutral"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.text.accent = "#878787"\n';
-  const run = breacan(project(theme, { dial: "tinted" }), "build");
+  const theme = 'name = "harbour"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.text.accent = "#878787"\n';
+  const run = breacan(project(theme, { look: "tinted" }), "build");
   expect(run.exitCode).toBe(1);
   expect(run.out).toContain('the mode "night" of the platform apple does not hold');
 });
@@ -260,17 +201,17 @@ test("the surfaces and text the page draws meet the roles' contrast floors in ev
   }
 });
 
-test("the dial's recheck holds the theme's required pairs where the dialled tokens have both", () => {
+test("the recheck holds the theme's required pairs where the Look's tokens have both", () => {
   const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
-  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, dial native)"]);
+  expect(pairProblems(tokens, "light", "look apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, look apple)"]);
 });
 
 // The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
 // accent of its own, for the Look's colour part.
 const BLUE = `name = "harbour"
-base = "neutral"
+
 
 [roles]
 color.accent.default = "#1d4ed8"
@@ -283,19 +224,19 @@ const looked = (theme: string, look: string) => {
   return page(dir);
 };
 
-test("the Look takes each part it names from Apple, even where the theme set its own, and keeps yours in the rest", () => {
+test("the Look takes each part it names from Apple, even where the theme set its own, and keeps the theme's in the rest", () => {
   // Apple's systemBlue (#0088ff in light, values.ts) and its control corner.
   const apple = looked(BRAND, "apple");
   expect(varOf(apple, "color-accent-default")).toBe("#0088ff");
   expect(varOf(apple, "corner-control")).not.toBe("2px");
-  // Yours keeps the theme's tint and corner; Branded keeps them too and takes Apple's spacing.
-  for (const look of ["yours", "branded"]) {
+  // Theme keeps the theme's tint and corner; Branded keeps them too and takes Apple's spacing.
+  for (const look of ["theme", "branded"]) {
     const html = looked(BRAND, look);
     expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
     expect(varOf(html, "corner-control")).toBe("2px");
   }
   // Only the parts it names: Apple's colour, the theme's corner.
-  const colour = looked(BRAND, "yours, colour=apple");
+  const colour = looked(BRAND, "theme, colour=apple");
   expect(varOf(colour, "color-accent-default")).toBe("#0088ff");
   expect(varOf(colour, "corner-control")).toBe("2px");
   // Each value the Look took from Apple is listed with its symbol.
@@ -304,16 +245,16 @@ test("the Look takes each part it names from Apple, even where the theme set its
 
 test("a type part takes Apple's text styles whole, face included, though the theme set one field of a style", () => {
   const theme = `${BRAND}type.body.tracking = "0.02rem"\n`;
-  const yours = looked(theme, "yours");
-  expect(varOf(yours, "type-body-tracking")).toBe("0.02rem");
-  const apple = looked(theme, "yours, type=apple");
+  const own = looked(theme, "theme");
+  expect(varOf(own, "type-body-tracking")).toBe("0.02rem");
+  const apple = looked(theme, "theme, type=apple");
   expect(varOf(apple, "type-body-tracking")).not.toBe("0.02rem");
   expect(varOf(apple, "font-body")).toContain("SF Pro");
   expect(varOf(apple, "type-body")).toContain("SF Pro");
 });
 
 test("a bad Look fails the build, naming the output, the option and what a Look can be", () => {
-  const shape = 'a Look is one preset (apple, tinted, branded, yours), then each part that differs from it, once, such as "branded, colour=apple"';
+  const shape = 'a Look is one preset (apple, tinted, branded, theme), then each part that differs from it, once, such as "branded, colour=apple"';
   const out = (look: string) => {
     const run = breacan(project(BRAND, { look }), "build");
     expect(run.exitCode).toBe(1);
@@ -322,8 +263,11 @@ test("a bad Look fails the build, naming the output, the option and what a Look 
   // The first setting is a preset; a bare list of parts is no Look.
   expect(out("colour, type")).toContain(`output apple, option look: "colour, type" starts with "colour", which is not a preset; ${shape}`);
   expect(out("branded, tinted")).toContain(`output apple, option look: "branded, tinted" has "tinted" after its preset; ${shape}`);
-  expect(out("branded, colour=apple, colour=yours")).toContain(`output apple, option look: "branded, colour=apple, colour=yours" sets colour twice; ${shape}`);
-  expect(out("branded, colours=apple")).toContain('output apple, option look: "colours=apple" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
+  expect(out("branded, colour=apple, colour=theme")).toContain(`output apple, option look: "branded, colour=apple, colour=theme" sets colour twice; ${shape}`);
+  // The old word for the theme's side fails and names the new one.
+  expect(out("yours")).toContain('says yours, which is now theme: write "theme"');
+  expect(out("branded, colour=yours")).toContain('which is now theme: write "branded, colour=theme"');
+  expect(out("branded, colours=apple")).toContain('output apple, option look: "colours=apple" is not a preset (apple, tinted, branded, theme) or a part set to apple or theme, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
 });
 
 test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
@@ -337,7 +281,7 @@ test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent 
   const shown = look("apple");
   expect(shown.exitCode, shown.out).toBe(0);
   expect(shown.out).toContain("apple  look (apple): branded");
-  expect(shown.out).toMatch(/colour\s+yours/);
+  expect(shown.out).toMatch(/colour\s+theme/);
   const set = look("apple", "colour=apple");
   expect(set.exitCode, set.out).toBe(0);
   expect(set.out).toContain('set look of @breacan/apple to "branded, colour=apple" in breacan.config.ts');
@@ -348,7 +292,7 @@ test("breacan look sets the iOS Look's colour to Apple from the CLI: the accent 
   const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   const bad = look("apple", "colour=material");
   expect(bad.exitCode).toBe(1);
-  expect(bad.out).toContain('look: "colour=material" is not a preset (apple, tinted, branded, yours) or a part set to apple or yours, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
+  expect(bad.out).toContain('look: "colour=material" is not a preset (apple, tinted, branded, theme) or a part set to apple or theme, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
   expect(look().out).toContain("apple  look (apple): branded, colour=apple");
 });
@@ -385,30 +329,30 @@ test("breacan look refuses a breacan.config.ts that links outside the project, a
 });
 
 test("the language is its platform base's chain alone: a base the theme starts from that sets the accent does not reach Apple's colour", () => {
-  const dir = project('name = "rusty"\nbase = "rust"\n', { look: "apple" });
+  const dir = project('name = "rusty"\nfoundation = "rust"\n', { look: "apple" });
   writeFileSync(join(dir, "rust.ts"), `import { defineAddon, defineBase } from "breacan";\nexport default defineAddon({ name: "rust", parts: [defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: "#9c3a15" } }, "on-accent": { default: { $type: "color", $value: "#ffffff" } } } } }) })] });\n`);
   writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport rust from "./rust.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [rust, apple], options: { "@breacan/apple": { look: "apple" } } });\n`);
   const run = breacan(dir, "build");
   expect(run.exitCode, run.out).toBe(0);
   expect(varOf(page(dir), "color-accent-default")).toBe("#0088ff");
-  // Yours keeps the base's rust.
-  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace('look: "apple"', 'look: "yours"'));
+  // Theme keeps the base's rust.
+  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace('look: "apple"', 'look: "theme"'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(varOf(page(dir), "color-accent-default")).toBe("#9c3a15");
 });
 
 test("an output with two Looks for one platform fails when the project loads, naming both options", () => {
   const dir = project(BLUE);
-  writeFileSync(join(dir, "twice.ts"), `import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "twice", parts: [defineOutput({ name: "twice", platform: "apple", options: { a: { type: "string", default: "yours" }, b: { type: "string", default: "yours" } }, looks: { a: "apple", b: "apple" }, write: () => [] })] });\n`);
+  writeFileSync(join(dir, "twice.ts"), `import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "twice", parts: [defineOutput({ name: "twice", platform: "apple", options: { a: { type: "string", default: "theme" }, b: { type: "string", default: "theme" } }, looks: { a: "apple", b: "apple" }, write: () => [] })] });\n`);
   writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport twice from "./twice.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple, twice] });\n`);
   const run = breacan(dir, "build");
   expect(run.exitCode).toBe(1);
   expect(run.out).toContain('twice: the output "twice" has two Looks for the platform apple, "a" and "b"; give it one');
 });
 
-test("with neither look nor dial set, the Apple page draws yours: the theme's tint and corner, and nothing changed", () => {
+test("with no look set, the Apple page draws the theme's: the theme's tint and corner, and nothing changed", () => {
   const { html } = built({});
   expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
   expect(varOf(html, "corner-control")).toBe("2px");
-  expect(html).toContain('data-dial-changes="0"');
+  expect(html).toContain('data-look-changes="0"');
 });

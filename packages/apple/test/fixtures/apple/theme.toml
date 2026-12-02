@@ -3,4 +3,4 @@
 # SPDX-License-Identifier: Apache-2.0
 
 name = "harbour"
-base = "apple"
+foundation = "apple"

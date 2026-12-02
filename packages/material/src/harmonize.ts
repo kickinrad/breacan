@@ -51,7 +51,7 @@ const harmonized = (each: Permutation, theme: Permutation, { contrast, pairs }: 
       let at = token.alias;
       while (at && !turned.has(at)) at = byPath.get(at)?.alias;
       const value = turned.get(token.path) ?? (at ? turned.get(at) : undefined);
-      return value ? { ...token, value } : token;
+      return value ? ({ ...token, value } as Token) : token;
     };
     return { ...each, tokens: each.tokens.map(follow), components: each.components.map(follow) };
   };

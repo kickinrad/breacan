@@ -4,7 +4,7 @@
 
 # A theme whose inverse text, a sand, reads below its 4.5:1 floor on the inverse surface, a pale clay.
 name = "review"
-base = "neutral"
+
 
 [palette]
 paper = "#fbf7f0"

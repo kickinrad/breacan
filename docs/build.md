@@ -44,7 +44,7 @@ The build removes a file inside the project that the last receipt lists as an ou
 - `[roles]` and `[platform.<name>.roles]` take colours, lengths, numbers, faces and the fields of a text style. `[fonts]` sets the `font.*` roles and `icon.set`. The `motion.*` and `elevation.*` roles come from bases; `[tokens]` sets a kit's own tokens, not these roles.
 - shortcut: a `[derived]` rule reads a role only where the theme's own tables set it, since the build derives before it resolves. Resolve twice when a kit needs to derive from a base's value.
 - shortcut: a kit's tables merge into the theme's set, so the resolver document has no set of the kit's own. A token cannot say which kit set it. Give each kit a set when an output needs that provenance.
-- A kit's `base` continues the chain, so a theme on a kit that starts from `neutral` has `neutral` as its own family's root. It reaches a platform base through the platform's family, as `[platform.material.roles]` or the `md-sys` output asks for it.
+- A kit's `foundation` continues the chain, so a theme on a kit that stands on Breacán has `neutral` as its own family's root. It reaches a platform base through the platform's family, as `[platform.material.roles]` or the `md-sys` output asks for it.
 - `[derived]` has no `tone` rule.
 - A `[derived]` rule reads another mode's role only through an alias entry, such as `inverse = "<role>"` overridden in `[modes.<mode>.derived]`: `<mode>.<name>` names a colour.
 - shortcut: an exception applies in every mode. Add a `mode` key when a kit needs one only in a mode.

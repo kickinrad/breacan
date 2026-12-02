@@ -149,20 +149,20 @@ const build = (theme: string) => {
 const surface = (scheme: "light" | "dark") => cssValue({ type: "color", value: (materialTokens(scheme === "dark").tokens as any).color.surface.default.$value } as Token);
 
 test("material builds a dark scheme from the mode's scheme, whatever the mode is called, and a theme with no [modes] gets Material's light and dark", () => {
-  const named = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "midnight"\nscheme = "dark"\n\n[modes.noon]\nmedia = "(prefers-color-scheme: light)"\nscheme = "light"\n');
+  const named = build('name = "m3"\nfoundation = "material"\n\n[modes]\ndefault = "midnight"\nscheme = "dark"\n\n[modes.noon]\nmedia = "(prefers-color-scheme: light)"\nscheme = "light"\n');
   expect(named.stderr).toBe("");
   expect(named.css).toContain(`:root {\n  color-scheme: dark;\n  --color-surface-default: ${surface("dark")};`);
   expect(named.css).toContain(`@media (prefers-color-scheme: light) {\n  :root:not([data-theme]) {\n    color-scheme: light;\n    --color-surface-default: ${surface("light")};`);
   // A mode named `dark` is not dark unless it says so.
-  const trap = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "dark"\nscheme = "light"\n\n[modes.light]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n');
+  const trap = build('name = "m3"\nfoundation = "material"\n\n[modes]\ndefault = "dark"\nscheme = "light"\n\n[modes.light]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n');
   expect(trap.css).toContain(`:root {\n  color-scheme: light;\n  --color-surface-default: ${surface("light")};`);
-  const inherited = build('name = "m3"\nbase = "material"\n');
+  const inherited = build('name = "m3"\nfoundation = "material"\n');
   expect(inherited.css).toContain(`:root {\n  color-scheme: light;\n  --color-surface-default: ${surface("light")};`);
   expect(inherited.css).toContain(`@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n    color-scheme: dark;\n    --color-surface-default: ${surface("dark")};`);
 });
 
 test("a mode of a material theme with no scheme of its own and no Material name fails, naming both lists", () => {
-  const { stderr } = build('name = "m3"\nbase = "material"\n\n[modes]\ndefault = "midnight"\n');
+  const { stderr } = build('name = "m3"\nfoundation = "material"\n\n[modes]\ndefault = "midnight"\n');
   expect(stderr).toContain('the mode "midnight" has no scheme: give it scheme = "light" or "dark", or name one of the modes the base chain declares (theme modes: midnight; chain modes: light, dark)');
 });
 
@@ -316,7 +316,7 @@ const rust = defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens
 
 export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], options: { "@breacan/material": { sysLook: "material", webLook: "material" } } });
 `;
-  const { dir, stderr } = built(() => 'name = "rusty"\nbase = "rust"\n', config);
+  const { dir, stderr } = built(() => 'name = "rusty"\nfoundation = "rust"\n', config);
   expect(stderr).toBe("");
   // The default mode's colours, on :root: Material's error turned toward the theme's rust.
   const html = readFileSync(join(dir, "ports/material/index.html"), "utf8");

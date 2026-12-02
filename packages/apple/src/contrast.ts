@@ -5,7 +5,7 @@
 // Increase Contrast: iOS swaps each system colour for its increased-contrast swatch, and the page does the same under
 // `prefers-contrast: more`. HIG Color asks for "an increased contrast option for each variant" and lists the system
 // colours' swatches (https://developer.apple.com/design/human-interface-guidelines/color, "System colors"). Only a
-// colour the page took from Apple moves: one the theme set, or the tint the dial keeps, stays the theme's. A role that
+// colour the page took from Apple moves: one the theme set, stays the theme's. A role that
 // aliases another (`color.surface.inverse` follows `color.text.default`) keeps following it.
 import type { Token } from "breacan";
 import { cssValue } from "breacan/css";

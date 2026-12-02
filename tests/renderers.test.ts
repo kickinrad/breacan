@@ -68,7 +68,7 @@ export default defineConfig({ addons: [web, material, apple, probe], options: { 
 
 // Two modes on the material base, a palette and a few roles.
 const THEME = `name = "harbour"
-base = "material"
+foundation = "material"
 
 [modes]
 default = "day"

@@ -127,7 +127,9 @@ const optionsOf = (addon: Addon, given: Record<string, unknown> = {}) => {
     }
   }
   const known = Object.keys(schema);
+  const removed = Object.assign({}, ...addon.parts.map((part) => part.removed ?? {})) as Record<string, string>;
   for (const key of Object.keys(given)) {
+    if (Object.hasOwn(removed, key)) throw new Error(`${addon.name}: the option "${key}" is gone; ${removed[key]}`);
     if (!Object.hasOwn(schema, key)) throw new Error(`${addon.name}: unknown option "${key}"; ${known.length ? `the known options are ${known.join(", ")}` : "this addon takes no options"}`);
   }
   const options: Record<string, unknown> = { ...given };

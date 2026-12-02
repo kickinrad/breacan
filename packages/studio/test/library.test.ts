@@ -34,18 +34,18 @@ const drawn = (frame: Frame, component: string) => frame.waitForFunction((compon
 }, component).then((handle) => handle.jsonValue());
 
 // The Library check: three columns ticked, narrowed to one mode and the selected state, the same after a reload.
-const libraryCheck = async (dir: string, { modes }: { modes: string[] }) => {
+const libraryCheck = async (dir: string, { modes, theme }: { modes: string[]; theme: string }) => {
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${url}#view=component&name=switch&cols=web${modes.length > 1 ? "&modes=all" : ""}`);
   await page.waitForSelector("body[data-ready]");
   expect(await columns(page)).toEqual(["web"]);
-  // Tick Material 3 and Apple beside Yours.
+  // Tick Material 3 and Apple beside the theme.
   for (const label of ["Material 3", "Apple"]) await page.click(`#bar-cols label:has-text("${label}")`);
   await page.waitForFunction(() => document.querySelectorAll("#frames figure:not([hidden])").length === 3);
   expect(await columns(page)).toEqual(["web", "material", "apple"]);
-  expect(await page.$$eval("#frames figure:not([hidden]) figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Yours", "Material 3", "Apple"]);
+  expect(await page.$$eval("#frames figure:not([hidden]) figcaption strong", (list) => list.map((each) => each.textContent))).toEqual([theme, "Material 3", "Apple"]);
   if (modes.length > 1) {
     // Both modes: a frame per mode in each column, then the default mode alone.
     expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web", "material", "apple"].flatMap((column) => modes.map((each) => `${column} ${each}`)));
@@ -78,13 +78,13 @@ const libraryCheck = async (dir: string, { modes }: { modes: string[] }) => {
   await page.close();
 };
 
-test("on the fixture, ticking Yours, Material 3 and Apple shows three columns; Day and the selected state reach all three, and a reload restores them", async () => {
-  await libraryCheck(project(), { modes: ["day", "night"] });
+test("on the fixture, ticking the theme, Material 3 and Apple shows three columns; Day and the selected state reach all three, and a reload restores them", async () => {
+  await libraryCheck(project(), { modes: ["day", "night"], theme: "harbour" });
 }, 90_000);
 
-test("on Tokyo Material, ticking Yours, Material 3 and Apple shows three columns; Night and the selected state reach all three, and a reload restores them", async () => {
+test("on Tokyo Material, ticking the theme, Material 3 and Apple shows three columns; Night and the selected state reach all three, and a reload restores them", async () => {
   // Tokyo Material has Night and Day, Night first, so the bar offers to show both.
-  await libraryCheck(tokyo(), { modes: ["night", "day"] });
+  await libraryCheck(tokyo(), { modes: ["night", "day"], theme: "tokyo-material" });
 }, 90_000);
 
 test("a theme with one mode hides the mode bar", async () => {

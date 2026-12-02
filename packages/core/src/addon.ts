@@ -61,8 +61,7 @@ interface TokenShape {
   /**
    * Where the token's value came from: the theme (its tables, a mode's included), the base chain (the component
    * spec's defaults too), or an input. For an alias it is the origin of the token it resolves to, not of the alias: a
-   * base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. An
-   * output that adapts values, such as a dial, never replaces one the theme set. A composite value (a typography
+   * base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. A composite value (a typography
    * token) is the origin of the token itself, whatever its fields alias.
    */
   setBy: "theme" | "base" | "input";
@@ -73,17 +72,19 @@ interface TokenShape {
 export type Token = { [T in keyof TokenValues]: TokenShape & { type: T; value: TokenValues[T] } }[keyof TokenValues];
 
 /**
- * Who supplied a resolved value, found by following each alias and palette name to the table that writes it: "yours"
+ * Who supplied a resolved value, found by following each alias and palette name to the table that writes it: "theme"
  * is the project's own theme.toml or an input it runs, and "kit" a kit it starts from (`kit` is that kit's theme.toml,
  * from the project root). A value with no source is the foundation's.
  */
-export type Source = { source: "yours" } | { source: "kit"; kit: string };
+export type Source = { source: "theme" } | { source: "kit"; kit: string };
 
 /** A kit a theme starts from: its theme.toml from the project root, and the `name` it gives itself. */
 export interface Kit { file: string; name: string }
 
-/** A theme's foundation, "breacan" or the platform base its chain holds such as "material", and its kits, nearest first. */
+/** A theme's name, its foundation, "breacan" or the platform base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
 export interface ThemeLayers {
+  /** The `name` in theme.toml; absent when theme.toml states none, even though the theme is then called `theme` in its headers. */
+  name?: string;
   foundation: string;
   kits: Kit[];
 }
@@ -566,6 +567,8 @@ interface PartShape<S extends OptionsSchema> {
   /** Unique across the project's addons. */
   name: string;
   options?: S;
+  /** Options this part no longer takes, each with what to write instead; a config that sets one fails with that message. */
+  removed?: Record<string, string>;
   /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
   rules?: LintRule[];
   /** Checks `breacan check` adds to its own. Any kind of part may carry them. */

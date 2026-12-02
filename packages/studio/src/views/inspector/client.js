@@ -232,14 +232,14 @@ document.addEventListener("focusin", (event) => {
   }
 });
 
-// Who set a property's value, in the words studio's sources use: the theme's own file or an input it runs is Yours, a
+// Who set a property's value, in the words studio's sources use: the theme's own file or an input it runs is the theme's name, a
 // kit by its name, a base by its design language's name, and a value no role gives is the component's own default.
 const ORIGIN = {
-  theme: () => "Yours",
+  theme: () => state.theme,
   kit: () => (state.kits.length === 1 ? state.kits[0] : "A kit your theme uses"),
   // A base's set is named for its mode, as `neutral.day`.
   base: (set) => layerName(set.split(".")[0], state.languages),
-  input: () => "Yours",
+  input: () => state.theme,
   spec: () => "The component's default",
 };
 // A base's own source for a role, from its mapping table, in the same words.

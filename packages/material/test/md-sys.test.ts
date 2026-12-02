@@ -208,10 +208,10 @@ test("a part of a style a role carries, set under [platform.material.roles], fai
   expect(built.stderr).toContain("platform.material.roles md.sys.typescale.body-large.size is part of md.sys.typescale.body-large, which the core role type.body carries; set type.body.size under roles");
 });
 
-test("a list base starts from Material, then a kit: the same files as the one-file theme, so Material's shape, motion and md.sys colours reach every output", () => {
-  // The fixture's own theme becomes a kit on neutral; the project's theme.toml starts from material, then the kit.
-  const kit = (text: string) => text.replace('base = "material"\n', "");
-  const split = project(() => 'name = "tokyo-material"\nbase = ["material", "kit/theme.toml"]\n');
+test("a foundation and a theme: Material, then a kit: the same files as the one-file theme, so Material's shape, motion and md.sys colours reach every output", () => {
+  // The fixture's own theme becomes a kit on neutral; the project's theme.toml stands on material, then brings the kit.
+  const kit = (text: string) => text.replace('foundation = "material"\n', "");
+  const split = project(() => 'name = "tokyo-material"\nfoundation = "material"\ntheme = "kit/theme.toml"\n');
   // project() builds before the kit is there, which fails; write the kit and build again.
   mkdirSync(join(split.dir, "kit"));
   writeFileSync(join(split.dir, "kit/theme.toml"), kit(read(fresh.dir, "theme.toml")));

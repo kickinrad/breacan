@@ -25,9 +25,11 @@ import { ROLES, roleAt } from "./roles.ts";
 
 export const THEME = "theme.toml";
 export const DEFAULT_BASE = "neutral";
+/** The seeded Breacán base, which a project with the scheme addon builds its foundation on instead of `neutral`. */
+const SEEDED_BASE = "scheme";
 /** The foundation of a theme whose chain holds no platform base: Breacán's own. */
 export const BREACAN = "breacan";
-const KEYS = ["name", "foundation", "base", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "platform"];
+const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "platform"];
 const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "platform"];
 // [fonts]: each face and the role it sets. A face is a family or a list of them, the fallbacks after it.
 const FONTS: Record<string, string> = { body: "font.body", display: "font.display", mono: "font.mono", icon: "icon.set" };
@@ -53,9 +55,11 @@ export interface Theme {
   /** theme.toml's path from the root. */
   file: string;
   name: string;
-  /** `foundation`, as this file states it: "breacan" or a platform base's name. A kit's lies in its `base` instead. */
+  /** Whether theme.toml states its `name`; `name` is `theme` when it does not. */
+  named?: boolean;
+  /** `foundation`, as this file states it: "breacan" or a base part's name. A kit's lies in its own file. */
   foundation?: string;
-  /** The base parts the theme starts from, in order, later over earlier: one name, or a list once `base` lists several or a kit's base joins. */
+  /** The base parts the theme starts from, in order, later over earlier: its foundation's, then each theme's (a kit's) own. */
   base: string | string[];
   /** Named raw colours, as #rrggbb. */
   palette: Record<string, string>;
@@ -134,10 +138,10 @@ const flatten = (table: Record<string, unknown>, at: string[] = []): [string, un
   isTable(value) ? flatten(value, [...at, key]) : [[[...at, key].join("."), value] as [string, unknown]]);
 
 /**
- * A project's theme.toml, with each kit it starts from. `base` names a base part, or a kit: a theme.toml by its path
- * from this file (`../design/theme.toml`), or an installed package that exports one (`<package>/theme.toml`). A kit's
- * tables lie under the theme's own, and its own `base` continues the chain. `bases` are the project's base parts; with
- * none given, a name that is not a path is a base part.
+ * A project's theme.toml, with each kit it starts from. `foundation` names a base part, and `theme` names a kit: a
+ * theme.toml by its path from this file (`../design/theme.toml`), or an installed package that exports one
+ * (`<package>/theme.toml`). A kit's tables lie under the theme's own, and its own foundation continues the chain.
+ * `bases` are the project's base parts.
  */
 export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = [], scope = projectScope(root)): Promise<Theme> => {
   const { theme: own, entries, first } = await readThemeFile(root, file, bases, scope);
@@ -145,16 +149,14 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     if (own.drops?.length) fail(`the ${own.drops[0]} exception is dropped, but the theme starts from no kit`);
     return own;
   }
-  // Each entry in order, later over earlier: a base part joins the chain; a kit joins its own base parts and lays its
-  // tables over the kits before it.
+  // Each entry in order, later over earlier: the foundation's base part joins the chain; a kit joins its own base parts
+  // and lays its tables over the kits before it.
   const parts: string[] = [];
   const files: string[] = [];
   const names: Record<string, string> = {};
   let under: Theme | undefined;
   let last = "";
   for (const { name, kit } of entries) {
-    // A kit's tables lie over every base part, so a part listed after a kit would not win as its place says.
-    if (!kit && last) fail(`base lists the base "${name}" after the kit ${last}, but a kit's tables lie over every base part; list "${name}" before it`);
     if (!kit) { parts.push(name); continue; }
     if ([file, ...seen].includes(kit.path)) fail(`the kit ${kit.path} starts from itself (${[...seen, file, kit.path].join(" → ")})`);
     let read: Theme;
@@ -188,25 +190,25 @@ const projectScope = (root: string): string[] => {
 };
 
 /**
- * The kit a theme's `base` names, as its theme.toml's path from the root, with the folders a kit it names by path may
- * lie in; undefined for a base part. A path kit lies, by its real path, inside `scope`: the project or its git
+ * The kit a theme's `theme` names, as its theme.toml's path from the root, with the folders a kit it names by path may
+ * lie in. A path kit lies, by its real path, inside `scope`: the project or its git
  * repository for the project's own files, the package for a package's. A package kit resolves from the folder of the
- * file that names it, as Node and Bun resolve an import, so a package's own base is that package's dependency.
+ * file that names it, as Node and Bun resolve an import, so a package's own theme is that package's dependency.
  */
-const kitOf = (root: string, file: string, base: string, scope: string[], bases?: string[]): { path: string; scope: string[] } | undefined => {
+const kitOf = (root: string, file: string, base: string, scope: string[], bases?: string[]): { path: string; scope: string[] } => {
   const fromRoot = (path: string) => relative(root, path).split("\\").join("/");
   const from = dirname(resolvePath(root, file));
-  if (isAbsolute(base)) fail(`base names the kit ${base} by an absolute path; name it from this file, such as "../design/theme.toml"`);
+  if (isAbsolute(base)) fail(`theme names the kit ${base} by an absolute path; name it from this file, such as "../design/theme.toml"`);
   if (/^\.{1,2}\//.test(base) || base.endsWith(".toml")) {
     const path = resolvePath(from, base);
-    if (!existsSync(path)) fail(`base names the kit ${base}, which is not there (${fromRoot(path)})`);
-    if (!scope.some((dir) => inside(realpathSync(path), dir))) fail(`base names the kit ${base}, which lies outside ${scope.length > 1 ? "the project and its git repository" : "its package"} (${realpathSync(path)}); a kit from elsewhere is an installed package`);
+    if (!existsSync(path)) fail(`theme names the kit ${base}, which is not there (${fromRoot(path)})`);
+    if (!scope.some((dir) => inside(realpathSync(path), dir))) fail(`theme names the kit ${base}, which lies outside ${scope.length > 1 ? "the project and its git repository" : "its package"} (${realpathSync(path)}); a kit from elsewhere is an installed package`);
     return { path: fromRoot(path), scope };
   }
-  if (!bases || bases.includes(base)) return undefined;
+  if (bases?.includes(base)) fail(`theme names "${base}", which is a foundation, not a kit: write foundation = "${base === DEFAULT_BASE ? BREACAN : base}", and name a kit with theme = "../design/theme.toml"`);
   let path: string;
   try { path = Bun.resolveSync(`${base}/theme.toml`, from); }
-  catch { return fail(`base "${base}" is not one this project has (bases: ${bases.join(", ")}), nor a kit: name a kit by its theme.toml's path, such as "../design/theme.toml", or by an installed package that exports "./theme.toml"`); }
+  catch { return fail(`theme "${base}" is not a kit this project has: name a kit by its theme.toml's path, such as "../design/theme.toml", or by an installed package that exports "./theme.toml"`); }
   // The package's folder: the nearest one up from its theme.toml with a package.json.
   let pkg = dirname(path);
   while (!existsSync(join(pkg, "package.json")) && dirname(pkg) !== pkg) pkg = dirname(pkg);
@@ -245,7 +247,7 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
     }
   } else modes = kit.modes;
   return {
-    file: own.file, name: own.name, base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }),
+    file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }),
     palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
     components: merge(kit.components, own.components), tokens: merge(kit.tokens, own.tokens), platformComponents: byPlatform(kit.platformComponents, own.platformComponents),
     fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), ...contrastOver(kit, own, path),
@@ -295,23 +297,25 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   try { toml = Bun.TOML.parse(text); }
   catch (error) { return fail(`not valid TOML (${(error as Error).message})`); }
   if (!isTable(toml)) return fail("not a table");
+  if (toml.base !== undefined) fail('base is gone: name the foundation with foundation = "breacan", "material" or another base the project has, and the kit with theme = "../design/theme.toml" (a list layers several)');
   for (const key of Object.keys(toml)) if (!KEYS.includes(key)) fail(`unknown key "${key}" (expected ${KEYS.join(", ")})`);
   const name = toml.name ?? "theme";
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const foundation = readFoundation(toml.foundation, bases);
-  // A platform foundation roots the chain, so `base` then lists only what lies over it: kits, or Breacán's own bases.
-  const platform = foundation !== undefined && foundation !== BREACAN ? [foundation] : [];
-  const given = toml.base ?? (platform.length ? [] : DEFAULT_BASE);
-  const stated = Array.isArray(given) ? given : [given];
-  if ((toml.base !== undefined && !stated.length) || stated.some((each) => typeof each !== "string" || !each)) fail('base must name a base, such as "neutral", or a kit\'s theme.toml, or list them in order, such as ["material", "../design/theme.toml"]');
-  const listed = [...platform, ...(stated as string[]).filter((each) => !platform.includes(each))];
-  const base = listed.length === 1 ? listed[0]! : listed;
-  const entries = listed.map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }));
+  // The foundation's base part roots the chain, and each theme (a kit) lies over it. A project that seeds its colours
+  // (the scheme addon) lays the seeded base over its foundation, as Breacán's own foundation or a platform's.
+  const parts = [...(foundation !== undefined && foundation !== BREACAN ? [foundation] : []), ...(bases?.includes(SEEDED_BASE) ? [SEEDED_BASE] : [])];
+  if (!parts.length) parts.push(DEFAULT_BASE);
+  const given = toml.theme;
+  const stated = given === undefined ? [] : Array.isArray(given) ? given : [given];
+  if (given !== undefined && (!stated.length || stated.some((each) => typeof each !== "string" || !each))) fail('theme must name a kit by its theme.toml\'s path or an installed package, or list them in order, such as ["../brand/theme.toml", "../app/theme.toml"]');
+  const base = parts.length === 1 ? parts[0]! : parts;
+  const entries = [...parts.map((name) => ({ name, kit: undefined as { path: string; scope: string[] } | undefined })), ...(stated as string[]).map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }))];
   const read = readModes(toml.modes, entries.some((entry) => entry.kit));
   const modes = read?.modes;
   const platforms = readPlatforms("platform", toml.platform);
   const theme: Theme = {
-    file, name: name as string, base, ...(foundation !== undefined && { foundation }), palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
+    file, name: name as string, ...(toml.name !== undefined && { named: true }), base, ...(foundation !== undefined && { foundation }), palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
     components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: platforms.components,
     fonts: readFonts(toml.fonts), derived: readDerived("derived", toml.derived), ...readContrast(toml.contrast), ...(modes && { modes }),
   };
@@ -323,7 +327,8 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
 // are known (foundationOf), since a theme read without them takes any name that is not a path as a base part.
 const readFoundation = (value: unknown, bases?: string[]) => {
   if (value === undefined) return undefined;
-  if (typeof value !== "string" || !value) fail(`foundation must name one, "${BREACAN}" or a platform base such as "material", not ${JSON.stringify(value)}`);
+  if (typeof value !== "string" || !value) fail(`foundation must name one, "${BREACAN}" or a base such as "material", not ${JSON.stringify(value)}`);
+  if (value === DEFAULT_BASE || value === SEEDED_BASE) fail(`foundation "${value}" is Breacán's own base; write foundation = "${BREACAN}"`);
   if (value !== BREACAN && bases && !bases.includes(value as string)) fail(`foundation "${value}" is not one this project has; name "${BREACAN}", or add the addon that gives "${value}"`);
   return value as string;
 };
@@ -620,15 +625,14 @@ export const chainFor = (name: string | string[], bases: BasePart[], platform?: 
 };
 
 /**
- * The theme's foundation: the platform base in its chain, kits' chains included, or "breacan" when there is none. A
- * chain with two platform bases fails, as does a `foundation` the chain does not have.
+ * The theme's foundation: the platform base in its chain, kits' chains included, else the `foundation` it names, or
+ * "breacan" when there is none. A chain with two platform bases fails, as does a `foundation` the chain does not have.
  */
 export const foundationOf = (theme: Theme, bases: BasePart[]): string => {
-  if (theme.foundation !== undefined && theme.foundation !== BREACAN) platformBase(theme.foundation, bases, `foundation "${theme.foundation}"`);
   const platforms = chain(theme.base, bases).filter((base) => base.platform).map((base) => base.name);
-  const through = theme.kits?.length ? ` (the kits it starts from included: ${theme.kits.join(", ")})` : "";
+  const through = theme.kits?.length ? ` (the themes it starts from included: ${theme.kits.join(", ")})` : "";
   if (platforms.length > 1) fail(`the theme starts from the platform bases ${platforms.join(" and ")}${through}, but a theme has one foundation; keep one`);
-  const found = platforms[0] ?? BREACAN;
+  const found = platforms[0] ?? (theme.foundation !== undefined ? theme.foundation : BREACAN);
   if (theme.foundation !== undefined && theme.foundation !== found) fail(`foundation is "${theme.foundation}", but the theme starts from the platform base ${found}${through}; a theme has one foundation`);
   return found;
 };
@@ -639,7 +643,7 @@ const STYLE_NAMES: Record<string, string> = { fontFamily: "family", fontSize: "s
 /**
  * The source of each value the theme's own family resolves to, by mode and path: the layer that supplied it, found by
  * following each alias and palette name to the last table that writes a value. A value from the theme.toml the project
- * names is "yours", as is one from an input; one from another theme.toml is that kit's; the rest is the foundation's,
+ * names is "theme", as is one from an input; one from another theme.toml is that kit's; the rest is the foundation's,
  * and has no entry. A text style is split into its fields (`type.body.size`), since each may come from another layer.
  * It reads the resolver document, so a mode that fails its checks still has its sources.
  */
@@ -683,10 +687,10 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
         const value = field ? (isTable(whole) ? whole[field] : undefined) : whole;
         if (field && value === undefined) continue;
         if (typeof value === "string" && ALIAS_VALUE.test(value)) return supplier(value.slice(1, -1), undefined, [...seen, at]);
-        if (setBy !== "theme") return setBy === "input" ? { source: "yours" } : undefined;
+        if (setBy !== "theme") return setBy === "input" ? { source: "theme" } : undefined;
         // A palette colour in the theme's set with no origin is an input's.
         const origin = originIn(set, at);
-        return origin === undefined || origin === theme.file ? { source: "yours" } : { source: "kit", kit: origin };
+        return origin === undefined || origin === theme.file ? { source: "theme" } : { source: "kit", kit: origin };
       }
       return undefined;
     };
@@ -1529,7 +1533,7 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
 // The document's permutations: one per context of its mode modifier, the default first, or one with no input when it
 // has none, each with its mode (`modes` says which, by name). Each is the sources of its sets merged in resolution order.
 // shortcut: reads only references to its own sets and modifiers with inline sources, which is all compile() writes;
-// read file references and more modifiers when the dial lands (task 13).
+// read file references and more modifiers when a project needs them.
 export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?: string, checks: Checks = NO_CHECKS): Permutation[] => {
   const layersOf = (refs: { $ref: string }[]) => refs.flatMap(({ $ref }) => {
     const name = $ref.match(/^#\/sets\/([^/]+)$/)?.[1];
@@ -1629,7 +1633,7 @@ const tokenPaths = (theme: Theme): [string, string][] => [
  * platform's base under the theme's chain and the theme's tables over both, and that platform's own tables
  * (`[platform.<name>.*]`, a mode's too) applied to it alone. Platforms are separate documents, not a second modifier: a
  * modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme, which it
- * is asked for and nothing else. The dial (task 13) is alias-only over them.
+ * is asked for and nothing else. A Look applies over them, per mode (look.ts).
  */
 export const resolveAll = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,

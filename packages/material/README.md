@@ -20,7 +20,7 @@ export default defineConfig({ addons: [material] });
 
 ```toml
 # theme.toml
-base = "material"
+foundation = "material"
 ```
 
 `breacan add material` does both. Material's tokens come from Google's androidx Compose files (Apache-2.0, The Android Open Source Project), carried in `material.tokens.json`.
@@ -44,7 +44,7 @@ It writes the `md.sys.*` names Material consumers read, as the 0.x CLI wrote the
 | Option | Default | Folder it writes |
 | --- | --- | --- |
 | `sysPath` | `ports/md-sys` | `md-sys.css` (`--md-sys-*`) and `md-sys.tokens.json` (`md.sys.*`, DTCG 2025.10) |
-| `sysLook` | `yours` | The output's [Look](../../docs/look.md): which parts take Material 3's values |
+| `sysLook` | `theme` | The output's [Look](../../docs/look.md): which parts take Material 3's values |
 
 The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them itself, in each mode, harmonized when its Look takes Material's colour.
 
@@ -63,9 +63,9 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 | Option | Default | Files |
 | --- | --- | --- |
 | `webPath` | `ports/material` | `components.css` and `index.html` |
-| `webLook` | `yours` | The output's [Look](../../docs/look.md): which parts take Material 3's values |
+| `webLook` | `theme` | The output's [Look](../../docs/look.md): which parts take Material 3's values |
 
-Both outputs name the `material` platform. So the core resolves Material's family for them (the theme's resolutions over Material's own base). This holds even when the theme starts from another base. A theme's own roles win in each part the output's Look keeps as yours.
+Both outputs name the `material` platform. So the core resolves Material's family for them (the theme's resolutions over Material's own base). This holds even when the theme starts from another base. A theme's own roles win in each part the output's Look keeps as the theme's.
 
 The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is the page it writes as `index.html`. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
 

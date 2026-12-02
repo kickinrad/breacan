@@ -6,7 +6,7 @@
 // draws the component spec as iOS controls (the `apple` output, with its Look). mapping.json is the base's mapping
 // table, and values.ts holds the numbers behind its rows.
 import { defineAddon, defineBase, defineOutput, type Mapping, type TokenTree } from "breacan";
-import { OPTIONS, render, write } from "./output.ts";
+import { OPTIONS, REMOVED, render, write } from "./output.ts";
 import { ALIASES, DISPLAY_TYPE, appleValues, rows } from "./values.ts";
 
 export { rows } from "./values.ts";
@@ -39,11 +39,11 @@ export const appleTokens = (dark: boolean) => {
   return { tokens, mapping };
 };
 
-/** The apple addon: `addons: [apple]` in breacan.config.ts, then `base = "apple"` in theme.toml, and its `apple` output. */
+/** The apple addon: `addons: [apple]` in breacan.config.ts, then `foundation = "apple"` in theme.toml, and its `apple` output. */
 export default defineAddon({
   name: "@breacan/apple",
   parts: [
     defineBase({ name: "apple", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
-    defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme in Apple's design language for an iOS app, with a preview.", platform: "apple", options: OPTIONS, looks: { look: "apple" }, write, render }),
+    defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme in Apple's design language for an iOS app, with a preview.", platform: "apple", options: OPTIONS, removed: REMOVED, looks: { look: "apple" }, write, render }),
   ],
 });

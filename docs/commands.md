@@ -52,13 +52,14 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
   "ok": true,
   "problems": [],
   "theme": {
+    "name": "tokyo-material",
     "foundation": "material",
     "kits": [{ "file": "design/theme.toml", "name": "tokyo" }],
     "sources": {
       "night": {
         "color.text.default": { "source": "kit", "kit": "design/theme.toml" },
-        "color.accent.default": { "source": "yours" },
-        "type.body.size": { "source": "yours" }
+        "color.accent.default": { "source": "theme" },
+        "type.body.size": { "source": "theme" }
       }
     }
   }
@@ -69,13 +70,14 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | --- | --- |
 | `ok` | Whether the check passes. |
 | `problems` | Each problem as `{ kind, id, message, … }`, as a command's [`problems()`](addons.md#problems) gives it. |
+| `theme.name` | The `name` in theme.toml, or `theme` when it gives none. |
 | `theme.foundation` | `"breacan"`, or the platform base the theme stands on (see [theme.toml](theme.md#project-files)). |
-| `theme.kits` | Each kit as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
+| `theme.kits` | Each theme the project brings in with `theme`, a kit's, as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
 | `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
 
-A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `yours` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
+A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `theme` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
 
-A source is `{ "source": "yours" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
+A source is `{ "source": "theme" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
 
 `theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. A mode whose own tables fail, such as `[modes.dark.roles]` naming no role, has no sources, and the other modes keep theirs. When the build fails before either, its problem says why. A `breacan.config.ts` that does not load prints `{ "ok": false, "problems": [...] }` with its one `build` problem.
 

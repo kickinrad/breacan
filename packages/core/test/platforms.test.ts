@@ -129,7 +129,7 @@ test("each platform family carries its base's mapping, resolved rows and symbols
 });
 
 test("an error inside a platform's family names the platform, whatever the error", () => {
-  const dir = project('name = "m"\nbase = "fruit"\n\n[tokens]\n"kit.brand" = "{fruit.tint}"\n');
+  const dir = project('name = "m"\nfoundation = "fruit"\n\n[tokens]\n"kit.brand" = "{fruit.tint}"\n');
   const needy = `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 1, parts: [{ kind: "output", name: "needy", platform: "mint", write: () => [] }] }] });\n`;
   writeFileSync(join(dir, "breacan.config.ts"), needy);
   // The theme's own family has fruit's tint, so the build gets through it; mint's family has no such token.
@@ -237,7 +237,7 @@ test("every family has the theme's own modes, the platform base asked by scheme 
   expect(one.platforms.fruit.modes).toEqual(["default"]);
   expect(one.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#aa0000");
   // A kit base that declares night and day, and a platform: both families have night and day, dark for night.
-  const kit = dump(project('name = "kit"\nbase = "kitmodes"\n\n[platform.fruit]\n'));
+  const kit = dump(project('name = "kit"\nfoundation = "kitmodes"\n\n[platform.fruit]\n'));
   expect(kit.own.map((each: any) => each.mode)).toEqual(["night", "day"]);
   expect(kit.platforms.fruit.modes).toEqual(["night", "day"]);
   expect(kit.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#ff5555");
@@ -248,7 +248,7 @@ test("every family has the theme's own modes, the platform base asked by scheme 
 });
 
 test("a theme that starts from one platform base gets none of its values in another platform's family", () => {
-  const out = dump(project('name = "m"\nbase = "fruit"\n\n[platform.mint]\n'));
+  const out = dump(project('name = "m"\nfoundation = "fruit"\n\n[platform.mint]\n'));
   // The theme's own resolutions are fruit's, since the theme starts from it.
   expect(out.own[0].tokens["fruit.tint"][1]).toBe("#aa0000");
   // Mint's family has mint's and leaves fruit's out; the mode follows the theme's.
@@ -279,7 +279,7 @@ test("a tokens path that a declared platform's base sets is the platform's: refu
   // A platform token the base sets in one mode only is still the platform's, whichever mode comes first.
   expect(says(`${BOTH}\n[platform.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the platform base late; set it under platform.late.roles");
   // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
-  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
+  expect(says('name = "t"\nfoundation = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
 });
 
 test("a group with a child named value is a group of tokens, not a token spec", () => {
@@ -311,8 +311,8 @@ test("a contrast failure in a platform's family names the platform and keeps the
 });
 
 test("a theme token keeps the type of a token a base sets, and a typed table may carry a literal string", () => {
-  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = 5\n')).toContain("tokens kit.gap is a number, but the base kitbase sets it as a dimension");
-  expect(says('name = "t"\nbase = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n')).toBe("");
+  expect(says('name = "t"\nfoundation = "kitbase"\n\n[tokens]\n"kit.gap" = 5\n')).toContain("tokens kit.gap is a number, but the base kitbase sets it as a dimension");
+  expect(says('name = "t"\nfoundation = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n')).toBe("");
   const dir = project('name = "t"\n\n[tokens]\n"kit.face" = { value = "Acme Sans", type = "fontFamily" }\n"kit.label" = { value = "Station", type = "string" }\n');
   expect(breacan(dir, "build").stderr).toBe("");
   const css = readFileSync(join(dir, "src/styles/tokens.css"), "utf8");
@@ -361,7 +361,7 @@ const probe = defineAddon({ name: "probe", parts: [
 ] });
 export default defineConfig({ addons: [standIns, probe], options: { "stand-ins": { path: "kept/dump.json" }, probe: { tone: "warm", secret: "shown" } } });
 `;
-const FACTS_THEME = `base = "counted"\n\n${BOTH}`;
+const FACTS_THEME = `foundation = "counted"\n\n${BOTH}`;
 const facts = (dir: string, env: Record<string, string> = {}, ...calls: string[]) => {
   const said = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "facts", ...calls], { cwd: dir, env: { ...process.env, ...env } });
   const line = said.stdout.toString().split("\n").find((each) => each.startsWith("FACTS "));

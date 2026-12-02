@@ -12,7 +12,7 @@ import { LOOK_DEFAULT, defineAddon, defineOutput, type OutputContext, type Permu
 import { cssTypography, cssValue } from "breacan/css";
 
 // Each platform's theme has its own Look, so each has its own option.
-const look = (language: string, name: string) => ({ type: "string", description: `The Look of the ${name} theme: a preset (${language}, tinted, branded or yours), then any part that differs, such as "branded, colour=${language}" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
+const look = (language: string, name: string) => ({ type: "string", description: `The Look of the ${name} theme: a preset (${language}, tinted, branded or theme), then any part that differs, such as "branded, colour=${language}" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
 const options = {
   path: { type: "string", description: "The TypeScript file to write, from the project root; it must end in .ts.", default: "ports/react-native/tokens.ts" },
   iosLook: look("apple", "ios"),

@@ -34,9 +34,9 @@ const show = () => {
   const mode = facts.modes.find((each) => each.name === route.mode) ?? facts.modes[0];
   const ofKind = (name) => mode.tokens.filter((token) => token.kind === name);
   const inKind = ofKind(kind);
-  // The sources the kind holds, "Yours" first, then the rest in the order they appear.
+  // The sources the kind holds, the theme first, then the rest in the order they appear.
   // A source is told by its id; two can share a label's words, so the label is only what the chip says.
-  const sources = [...new Map(inKind.map((token) => [token.source.id, token.source])).values()].sort((a, b) => (b.id === "yours") - (a.id === "yours"));
+  const sources = [...new Map(inKind.map((token) => [token.source.id, token.source])).values()].sort((a, b) => (b.id === "theme") - (a.id === "theme"));
   if (source && !sources.some((each) => each.id === source)) source = "";
   const shown = inKind.filter((token) => !source || token.source.id === source);
   // The focus returns to the same chip: its group and its value, since a kit can be named like a kind.
