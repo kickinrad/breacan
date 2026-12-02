@@ -95,4 +95,4 @@ test("the Apple frame follows increased contrast, reduced transparency and reduc
     }
     await alone.close();
   }
-}, 60_000);
+});

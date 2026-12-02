@@ -84,7 +84,7 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
   expect(file).toEqual({ status: 200, type: "font/woff2" });
   for (const written of ["ports/web/index.html", "ports/material/index.html", "ports/apple/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
   await page.close();
-}, 60_000);
+});
 
 test("a font package that is not installed fails naming it, and one added later is found", async () => {
   const { faceSheet } = await import("../src/views/theme/server.ts");

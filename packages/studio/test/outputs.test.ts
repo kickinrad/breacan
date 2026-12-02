@@ -106,7 +106,7 @@ test("the snippet copies to the clipboard", async () => {
   await card(page, "brand").getByRole("button", { name: "Copy the brand snippet" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('import { brand } from "./src/brand";');
   await context.close();
-}, 60_000);
+});
 
 // The Look check, in studio: the iOS output's Look colour switched to Apple turns the Apple column's accent from the
 // theme's own to Apple's systemBlue, writes breacan.config.ts, and `breacan check` passes.
@@ -166,7 +166,7 @@ test("studio answers while a Look change builds", async () => {
   expect(finished).toBe(false);
   rmSync(join(dir, "hold"));
   expect((await edit).status).toBe(200);
-}, 60_000);
+});
 
 test("a Look change comes only from a page studio serves, and names a real output and option", async () => {
   const dir = project();
@@ -184,7 +184,7 @@ test("a Look change comes only from a page studio serves, and names a real outpu
   expect((await (await send(own, JSON.stringify({ output: "apple", option: "dial", settings: ["apple"] }))).json()).error).toContain('the output "apple" has no Look in the option dial');
   expect((await (await send(own, JSON.stringify({ output: "apple", option: "look", settings: ["colour=material"] }))).json()).error).toContain('output apple, option look: "colour=material" is not a preset');
   expect(read(dir, "breacan.config.ts")).toBe(before);
-}, 60_000);
+});
 
 test("a preset sets every part, and a Look that breaks the theme's contrast rules is refused with the build's message and leaves the config as it was", async () => {
   const dir = project();
@@ -243,7 +243,7 @@ test("the translation table has a column for every output that uses the adaptati
   expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "Yours", "Yours (no Look)"]);
   expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Apple preview", "iOS plain"]);
   await page.close();
-}, 60_000);
+});
 
 for (const width of [1440, 390]) {
   test(`at ${width} wide, the Outputs and Adaptations pages fit the screen and their controls take the keyboard`, async () => {
