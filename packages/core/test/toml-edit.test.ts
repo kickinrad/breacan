@@ -64,7 +64,8 @@ test("a removed key takes only its own line, and one theme.toml does not set fai
 });
 
 test("a value written as a list or an inline table is not edited, and the failure says so", () => {
-  expect(() => setValue("[palette]\nink = { value = \"#000000\" }\n", "palette.ink", "#ffffff")).toThrow("palette.ink is written as a list or inline table");
+  expect(() => setValue("[palette]\nink = { value = \"#000000\" }\n", "palette.ink", "#ffffff")).toThrow("theme.toml: palette.ink is written as a list or inline table");
+  expect(() => setValue("[approvals]\nink = [1]\n", "approvals.ink", "x", "brand.toml")).toThrow("brand.toml: approvals.ink is written as a list or inline table");
 });
 
 test("a CRLF file keeps CRLF on every line, the new ones included", () => {
