@@ -228,7 +228,7 @@ test("the web output builds and checks, and the theme's stylesheet keeps no comp
   expect(read(built.dir, "styles/tokens.css")).toContain("--color-accent-default: #0f6e74;");
 });
 
-test("[components] sets a token, and the variants that follow it move too", () => {
+test("components sets a token, and the variants that follow it move too", () => {
   const dir = project('[components]\n"comp.button.root.corner" = "corner.full"\n"comp.chip.root.height" = "36px"\n"comp.card.root.background" = "paper"\n"comp.card.root.padding-block" = "1.5rem"');
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(varOf(css(dir), "comp-button-outlined-danger-root-corner")).toBe("var(--comp-button-root-corner)");
@@ -263,25 +263,25 @@ test("a mode's [modes.<name>.components] reaches the stylesheet as a @media bloc
   expect(breacan(own, "build").exitCode).toBe(0);
   expect(varOf(css(own).slice(css(own).indexOf("@media")), "comp-card-root-background")).toBe("var(--palette-foo)");
   const fails = (theme: string) => breacan(project(theme), "build").out;
-  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.chip.root.heigth" = "40px"')).toContain("[modes.day.components] comp.chip.root.heigth is not a component token");
-  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.roles]\n"comp.chip.root.height" = "40px"')).toContain("[modes.day.roles] comp.chip.root.height is a component token; set it under [modes.day.components]");
-  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.card.root.background" = "dusk.paper"')).toContain("[modes.day.components] comp.card.root.background");
+  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.chip.root.heigth" = "40px"')).toContain("modes.day.components comp.chip.root.heigth is not a component token");
+  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.roles]\n"comp.chip.root.height" = "40px"')).toContain("modes.day.roles comp.chip.root.height is a component token; set it under modes.day.components");
+  expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.card.root.background" = "dusk.paper"')).toContain("modes.day.components comp.card.root.background");
 });
 
-test("a bad [components] or [platform.<name>.components] entry fails, naming it", () => {
+test("a bad components or [platform.<name>.components] entry fails, naming it", () => {
   const fails = (theme: string, message: string) => {
     const { exitCode, out } = breacan(project(theme), "build");
     expect(exitCode).not.toBe(0);
     expect(out).toContain(message);
   };
-  fails('[components]\n"comp.button.filled.root.corner" = "corner.full"', "[components] comp.button.filled.root.corner is not a component token");
+  fails('[components]\n"comp.button.filled.root.corner" = "corner.full"', "components comp.button.filled.root.corner is not a component token");
   fails('[components]\n"comp.text-field.placeholder.color" = "color.fill.default"', "comp.text-field.placeholder.color (#e6eaef) reads 1.00:1 on comp.text-field.input.background (#e6eaef), below the 4.5:1 that color.text.muted needs");
-  fails('[components]\n"comp.chip.root.background" = "corner.full"', "[components] comp.chip.root.background is a color, but corner.full is a dimension");
-  fails('[components]\n"comp.chip.root.background" = "4px"', "[components] comp.chip.root.background is a color, not a dimension");
-  fails('[roles.comp.chip.root]\nheight = "4px"', "[roles] comp.chip.root.height is a component token; set it under [components]");
-  fails('[platform.plat.components]\n"comp.chip.root.height" = "4px"', "[platform.plat.components] comp.chip.root.height is in the component spec; set it under [components]");
-  fails('[platform.plat.components]\n"comp.fab.root.size.big" = "56px"', "[platform.plat.components] comp.fab.root.size.big is not a component token base plat has");
-  fails('[platform.neutral.components]\n"comp.fab.root.size" = "56px"', "[platform.neutral] names a base that is not a platform base (platform bases: plat)");
+  fails('[components]\n"comp.chip.root.background" = "corner.full"', "components comp.chip.root.background is a color, but corner.full is a dimension");
+  fails('[components]\n"comp.chip.root.background" = "4px"', "components comp.chip.root.background is a color, not a dimension");
+  fails('[roles.comp.chip.root]\nheight = "4px"', "roles comp.chip.root.height is a component token; set it under components");
+  fails('[platform.plat.components]\n"comp.chip.root.height" = "4px"', "platform.plat.components comp.chip.root.height is in the component spec; set it under components");
+  fails('[platform.plat.components]\n"comp.fab.root.size.big" = "56px"', "platform.plat.components comp.fab.root.size.big is not a component token base plat has");
+  fails('[platform.neutral.components]\n"comp.fab.root.size" = "56px"', "the platform neutral names a base that is not a platform base (platform bases: plat)");
 });
 
 test("the page shows every component in every combination and state, and every screen", () => {

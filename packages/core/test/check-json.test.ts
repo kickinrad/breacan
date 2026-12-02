@@ -118,7 +118,7 @@ test("check --json keeps the sources of the modes that compile when one mode's t
   expect(exitCode).toBe(1);
   expect(report.problems).toHaveLength(1);
   expect(report.problems[0]).toMatchObject({ kind: "build", id: "build" });
-  expect(report.problems[0]!.message).toContain("[modes.dark.roles] color.nothing is not a role");
+  expect(report.problems[0]!.message).toContain("modes.dark.roles color.nothing is not a role");
   expect(report.theme!.sources!.light!["color.accent.default"]).toEqual({ source: "yours" });
   expect(report.theme!.sources!.dark).toBeUndefined();
 });

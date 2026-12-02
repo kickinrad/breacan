@@ -14,7 +14,7 @@ import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
 import { languageName } from "../../names.ts";
-import { json, NO_STORE, ours, type Studio, type View } from "../../respond.ts";
+import { fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
@@ -208,7 +208,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     async route(request, url) {
       // Builds again, as `breacan build` does, so outputs edited by hand, or out of date, match the theme again.
       if (url.pathname === "/api/rebuild" && request.method === "POST") {
-        if (!ours(request)) return json({ error: "A rebuild comes from a page this server serves" }, 403);
+        if (!fromPage(request)) return json({ error: "A rebuild comes from a page this server serves" }, 403);
         try { await live.serial(() => live.built()); return json({ rebuilt: true }); }
         catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
       }

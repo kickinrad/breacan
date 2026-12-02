@@ -114,7 +114,7 @@ test("an exception with no why is pending: it lowers nothing, its approval says 
   expect(breacan(dir, "build").exitCode).toBe(1);
   const { problems } = report(dir);
   expect(problems[0]).toMatchObject({ id: ID, approve: { state: "pending", key: "contrast.exceptions.inverse-label" }, needs: 4.5 });
-  expect(problems[0]!.message).toContain("[contrast.exceptions.inverse-label] has no why, so it lowers nothing until a person approves it");
+  expect(problems[0]!.message).toContain("approval pending: add a reason for the inverse-label exception, which lowers nothing until a person gives one");
   expect(breacan(dir, "review").stdout).toContain(`approve  pending: [contrast.exceptions.inverse-label] in theme.toml has no why; a person approves it with breacan review --approve ${PAIR} --reason "…"`);
   expect(breacan(dir, "review", "--approve", PAIR, "--reason", REASON).exitCode).toBe(0);
   expect(theme(dir)).toContain("[contrast.exceptions.inverse-label]");
@@ -134,7 +134,7 @@ test("a pending or approved exception whose pair passes excepts nothing, and fai
   for (const why of ["", `\nwhy = "${REASON}"`]) {
     const [problem] = report(passing(why)).problems;
     expect(problem).toMatchObject({ kind: "build", id: "build" });
-    expect(problem!.message).toContain("[contrast.exceptions.inverse-label] color.text.inverse on color.surface.inverse reads");
+    expect(problem!.message).toContain("the inverse-label exception color.text.inverse on color.surface.inverse reads");
     expect(problem!.message).toContain("so it excepts nothing; remove it");
   }
 });

@@ -16,10 +16,10 @@ export const json = (body: unknown, status = 200) => Response.json(body, { statu
 export const html = (body: string) => new Response(body, { headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "frame-ancestors 'self'" } });
 
 /**
- * A write from a page this server serves: the browser sends Origin on a cross-site POST, and a JSON body needs a
- * preflight this server never grants.
+ * A write from the studio page only: the browser sends Origin on a cross-site POST, and a JSON body needs a preflight
+ * this server never grants, so no other site can write.
  */
-export const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
+export const fromPage = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
 
 /** What a view's server part is made from: the command's context, the live project and studio's flags. */
 export interface Studio {

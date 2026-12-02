@@ -1,0 +1,28 @@
+/*
+SPDX-FileCopyrightText: 2026 William Tierney
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+/* The project's own screens and panels fill the column in their frame; its actions are a list with one button each. */
+.project-frame { display: grid; grid-template-rows: 1fr; }
+.project-frame iframe { inline-size: 100%; block-size: 100%; min-block-size: 30rem; border: 0; }
+.actions { display: grid; gap: 1.25rem; align-content: start; padding: 2rem 2.5rem 5rem; max-inline-size: 60rem; }
+.actions h2 { margin: 0; font-size: 1.5rem; }
+.actions .none { margin: 0; color: var(--ink-2); }
+.actions ul.list { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.actions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; align-items: center; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.actions .summary { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.actions .answer { grid-column: 1 / -1; margin: 0; }
+.actions .answer:empty { display: none; }
+/* The question an action asks before it runs. */
+dialog.ask { max-inline-size: min(28rem, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+dialog.ask::backdrop { background: oklch(20% 0.01 70 / 0.5); }
+dialog.ask h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+dialog.ask p { margin: 0 0 1rem; }
+dialog.ask .row { display: flex; justify-content: flex-end; gap: 0.5rem; }
+dialog.ask .primary { background: var(--mark); border-color: var(--mark); color: var(--mark-ink); }
+@media (max-width: 48rem) {
+  .actions { padding: 1.5rem 1rem 4rem; }
+  .actions li { grid-template-columns: minmax(0, 1fr); }
+}

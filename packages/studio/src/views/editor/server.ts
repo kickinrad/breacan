@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import { ROLES } from "breacan";
 import { cssValue } from "breacan/css";
 import type { Live } from "../../live.ts";
-import { json, ours, type Studio, type View } from "../../respond.ts";
+import { fromPage, json, type Studio, type View } from "../../respond.ts";
 import { removeValue, setValue } from "breacan/toml-edit";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -144,7 +144,7 @@ export default ({ live }: Studio): View => {
     state,
     async route(request, url) {
       if (url.pathname !== "/api/edit" || request.method !== "POST") return undefined;
-      if (!ours(request)) return json({ error: "Edits come from a page this server serves" }, 403);
+      if (!fromPage(request)) return json({ error: "Edits come from a page this server serves" }, 403);
       try { return json({ saved: await apply(check(await request.json())) }); }
       catch (error) { return json({ error: (error as Error).message }, 400); }
     },

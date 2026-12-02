@@ -264,7 +264,7 @@ test("the dial's recheck holds the theme's required pairs where the dialled toke
   const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
-  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that [[contrast.pairs]] requires (mode light, dial native)"]);
+  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, dial native)"]);
 });
 
 // The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue

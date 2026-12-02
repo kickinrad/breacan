@@ -8,7 +8,7 @@
 // breacan.config.ts through the core's `writeLook`, the function `breacan look` calls, and rebuilds.
 import { buildFreshAsync, LOOK_DEFAULT, LOOK_PARTS, lookPresets, lookValue, OUTPUT_GROUPS, readLook, writeLook, type OutputPart, type OutputSummary } from "breacan";
 import { languageName } from "../../names.ts";
-import { json, ours, type Studio, type View } from "../../respond.ts";
+import { fromPage, json, type Studio, type View } from "../../respond.ts";
 
 /** The groups the page lists, in its order. */
 const GROUPS: Record<(typeof OUTPUT_GROUPS)[number], string> = { apps: "Apps", tools: "Tools", agents: "Agents" };
@@ -78,7 +78,7 @@ export default ({ context, live }: Studio): View => {
         try { return json(await read()); } catch (error) { return json({ error: failure(error) }, 500); }
       }
       if (url.pathname === "/api/look" && request.method === "POST") {
-        if (!ours(request)) return json({ error: "A Look is set from a page this server serves" }, 403);
+        if (!fromPage(request)) return json({ error: "A Look is set from a page this server serves" }, 403);
         let body: unknown;
         try { body = await request.json(); } catch { return json({ error: "The request is not JSON" }, 400); }
         if (body === null || typeof body !== "object" || Array.isArray(body)) return json({ error: "A Look change names an output, an option and a list of settings" }, 400);

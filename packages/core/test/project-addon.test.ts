@@ -97,8 +97,11 @@ test("the action asks before it runs: with no terminal it runs only with --yes",
   expect(asked.stderr).toContain("action: push-brand asks before it runs, and there is no terminal to ask on; give --yes to answer for the person");
   expect(existsSync(join(dir, "pushed.txt"))).toBe(false);
   const ran = breacan(dir, "action", "push-brand", "--yes");
-  expect(ran.stdout).toContain("ran push-brand");
+  expect(ran.stdout).toContain("ran push-brand: pushed the accent");
   expect(existsSync(join(dir, "pushed.txt"))).toBe(true);
+  // The project's own addon is marked, and its screen is listed and drawn like a panel.
+  const shown = breacan(dir, "screens");
+  expect(shown.stdout.trim()).toBe(JSON.stringify({ listed: [{ name: "app-brand", title: "Home", own: true }], html: "<h1>home in default</h1>", panels: [] }));
   expect(breacan(dir, "action", "pull").stderr).toContain('there is no action "pull" (actions: push-brand)');
 });
 
