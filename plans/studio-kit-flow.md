@@ -109,32 +109,32 @@ Waves run in order. Wave 1 runs one task at a time, because tasks 3 to 5 all edi
 
 **Wave 1: model and words (core), in order**
 
-- [ ] 1. Write the decision record for Foundation, Adaptation, Look, Review and the extension shape through Curator. It updates ADR-027. Route: here. Demo: Curator cites it. Blocked by: none.
-- [ ] 2. The tracer. Add a CLI fixture test that runs `breacan check --json`. Add `foundation` beside `base`, with the split rule from Approach. Record each token's source as yours or a kit; the foundation's has no entry. Split type styles so that each value has one source. Route: implementation-hard. Demo: `check --json` on the fixture reports the foundation and each role's source. Blocked by: none.
-- [ ] 3. Add Review. `breacan check --json` gives problems as data (they are plain text today, `build.ts:195`). `breacan review` lists them with fix, edit and approve, and each approval carries a reason. `--yes` never approves. The exception store stays `readContrast` (`theme.ts:350`). Route: implementation-hard. Demo: the Acceptance Review check. Blocked by: 2.
-- [ ] 4. Extend the addon contract with `checks`, `snippet` and the typed, confirmed `actions` (see the shortcut in Approach), and let a project load a local addon file. Open `Problem.kind` (`addon.ts:349`) to addon checks named by their addon, as lint rules are today (`addon.ts:363`). Route: implementation-hard. Demo: a project fixture's check fails in Review. Blocked by: 3.
-- [ ] 5. Move the dial into the core as Look: seven part switches and four presets, with `FOUNDATIONS` (`apple/src/output.ts:21`) renamed to Look parts and its errors reworded. A part set to the language overrides theme values. Apple uses it now. Material and react-native get a Look as new work. Route: implementation-hard. Demo: the Acceptance Look check, run from the CLI. Blocked by: 2.
-- [ ] 6. Give `breacan init` `--from <colour|image|website|kit>` and `--foundation <breacan|material|apple>`, wiring the existing `image` and `website` inputs and the `scheme` seed. Today it takes only `--seed` (`init.ts:25`). Route: implementation. Demo: `init --from https://example.com --foundation apple --yes` builds and checks. Blocked by: 2.
+- [x] 1. Write the decision record for Foundation, Adaptation, Look, Review and the extension shape through Curator. It updates ADR-027. Route: here. Demo: Curator cites it. Blocked by: none.
+- [x] 2. The tracer. Add a CLI fixture test that runs `breacan check --json`. Add `foundation` beside `base`, with the split rule from Approach. Record each token's source as yours or a kit; the foundation's has no entry. Split type styles so that each value has one source. Route: implementation-hard. Demo: `check --json` on the fixture reports the foundation and each role's source. Blocked by: none.
+- [x] 3. Add Review. `breacan check --json` gives problems as data (they are plain text today, `build.ts:195`). `breacan review` lists them with fix, edit and approve, and each approval carries a reason. `--yes` never approves. The exception store stays `readContrast` (`theme.ts:350`). Route: implementation-hard. Demo: the Acceptance Review check. Blocked by: 2.
+- [x] 4. Extend the addon contract with `checks`, `snippet` and the typed, confirmed `actions` (see the shortcut in Approach), and let a project load a local addon file. Open `Problem.kind` (`addon.ts:349`) to addon checks named by their addon, as lint rules are today (`addon.ts:363`). Route: implementation-hard. Demo: a project fixture's check fails in Review. Blocked by: 3.
+- [x] 5. Move the dial into the core as Look: seven part switches and four presets, with `FOUNDATIONS` (`apple/src/output.ts:21`) renamed to Look parts and its errors reworded. A part set to the language overrides theme values. Apple uses it now. Material and react-native get a Look as new work. Route: implementation-hard. Demo: the Acceptance Look check, run from the CLI. Blocked by: 2.
+- [x] 6. Give `breacan init` `--from <colour|image|website|kit>` and `--foundation <breacan|material|apple>`, wiring the existing `image` and `website` inputs and the `scheme` seed. Today it takes only `--seed` (`init.ts:25`). Route: implementation. Demo: `init --from https://example.com --foundation apple --yes` builds and checks. Blocked by: 2.
 
 **Wave 2: studio**
 
-- [ ] 7. Build the shell and the Theme specimen: the header, the nav with six places, generated text, source badges and loaded fonts. Sweep the old wording out of studio and the renderers, including "the base chain" at `apple/src/output.ts:144`. Route: implementation-hard. Demo: the Acceptance Theme check. Blocked by: 2, 12.
-- [ ] 8. Build the Library panel and the compare bar over the renderers, with the URL state. Route: implementation-hard. Demo: the Acceptance Library check. Blocked by: 7.
-- [ ] 9. Build the Adaptations pages (the translation table and the outputs that use each one) and the Outputs pages (grouped, with snippet, files, Look and additions), with live Look editing. Route: implementation. Demo: the Acceptance Look check, in studio. Blocked by: 4, 5, 8.
-- [ ] 10. Build the Project place and Review in studio: approvals, pending approvals and the project's additions. Route: implementation. Demo: the Acceptance project and Review checks, in studio. Blocked by: 3, 4, 7.
-- [ ] 11. Build the Tokens browser with kind and source filters. Route: implementation-light. Demo: every token shows one source, and both filters narrow the list. Blocked by: 2, 7.
+- [x] 7. Build the shell and the Theme specimen: the header, the nav with six places, generated text, source badges and loaded fonts. Sweep the old wording out of studio and the renderers, including "the base chain" at `apple/src/output.ts:144`. Route: implementation-hard. Demo: the Acceptance Theme check. Blocked by: 2, 12.
+- [x] 8. Build the Library panel and the compare bar over the renderers, with the URL state. Route: implementation-hard. Demo: the Acceptance Library check. Blocked by: 7.
+- [x] 9. Build the Adaptations pages (the translation table and the outputs that use each one) and the Outputs pages (grouped, with snippet, files, Look and additions), with live Look editing. Route: implementation. Demo: the Acceptance Look check, in studio. Blocked by: 4, 5, 8.
+- [x] 10. Build the Project place and Review in studio: approvals, pending approvals and the project's additions. Route: implementation. Demo: the Acceptance project and Review checks, in studio. Blocked by: 3, 4, 7.
+- [x] 11. Build the Tokens browser with kind and source filters. Route: implementation-light. Demo: every token shows one source, and both filters narrow the list. Blocked by: 2, 7.
 
 **Wave 2, alongside: preview fidelity**
 
-- [ ] 12. Load the fonts in every frame and in the CSS output, write letter-spacing from tracking in all three renderers, and draw Material icons as Material Symbols. Remove the description and source lines from every renderer's gallery, and expose the source as data for studio's badges. Add the moved digests to `MOVES`. Route: implementation. Demo: the Acceptance fonts check. Blocked by: none.
-- [ ] 13. Material: tune the status colours toward the theme's primary, map elevation levels 0 to 5 with two-layer shadows, and use the Expressive springs on transitions. Route: implementation. Demo: the coverage test, and the elevation levels in the frame. Blocked by: 12.
-- [ ] 14. Apple: add `prefers-contrast: more` from the stored increased-contrast colours, Liquid Glass blur with an opaque fallback, reduced motion, continuous corners where supported, and 44 pt chips and tabs. Route: implementation. Demo: each mode is visible in the frame. Blocked by: 12.
+- [x] 12. Load the fonts in every frame and in the CSS output, write letter-spacing from tracking in all three renderers, and draw Material icons as Material Symbols. Remove the description and source lines from every renderer's gallery, and expose the source as data for studio's badges. Add the moved digests to `MOVES`. Route: implementation. Demo: the Acceptance fonts check. Blocked by: none.
+- [x] 13. Material: tune the status colours toward the theme's primary, map elevation levels 0 to 5 with two-layer shadows, and use the Expressive springs on transitions. Route: implementation. Demo: the coverage test, and the elevation levels in the frame. Blocked by: 12.
+- [x] 14. Apple: add `prefers-contrast: more` from the stored increased-contrast colours, Liquid Glass blur with an opaque fallback, reduced motion, continuous corners where supported, and 44 pt chips and tabs. Route: implementation. Demo: each mode is visible in the frame. Blocked by: 12.
 
 **Wave 3: guidance and kits**
 
-- [ ] 15. Rebuild the design-md output so the body comes from `notes.md` sections plus derived rules, with its `MOVES` entries. Teach the breacan plugin's `make-kit` skill to draft that guidance to the Prose rules, and give `init` a template for CLI users. Route: implementation. Demo: the Acceptance DESIGN.md check on the fixture. Blocked by: 2.
+- [x] 15. Rebuild the design-md output so the body comes from `notes.md` sections plus derived rules, with its `MOVES` entries. Teach the breacan plugin's `make-kit` skill to draft that guidance to the Prose rules, and give `init` a template for CLI users. Route: implementation. Demo: the Acceptance DESIGN.md check on the fixture. Blocked by: 2.
 - [ ] 16. Tokyo Material: add Day teal and purple ink tones so that every pair passes, remove its two exceptions, and write its guidance with the owner. Then move it to `foundation` and `look`, and update its studio test. Route: implementation. Demo: the Tokyo Acceptance checks. Blocked by: 3, 5, 15.
-- [ ] 17. Move the Boombox kit branch to `foundation` and `look` on its PR, for the owner's approval. Route: implementation. Demo: its studio test. Blocked by: 3, 5.
+- [x] 17. Move the Boombox kit branch to `foundation` and `look` on its PR, for the owner's approval. Route: implementation. Demo: its studio test. Blocked by: 3, 5.
 
 **Wave 4: contract**
 
@@ -152,6 +152,7 @@ Lane: here. This session orchestrates while the owner watches.
 ### Log
 
 - 2026-12-01: build started. Task 2 and task 12 run first, in parallel: task 12 touches only the renderers and has no blocker.
+- 2026-12-01/02: tasks 1-15 and 17 merged (PRs #250-#271, boombox-design #23), plus fonts as a core module (#263), the no-npm preview (#259), PT Mono (#274). Owner decisions: kit guidance may say 'neutral'; Tokyo states foundation = material; approvals: only --yes blocks; Look default is Yours, Apple included; harmonizing only on Material's own colours; fonts are a core module; header owns Night/Day; whole-page view dropped; a same-user local process is inside the action trust boundary. The DESIGN.md acceptance has nine sections, not eight. Retro routed by Atlas (#272, workflows#155-#157, dispatch#108-#109).
 
 ## Related
 
