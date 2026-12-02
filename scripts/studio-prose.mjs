@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Fails when studio's visible text has a prose error. It starts studio on the test fixture and on the Tokyo kit, opens
-// each page the navigator lists (and a component with its inspector open), and pipes the page's text through
+// each page the navigator lists (and the Library's pages, one component with its inspector open), and pipes the page's text through
 // `prose check` as the docs/guide type. Off CI it skips with one line when the prose tool or Chrome is missing, as the
 // hook does for contributors; on CI (CI is set) a missing one fails.
 import { launch, stop, project, studio, open, tokyo } from "../packages/studio/test/harness.ts";
@@ -28,7 +28,8 @@ try {
     const first = await open(url);
     const links = await first.$$eval("#navigator a[data-view]", (list) => list.map((each) => each.getAttribute("href")));
     await first.close();
-    const routes = [...new Set([...links, "#view=component&name=button&part=root"])];
+    // The Library's pages sit in its own panel: a component with its inspector open, a screen and a preview.
+    const routes = [...new Set([...links, "#view=component&name=button&part=root", "#view=screen&name=settings", "#view=preview&name=material.elevation"])];
     for (const route of routes) {
       const page = await open(`${url}${route}`);
       await page.waitForTimeout(500);

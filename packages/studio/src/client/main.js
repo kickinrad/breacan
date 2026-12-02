@@ -76,7 +76,7 @@ const refresh = async () => {
   header.draw(state);
   for (const view of views) view.draw(state, refresh);
   show(route);
-  // In short: the Theme page shows the whole message, and the compare row's note says what the frames show. The line
+  // In short: the Theme page shows the whole message, and the Library's note says what the frames show. The line
   // goes once the problem does.
   if (state.problem) { problemNote = `${state.problem.split(/[,:(]/)[0].trim()}. The Theme page says why.`; status(problemNote, true); }
   else if (problemNote && $("status").textContent === problemNote) { problemNote = undefined; status(""); }

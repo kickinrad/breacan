@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* The inspector: the chosen component's parts, then the open part's properties, beside the compare row. */
+/* The inspector: the chosen component's parts, then the open part's properties, beside the Library's frames. */
 .inspector { inline-size: 22rem; box-sizing: border-box; overflow: auto; padding: 0.5rem 1rem 2rem; border-inline-start: 1px solid var(--line); }
 .inspector:focus { outline: none; }
 .inspector h2 { font-size: 0.8125rem; margin: 0.5rem 0 0.25rem; color: var(--ink-2); }

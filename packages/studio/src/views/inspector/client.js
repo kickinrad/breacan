@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The inspector, beside the compare row and the platform tabs. A click on a part in any frame, or Enter on a part
-// that has the focus, opens it, through the compare view's onFrameLoad and each renderer's anatomy table; a spot that
+// The inspector, beside the Library's frames. A click on a part in any frame, or Enter on a part
+// that has the focus, opens it, through the Library view's onFrameLoad and each renderer's anatomy table; a spot that
 // holds several parts, such as a slider's track, fill and thumb, lists them to pick from. For a keyboard, it lists the
 // chosen component's parts: Enter on one opens it, and Esc closes it. It shows each property's component token, role,
 // value and origin, and the part's contrast pair, and edits a role through the Palette page's `edit`, saying first
@@ -11,7 +11,7 @@
 // outlines the other parts that use the role being edited. The part sits in the hash as `part`.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
-import { onFrameLoad } from "/views/compare/client.js";
+import { columnsShown, onFrameLoad } from "/views/library/client.js";
 import { edit, keeping, list, reachOf, refusal } from "/views/editor/client.js";
 
 export const order = 80;
@@ -20,8 +20,9 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 let state;
 let route;
 let shown = false;
-// The parts one spot holds, while the person picks one: [{ path, part }].
+// The parts one spot holds, while the person picks one: [{ path, part }], and the mode of the frame they sit in.
 let choices;
+let choicesMode;
 // The last answer from /api/inspect, and the number of the request that gets to draw.
 let details;
 let asked = 0;
@@ -87,8 +88,13 @@ const partsAt = (target, anatomy) => {
   return [];
 };
 
-// Each renderer's frame page, as it last loaded, for marking the part.
+// Each frame's page, as it last loaded, by its iframe, for marking the part: a column shows a frame per mode shown.
 const docs = new Map();
+// The page of a renderer's frame in a mode, else in any mode.
+const docOf = (renderer, mode) => {
+  const found = [...docs].filter(([iframe, doc]) => iframe.dataset.renderer === renderer && doc.defaultView);
+  return (found.find(([iframe]) => iframe.dataset.mode === mode) ?? found[0])?.[1];
+};
 // The role whose parts the frames outline: the focused property's, else the first property's with an edit.
 let activeRole;
 const MARKS = `[data-studio-part] { outline: 3px solid Highlight !important; outline-offset: 2px; }
@@ -112,8 +118,9 @@ const mark = async () => {
   const failed = [];
   const shownPart = shown && details && !details.error && details.path === fullPath() ? details : undefined;
   const row = (activeRole && shownPart?.properties.find((each) => each.role === activeRole)) || shownPart?.properties.find((each) => each.writes);
-  for (const [renderer, doc] of docs) {
-    if (!doc.defaultView) { docs.delete(renderer); continue; }
+  for (const [iframe, doc] of docs) {
+    const renderer = iframe.dataset.renderer;
+    if (!doc.defaultView || !iframe.isConnected) { docs.delete(iframe); continue; }
     for (const each of doc.querySelectorAll("[data-studio-part], [data-studio-use]")) { each.removeAttribute("data-studio-part"); each.removeAttribute("data-studio-use"); }
     if (!shownPart) continue;
     let anatomy;
@@ -137,17 +144,23 @@ const mark = async () => {
 // A part opened from a frame takes the focus to its heading, scrolled into view: on a narrow screen the inspector
 // sits below the frames.
 let focusOnOpen = false;
-// The frame the inspector reads its values from: the platform tab's, else the frame last clicked, else the first.
+// What the inspector says when no column it can read shows: Project live draws the project's own pages.
+const NOTHING = "Nothing to inspect: Project live shows your app as it is. Tick another column to inspect its parts.";
+// The frame the inspector reads its values from: the one last clicked while its column shows, else the first column's.
 let clicked;
-const frameShown = () => (state.renderers.includes(route.tab) ? route.tab : state.renderers.includes(clicked) ? clicked : state.renderers[0]);
-// A frame as the compare row names it: by its platform, or as the frame that draws the theme with no platform.
+const frameShown = () => {
+  const columns = columnsShown(route).filter((each) => state.renderers.includes(each));
+  return columns.includes(clicked) ? clicked : columns[0];
+};
+// A frame as the Library names it: by its platform, or as the frame that draws the theme with no platform.
 const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name], state.languages)}` : `your theme's ${name}`);
 
-// Opens a part; the same part from another frame reads that frame's values.
-const open = (path) => {
+// Opens a part in a mode, the route's unless a frame of another mode was clicked; the same part from another frame
+// reads that frame's values.
+const open = (path, mode = route.mode) => {
   choices = undefined;
-  if (hashPart(path) === route.part) return load();
-  go(route, { part: hashPart(path) });
+  if (hashPart(path) === route.part && mode === route.mode) return load();
+  go(route, { part: hashPart(path), mode });
 };
 const close = () => {
   const part = details?.part;
@@ -161,7 +174,7 @@ const close = () => {
 
 // The number of the click that gets to act: a close, or a later click, drops one still reading its anatomy table.
 let picked = 0;
-const pick = async (target, renderer) => {
+const pick = async (target, renderer, mode) => {
   if (!shown) return;
   clicked = renderer;
   const number = ++picked;
@@ -176,8 +189,9 @@ const pick = async (target, renderer) => {
   if (number !== picked) return;
   const found = partsAt(target, anatomy);
   if (!found.length) return;
-  if (found.length === 1) { focusOnOpen = true; return open(found[0].path); }
+  if (found.length === 1) { focusOnOpen = true; return open(found[0].path, mode); }
   choices = found;
+  choicesMode = mode;
   paint();
   const first = $("inspector").querySelector(".choices button");
   first?.scrollIntoView({ block: "nearest" });
@@ -185,15 +199,16 @@ const pick = async (target, renderer) => {
 };
 
 onFrameLoad((iframe, doc, renderer) => {
-  docs.set(renderer, doc);
+  docs.set(iframe, doc);
   mark();
   // The inspected frame drew again, after a build: show the values it draws now.
   if (shown && details && !details.error && details.frame === renderer) keeping(paint);
   // In the frames a click inspects, so a frame's own links and controls do not act.
-  doc.addEventListener("click", (event) => { if (!shown) return; event.preventDefault(); event.stopPropagation(); pick(event.target, renderer); }, true);
+  // The frame's own mode, read at the click: a column shows a frame per mode, and a pane's frame can change mode.
+  doc.addEventListener("click", (event) => { if (!shown) return; event.preventDefault(); event.stopPropagation(); pick(event.target, renderer, iframe.dataset.mode); }, true);
   doc.addEventListener("keydown", (event) => {
     if (!shown) return;
-    if (event.key === "Enter") { event.preventDefault(); pick(event.target, renderer); }
+    if (event.key === "Enter") { event.preventDefault(); pick(event.target, renderer, iframe.dataset.mode); }
     if (event.key === "Escape" && (route.part || choices)) close();
   }, true);
 });
@@ -296,7 +311,7 @@ const editor = (row) => {
 // The value the frame draws a role with: its custom property on the frame's root, which the renderer may set from
 // more than the platform's resolution, as an output's Look does. None when the frame sets no such property.
 const drawnIn = (role) => {
-  const doc = role && docs.get(details.frame);
+  const doc = role && docOf(details.frame, details.mode);
   const value = doc?.documentElement && doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(`--${role.replaceAll(".", "-")}`).trim();
   return value || undefined;
 };
@@ -369,10 +384,10 @@ const paint = () => {
     })))));
   const pickFrom = choices && make("section", { class: "choices", "aria-label": "Parts here" },
     make("p", { text: `This spot holds ${choices.length} parts. Pick one.` }),
-    make("ul", {}, ...choices.map((each) => make("li", {}, make("button", { type: "button", id: `inspect-choice-${each.part}`, "data-part": each.part, text: each.part, onclick: () => { focusOnOpen = true; open(each.path); } })))));
+    make("ul", {}, ...choices.map((each) => make("li", {}, make("button", { type: "button", id: `inspect-choice-${each.part}`, "data-part": each.part, text: each.part, onclick: () => { focusOnOpen = true; open(each.path, choicesMode); } })))));
   const body = details?.error || (details && details.path === fullPath()) ? detailsOf()
     : route.part ? []
-      : [make("p", { class: "hint", text: "Click a part in a frame, or pick one from the list." })];
+      : [make("p", { class: "hint", text: frameShown() ? "Click a part in a frame, or pick one from the list." : NOTHING })];
   aside.replaceChildren(...[pickFrom, list, make("div", { class: "details", "aria-live": "polite" }, ...body)].filter(Boolean));
   mark();
 };
@@ -392,6 +407,7 @@ const load = async () => {
   // Any request still out is for a part no longer asked for.
   const number = ++asked;
   if (!path) { details = route.part ? { error: `No part "${route.part}" here: a screen's part names its component, such as button.root.` } : undefined; return keeping(paint); }
+  if (!frameShown()) { details = { error: NOTHING, path }; return keeping(paint); }
   let next;
   try {
     const response = await fetch(`/api/inspect?part=${encodeURIComponent(path)}&mode=${encodeURIComponent(route.mode)}&frame=${encodeURIComponent(frameShown() ?? "")}`);
@@ -422,7 +438,7 @@ export const update = (next, page) => {
   route = next;
   shown = page.view === "screen" || page.view === "component";
   skip();
-  if (!before || before.part !== route.part || before.tab !== route.tab || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
+  if (!before || before.part !== route.part || before.cols !== route.cols || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
     if (before && (before.name !== route.name || before.view !== route.view)) { choices = undefined; reasons.clear(); }
     activeRole = undefined;
     return load();

@@ -19,10 +19,8 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[platform.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=screen`);
-  // The Material tab draws the frame's whole page, the elevation section included.
-  await page.click('#tabs a[data-tab="material"]');
-  await page.waitForSelector('#tabs a[data-tab="material"][aria-current]');
+  // Material's elevation levels are its own preview in the Library.
+  const page = await open(`${url}#view=preview&name=material.elevation`);
   const material = await frameOf(page, "material");
   const drawn = await material.evaluate(() => {
     const shadow = (element: Element) => getComputedStyle(element).boxShadow;

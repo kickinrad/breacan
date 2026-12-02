@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/studio
 
-The preview and editor. `breacan studio` serves a page on 127.0.0.1 that opens on a specimen of the theme: its foundation, colours, palette, type, corners, spacing, live components and guidance. Its Library shows the chosen screen or component in every design language side by side: your theme, and Material 3 and Apple when the project has them. A click on a part opens the inspector, which names its token, role, value and origin.
+The preview and editor. `breacan studio` serves a page on 127.0.0.1 that opens on a specimen of the theme: its foundation, colours, palette, type, corners, spacing, live components and guidance. Its Library shows the chosen screen or component in every design language side by side: your theme, and Material 3 and Apple when the project has them. Its compare bar picks the columns, the mode, the size and the states and variants, and the address keeps each choice. A click on a part opens the inspector, which names its token, role, value and origin.
 
 ## Install
 

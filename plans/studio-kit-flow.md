@@ -54,7 +54,7 @@ The owner settled these in the grill on 2026-12-01.
 - **Theme:** a visual specimen. It shows the foundation and sources line, the check status, colour roles as Night and Day swatches with palette editing, the type scale, corners, spacing, live components, and the kit's guidance.
 - **Library:** a side panel beside the nav lists components and screens, filtered by source (Shared, an output, Project). A compare bar picks:
   - the columns: Yours, each adaptation, and Project live;
-  - the mode: Night, Day or both;
+  - Both modes, which shows Night and Day side by side; the header's switch owns the one mode otherwise (the owner, 2026-12-01);
   - the size: phone, tablet or desktop;
   - the states and variants to show.
 
