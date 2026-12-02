@@ -6,7 +6,8 @@
 // colour roles, palette, type, corners, spacing, live components and guidance), the check's problems in full, and the
 // routes that rebuild and open an output's file.
 import { expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import themeView, { attempt, readGuidance } from "../src/views/theme/server.ts";
 import { breacan, browser, here, open, project, read, route, setup, studio } from "./harness.ts";
@@ -533,5 +534,39 @@ test("the badge counts what breacan check prints after the config is edited, not
   expect((await state()).problems.map((each) => each.message)).toEqual(broken.out.trim().split("\n").map((line) => line.replace(/^breacan: /, "")));
   writeFileSync(join(dir, "breacan.config.ts"), CONFIG);
   expect((await state()).problems).toEqual([]);
+  await page.close();
+}, 60_000);
+
+test("a missing font package is carried in /api/theme and answered by the font routes, and the page shows it", async () => {
+  // The server, with no @fontsource package to find: the route says which, and so do /fonts.css and a font file.
+  const none = mkdtempSync(join(tmpdir(), "studio-theme-fonts-"));
+  const tokens = [{ path: "type.body", type: "typography", value: { fontFamily: ["Inter", "sans-serif"] } }];
+  const view = themeView({
+    context: { root: here, report: async () => ({ ok: true, problems: [] }), theme: async () => ({ kits: [] }), renderers: () => [], parts: () => [] },
+    live: { current: () => ({ permutations: [{ tokens }], unbuilt: undefined, foundation: "breacan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
+  } as never, { from: none, also: none });
+  const get = async (path: string) => (await view.route!(new Request(`http://127.0.0.1${path}`), new URL(`http://127.0.0.1${path}`)))!;
+  try {
+    expect((await (await get("/api/theme")).json()).fonts.error).toContain("@fontsource-variable/inter is not installed");
+    for (const path of ["/fonts.css", "/fonts/inter-latin-wght-normal.woff2"]) {
+      const answer = await get(path);
+      expect(answer.status).toBe(500);
+      expect(await answer.text()).toContain("@fontsource-variable/inter is not installed");
+    }
+  } finally { rmSync(none, { recursive: true, force: true }); }
+  // The page: the error shows in its own Fonts section.
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.route("**/api/theme", async (request) => {
+    const response = await request.fetch();
+    const body = await response.json();
+    body.fonts = { error: "fonts: @fontsource-variable/inter is not installed, and the Theme page names its faces" };
+    await request.fulfill({ response, json: body });
+  });
+  await page.goto(`${url}#view=theme`);
+  await page.waitForSelector("#theme-fonts");
+  expect(await page.textContent("#theme-fonts .build")).toContain("@fontsource-variable/inter is not installed");
   await page.close();
 }, 60_000);
