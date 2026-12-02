@@ -30,12 +30,20 @@ Builds a project's `theme.toml` (DTCG 2025.10 tokens underneath) into files for 
 - Every commit has a DCO sign-off (`git commit -s`; `CONTRIBUTING.md`). Every source file starts with an SPDX header (`mise run reuse` checks it); `REUSE.toml` covers the rest. `mise run license` fails on a copyleft or unreadable production dependency.
 - The work in flight is `plans/breacan-addons.md`.
 
+## The five repeat bug classes
+
+These five failed review again and again in the studio-kit-flow build. Check each in your diff, in any package.
+
+- **Silent fallback.** A bad value fails and names its option or file. Nothing falls back to a default, an empty project or `false`, and no error turns into a valid-looking value.
+- **A write that follows a symlink.** A build refuses, before writing anything, a path outside the project (a symlink that leads out included), onto any input it read, or onto the receipt.
+- **A `theme.toml` section name in visible studio text.** Studio shows the words a novice uses (`docs/glossary.md`), never a TOML table or key name.
+- **A failure path with no test.** Each refusal and each error message has a test that triggers it.
+- **A worktree without `node_modules`.** Run `mise run setup` in a new worktree before you test, or the tests run against the main checkout.
+
 ## Before you open a PR on the core
 
 Every first review in this repo has found one of these. Check each before you report done, then review your own diff with the `delivery:review` skill.
 
-- A build refuses, before writing anything, a path outside the project, onto any input it read, or onto the receipt.
-- A bad value fails and names its option or file. Nothing falls back to a default, an empty project or `false`.
 - A test runs the real build or CLI on a fixture. Hand-made permutations, tokens or configs prove only the helper.
 - A golden in `golden/new/` never replaces an old digest unless the shadow list names the file and the reason.
 - Every rendered text, icon or border pair meets the ratio its role's `contrast` data gives, in every mode.
