@@ -92,7 +92,10 @@ const checkAddons = (addons: Addon[]) => {
           platforms.set(platform, key);
         }
       }
-      if (part.kind === "output" && part.summary !== undefined && (typeof part.summary !== "string" || !part.summary.trim())) throw new Error(`${addon.name}: the summary of the output "${part.name}" must be one line of text saying what it is for`);
+      for (const field of ["title", "summary"] as const) {
+        const text = part.kind === "output" ? part[field] : undefined;
+        if (text !== undefined && (typeof text !== "string" || !text.trim() || /[\r\n]/.test(text))) throw new Error(`${addon.name}: the ${field} of the output "${part.name}" must be one line of text${field === "summary" ? " saying what it is for" : ""}, with no line break`);
+      }
       if (part.kind === "output" && part.group !== undefined && !(OUTPUT_GROUPS as readonly unknown[]).includes(part.group)) throw new Error(`${addon.name}: the group of the output "${part.name}" must be one of ${OUTPUT_GROUPS.join(", ")}, not ${JSON.stringify(part.group)}`);
       if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);
       if (part.checks !== undefined && !Array.isArray(part.checks)) throw new Error(`${addon.name}: the checks of the part "${part.name}" must be a list of { name, run }`);

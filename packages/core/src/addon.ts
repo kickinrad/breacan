@@ -588,6 +588,8 @@ export type OutputGroup = (typeof OUTPUT_GROUPS)[number];
 /** Writes files from the resolved tokens. */
 export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
   kind: "output";
+  /** The output's name as a person reads it, such as "Web CSS", which studio shows in place of `name`. One line; with none, studio shows `name`. */
+  title?: string;
   /** One line saying what the output is for, in plain words, which studio's Outputs page shows under its name. */
   summary?: string;
   /** Where studio's Outputs page lists it: `apps` (files an app ships), `tools` (files other design tools read) or `agents` (files coding agents read). */

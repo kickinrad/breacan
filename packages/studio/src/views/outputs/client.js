@@ -42,7 +42,7 @@ const copy = async (text, button) => {
 
 const snippet = (output) => (output.snippet ? make("div", { class: "snippet" },
   make("pre", { tabindex: "0" }, make("code", { text: output.snippet })),
-  make("button", { type: "button", class: "button", "aria-label": `Copy the ${output.name} snippet`, onclick: (event) => copy(output.snippet, event.currentTarget), text: "Copy" })) : output.snippetError ? make("p", { class: "problem", text: output.snippetError }) : undefined);
+  make("button", { type: "button", class: "button", "aria-label": `Copy the ${output.title} snippet`, onclick: (event) => copy(output.snippet, event.currentTarget), text: "Copy" })) : output.snippetError ? make("p", { class: "problem", text: output.snippetError }) : undefined);
 
 const files = (output) => {
   if (!output.files.length) return undefined;
@@ -75,7 +75,7 @@ const lookControls = (output, look) => {
   const busy = saving !== undefined;
   const heading = make("h5", { text: `Look in ${look.name}` });
   if (look.error) return make("div", { class: "look" }, heading, make("p", { class: "problem", role: "alert", text: look.error }));
-  const presets = make("div", { class: "choices", role: "group", "aria-label": `${output.name} ${look.name} presets` },
+  const presets = make("div", { class: "choices", role: "group", "aria-label": `${output.title} ${look.name} presets` },
     ...look.presets.map((name) => make("button", { type: "button", "aria-pressed": String(look.preset === name), "data-key": `${key}:preset:${name}`, disabled: busy, onclick: () => change(output, look, [name]), text: label(name) })));
   const parts = make("ul", { class: "parts" }, ...Object.entries(look.parts).map(([part, taken]) => make("li", {},
     make("label", {},
@@ -94,7 +94,7 @@ const adds = ({ adds: found }) => {
 const row = (term, body) => body && make("div", { class: "row" }, make("dt", { text: term }), make("dd", {}, body));
 
 const card = (output) => make("article", { class: "output", "data-output": output.name, "aria-labelledby": `output-${output.name}` },
-  make("header", {}, make("h4", { id: `output-${output.name}`, text: output.name }), make("span", { class: "state", "data-state": output.state, text: STATES[output.state] })),
+  make("header", {}, make("h4", { id: `output-${output.name}`, text: output.title }), make("span", { class: "state", "data-state": output.state, text: STATES[output.state] })),
   make("dl", {},
     row("For", output.summary && make("span", { text: output.summary })),
     row("Use", snippet(output)),

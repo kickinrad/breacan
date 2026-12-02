@@ -31,8 +31,10 @@ export default ({ context, live }: Studio): View => {
     const language = languageName(platform);
     const chain = build.platformBases[platform] ?? [platform];
     const mappings: Record<string, Mapping> = build.mappings;
-    // The words for where the theme's own value comes from. A theme whose sources cannot be read still gets its table.
-    const sources = await Promise.resolve().then(() => sourceWords(build.report, build.reportError)).catch(() => undefined);
+    // The words for where the theme's own value comes from. A theme whose sources cannot be read still gets its table,
+    // with the reason beside it.
+    let sourcesError: string | undefined;
+    const sources = (() => { try { return sourceWords(build.report, build.reportError); } catch (error) { sourcesError = failure(error); return undefined; } })();
     const byPath = (tokens: Token[]) => new Map<string, Token>(tokens.map((token) => [token.path, token]));
     // The language alone, by mode: the platform base's own values, with none of the theme's.
     const alone = new Map((build.platforms[platform]?.language ?? []).map(({ mode, tokens }) => [mode.name, byPath(tokens)]));
@@ -50,7 +52,7 @@ export default ({ context, live }: Studio): View => {
       }));
       return [{ path: role.path, kind: role.type, part, source, values }];
     });
-    return LOOK_PART_NAMES.map((part) => ({ part, rows: rows.filter((row) => row.part === part) })).filter((group) => group.rows.length);
+    return { parts: LOOK_PART_NAMES.map((part) => ({ part, rows: rows.filter((row) => row.part === part) })).filter((group) => group.rows.length), ...(sourcesError && { sourcesError }) };
   };
 
   const read = async () => {
@@ -70,7 +72,7 @@ export default ({ context, live }: Studio): View => {
           native: build.foundation === name || build.bases.includes(name),
           outputs: users.map((part) => {
             const summary = listed.find((each) => each.name === part.name);
-            return { name: part.name, looks: summary ? Object.entries(summary.looks ?? {}).filter(([, language]) => language === name).map(([option]) => lookOf(summary, option, name)) : [] };
+            return { name: part.name, title: part.title ?? part.name, looks: summary ? Object.entries(summary.looks ?? {}).filter(([, language]) => language === name).map(([option]) => lookOf(summary, option, name)) : [] };
           }),
           table: await table(name).catch((error) => ({ error: failure(error) })),
         };

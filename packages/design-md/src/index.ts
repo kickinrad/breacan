@@ -185,4 +185,4 @@ ${Bun.markdown.html(text, { tagFilter: true, noHtmlBlocks: true, noHtmlSpans: tr
 };
 
 /** The design-md addon: `addons: [designMd]` in breacan.config.ts. A default addon `breacan init` installs. */
-export default defineAddon({ name: "@breacan/design-md", parts: [defineOutput({ name: "design-md", group: "agents", summary: "A DESIGN.md that tells coding agents how to use the theme.", options, write, panel })] });
+export default defineAddon({ name: "@breacan/design-md", parts: [defineOutput({ name: "design-md", title: "DESIGN.md", group: "agents", summary: "A DESIGN.md that tells coding agents how to use the theme.", options, write, panel })] });

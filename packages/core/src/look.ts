@@ -165,10 +165,10 @@ const lookLines = (outputs: OutputSummary[]) => outputs.flatMap((output) => Obje
  * reads them), writes the new value to breacan.config.ts, builds in a new process and returns the value written and
  * what the build printed. The CLI and studio both call it. A bad setting or a build that fails changes nothing: the
  * config goes back byte for byte, and a restore that fails says so with the build's own message. `build` is the
- * build to run, for a test that fails it.
+ * build to run: the CLI's blocking one by default, `buildFreshAsync` for studio, or a test's that fails.
  */
 export const writeLook = async (
-  root: string, output: OutputSummary, option: string, settings: string[], build: (root: string) => string = buildFresh,
+  root: string, output: OutputSummary, option: string, settings: string[], build: (root: string) => string | Promise<string> = buildFresh,
 ): Promise<{ value: string; built: string }> => {
   const language = output.looks?.[option];
   if (language === undefined) throw new Error(`look: the output "${output.name}" has no Look in the option ${option}`);
@@ -181,7 +181,7 @@ export const writeLook = async (
   await inProject(root, new Set(), "look: the config", CONFIG);
   const before = await readFile(file);
   await writeFile(file, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
-  try { return { value, built: build(root) }; }
+  try { return { value, built: await build(root) }; }
   catch (error) {
     // The config goes back byte for byte; a restore that fails keeps the build's own message, in the text and as the cause.
     try { await writeFile(file, before); }

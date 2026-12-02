@@ -30,29 +30,32 @@ const value = (kind, text) => (text === undefined ? make("span", { class: "none"
   : make("span", { class: "value" }, kind === "color" ? make("span", { class: "swatch", style: `background: ${text}`, "aria-hidden": "true" }) : undefined, make("code", { text })));
 
 const outputsList = (adaptation) => make("ul", { class: "users" }, ...adaptation.outputs.map((output) => make("li", {},
-  make("a", { href: href(moved(route, { view: "outputs", name: undefined })), text: output.name }),
+  make("a", { href: href(moved(route, { view: "outputs", name: undefined })), text: output.title }),
   ...output.looks.map((look) => make("span", { class: "look", text: look.error ? "Look cannot be read" : `Look: ${look.value}` })))));
 
-// Each output takes the language's value for a role when its Look takes that part from the language.
+// What an output takes for a role: the language's value when its Look takes that part from the language, else yours.
+// An output with no Look keeps yours; one whose Look cannot be read says why.
 const takes = (output, part, name) => {
-  const look = output.looks.find((each) => !each.error);
-  return look?.parts[part] ? name : "Yours";
+  const [look] = output.looks;
+  if (!look) return "Yours (no Look)";
+  if (look.error) return look.error;
+  return look.parts[part] ? `${name}'s` : "Yours";
 };
 
 const tableOf = (adaptation, mode) => {
-  const users = adaptation.outputs.filter((output) => output.looks.length);
-  return adaptation.table.map((group) => make("section", { class: "part", "aria-labelledby": `part-${group.part}` },
+  const users = adaptation.outputs;
+  return adaptation.table.parts.map((group) => make("section", { class: "part", "aria-labelledby": `part-${group.part}` },
     make("h3", { id: `part-${group.part}`, text: label(group.part) }),
     make("table", {},
-      make("thead", {}, make("tr", {}, make("th", { scope: "col", text: "Role" }), make("th", { scope: "col", text: "Theme" }), make("th", { scope: "col", text: adaptation.title }),
-        ...users.map((output) => make("th", { scope: "col", text: `${output.name} takes` })))),
+      make("thead", {}, make("tr", {}, make("th", { scope: "col", text: "Role" }), make("th", { scope: "col", text: "Theme" }), make("th", { scope: "col", text: `${adaptation.title} value` }),
+        ...users.map((output) => make("th", { scope: "col", text: `${output.title} takes` })))),
       make("tbody", {}, ...group.rows.map((row) => {
         const shown = row.values[mode] ?? Object.values(row.values)[0] ?? {};
         return make("tr", { "data-role": row.path },
           make("th", { scope: "row", "data-label": "Role" }, make("code", { text: row.path })),
           make("td", { "data-label": "Theme" }, value(row.kind, shown.yours), shown.yoursFrom && make("span", { class: "from", text: shown.yoursFrom })),
-          make("td", { "data-label": adaptation.title }, value(row.kind, shown.language), make("span", { class: "from", text: row.source })),
-          ...users.map((output) => make("td", { "data-label": `${output.name} takes`, class: "takes" }, takes(output, row.part, adaptation.title))));
+          make("td", { "data-label": `${adaptation.title} value` }, value(row.kind, shown.language), make("span", { class: "from", text: row.source })),
+          ...users.map((output) => make("td", { "data-label": `${output.title} takes`, class: "takes" }, takes(output, row.part, adaptation.title))));
       })))));
 };
 
@@ -70,7 +73,7 @@ const show = () => {
   here.replaceChildren(
     heading(adaptation.title, adaptation.native ? make("span", { class: "native", text: "Native" }) : undefined),
     adaptation.outputs.length ? make("div", { class: "used" }, make("h3", { text: "Outputs" }), outputsList(adaptation)) : undefined,
-    ...(Array.isArray(adaptation.table) ? tableOf(adaptation, mode) : [make("p", { class: "problem", role: "alert", text: adaptation.table.error })]));
+    ...(adaptation.table.parts ? [adaptation.table.sourcesError ? make("p", { class: "problem", role: "status", text: `The theme's sources cannot be read: ${adaptation.table.sourcesError}` }) : undefined, ...tableOf(adaptation, mode)] : [make("p", { class: "problem", role: "alert", text: adaptation.table.error })]));
 };
 
 const load = async () => {

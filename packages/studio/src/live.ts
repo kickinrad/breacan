@@ -105,13 +105,20 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }
   };
   const report = (message: string) => { problem = message; send("problem", { message }); };
+  // Reads the project as it is on disk now and tells every open page; a build that another process just ran needs no
+  // second one here.
+  const refresh = async () => {
+    await syncConfig();
+    if (configError !== undefined) throw new Error(configError);
+    current = await snapshot();
+    problem = undefined;
+    send("reload", {});
+  };
   const built = async () => {
     await syncConfig();
     if (configError !== undefined) throw new Error(configError);
     await context.build();
-    current = await snapshot();
-    problem = undefined;
-    send("reload", {});
+    await refresh();
   };
   // One change at a time: an edit and a change on disk never build over each other.
   let queue: Promise<unknown> = Promise.resolve();
@@ -171,5 +178,5 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     return (await context.problems()) as Problem[];
   };
 
-  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, serial, built, write, events };
+  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, serial, built, refresh, write, events };
 };

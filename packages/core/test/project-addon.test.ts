@@ -140,6 +140,12 @@ test("an output's summary and group must be a line of text and one of apps, tool
   expect(report(dir).problems[0]!.message).toContain('the group of the output "app-brand" must be one of apps, tools, agents, not "plugins"');
   writeFileSync(addon, original.replace(output, `${output} summary: " ",`));
   expect(report(dir).problems[0]!.message).toContain('the summary of the output "app-brand" must be one line of text');
+  writeFileSync(addon, original.replace(output, `${output} summary: "One.\\nTwo.",`));
+  expect(report(dir).problems[0]!.message).toContain('the summary of the output "app-brand" must be one line of text saying what it is for, with no line break');
+  writeFileSync(addon, original.replace(output, `${output} title: "Brand\\nmodule",`));
+  expect(report(dir).problems[0]!.message).toContain('the title of the output "app-brand" must be one line of text, with no line break');
+  writeFileSync(addon, original.replace(output, `${output} title: "Brand module",`));
+  expect(report(dir).problems.filter((each) => each.kind === "build")).toEqual([]);
 });
 
 test("an output may write bytes: they land as written, with no header, and the receipt holds them", () => {

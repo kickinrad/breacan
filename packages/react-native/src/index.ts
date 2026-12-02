@@ -106,4 +106,4 @@ const write = ({ permutations, platforms, looks, options: { path }, warn }: Outp
 };
 
 /** The react-native addon: `addons: [reactNative]` in breacan.config.ts. */
-export default defineAddon({ name: "@breacan/react-native", parts: [defineOutput({ name: "react-native", group: "apps", summary: "One typed file of the theme's values for a React Native or Expo app.", options, looks: { iosLook: "apple", androidLook: "material" }, write })] });
+export default defineAddon({ name: "@breacan/react-native", parts: [defineOutput({ name: "react-native", title: "React Native", group: "apps", summary: "One typed file of the theme's values for a React Native or Expo app.", options, looks: { iosLook: "apple", androidLook: "material" }, write })] });

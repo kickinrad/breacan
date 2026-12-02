@@ -6,7 +6,7 @@
 // Agents: what it is for, the snippet an app copies, its files and whether the receipt holds them, its Looks and what
 // it adds (panels, checks, actions). POST /api/look sets one part or preset of an output's Look: it writes
 // breacan.config.ts through the core's `writeLook`, the function `breacan look` calls, and rebuilds.
-import { LOOK_DEFAULT, LOOK_PARTS, lookPresets, lookValue, OUTPUT_GROUPS, readLook, writeLook, type OutputPart, type OutputSummary } from "breacan";
+import { buildFreshAsync, LOOK_DEFAULT, LOOK_PARTS, lookPresets, lookValue, OUTPUT_GROUPS, readLook, writeLook, type OutputPart, type OutputSummary } from "breacan";
 import { languageName } from "../../names.ts";
 import { json, ours, type Studio, type View } from "../../respond.ts";
 
@@ -40,6 +40,7 @@ export default ({ context, live }: Studio): View => {
     const panels = context.panels().filter((each) => each.name === part.name).map((each) => each.title);
     return {
       name: part.name,
+      title: part.title ?? part.name,
       addon: summary.addon,
       ...(part.summary && { summary: part.summary }),
       files: summary.files ?? [],
@@ -78,9 +79,10 @@ export default ({ context, live }: Studio): View => {
       }
       if (url.pathname === "/api/look" && request.method === "POST") {
         if (!ours(request)) return json({ error: "A Look is set from a page this server serves" }, 403);
-        let body: { output?: unknown; option?: unknown; settings?: unknown };
+        let body: unknown;
         try { body = await request.json(); } catch { return json({ error: "The request is not JSON" }, 400); }
-        const { output: name, option, settings } = body;
+        if (body === null || typeof body !== "object" || Array.isArray(body)) return json({ error: "A Look change names an output, an option and a list of settings" }, 400);
+        const { output: name, option, settings } = body as { output?: unknown; option?: unknown; settings?: unknown };
         if (typeof name !== "string" || typeof option !== "string" || !Array.isArray(settings) || !settings.every((each) => typeof each === "string")) return json({ error: "A Look change names an output, an option and a list of settings" }, 400);
         try {
           // One change at a time, like an edit of theme.toml: the config, the build and the state move together.
@@ -88,8 +90,9 @@ export default ({ context, live }: Studio): View => {
             await live.fresh();
             const output = (await context.outputs()).find((each) => each.name === name);
             if (!output) throw new Error(`there is no output "${name}"`);
-            const { value } = await writeLook(context.root, output, option, settings as string[]);
-            await live.built();
+            // The build runs in a new process that studio awaits, and it is the only build: studio then reads its result.
+            const { value } = await writeLook(context.root, output, option, settings as string[], buildFreshAsync);
+            await live.refresh();
             return value;
           });
           return json({ value });

@@ -22,7 +22,7 @@ export default defineAddon({ name: "brand", parts: [defineOutput({
   snippet: (options) => \`import { brand } from "./\${options.path.replace(/\\.ts$/, "")}";\`,
   checks: [{ name: "brand", run: () => [] }],
   actions: [{ name: "push", summary: "Send the brand colour to the design tool.", run() {} }],
-})] });
+}), defineOutput({ name: "ios-plain", title: "iOS plain", group: "apps", platform: "apple", write: () => [{ path: "src/ios-plain.txt", content: "plain\\n" }] })] });
 `;
 const CONFIG = `import { defineConfig } from "breacan";
 import web from "breacan/web";
@@ -60,9 +60,10 @@ test("the Outputs page groups the project's outputs as Apps, Tools and Agents, e
   const { url } = await studio(dir);
   const page = await open(`${url}#view=outputs`);
   await page.waitForSelector("#outputs article");
+  expect(await page.$$eval("#outputs article h4", (list) => list.map((each) => each.textContent))).toEqual(["Web CSS", "Web preview", "Material tokens", "Material web", "Apple preview", "iOS plain", "DTCG tokens", "brand", "DESIGN.md"]);
   expect(await page.$$eval("#outputs h3", (list) => list.map((each) => each.firstChild!.textContent))).toEqual(["Apps", "Tools", "Agents"]);
   const groups = await page.$$eval("#outputs section.group", (list) => list.map((each) => [...each.querySelectorAll("article")].map((one) => one.dataset.output)));
-  expect(groups).toEqual([["css", "web", "md-sys", "material", "apple"], ["dtcg", "brand"], ["design-md"]]);
+  expect(groups).toEqual([["css", "web", "md-sys", "material", "apple", "ios-plain"], ["dtcg", "brand"], ["design-md"]]);
   expect(await card(page, "brand").locator(".state").textContent()).toBe("Not built");
   expect(await card(page, "brand").locator("dt:has-text('For') + dd").textContent()).toBe("The brand colour as a TypeScript module.");
   // No title carries a description paragraph under it.
@@ -114,7 +115,7 @@ for (const [label, make] of [["the fixture", () => project()], ["Tokyo Material"
     await page.waitForSelector("body[data-ready]");
     // The language's own accent, from the Adaptations table.
     const mode = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("mode")!;
-    const table = (await (await fetch(`${url}api/adaptations`)).json()).adaptations.find((each: { name: string }) => each.name === "apple").table;
+    const table = (await (await fetch(`${url}api/adaptations`)).json()).adaptations.find((each: { name: string }) => each.name === "apple").table.parts;
     const row = table.find((group: { part: string }) => group.part === "colour").rows.find((each: { path: string }) => each.path === "color.accent.default").values[mode];
     expect(row.yours).not.toBe(row.language);
     await page.waitForFunction(() => document.querySelector('#frames iframe[data-renderer="apple"]'));
@@ -144,11 +145,27 @@ for (const [label, make] of [["the fixture", () => project()], ["Tokyo Material"
   }, 120_000);
 }
 
+test("studio answers while a Look change builds", async () => {
+  const dir = full();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const edit = fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ output: "apple", option: "look", settings: ["tinted"] }) });
+  // The build is a process studio awaits, so the page's own state still answers while it runs.
+  let finished = false;
+  void edit.then(() => { finished = true; });
+  await Bun.sleep(100);
+  const state = await fetch(`${url}api/state`);
+  expect(state.status).toBe(200);
+  expect(finished).toBe(false);
+  expect((await edit).status).toBe(200);
+}, 60_000);
+
 test("a Look change comes only from a page studio serves, and names a real output and option", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const body = JSON.stringify({ output: "apple", option: "look", settings: ["apple"] });
+  expect((await fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: "null" })).status).toBe(400);
   const send = (headers: Record<string, string>, text = body) => fetch(`${url}api/look`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: text });
   const before = read(dir, "breacan.config.ts");
   expect((await send({ Origin: "http://evil.example" })).status).toBe(403);
@@ -192,12 +209,12 @@ test("an adaptation shows its translation table, Native when the theme stands on
   await page.waitForSelector("#adaptations table");
   expect(await page.textContent("#adaptations h2")).toBe("Material 3Native");
   expect(await page.$$eval("#navigator [data-place=adaptations] a:not(.place)", (list) => list.map((each) => each.textContent))).toEqual(["Material 3", "Apple"]);
-  expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["md-sys", "material"]);
+  expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Material tokens", "Material web"]);
   const sources = await page.$$eval("#adaptations td .from", (list) => [...new Set(list.map((each) => each.textContent))]);
   expect(sources).toEqual(expect.arrayContaining(["From Material 3", "Computed"]));
   expect(await page.$$eval("#adaptations .part h3", (list) => list.map((each) => each.textContent))).toEqual(["Colour", "Type", "Shape", "Spacing", "Motion", "Elevation", "Icons"]);
   // The columns: role, theme, language, then what each output takes.
-  expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Material 3", "md-sys takes", "material takes"]);
+  expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Material 3 value", "Material tokens takes", "Material web takes"]);
   // A role the theme sets reads Yours; one it leaves to the foundation names it.
   const accentCells = await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents();
   expect(accentCells[0]).toMatch(/Yours$/);
@@ -207,6 +224,18 @@ test("an adaptation shows its translation table, Native when the theme stands on
   await page.waitForFunction(() => document.querySelector("#adaptations h2")?.textContent === "Apple");
   await page.close();
 }, 90_000);
+
+test("the translation table has a column for every output that uses the adaptation, and one with no Look keeps yours", async () => {
+  const dir = full();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=adaptations&name=apple`);
+  await page.waitForSelector("#adaptations table");
+  expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Apple value", "Apple preview takes", "iOS plain takes"]);
+  expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "Yours", "Yours (no Look)"]);
+  expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Apple preview", "iOS plain"]);
+  await page.close();
+}, 60_000);
 
 for (const width of [1440, 390]) {
   test(`at ${width} wide, the Outputs and Adaptations pages fit the screen and their controls take the keyboard`, async () => {

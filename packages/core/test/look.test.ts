@@ -30,6 +30,12 @@ test("writeLook writes the new value, builds and returns both", async () => {
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('"look": "branded, colour=apple"');
 });
 
+test("writeLook awaits an asynchronous build", async () => {
+  const dir = project();
+  const done = await writeLook(dir, OUTPUT, "look", ["colour=apple"], async () => { await Bun.sleep(10); return "wrote y\n"; });
+  expect(done.built).toBe("wrote y\n");
+});
+
 test("writeLook puts the config back, byte for byte, when the build fails", async () => {
   const dir = project();
   await expect(writeLook(dir, OUTPUT, "look", ["colour=apple"], () => { throw new Error("the build said no"); })).rejects.toThrow("the build said no");
