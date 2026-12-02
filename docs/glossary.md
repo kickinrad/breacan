@@ -27,6 +27,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | palette | A theme's named raw colours. | |
 | role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
 | foundation | The full set a theme stands on: Breacán, Material 3 or Apple. A kit is never a foundation. See [theme.toml](theme.md#project-files). | base, built on |
+| adaptation | The theme expressed in another design language, such as Apple iOS for an app on that device. It is native when its language is in the theme's foundation. See [Studio](studio.md). | |
 | source | Who supplied a value, following aliases to the table that writes it: yours (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
 | base | A part a theme's chain is built from. Bases chain. | extends, include, builtin |
 | platform base | A base that a platform addon supplies, such as Material's or Apple's. | language |
@@ -48,7 +49,8 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 | Term | Meaning | Old names |
 | --- | --- | --- |
-| output | A part that writes files. | target |
+| output | A part that writes the files for one framework. Studio groups outputs as Apps, Tools and Agents. | target |
+| extension | An addon on npm, or a project's own addon file, with the same shape: an output or project adds previews, panels, checks, a usage snippet and actions. See [Addons](addons.md#addons-and-parts). | plugin (that word means a Claude Code plugin) |
 | renderer | The part of an output that draws a page for studio. | |
 | studio | The preview and editor, from the `studio` addon. See [Studio](studio.md). | playground, edit, dev |
 | receipt | `breacan.receipt.json`, the digest of every file a build wrote. `breacan check` holds the tree to it. See [The build](build.md). | |
