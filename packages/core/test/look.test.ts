@@ -42,6 +42,14 @@ test("writeLook puts the config back, byte for byte, when the build fails", asyn
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(CONFIG);
 });
 
+test("a config that cannot be written is left as it was, and the error says why", async () => {
+  const dir = project();
+  // A folder where the temporary file goes makes the write fail before the config changes.
+  mkdirSync(join(dir, `.breacan.config.ts.${process.pid}.tmp`));
+  await expect(writeLook(dir, OUTPUT, "look", ["colour=apple"], () => "never\n")).rejects.toThrow();
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(CONFIG);
+});
+
 test("a restore that fails keeps the build's own message in its error", async () => {
   const dir = project();
   // The build leaves a folder where the config was, so writing the config back fails.

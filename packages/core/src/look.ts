@@ -7,8 +7,8 @@
 // and four presets name the common settings. An output declares each Look it has as one of its options (`looks` on
 // the output part), and the core hands it the family with the Look applied (`context.looks`). docs/look.md has the model.
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import type { CommandContext, OutputSummary, Permutation, Token } from "./addon.ts";
 import { buildFresh } from "./add.ts";
 import { inProject } from "./checks.ts";
@@ -160,6 +160,20 @@ ${describeFlags(LOOK_FLAGS)}`;
 const lookLines = (outputs: OutputSummary[]) => outputs.flatMap((output) => Object.entries(output.looks ?? {}).map(([option, language]) =>
   `${output.name}  ${option} (${language}): ${(output.options[option] as string | undefined) ?? "unset"}`));
 
+// Atomic, as studio writes theme.toml: the bytes go to a file beside the real one, with its mode, which then replaces it,
+// so a crash or a failed write never leaves the config empty or half written.
+const replaceFile = async (real: string, content: string | Uint8Array) => {
+  const temporary = join(dirname(real), `.${basename(real)}.${process.pid}.tmp`);
+  try {
+    await writeFile(temporary, content);
+    await chmod(temporary, (await stat(real)).mode & 0o7777);
+    await rename(temporary, real);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+};
+
 /**
  * Applies `settings` to the Look `option` of `output` (a preset, or a part set to the language or to yours, as `setLook`
  * reads them), writes the new value to breacan.config.ts, builds in a new process and returns the value written and
@@ -180,11 +194,14 @@ export const writeLook = async (
   // The config is written where it really is, so a link that leads out of the project is refused before any write.
   await inProject(root, new Set(), "look: the config", CONFIG);
   const before = await readFile(file);
-  await writeFile(file, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
-  try { return { value, built: await build(root) }; }
-  catch (error) {
-    // The config goes back byte for byte; a restore that fails keeps the build's own message, in the text and as the cause.
-    try { await writeFile(file, before); }
+  const real = await realpath(file);
+  try {
+    await replaceFile(real, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
+    return { value, built: await build(root) };
+  } catch (error) {
+    // The config goes back byte for byte, whether the write or the build failed; a restore that fails keeps the
+    // original message, in the text and as the cause.
+    try { await replaceFile(real, before); }
     catch (restore) { throw new Error(`look: the build failed (${(error as Error).message}) and ${CONFIG} could not be put back (${(restore as Error).message})`, { cause: error }); }
     throw error;
   }

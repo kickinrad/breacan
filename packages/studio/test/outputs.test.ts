@@ -6,7 +6,7 @@
 // it is for, its snippet, its files and its Look; each adaptation with its translation table; and a Look switched in
 // studio, which writes breacan.config.ts, rebuilds and reaches the Library's columns.
 import { expect, test } from "bun:test";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { breacan, browser, frameOf, here, open, project, read, setup, studio, tokyo } from "./harness.ts";
@@ -14,11 +14,16 @@ import { breacan, browser, frameOf, here, open, project, read, setup, studio, to
 setup();
 
 // An addon of the project's own: an output with everything the page shows, and no Look.
-const BRAND = `import { defineAddon, defineOutput } from "breacan";
+const BRAND = `import { existsSync, writeFileSync } from "node:fs";
+import { defineAddon, defineOutput } from "breacan";
 export default defineAddon({ name: "brand", parts: [defineOutput({
   name: "brand", group: "tools", summary: "The brand colour as a TypeScript module.",
   options: { path: { type: "string", description: "Where the module goes.", default: "src/brand.ts" } },
-  write: ({ options }) => [{ path: options.path, content: "export const brand = 1;\\n" }],
+  // While the test holds a build (a hold file), the build process says so and waits; studio's own runs never wait.
+  write: ({ options }) => {
+    if (process.argv[2] === "build" && existsSync("hold")) { writeFileSync("building.flag", "1"); while (existsSync("hold")) Bun.sleepSync(20); }
+    return [{ path: options.path, content: "export const brand = 1;\\n" }];
+  },
   snippet: (options) => \`import { brand } from "./\${options.path.replace(/\\.ts$/, "")}";\`,
   checks: [{ name: "brand", run: () => [] }],
   actions: [{ name: "push", summary: "Send the brand colour to the design tool.", run() {} }],
@@ -149,14 +154,17 @@ test("studio answers while a Look change builds", async () => {
   const dir = full();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
+  // Hold the build the edit starts, until the test lets it go.
+  writeFileSync(join(dir, "hold"), "");
   const edit = fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ output: "apple", option: "look", settings: ["tinted"] }) });
-  // The build is a process studio awaits, so the page's own state still answers while it runs.
   let finished = false;
   void edit.then(() => { finished = true; });
-  await Bun.sleep(100);
+  while (!existsSync(join(dir, "building.flag"))) await Bun.sleep(20);
+  // The build is running and held, and studio still answers.
   const state = await fetch(`${url}api/state`);
   expect(state.status).toBe(200);
   expect(finished).toBe(false);
+  rmSync(join(dir, "hold"));
   expect((await edit).status).toBe(200);
 }, 60_000);
 

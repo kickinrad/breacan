@@ -36,7 +36,8 @@ const outputsList = (adaptation) => make("ul", { class: "users" }, ...adaptation
 // What an output takes for a role: the language's value when its Look takes that part from the language, else yours.
 // An output with no Look keeps yours; one whose Look cannot be read says why.
 const takes = (output, part, name) => {
-  const [look] = output.looks;
+  // The first Look that reads; when none does, the first one's reason.
+  const look = output.looks.find((each) => !each.error) ?? output.looks[0];
   if (!look) return "Yours (no Look)";
   if (look.error) return look.error;
   return look.parts[part] ? `${name}'s` : "Yours";
@@ -73,7 +74,7 @@ const show = () => {
   here.replaceChildren(
     heading(adaptation.title, adaptation.native ? make("span", { class: "native", text: "Native" }) : undefined),
     adaptation.outputs.length ? make("div", { class: "used" }, make("h3", { text: "Outputs" }), outputsList(adaptation)) : undefined,
-    ...(adaptation.table.parts ? [adaptation.table.sourcesError ? make("p", { class: "problem", role: "status", text: `The theme's sources cannot be read: ${adaptation.table.sourcesError}` }) : undefined, ...tableOf(adaptation, mode)] : [make("p", { class: "problem", role: "alert", text: adaptation.table.error })]));
+    ...(adaptation.table.parts ? [...(adaptation.table.sourcesError ? [make("p", { class: "problem", role: "status", text: `The theme's sources cannot be read: ${adaptation.table.sourcesError}` })] : []), ...tableOf(adaptation, mode)] : [make("p", { class: "problem", role: "alert", text: adaptation.table.error })]));
 };
 
 const load = async () => {
