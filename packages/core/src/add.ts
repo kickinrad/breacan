@@ -49,6 +49,14 @@ export const buildFresh = (root: string) => {
   return stdout.toString();
 };
 
+/** `buildFresh` without blocking the caller: the same new process, awaited. Studio uses it, so a build never stops its server. */
+export const buildFreshAsync = async (root: string) => {
+  const child = Bun.spawn([process.execPath, process.argv[1]!, "build"], { cwd: root, stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, exitCode] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  if (exitCode !== 0) throw new Error(stderr.replace(/^breacan: /, "").trim());
+  return stdout;
+};
+
 // The options the addon's parts take, by name.
 const schemaOf = (addon: Addon) => Object.assign({}, ...addon.parts.map((part) => part.options ?? {})) as Record<string, OptionSpec>;
 

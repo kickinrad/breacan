@@ -6,13 +6,12 @@
 // foundation and kits, the check, each mode's colour roles drawn in that mode, the palette (a colour opens an editor
 // that writes it in the header's mode), the type scale in its real faces, corners, spacing, live components with
 // their source badges, and the kit's guidance from notes.md. /api/theme holds the facts; the shell's state the rest.
-import { layerName, make, region, sourceBadge, status } from "/client/dom.js";
+import { kindName, layerName, make, plain, region, sourceBadge, status } from "/client/dom.js";
 import { colourPair, edit, list, reachOf, refusal } from "/views/editor/client.js";
 
 export const order = 10;
 export const pages = () => [{ view: "theme", place: "theme", label: "Theme" }];
 
-const KINDS = { opaque: "Values to review", scheme: "Scheme", receipt: "Files", build: "Build" };
 // The colour roles in groups, each drawn as a sample: a fill with the text that reads on it, or text on its surface.
 const COLOUR_GROUPS = [
   ["Surfaces", ["surface.default", "surface.raised", "surface.overlay", "surface.sunken", "surface.inverse"]],
@@ -49,8 +48,6 @@ const failure = (each) => make("p", { class: "build", text: state.problem ? "Not
 const section = (id, title, ...children) => make("section", { id: `theme-${id}`, class: "block", "aria-labelledby": `theme-${id}-heading` }, make("h3", { id: `theme-${id}-heading`, text: title }), ...children);
 // Where a long path may break: after a dot or a slash, or before a bracket, never inside a name.
 const breakable = (text) => text.split(/(?<=[./\]])|(?=\[)/).flatMap((piece, at) => (at ? [document.createElement("wbr"), piece] : [piece]));
-// studio rebuilds when theme.toml changes, so a message that tells the reader to run `breacan build` says what happened only.
-const plain = (message) => message.replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
 // Inline code in guidance text, between backticks.
 const inline = (text) => text.split(/`([^`]+)`/).map((piece, at) => (at % 2 ? make("code", { text: piece }) : piece.replace(/\*\*([^*]+)\*\*/g, "$1")));
 
@@ -104,9 +101,10 @@ const checks = () => {
   const shown = [];
   if (state.problem) shown.push(make("pre", { class: "build", text: lead(state.problem, groups?.roles.length > 0) }));
   if (groups?.roles.length) shown.push(contrastRows(groups.roles));
-  const kinds = { contrast: "Contrast", ...KINDS };
-  for (const kind of Object.keys(kinds).filter((each) => problems.some((one) => one.kind === each))) {
-    shown.push(make("div", { "data-kind": kind }, make("h4", { text: kinds[kind] }),
+  // Every kind the check finds shows, the core's and each addon's: contrast pairs lead, the rest follow in the order found.
+  const kinds = [...new Set(problems.map((one) => one.kind))];
+  for (const kind of kinds) {
+    shown.push(make("div", { "data-kind": kind }, make("h4", { text: kindName(kind) }),
       make("ul", { class: "problems" }, ...problems.filter((one) => one.kind === kind).map((one) => make("li", { "data-kind": one.kind, text: plain(one.message) })))));
   }
   if (problems.some((one) => one.kind === "receipt")) shown.push(rebuild());
@@ -129,7 +127,8 @@ const head = () => {
           ...state.kits.map((kit) => make("span", { class: "kit", text: kit })))),
       make("div", { class: `verdict${passes ? "" : " problem"}`, id: "theme-verdict" },
         make("strong", { text: verdict }),
-        make("span", { text: passes ? `Every colour reads clearly in ${list(modes)}.` : state.problem ? "The theme does not build, so studio shows the last build that did." : "Each problem shows here with what it reaches." }))),
+        make("span", { text: passes ? `Every colour reads clearly in ${list(modes)}.` : state.problem ? "The theme does not build, so studio shows the last build that did." : "Each problem shows here with what it reaches." }),
+        ...(passes ? [] : [make("a", { id: "theme-review", href: "#view=review", text: "Review" })]))),
     ...(problems.length ? [section("check", "Check", ...problems)] : []),
   ];
 };
@@ -291,7 +290,7 @@ const show = () => {
   // Live frames stay across a redraw, so they do not load again.
   const kept = root.querySelector("#theme-live");
   const parts = facts.specimen.error ? [failure(facts.specimen)] : [colours(), palette(), make("div", { class: "foundations" }, type(), shapes())];
-  root.replaceChildren(...head(), ...parts, kept && kept.dataset.version === String(version) ? kept : components(), guidance());
+  root.replaceChildren(...head(), ...(facts.fonts?.error ? [section("fonts", "Fonts", failure(facts.fonts))] : []), ...parts, kept && kept.dataset.version === String(version) ? kept : components(), guidance());
   root.querySelector("#theme-live").dataset.version = String(version);
   for (const iframe of root.querySelectorAll("iframe[data-live]")) pin(iframe);
   if (focused) document.getElementById(focused)?.focus();

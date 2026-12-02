@@ -6,14 +6,15 @@
 // colour roles, palette, type, corners, spacing, live components and guidance), the check's problems in full, and the
 // routes that rebuild and open an output's file.
 import { expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import themeView, { attempt, readGuidance } from "../src/views/theme/server.ts";
 import { breacan, browser, here, open, project, read, route, setup, studio } from "./harness.ts";
 
 setup();
 
-// The fixture's config with the apple output's dial set, so the page has one to show.
+// The fixture's config with the apple output's Look set, so the page has one to show.
 const CONFIG = `import { defineConfig } from "breacan";
 import web from "breacan/web";
 import material from "@breacan/material";
@@ -22,7 +23,7 @@ import studio from "@breacan/studio";
 
 export default defineConfig({
   addons: [web, material, apple, studio],
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { dial: "tinted", keep: "type" } },
+  options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { look: "tinted" } },
 });
 `;
 const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nbase = "material"\n'));
@@ -92,7 +93,7 @@ test("the Theme page is a specimen: foundation, check, each mode's colour roles,
   expect(await page.$$eval("#theme-guidance li", (list) => list.map((each) => each.textContent))).toEqual(["Keep sea for actions.", "Say a fact once."]);
   expect(await page.textContent("#theme-guidance li code")).toBe("sea");
   await page.close();
-}, 60_000);
+});
 
 test("a palette colour opens its editor in the header's mode, says what it reaches, and a refused edit says why there", async () => {
   const dir = project(CONFIG);
@@ -119,7 +120,7 @@ test("a palette colour opens its editor in the header's mode, says what it reach
   await page.click("#swatch-sea");
   expect(await page.$("#palette-refusal")).toBeNull();
   await page.close();
-}, 60_000);
+});
 
 test("a new palette colour added on the Theme page writes its one line of theme.toml and shows in the palette", async () => {
   const dir = project(CONFIG);
@@ -155,7 +156,7 @@ test("a new palette colour added on the Theme page writes its one line of theme.
   // The picker and the field are named for what they set.
   expect([await page.getAttribute("#palette-new", "aria-label"), await page.getAttribute("#palette-new-text", "aria-label")]).toEqual(["New colour", "New hex"]);
   await page.close();
-}, 60_000);
+});
 
 test("each spacing sample is as wide as its token and its own height, at 1440 and 390 wide", async () => {
   const dir = project(CONFIG);
@@ -179,7 +180,7 @@ test("each spacing sample is as wide as its token and its own height, at 1440 an
     }
     await page.close();
   }
-}, 60_000);
+});
 
 test("a source report that fails says why beside the specimen, which still shows its values", async () => {
   // The server: a report that fails gives the specimen a reason of its own, not values with no source.
@@ -207,7 +208,7 @@ test("a source report that fails says why beside the specimen, which still shows
   expect(await page.$("#theme-colours .count")).toBeNull();
   expect(await page.$$eval('#theme-colours [data-mode="day"] .chip', (list) => list.length)).toBeGreaterThan(20);
   await page.close();
-}, 60_000);
+});
 
 test("a theme with no notes.md says where its guidance goes, and one on Breacán's foundation draws its live components in the theme as it is", async () => {
   const dir = project(CONFIG);
@@ -222,7 +223,7 @@ test("a theme with no notes.md says where its guidance goes, and one on Breacán
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLIFrameElement>("#theme-live iframe")].every((each) => each.contentDocument?.querySelector("[data-studio-live]")));
   expect(await page.$$eval("#theme-live .badge", (list) => list.length)).toBe(0);
   await page.close();
-}, 60_000);
+});
 
 test("when theme.toml stops building, the Theme page says why and keeps the last good specimen", async () => {
   const dir = project(CONFIG);
@@ -240,7 +241,7 @@ test("when theme.toml stops building, the Theme page says why and keeps the last
   expect(await page.textContent("#theme-sources-error")).toBe("Where each value comes from is not read while theme.toml does not build.");
   expect(await page.$$eval('#theme-colours [data-mode="day"] .chip', (list) => list.length)).toBeGreaterThan(20);
   await page.close();
-}, 60_000);
+});
 
 test("/file opens only a file inside the project: not a path the receipt names outside it, and not a link that leads out", async () => {
   const dir = project(CONFIG);
@@ -260,7 +261,7 @@ test("/file opens only a file inside the project: not a path the receipt names o
   }
   // A file inside the project that the receipt lists still opens.
   expect((await fetch(new URL("/file/styles/tokens.css", url))).status).toBe(200);
-}, 60_000);
+});
 
 test("a fact that fails with a thrown string keeps the string, so no page reads the failure as an empty answer", async () => {
   expect(await attempt(() => Promise.reject("the sea is dry"))).toEqual({ error: "the sea is dry" });
@@ -290,7 +291,7 @@ test("the badge and the Theme page read the check afresh, so a file edited by ha
   await page.waitForSelector("#theme-colours");
   expect(await page.$$eval("#theme-check .problems li", (items) => items.map((each) => each.textContent))).toEqual(printed.map(plain));
   await page.close();
-}, 60_000);
+});
 
 // A grey for muted text reads below the floor of its role, and the components that read it fail with it.
 const FAILING = (dir: string) => read(dir, "theme.toml").replace('corner.control = "6px"', 'corner.control = "6px"\ncolor.text.muted = "mid"').replace('sea = "#0b5cad" # the accent', 'sea = "#0b5cad" # the accent\nmid = "#777777"');
@@ -338,7 +339,7 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
   const drawn = await (await (await page.waitForSelector('iframe[data-renderer="web"]'))!.contentFrame())!.waitForSelector("body[data-error]");
   expect(await drawn.textContent()).toContain("No build has drawn yet");
   await page.close();
-}, 60_000);
+});
 
 test("Check says a problem once, and a narrow page breaks no name mid-word and scrolls no wider than the screen", async () => {
   const dir = project(CONFIG);
@@ -372,7 +373,7 @@ test("Check says a problem once, and a narrow page breaks no name mid-word and s
   expect(midword).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   await page.close();
-}, 60_000);
+});
 
 test("a role links to its field on the Roles page, and Rebuild writes an output edited by hand again", async () => {
   const dir = project(CONFIG);
@@ -404,7 +405,7 @@ test("a role links to its field on the Roles page, and Rebuild writes an output 
   expect(breacan(dir, "check").exitCode).toBe(0);
   await page.waitForSelector('#check[data-count="0"]');
   await page.close();
-}, 60_000);
+});
 
 test("a rebuild comes only from the studio page", async () => {
   const dir = project(CONFIG);
@@ -443,7 +444,7 @@ test("before the first build, Check names the missing receipt once", async () =>
   await page.waitForSelector("#theme-colours");
   expect(await page.$$eval("#theme-check li", (items) => items.map((each) => each.textContent))).toEqual(["breacan.receipt.json is missing"]);
   await page.close();
-}, 60_000);
+});
 
 test("a failure in night only links its summary to night's Roles page", async () => {
   const dir = project(CONFIG);
@@ -456,7 +457,7 @@ test("a failure in night only links its summary to night's Roles page", async ()
   await page.waitForSelector("#theme-check details.contrast");
   expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=roles&mode=night");
   await page.close();
-}, 60_000);
+});
 
 test("/file never holds a request open on a pipe the receipt lists, and refuses it", async () => {
   const dir = project(CONFIG);
@@ -465,7 +466,7 @@ test("/file never holds a request open on a pipe the receipt lists, and refuses 
   expect(Bun.spawnSync(["mkfifo", join(dir, "styles/tokens.css")]).exitCode).toBe(0);
   const { url } = await studio(dir);
   expect((await fetch(new URL("/file/styles/tokens.css", url), { signal: AbortSignal.timeout(10_000) })).status).toBe(404);
-}, 60_000);
+});
 
 test("every read of the state is the check as it stands: a tree that changes under it is never answered from an earlier read", async () => {
   const dir = project(CONFIG);
@@ -496,7 +497,7 @@ test("every read of the state is the check as it stands: a tree that changes und
   const broken = printed();
   expect(broken.length).toBeGreaterThan(withKit.length + 10);
   expect(await state()).toEqual(broken);
-}, 60_000);
+});
 
 test("a kit created where theme.toml names one changes what studio reports, with theme.toml untouched", async () => {
   const dir = project(CONFIG);
@@ -512,7 +513,7 @@ test("a kit created where theme.toml names one changes what studio reports, with
   const printed = breacan(dir, "check").out.trim().split("\n").map((line) => line.replace(/^breacan: /, ""));
   expect(printed.join("\n")).not.toBe(missing.problems[0]!.message);
   expect((await state()).problems.map((each) => each.message)).toEqual(printed);
-}, 60_000);
+});
 
 test("the badge counts what breacan check prints after the config is edited, not what the config said at start", async () => {
   const dir = project(CONFIG);
@@ -534,4 +535,38 @@ test("the badge counts what breacan check prints after the config is edited, not
   writeFileSync(join(dir, "breacan.config.ts"), CONFIG);
   expect((await state()).problems).toEqual([]);
   await page.close();
-}, 60_000);
+});
+
+test("a missing font package is carried in /api/theme and answered by the font routes, and the page shows it", async () => {
+  // The server, with no @fontsource package to find: the route says which, and so do /fonts.css and a font file.
+  const none = mkdtempSync(join(tmpdir(), "studio-theme-fonts-"));
+  const tokens = [{ path: "type.body", type: "typography", value: { fontFamily: ["Inter", "sans-serif"] } }];
+  const view = themeView({
+    context: { root: here, report: async () => ({ ok: true, problems: [] }), theme: async () => ({ kits: [] }), renderers: () => [], parts: () => [] },
+    live: { current: () => ({ permutations: [{ tokens }], unbuilt: undefined, foundation: "breacan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
+  } as never, { from: none, also: none });
+  const get = async (path: string) => (await view.route!(new Request(`http://127.0.0.1${path}`), new URL(`http://127.0.0.1${path}`)))!;
+  try {
+    expect((await (await get("/api/theme")).json()).fonts.error).toContain("@fontsource-variable/inter is not installed");
+    for (const path of ["/fonts.css", "/fonts/inter-latin-wght-normal.woff2"]) {
+      const answer = await get(path);
+      expect(answer.status).toBe(500);
+      expect(await answer.text()).toContain("@fontsource-variable/inter is not installed");
+    }
+  } finally { rmSync(none, { recursive: true, force: true }); }
+  // The page: the error shows in its own Fonts section.
+  const dir = project(CONFIG);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.route("**/api/theme", async (request) => {
+    const response = await request.fetch();
+    const body = await response.json();
+    body.fonts = { error: "fonts: @fontsource-variable/inter is not installed, and the Theme page names its faces" };
+    await request.fulfill({ response, json: body });
+  });
+  await page.goto(`${url}#view=theme`);
+  await page.waitForSelector("#theme-fonts");
+  expect(await page.textContent("#theme-fonts .build")).toContain("@fontsource-variable/inter is not installed");
+  await page.close();
+});

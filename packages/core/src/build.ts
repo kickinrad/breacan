@@ -139,12 +139,12 @@ const looksOf = (
   const family = platforms[platform];
   if (!family) {
     if (given[option] === undefined) return [];
-    throw new Error(`output ${output.name}: the option ${option} sets a Look in ${platform}, which this theme does not declare; add a [platform.${platform}] table to theme.toml, or remove the option`);
+    throw new Error(`output ${output.name}, option ${option}: it sets a Look in ${platform}, which this theme does not declare; add the platform ${platform} to the theme, or remove the option`);
   }
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
   const broken = problems(permutations, platform);
   if (broken.length) {
-    throw new Error(`output ${output.name}: the Look ${JSON.stringify(value)} (option ${option}) does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nKeep the part that breaks as yours, or set the theme's colours to read on the language's.`);
+    throw new Error(`output ${output.name}, option ${option}: the Look ${JSON.stringify(value)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nKeep the part that breaks as yours, or set the theme's colours to read on the language's.`);
   }
   return [[platform, { option, value: value as string, parts, permutations, changes }]];
 }));
@@ -386,7 +386,7 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     tokens: async () => (await resolveTheme(project)).permutations,
     report: () => serial(() => reportOf(project)),
     theme: () => themeOf(project),
-    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations }]) => [name, { permutations }])),
+    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])),
     mappings: async () => (await resolveTheme(project, QUIET)).mappings,
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
@@ -402,36 +402,46 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
       checkMarks(name, page.html);
       return page;
     },
-    actions: () => project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map(({ name, summary }) => ({ name, summary, addon: addon.name })))),
+    actions: () => project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map(({ name, summary }) => ({ name, summary, addon: addon.name, ...(addon.own && { own: true as const }) })))),
     act: async (name, confirm) => {
       const all = project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map((action) => ({ action, part: each }))));
       const found = all.find((each) => each.action.name === name);
       if (!found) throw new Error(`there is no action "${name}" (actions: ${all.map((each) => each.action.name).join(", ") || "none"})`);
       // The confirm step: nothing runs until the person, or --yes for them, says yes.
-      if (!(await confirm(found.action.summary))) return false;
-      await Promise.resolve().then(() => found.action.run(commandContext(project, found.part, []))).catch((error) => {
+      if (!(await confirm(found.action.summary))) return { ran: false };
+      const result = await Promise.resolve().then(() => found.action.run(commandContext(project, found.part, []))).catch((error) => {
         throw new Error(`the action "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       });
-      return true;
+      return typeof result === "string" ? { ran: true, result } : { ran: true };
     },
-    panels: () => partsOf(project, "output").flatMap((output) => (output.panel === undefined ? [] : [{ name: output.name, title: output.panel.title }])),
-    panel: async (name, mode) => {
-      const { parts, contextFor, theme } = await machine(project);
-      const found = parts.find((each) => each.name === name);
-      if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
-      if (found.panel === undefined) throw new Error(`the output "${name}" has no panel (panels: ${parts.filter((each) => each.panel !== undefined).map((each) => each.name).join(", ") || "none"})`);
-      const drawn = mode === undefined ? theme.modes[0]! : theme.modes.find((each) => each.name === mode);
-      if (!drawn) throw new Error(`the panel of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
-      // A panel calls its own writer code; output() would make it wait on itself.
-      const own = contextFor(found);
-      const context = { ...own, mode: drawn, output: (asked: string) => asked === name ? Promise.reject(new Error(`a panel cannot ask for its own output ("${name}"): call its writer code directly`)) : own.output(asked) };
-      const page = await Promise.resolve().then(() => found.panel!.page(context)).catch((error) => {
-        throw new Error(`the panel of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-      });
-      checkPage(`the panel of the output "${name}"`, "{ html, files? }", page);
-      return page;
-    },
+    panels: () => entries(project, "panel"),
+    panel: (name, mode) => draw(project, "panel", name, mode),
+    screens: () => entries(project, "screen"),
+    screen: (name, mode) => draw(project, "screen", name, mode),
   };
+};
+
+// The outputs that have a panel or a screen, each with its title; `own` marks a project's own addon's.
+const entries = (project: Project, field: "panel" | "screen") => project.addons.flatMap((addon) => addon.parts.flatMap((part) =>
+  (part.kind === "output" && part[field] !== undefined ? [{ name: part.name, title: part[field].title, ...(addon.own && { own: true as const }) }] : [])));
+
+// One draw of an output's panel or screen, in the mode named, from the project as `build` would give it.
+const draw = async (project: Project, field: "panel" | "screen", name: string, mode: string | undefined) => {
+  const { parts, contextFor, theme } = await machine(project);
+  const found = parts.find((each) => each.name === name);
+  if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
+  const own = found[field];
+  if (own === undefined) throw new Error(`the output "${name}" has no ${field} (${field}s: ${parts.filter((each) => each[field] !== undefined).map((each) => each.name).join(", ") || "none"})`);
+  const drawn = mode === undefined ? theme.modes[0]! : theme.modes.find((each) => each.name === mode);
+  if (!drawn) throw new Error(`the ${field} of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
+  // A page calls its own writer code; output() would make it wait on itself.
+  const base = contextFor(found);
+  const context = { ...base, mode: drawn, output: (asked: string) => asked === name ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked) };
+  const page = await Promise.resolve().then(() => own.page(context)).catch((error) => {
+    throw new Error(`the ${field} of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  });
+  checkPage(`the ${field} of the output "${name}"`, "{ html, files? }", page);
+  return page;
 };
 
 // A page, from a renderer or a panel, is an object with a string html and files that are absent or a list of

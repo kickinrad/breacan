@@ -44,7 +44,7 @@ const command = ["bun", join(root, "packages/core/bin/breacan.mjs")];
 export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/obsidian/")) return "obsidian";
   if (path.startsWith("ports/mealie/")) return "mealie";
-  if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css") return "css";
+  if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css" || path.startsWith("src/styles/fonts/")) return "css";
   if (path === "DESIGN.md") return "design-md";
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";

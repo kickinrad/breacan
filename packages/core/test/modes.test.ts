@@ -159,23 +159,23 @@ test("a mode with no scheme fails naming the theme's modes and the chain's", asy
 
 test("a mode that is misdeclared fails, naming it", async () => {
   const fails = (theme: string) => readTheme(project(theme), "theme.toml").then(() => "", (error) => (error as Error).message);
-  expect(await fails('[modes]\nscheme = "dark"\n')).toContain('[modes] needs default = "<mode name>"');
+  expect(await fails('[modes]\nscheme = "dark"\n')).toContain('the modes setting needs default = "<mode name>"');
   expect(await fails('[modes]\ndefault = "default"\n')).toContain('"default" itself is not a mode name');
-  expect(await fails('[modes]\ndefault = "night"\nmedia = "(x)"\n')).toContain('[modes] media must be a table');
+  expect(await fails('[modes]\ndefault = "night"\nmedia = "(x)"\n')).toContain('the mode media must be a table');
   expect(await fails('[modes.default]\nmedia = "(x)"\n')).toContain('a mode is never named "default"');
-  expect(await fails('[modes]\ndefault = "night"\n[modes.day]\nscheme = "light"\n')).toContain("[modes.day] needs media");
-  expect(await fails('[modes]\ndefault = "night"\n[modes.day]\nmedia = "(x)"\nscheme = "pink"\n')).toContain('[modes.day] scheme must be "light" or "dark"');
-  expect(await fails('[modes]\ndefault = "night"\n[modes.day]\nmedia = "(x)"\ncolors = 1\n')).toContain('[modes.day] has an unknown key "colors"');
-  expect(await fails('[modes]\ndefault = "night"\nscheme = "pink"\n')).toContain('[modes] scheme must be "light" or "dark"');
-  expect(await fails('[modes]\ndefault = "night"\n[modes.night]\nmedia = "(x)"\n')).toContain("[modes] night is the default mode");
-  expect(await fails('[palette.day]\nrust = "#e8825a"\n')).toContain("[palette] day must be a hex");
+  expect(await fails('[modes]\ndefault = "night"\n[modes.day]\nscheme = "light"\n')).toContain("the mode day needs media");
+  expect(await fails('[modes]\ndefault = "night"\n[modes.day]\nmedia = "(x)"\nscheme = "pink"\n')).toContain('modes.day scheme must be "light" or "dark"');
+  expect(await fails('[modes]\ndefault = "night"\n[modes.day]\nmedia = "(x)"\ncolors = 1\n')).toContain('the mode day has an unknown key "colors"');
+  expect(await fails('[modes]\ndefault = "night"\nscheme = "pink"\n')).toContain('modes scheme must be "light" or "dark"');
+  expect(await fails('[modes]\ndefault = "night"\n[modes.night]\nmedia = "(x)"\n')).toContain("night is the default mode");
+  expect(await fails('[palette.day]\nrust = "#e8825a"\n')).toContain("palette day must be a hex");
 });
 
 test("a role in a mode is checked against that mode's tables: a colour the mode lacks, or a role no base has, fails naming the table", async () => {
   const run = (text: string) => breacan(project(text), "build").stderr;
-  expect(run(THEME.replace('"#275d83"', '"nowhere"'))).toContain("[modes.day.roles] color.accent.default");
+  expect(run(THEME.replace('"#275d83"', '"nowhere"'))).toContain("modes.day.roles color.accent.default");
   expect(run(THEME.replace('"day.ground"', '"night.nothing"'))).toContain("the mode night has no palette colour nothing");
-  expect(run(`${THEME}\n[modes.day.platform.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("[platform.material] names no base this project has (bases: neutral)");
+  expect(run(`${THEME}\n[modes.day.platform.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the platform material names no base this project has (bases: neutral)");
 });
 
 test("a decimal length is a length even when a mode has a number for a name", async () => {
@@ -230,7 +230,7 @@ test("every role's contrast pair is held in every mode, naming the mode, the pai
 
 test("a media query that is no media query list fails naming the table", () => {
   for (const bad of ["prefers-color-scheme: light", "(prefers-color-scheme: light", "screen and", ""]) {
-    expect(says(THEME.replace('"(prefers-color-scheme: light)"', JSON.stringify(bad))), bad).toMatch(/\[modes\.day\] (needs media|media ".*" is not a media query list)/);
+    expect(says(THEME.replace('"(prefers-color-scheme: light)"', JSON.stringify(bad))), bad).toMatch(/the mode day (needs media|media ".*" is not a media query list)/);
   }
   expect(says(THEME.replace('"(prefers-color-scheme: light)"', '"screen and (min-width: 40rem), print"'))).toBe("");
 });
@@ -242,7 +242,7 @@ test("a mode-colour reference has two parts, and a mode is never named for a tok
   const platform = defineBase({ name: "platform", base: "neutral", tokens: () => ({ tokens: { md: { sys: { $type: "number", one: { $value: 1 } } } } }) });
   const theme = await readTheme(project(THEME.replaceAll("day", "md")), "theme.toml");
   await expect(loadBases({ ...theme, base: "platform" }, [...bases, platform], tokensOf)).rejects.toThrow('the mode name "md" is a token group the base platform sets');
-  expect(says('[modes]\ndefault = "night"\n[modes.scheme]\nmedia = "(x)"\n')).toContain('[modes.scheme] is not a mode: a mode is never named "scheme"');
+  expect(says('[modes]\ndefault = "night"\n[modes.scheme]\nmedia = "(x)"\n')).toContain('the modes setting has a table named scheme, which is not a mode: a mode is never named "scheme"');
 });
 
 test("a mode named for an Object property builds, since no lookup reads the prototype", () => {
@@ -305,5 +305,5 @@ test("a media query list is held to a strict CSS parser: whatever lightningcss r
   for (const query of corpus) if (!parses(query)) expect(isMediaQueryList(query), query).toBe(false);
   // And the cases the parser takes that the shape check must too.
   for (const query of ["(min-width: 1px), print", "(prefers-color-scheme: light)", "screen and (min-width: 40rem), print", "not (hover)"]) expect(isMediaQueryList(query), query).toBe(true);
-  expect(says(THEME.replace('"(prefers-color-scheme: light)"', '"(min-width: 1px, print)"'))).toContain('[modes.day] media "(min-width: 1px, print)" is not a media query list');
+  expect(says(THEME.replace('"(prefers-color-scheme: light)"', '"(min-width: 1px, print)"'))).toContain('the mode day media "(min-width: 1px, print)" is not a media query list');
 });

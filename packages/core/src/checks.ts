@@ -55,16 +55,17 @@ const stored = async (root: string, file: string, key: string, record: Record<st
   try { text = await readFile(resolve(root, file), "utf8"); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw new Error(`${where} approval is stored in ${file}, which cannot be read (${(error as Error).message})`, { cause: error });
+    throw new Error(`${where}'s approval is stored in ${file}, which cannot be read (${(error as Error).message})`, { cause: error });
   }
   let table: unknown;
   try { table = Bun.TOML.parse(text); }
-  catch (error) { throw new Error(`${where} approval is stored in ${file}, which is not valid TOML (${(error as Error).message})`, { cause: error }); }
+  catch (error) { throw new Error(`${where}'s approval is stored in ${file}, which is not valid TOML (${(error as Error).message})`, { cause: error }); }
   const entry = valueAt(table, key);
   if (entry === undefined) return undefined;
-  const why = isTable(entry) ? entry.why : undefined;
+  if (!isTable(entry)) throw new Error(`${where}'s approval is stored in ${file} at ${key}, which holds ${JSON.stringify(entry)}, not a table of the record and its why`);
+  const { why } = entry;
   if (typeof why !== "string" || !why.trim()) return "pending";
-  return Object.entries(record).every(([name, value]) => isTable(entry) && entry[name] === value) ? { why } : undefined;
+  return Object.entries(record).every(([name, value]) => entry[name] === value) ? { why } : undefined;
 };
 
 // One finding, held to the contract: a bad one fails, naming the check and the field.

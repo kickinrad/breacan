@@ -37,7 +37,8 @@ test("the Apple frame follows increased contrast, reduced transparency and reduc
   const dir = project();
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
-  const page = await open(url);
+  // The Library draws its frames once it shows.
+  const page = await open(`${url}#view=component&name=switch`);
   const apple = await frameOf(page, "apple");
   const emulate = await emulator(page);
 
@@ -94,4 +95,4 @@ test("the Apple frame follows increased contrast, reduced transparency and reduc
     }
     await alone.close();
   }
-}, 60_000);
+});

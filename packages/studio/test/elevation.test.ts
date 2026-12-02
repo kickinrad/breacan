@@ -19,10 +19,8 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[platform.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=screen`);
-  // The Material tab draws the frame's whole page, the elevation section included.
-  await page.click('#tabs a[data-tab="material"]');
-  await page.waitForSelector('#tabs a[data-tab="material"][aria-current]');
+  // Material's elevation levels are its own preview in the Library.
+  const page = await open(`${url}#view=preview&name=material.elevation`);
   const material = await frameOf(page, "material");
   const drawn = await material.evaluate(() => {
     const shadow = (element: Element) => getComputedStyle(element).boxShadow;
@@ -52,7 +50,7 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   expect(drawn.thumb).not.toBe(drawn.easing);
   expect(Math.max(...stops(drawn.easing))).toBe(1);
   expect(Math.max(...stops(drawn.thumb))).toBeGreaterThan(1);
-}, 60_000);
+});
 
 test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
   // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow and its own red. Both Material
@@ -92,4 +90,4 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   const stops = reduced.easing.match(/^linear\(([^)]+)\)/)![1]!.split(", ").map((stop) => Number.parseFloat(stop));
   expect(Math.max(...stops)).toBe(1);
   await page.close();
-}, 60_000);
+});

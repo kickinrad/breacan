@@ -56,4 +56,4 @@ const write = ({ theme: { name, version, modes }, permutations: [first, ...rest]
 };
 
 /** The dtcg addon: `addons: [dtcg]` in breacan.config.ts. */
-export default defineAddon({ name: "dtcg", parts: [defineOutput({ name: "dtcg", options, write })] });
+export default defineAddon({ name: "dtcg", parts: [defineOutput({ name: "dtcg", title: "DTCG tokens", group: "tools", summary: "The theme as W3C design tokens, which other design tools read.", options, write })] });

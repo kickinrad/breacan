@@ -99,35 +99,48 @@ const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string;
   return { file, writes: [...Object.entries(record).map(([name, value]): [string, string | number] => [`${key}.${name}`, value]), [`${key}.why`, flags.reason!.trim()]] };
 };
 
-export const review = async (context: CommandContext<Record<string, unknown>>) => {
-  const { flags } = readFlags("review", context.args, REVIEW_FLAGS);
-  if (flags.fix !== undefined && flags.approve !== undefined) throw new Error("review: give --fix or --approve, not both");
-  if (flags.reason !== undefined && flags.approve === undefined) throw new Error("review: --reason goes with --approve");
-  if (flags.approve !== undefined && !flags.reason?.trim() && !flags.yes) throw new Error(`review: an approval needs a reason: --approve ${flags.approve} --reason "…"`);
+/** What one write of review asks for: a fix or an approval by id, and an approval's reason. */
+export interface ReviewChoice { fix?: string; approve?: string; reason?: string; yes?: boolean }
+
+/**
+ * Writes one fix or one approval, the same write `breacan review` makes and studio asks for, and returns the lines it
+ * set. It builds nothing: the caller builds, so each says its own failure. An approval is a person's answer, so with
+ * `yes` it writes nothing and fails.
+ */
+export const applyReview = async (context: CommandContext<Record<string, unknown>>, choice: ReviewChoice): Promise<string[]> => {
+  if (choice.fix !== undefined && choice.approve !== undefined) throw new Error("review: give --fix or --approve, not both");
+  if (choice.reason !== undefined && choice.approve === undefined) throw new Error("review: --reason goes with --approve");
+  if (choice.approve !== undefined && !choice.reason?.trim() && !choice.yes) throw new Error(`review: an approval needs a reason: --approve ${choice.approve} --reason "…"`);
   // A theme.toml that does not read has only its build problem to list, which names the file itself.
   const theme = await context.theme().then((layers) => layers.file, () => undefined);
+  if (theme === undefined) {
+    const failed = (await context.report()).problems.find((problem) => problem.kind === "build");
+    throw new Error(`review: nothing was written, since the theme does not read: ${failed?.message ?? "run breacan check"}`);
+  }
+  // The text is read before the report, so a change made while it runs (studio, an editor, an input) shows as a
+  // conflict. An addon's store, which no build or editor writes, is read once the report names it.
+  // shortcut: a change in the moment between that last read and the write is not caught; lock the file when two
+  // writers share a project.
+  const own = await readFile(resolve(context.root, theme), "utf8");
+  const { file, writes } = writesFor((await context.report()).problems, choice, theme);
+  // An addon's store is checked where it really is, at the write: a link there may lead out of the project or onto an output.
+  if (file !== theme) await writable(context.root, new Set((await context.outputs()).flatMap((each) => each.files ?? [])), "review: the", file);
+  const read = file === theme ? own : await readStore(context.root, file);
+  let text = read;
+  for (const [key, value] of writes) text = setValue(text, key, value, file);
+  if (await readStore(context.root, file) !== read) throw new Error(`review: ${file} changed while review read it, so nothing was written; run breacan review again`);
+  await writeFile(resolve(context.root, file), text);
+  return writes.map(([key, value]) => `set ${key} = ${JSON.stringify(value)} in ${file}`);
+};
+
+export const review = async (context: CommandContext<Record<string, unknown>>) => {
+  const { flags } = readFlags("review", context.args, REVIEW_FLAGS);
+  const theme = await context.theme().then((layers) => layers.file, () => undefined);
   if (flags.fix !== undefined || flags.approve !== undefined) {
-    if (theme === undefined) {
-      const failed = (await context.report()).problems.find((problem) => problem.kind === "build");
-      throw new Error(`review: nothing was written, since the theme does not read: ${failed?.message ?? "run breacan check"}`);
-    }
-    // The text is read before the report, so a change made while it runs (studio, an editor, an input) shows as a
-    // conflict. An addon's store, which no build or editor writes, is read once the report names it.
-    // shortcut: a change in the moment between that last read and the write is not caught; lock the file when two
-    // writers share a project.
-    const own = await readFile(resolve(context.root, theme), "utf8");
-    const { file, writes } = writesFor((await context.report()).problems, flags, theme);
-    // An addon's store is checked where it really is, at the write: a link there may lead out of the project or onto an output.
-    if (file !== theme) await writable(context.root, new Set((await context.outputs()).flatMap((each) => each.files ?? [])), "review: the", file);
-    const read = file === theme ? own : await readStore(context.root, file);
-    let text = read;
-    for (const [key, value] of writes) text = setValue(text, key, value);
-    if (await readStore(context.root, file) !== read) throw new Error(`review: ${file} changed while review read it, so nothing was written; run breacan review again`);
-    await writeFile(resolve(context.root, file), text);
-    console.log(writes.map(([key, value]) => `set ${key} = ${JSON.stringify(value)} in ${file}`).join("\n"));
+    console.log((await applyReview(context, flags)).join("\n"));
     // A build that still fails leaves its problems to the list below.
     await context.build().catch(() => undefined);
-  }
+  } else if (flags.reason !== undefined) throw new Error("review: --reason goes with --approve");
   const { problems } = await context.report();
   if (!problems.length) return console.log("nothing to review: breacan check passes");
   console.log(listed(problems, theme));

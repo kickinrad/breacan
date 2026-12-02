@@ -24,6 +24,7 @@
     "./components": "./src/components.ts",
     "./css": "./src/css.ts",
     "./dtcg": "./src/dtcg.ts",
+    "./fonts": "./src/fonts.ts",
     "./scheme": "./src/scheme.ts",
     "./toml-edit": "./src/toml-edit.ts",
     "./web": "./src/web.ts"
@@ -31,6 +32,20 @@
   "dependencies": {
     "@material/material-color-utilities": "latest",
     "magicast": "latest"
+  },
+  "peerDependencies": {
+    "@fontsource-variable/google-sans-flex": "*",
+    "@fontsource-variable/inter": "*",
+    "@fontsource-variable/material-symbols-outlined": "*",
+    "@fontsource-variable/roboto-flex": "*",
+    "@fontsource/pt-mono": "*"
+  },
+  "peerDependenciesMeta": {
+    "@fontsource-variable/google-sans-flex": { "optional": true },
+    "@fontsource-variable/inter": { "optional": true },
+    "@fontsource-variable/material-symbols-outlined": { "optional": true },
+    "@fontsource-variable/roboto-flex": { "optional": true },
+    "@fontsource/pt-mono": { "optional": true }
   },
   "files": [
     "bin",

@@ -67,7 +67,7 @@ test("a click on the button's root in the Material frame opens the inspector wit
   // A frame's own button does not act on a click while the inspector reads it.
   expect(page.url()).toContain("part=root");
   await page.close();
-}, 60_000);
+});
 
 test("each frame's part shows that frame's own value and its base's source", async () => {
   // The Apple frame draws through the old dial, which keeps the theme chain's colours, so it draws another value than
@@ -100,7 +100,7 @@ test("each frame's part shows that frame's own value and its base's source", asy
   expect(seen.web![1]).toBe("Our pick");
   expect(new Set(Object.values(seen).map(([value]) => value)).size).toBeGreaterThan(1);
   await page.close();
-}, 60_000);
+});
 
 test("a part in a frame kept from the last good build can still be inspected after theme.toml stops building", async () => {
   const dir = project();
@@ -118,7 +118,7 @@ test("a part in a frame kept from the last good build can still be inspected aft
   expect(await text(page, '#inspector [data-property="background"] .source')).toBe("From Material 3, as md.sys.color.primary");
   expect(await text(page, '#inspector [data-property="background"] .value')).toBe("#0b5cad");
   await page.close();
-}, 60_000);
+});
 
 test("a page opened after theme.toml stops building can still inspect the frames kept from the last good build", async () => {
   const dir = project();
@@ -144,7 +144,7 @@ test("a page opened after theme.toml stops building can still inspect the frames
   await page.waitForSelector("#inspect-heading");
   expect(await text(page, '#inspector [data-property="background"] .source')).toBe("From Material 3, as md.sys.color.primary");
   await page.close();
-}, 60_000);
+});
 
 test("a click on another variant names its own token; a spot with several parts lists them to pick from", async () => {
   const dir = project();
@@ -160,7 +160,7 @@ test("a click on another variant names its own token; a spot with several parts 
   // The parts list marks the variant's part as the one shown.
   expect(await page.getAttribute("#inspect-part-root", "aria-pressed")).toBe("true");
   // The slider's input draws its track, fill and thumb: a click there asks which.
-  await page.click('#navigator a[data-name="slider"]');
+  await page.click('#library-panel a[data-name="slider"]');
   await page.waitForFunction(() => location.hash.includes("name=slider") && !location.hash.includes("part="));
   await (await frameOf(page, "web")).click('[data-component="slider"][data-variant] .bc-slider__input');
   await page.waitForSelector("#inspector .choices");
@@ -172,7 +172,7 @@ test("a click on another variant names its own token; a spot with several parts 
   expect(await text(page, "#inspect-heading")).toBe("slider thumb");
   expect(await page.$("#inspector .choices")).toBeNull();
   await page.close();
-}, 60_000);
+});
 
 test("with the keyboard alone, a user picks a component, opens the inspector on the slider's thumb and closes it", async () => {
   const dir = project();
@@ -215,7 +215,7 @@ test("with the keyboard alone, a user picks a component, opens the inspector on 
   expect(await page.$("#inspect-heading")).toBeNull();
   expect(await focused()).toBe("inspect-part-thumb");
   await page.close();
-}, 60_000);
+});
 
 test("an edit says the table and mode it writes and how many parts use the role; it saves, refuses a contrast failure, and resets", async () => {
   const dir = project();
@@ -263,7 +263,7 @@ test("an edit says the table and mode it writes and how many parts use the role;
   expect(read(dir, "theme.toml")).toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(0);
   await page.close();
-}, 60_000);
+});
 
 test("an answer that comes late never shows for a part or mode the inspector no longer shows", async () => {
   const dir = project();
@@ -309,7 +309,7 @@ test("an answer that comes late never shows for a part or mode the inspector no 
   expect(await text(page, "#inspect-background-reason")).toBe("Not saved: #5ba4ef. A late refusal");
   expect(read(dir, "theme.toml")).toBe(before);
   await page.close();
-}, 60_000);
+});
 
 test("on a narrow screen a click on a part scrolls the inspector into view, with the focus on its heading", async () => {
   const dir = project();
@@ -332,7 +332,7 @@ test("on a narrow screen a click on a part scrolls the inspector into view, with
   // Within a pixel: the browser scrolls to a fractional edge.
   await page.waitForFunction(() => { const { top, bottom } = document.getElementById("inspect-background-reason")!.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight + 1; });
   await page.close();
-}, 60_000);
+});
 
 test("an edit studio never answers, or cannot reach, says its outcome is unknown and offers to reload", async () => {
   const dir = project();
@@ -368,7 +368,7 @@ test("an edit studio never answers, or cannot reach, says its outcome is unknown
   await page.waitForFunction(() => !document.querySelector("#inspect-background-reason.unknown"));
   expect(await page.inputValue("#inspect-background")).toBe("#6cb6ff");
   await page.close();
-}, 60_000);
+});
 
 test("a refused Reset leaves the theme's value in the field, not an empty one", async () => {
   const dir = project();
@@ -383,7 +383,7 @@ test("a refused Reset leaves the theme's value in the field, not an empty one", 
   expect([await page.inputValue("#inspect-color"), await page.getAttribute("#inspect-color", "aria-invalid")]).toEqual(["ink", null]);
   expect(read(dir, "theme.toml")).toBe(before);
   await page.close();
-}, 60_000);
+});
 
 test("a pair the theme's contrast exception covers passes, and says the exception allows it", async () => {
   const dir = project();
@@ -398,7 +398,7 @@ test("a pair the theme's contrast exception covers passes, and says the exceptio
   expect(await text(page, "#inspector .contrast")).toBe("Passes: color.on-accent.default on color.accent.default reads 3.66:1. The role needs 4.5:1, and the theme's exception soft-accent allows 3:1.");
   expect(await page.getAttribute("#inspector .contrast", "data-passes")).toBe("true");
   await page.close();
-}, 60_000);
+});
 
 test("when a frame's parts cannot be read, the inspector says its outlines are unavailable", async () => {
   const dir = project();
@@ -431,7 +431,7 @@ test("when a frame's parts cannot be read, the inspector says its outlines are u
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
   expect(errors).toEqual([]);
   await page.close();
-}, 60_000);
+});
 
 test("a link with a part opens the inspector on it; a screen's part names its component", async () => {
   const dir = project();
@@ -458,4 +458,4 @@ test("a link with a part opens the inspector on it; a screen's part names its co
   await unknown.waitForSelector("#inspector .reason");
   expect(await text(unknown, "#inspector .reason")).toBe('button has no part or variant "nowhere" (parts: root)');
   for (const each of [page, unknown]) await each.close();
-}, 60_000);
+});

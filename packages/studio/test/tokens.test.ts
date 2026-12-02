@@ -175,7 +175,7 @@ test("a theme that stops building keeps the last good build's rows for a page op
   expect(await page.$('#tokens [role="alert"]')).toBeNull();
   await first.close();
   await page.close();
-}, 60_000);
+});
 
 test("an older request that fails leaves the newer rows as they are", async () => {
   const dir = project();
@@ -201,7 +201,7 @@ test("an older request that fails leaves the newer rows as they are", async () =
   expect(await page.$('#tokens [role="alert"]')).toBeNull();
   expect(await rows(page)).toEqual(before);
   await page.close();
-}, 60_000);
+});
 
 test("a theme that never built says so in plain words, with no file, table or parser text", async () => {
   const dir = project();
@@ -211,4 +211,4 @@ test("a theme that never built says so in plain words, with no file, table or pa
   await page.waitForSelector('#tokens [role="alert"]');
   expect(await page.textContent('#tokens [role="alert"]')).toBe("The theme has not built yet, so there are no tokens to show.");
   await page.close();
-}, 60_000);
+});

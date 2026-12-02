@@ -264,7 +264,7 @@ test("the dial's recheck holds the theme's required pairs where the dialled toke
   const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
-  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that [[contrast.pairs]] requires (mode light, dial native)"]);
+  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, dial native)"]);
 });
 
 // The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
@@ -362,7 +362,7 @@ test("a Look that breaks the theme's contrast rules fails the build, and breacan
   const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", "apple", "colour=apple"], { cwd: dir });
   const out = `${done.stdout}${done.stderr}`;
   expect(done.exitCode).toBe(1);
-  expect(out).toContain('output apple: the Look "branded, colour=apple" (option look) does not hold');
+  expect(out).toContain('output apple, option look: the Look "branded, colour=apple" does not hold');
   expect(out).toContain("color.accent.default");
   expect(readFileSync(join(dir, "breacan.config.ts")).equals(before)).toBe(true);
 });

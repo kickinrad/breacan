@@ -97,8 +97,11 @@ test("the action asks before it runs: with no terminal it runs only with --yes",
   expect(asked.stderr).toContain("action: push-brand asks before it runs, and there is no terminal to ask on; give --yes to answer for the person");
   expect(existsSync(join(dir, "pushed.txt"))).toBe(false);
   const ran = breacan(dir, "action", "push-brand", "--yes");
-  expect(ran.stdout).toContain("ran push-brand");
+  expect(ran.stdout).toContain("ran push-brand: pushed the accent");
   expect(existsSync(join(dir, "pushed.txt"))).toBe(true);
+  // The project's own addon is marked, and its screen is listed and drawn like a panel.
+  const shown = breacan(dir, "screens");
+  expect(shown.stdout.trim()).toBe(JSON.stringify({ listed: [{ name: "app-brand", title: "Home", own: true }], html: "<h1>home in default</h1>", panels: [] }));
   expect(breacan(dir, "action", "pull").stderr).toContain('there is no action "pull" (actions: push-brand)');
 });
 
@@ -127,6 +130,25 @@ test("a check or an action with a bad shape fails the project's load, naming it"
   expect(report(dir).problems[0]!.message).toBe('app: a check of the part "app-brand" must be { name, run }, its name letters, digits and "-" ("brand check")');
   writeFileSync(addon, original.replace('summary: "Write', 'summary: "", note: "Write'));
   expect(report(dir).problems[0]!.message).toContain('app: an action of the part "app-brand" must be { name, summary, run }');
+});
+
+test("an output's summary and group must be a line of text and one of apps, tools or agents", () => {
+  const dir = project();
+  const addon = join(dir, "design/addon.ts");
+  const original = readFileSync(addon, "utf8");
+  const output = 'name: "app-brand",';
+  writeFileSync(addon, original.replace(output, `${output} group: "apps", summary: "A stylesheet.",`));
+  expect(report(dir).problems.filter((each) => each.kind === "build")).toEqual([]);
+  writeFileSync(addon, original.replace(output, `${output} group: "plugins",`));
+  expect(report(dir).problems[0]!.message).toContain('the group of the output "app-brand" must be one of apps, tools, agents, not "plugins"');
+  writeFileSync(addon, original.replace(output, `${output} summary: " ",`));
+  expect(report(dir).problems[0]!.message).toContain('the summary of the output "app-brand" must be one line of text');
+  writeFileSync(addon, original.replace(output, `${output} summary: "One.\\nTwo.",`));
+  expect(report(dir).problems[0]!.message).toContain('the summary of the output "app-brand" must be one line of text saying what it is for, with no line break');
+  writeFileSync(addon, original.replace(output, `${output} title: "Brand\\nmodule",`));
+  expect(report(dir).problems[0]!.message).toContain('the title of the output "app-brand" must be one line of text, with no line break');
+  writeFileSync(addon, original.replace(output, `${output} title: "Brand module",`));
+  expect(report(dir).problems.filter((each) => each.kind === "build")).toEqual([]);
 });
 
 test("an output may write bytes: they land as written, with no header, and the receipt holds them", () => {
@@ -180,4 +202,10 @@ test("a store reached through a link is checked where it leads: out of the proje
   rmSync(join(dir, "approvals.toml"));
   symlinkSync(join(dir, "styles/tokens.css"), join(dir, "approvals.toml"));
   expect(report(dir).problems[0]!.message).toBe("the check app/brand's approval file approvals.toml leads to a file the build writes");
+});
+
+test("an approval stored as a bare value, not a table, fails naming its file and key", () => {
+  const dir = project();
+  writeFileSync(join(dir, "brand.toml"), `${brand(dir)}\n[approvals]\naccent = "yes"\n`);
+  expect(report(dir).problems[0]!.message).toBe(`the check app/brand's approval is stored in brand.toml at approvals.accent, which holds "yes", not a table of the record and its why`);
 });

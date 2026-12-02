@@ -36,14 +36,17 @@ Packages bundled into the binary
   - @modelcontextprotocol/sdk, MIT, Copyright (c) 2024 Anthropic, PBC
   The remaining packages are MIT, ISC or BSD, each with the copyright line in its own LICENSE file.
 
-Fonts @breacan/studio serves in its preview frames (SIL Open Font License 1.1)
-  Studio depends on these @fontsource-variable packages and serves their font files, unmodified, beside each
-  frame. Each package's LICENSE file holds the full license text.
+Fonts Breacán serves (SIL Open Font License 1.1)
+  The core's css output serves the font files of these @fontsource-variable packages, unmodified, from the project's
+  own installed copies (the core depends on none of them): it writes them into a project, with each package's LICENSE
+  file (its copyright line and the full license text) beside them in licenses/. @breacan/studio depends on them and
+  loads them in its preview frames.
   - @fontsource-variable/google-sans-flex, OFL-1.1, Copyright 2015 Google LLC
   - @fontsource-variable/roboto-flex, OFL-1.1, Copyright 2017 The Roboto Flex Project Authors
     (https://github.com/googlefonts/roboto-flex)
   - @fontsource-variable/inter, OFL-1.1, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
   - @fontsource-variable/material-symbols-outlined, OFL-1.1, Copyright Google Inc.
+  - @fontsource/pt-mono, OFL-1.1, Copyright 2010 ParaType Inc., ParaType Ltd.
 
   Leonardo imports apca-w3 (a restrictive W3 license, which depends on AGPL-3.0 colorparsley) for an APCA
   formula Breacán never selects. package.json's `overrides` swaps it for stubs/apca-w3, so neither ships.

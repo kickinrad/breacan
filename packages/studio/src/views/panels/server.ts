@@ -16,20 +16,22 @@ import type { Page } from "breacan";
 import { NO_STORE, esc, type Studio, type View } from "../../respond.ts";
 
 const TIMEOUT = 10_000;
+/** What a page is drawn as: a panel, or a screen of the project's own app, which is a panel in every rule. */
+type Field = "panel" | "screen";
 const SANDBOX = "sandbox; default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'";
 const HEADERS = { ...NO_STORE, "Content-Security-Policy": SANDBOX };
 
 // One draw of a panel, in a worker so a panel that blocks or never answers cannot hold up studio's other requests; the
 // worker ends when it answers or when TIMEOUT passes.
-const draw = (root: string, name: string, mode: string | undefined) => new Promise<Page>((resolve, reject) => {
+const draw = (root: string, field: Field, name: string, mode: string | undefined) => new Promise<Page>((resolve, reject) => {
   const worker = new Worker(new URL("./worker.ts", import.meta.url).href);
   const done = (finish: () => void) => { clearTimeout(timer); worker.terminate(); finish(); };
-  const timer = setTimeout(() => done(() => reject(new Error(`the ${name} panel took longer than ${TIMEOUT / 1000} s to draw`))), TIMEOUT);
+  const timer = setTimeout(() => done(() => reject(new Error(`the ${name} ${field} took longer than ${TIMEOUT / 1000} s to draw`))), TIMEOUT);
   worker.onmessage = ({ data }) => done(() => (data.error === undefined ? resolve(data.page) : reject(new Error(data.error))));
   worker.onerror = (event) => done(() => reject(new Error(event.message)));
   // A worker that ends without answering (a panel that exits) is no reason to wait out the timeout.
-  worker.addEventListener("close", () => done(() => reject(new Error(`the ${name} panel stopped without drawing`))));
-  worker.postMessage({ root, name, mode });
+  worker.addEventListener("close", () => done(() => reject(new Error(`the ${name} ${field} stopped without drawing`))));
+  worker.postMessage({ root, field, name, mode });
 });
 
 // A file's path is from the panel's own folder: relative, one segment after another, with no ".", ".." or backslash,
@@ -68,32 +70,33 @@ export default ({ context, live }: Studio): View => {
   // shortcut: a file a panel reads on its own (design-md's `body`) does not change the key, so its change shows after
   // the next build; upgrade when a part can name the files it reads.
   const drawn = new Map<string, { build: unknown; stamps: string; page: Promise<Page> }>();
-  const pageOf = async (name: string, mode: string | undefined) => {
+  const pageOf = async (field: Field, name: string, mode: string | undefined) => {
     const { file, kits } = await context.theme();
     const stamps = [file, ...kits.map((kit) => kit.file), "breacan.config.ts"].map((path) => stamp(join(context.root, path))).join();
-    const key = `${name}\0${mode ?? ""}`;
+    const key = `${field}\0${name}\0${mode ?? ""}`;
     const kept = drawn.get(key);
     if (kept && kept.build === live.current() && kept.stamps === stamps) return kept.page;
-    const page = draw(context.root, name, mode).then((each) => checked(name, each));
+    const page = draw(context.root, field, name, mode).then((each) => checked(name, each));
     drawn.set(key, { build: live.current(), stamps, page });
     page.catch(() => { if (drawn.get(key)?.page === page) drawn.delete(key); });
     return page;
   };
   return {
     // Each panel's output name and title, read without running any panel.
-    state: () => ({ panels: context.panels() }),
+    state: () => ({ panels: context.panels(), projectScreens: context.screens() }),
     async route(_, url) {
-      const found = url.pathname.match(/^\/panel\/([^/]+)\/(.*)$/);
+      const found = url.pathname.match(/^\/(panel|screen)\/([^/]+)\/(.*)$/);
       if (!found) return undefined;
-      const name = decoded(found[1]!);
-      if (name === undefined || !context.panels().some((each) => each.name === name)) return notFound();
+      const field = found[1] as Field;
+      const name = decoded(found[2]!);
+      if (name === undefined || !(field === "panel" ? context.panels() : context.screens()).some((each) => each.name === name)) return notFound();
       const page = (text: string) => new Response(text, { headers: { ...HEADERS, "Content-Type": "text/html; charset=utf-8" } });
       // The file asked for, decoded once. A request that hides a separator or a dot segment in an escape, or has a
       // malformed one, asks for no file.
-      const wanted = found[2] ? (/%(2f|5c|2e)/i.test(found[2]) ? undefined : decoded(found[2])) : "";
+      const wanted = found[3] ? (/%(2f|5c|2e)/i.test(found[3]) ? undefined : decoded(found[3])) : "";
       if (wanted === undefined) return notFound();
       let drawnPage;
-      try { drawnPage = await pageOf(name, url.searchParams.get("mode") ?? undefined); }
+      try { drawnPage = await pageOf(field, name, url.searchParams.get("mode") ?? undefined); }
       catch (error) { return wanted ? notFound() : page(failed(name, (error as Error).message)); }
       if (!wanted) return page(drawnPage.html);
       const file = drawnPage.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);

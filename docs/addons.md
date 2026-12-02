@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -27,7 +27,7 @@ Its `tokens` are a token tree of primitives that join the resolution as a set na
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see [Lint](commands.md#lint)), `checks`, which `breacan check` adds to its own (see [Checks](addons.md#checks)), and `actions` (see [Actions](addons.md#actions)). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-An output's `snippet(options)` returns how an app uses what the output writes, such as the line that imports its stylesheet. Studio shows it beside the output. It gets the output's options as `outputs()` lists them, so the paths it names are the project's own.
+An output's `title` is its name as a person reads it, such as "Web CSS", which studio shows in place of `name`; with none, studio shows the name. An output's `summary` is one line, in plain words, saying what it is for. Neither holds a line break, and a value that does fails when the project loads, naming the output. An output's `group` (`apps`, `tools` or `agents`) says where studio's Outputs page lists it; a value outside those three fails when the project loads, naming the output. Both are optional, and an output with no `group` lists under Other. An output's `snippet(options)` returns how an app uses what the output writes, such as the line that imports its stylesheet. Studio shows it beside the output. It gets the output's options as `outputs()` lists them, so the paths it names are the project's own.
 
 A file an output writes holds text or bytes (`Uint8Array`), such as a font. Only a text file gets the generated header, and the receipt holds both kinds by their sha256. A `content` that is neither fails the build, naming the output and the file.
 
@@ -45,7 +45,7 @@ A command's `theme()` gives theme.toml's path from the root (`file`), its `found
 
 A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
 
-A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations, by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
+A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations and its language alone (`language`: the platform base's own values, with none of the theme's), by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
 
 To find the table that gives a role its source, walk `bases` or `platformBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
 
@@ -130,9 +130,9 @@ A `fix` or `approve` file fails the same way unless it is a TOML file in the pro
 
 ### Actions
 
-Any part may carry `actions`, each `{ name, summary, run(context) }`: something an addon does when a person asks, such as pushing the theme to a design tool. The core asks before it runs one, showing its `summary`. `run` gets the context a command gets. An action's name is letters, digits and `-`, and unique across the project.
+Any part may carry `actions`, each `{ name, summary, run(context) }`: something an addon does when a person asks, such as pushing the theme to a design tool. The core asks before it runs one, showing its `summary`. `run` gets the context a command gets, and may return a line saying what it did, which `breacan action` and studio show. An action's name is letters, digits and `-`, and unique across the project.
 
-A command reaches actions through its context. `actions()` lists `{ name, summary, addon }` and runs none. `act(name, confirm)` calls `confirm(summary)` and runs the action only when it returns `true`, and returns whether it ran. It fails for an unknown action, naming the ones there are, and for one that throws, naming it. On the command line, [`breacan action`](commands.md#action) asks on the terminal.
+A command reaches actions through its context. `actions()` lists `{ name, summary, addon, own? }` and runs none. `act(name, confirm)` calls `confirm(summary)` and runs the action only when it returns `true`, and returns `{ ran: false }`, or `{ ran: true, result? }` with the line the action returned. It fails for an unknown action, naming the ones there are, and for one that throws, naming it. On the command line, [`breacan action`](commands.md#action) asks on the terminal.
 
 `shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer (Penpot push, #229) lands.`
 
@@ -147,11 +147,11 @@ import app from "./design/addon.ts";
 export default defineConfig({ addons: [app] });
 ```
 
-Its parts, checks, actions and options work as any addon's do. Checks and actions sit on a part. A project with nothing to write still needs one, such as an output that writes the app's own constants.
+Its parts, checks, actions and options work as any addon's do. It sets `own: true` on the addon, so studio shows its screens, panels and actions under Project. Its output parts may carry a `screen`, `{ title, page(context) }`: a page of the app drawn with the theme, which follows every rule of a [panel](addons.md#panels). `screens()` and `screen(name, mode?)` on a command's context list and draw them as `panels()` and `panel()` do, and `panels()`, `screens()` and `actions()` mark an entry `own: true` when the project's own addon supplies it. Checks and actions sit on a part. A project with nothing to write still needs one, such as an output that writes the app's own constants.
 
 ### Renderers
 
-An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face it knows (see [Build](build.md#limits)).
+An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face the core serves (see [Build](build.md#limits)).
 
 The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and an output's [Look](look.md) applies in the page as it does in its files. The contract a page keeps:
 
@@ -219,7 +219,7 @@ The verbs `init`, `add`, `build`, `check`, `review`, `action`, `look` and `lint`
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
+The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It also takes `fonts` (default `src/styles/fonts`) and `fontsFrom` (default `src/styles`), for the font files it writes beside the stylesheet: see [Build](build.md#limits). Its stylesheet is the first file it writes, and the rest are font files, so an output that reads `output("css")` takes the first. It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
 
 ### Colour helpers
 
