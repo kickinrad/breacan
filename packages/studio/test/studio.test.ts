@@ -580,6 +580,31 @@ test("an output that fails to draw gets a frame that says why, keeps its group i
   expect(await new Response(server.stderr).text()).toContain("studio: own could not be drawn: own cannot draw this");
 }, 60_000);
 
+test("an output that drew and then fails under a theme that still builds keeps its previews and says it is not drawn", async () => {
+  // It draws a preview of its own until a file named "fail" sits in the project.
+  const dir = project(own(`() => {
+    if (require("node:fs").existsSync("fail")) throw new Error("own broke");
+    return { html: \`<!doctype html><section id="glow"><h2>glow</h2></section>\${instances}\`, anatomy: anatomyTable() };
+  }`));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  const group = '#library-panel .group[data-source="own"]';
+  expect(await page.textContent(group)).toBe("Yours (own)glow");
+  writeFileSync(join(dir, "fail"), "");
+  // A change that still builds rebuilds, and the frames draw again.
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n# touched\n`);
+  await page.waitForSelector(`${group} .group-note`);
+  expect(await page.textContent(`${group} .group-note`)).toBe("Not drawn. Its column says why.");
+  expect(await page.$$eval(`${group} a`, (list) => list.map((each) => each.textContent))).toEqual(["glow"]);
+  expect(await (await frameOf(page, "own")).textContent("body[data-error] pre")).toContain("own broke");
+  // Drawn again, the note goes.
+  rmSync(join(dir, "fail"));
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}# again\n`);
+  await page.waitForSelector(`${group} .group-note`, { state: "detached" });
+  await page.close();
+}, 60_000);
+
 test("a project with no output that draws a preview says how to get one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);

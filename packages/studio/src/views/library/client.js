@@ -181,9 +181,12 @@ const follow = (source) => {
   }
 };
 
+let refreshState;
 const loaded = (iframe) => {
   const doc = documentOf(iframe);
   if (!doc) return;
+  // A frame that drew, or failed to, unlike the state last saw it: read the state again, so the panel says so.
+  if (doc.body.hasAttribute("data-error") !== state.undrawn.includes(iframe.dataset.renderer)) refreshState?.();
   show(iframe);
   iframe.contentWindow.addEventListener("scroll", () => follow(iframe), { passive: true });
   for (const listener of listeners) listener(iframe, doc, iframe.dataset.renderer);
@@ -243,7 +246,7 @@ const groupsOf = () => {
     { source: "shared", heading: "Components", items: state.components.map((name) => ({ view: "component", name, text: name })) },
     { source: "shared", heading: "Screens", items: state.screens.map((name) => ({ view: "screen", name, text: name })) },
     ...outputs.map((output) => ({ source: output, heading: labelOf(output), items: state.previews.filter((each) => each.output === output).map((each) => ({ view: "preview", name: each.name, text: each.title })),
-      empty: state.undrawn.includes(output) ? "Not drawn. Its column says why." : "" })),
+      note: state.undrawn.includes(output) ? "Not drawn. Its column says why." : undefined, empty: "" })),
     { source: "project", heading: "Project", items: projectItems(state), empty: "Your project adds no screens yet." },
   ];
 };
@@ -258,10 +261,12 @@ const drawPanel = () => {
     make("fieldset", { class: "segmented sources" }, make("legend", { text: "Source" }),
       ...sources.map(([value, text]) => make("label", {},
         make("input", { type: "radio", name: "library-from", value, onchange: () => go(route, { from: value || undefined }) }), make("span", { text })))),
-    ...groups.map(({ source, heading, items, empty }) => make("section", { class: "group", "data-source": source, "data-empty": items.length ? undefined : "" }, make("h2", { text: heading }),
+    // An output whose last draw failed says so above its list, which keeps the previews it drew before.
+    ...groups.map(({ source, heading, items, note, empty }) => make("section", { class: "group", "data-source": source, "data-empty": items.length ? undefined : "" }, make("h2", { text: heading }),
+      note && make("p", { class: "group-note", text: note }),
       items.length
         ? make("ul", {}, ...items.map(({ view, name, text }) => make("li", {}, make("a", { "data-view": view, "data-name": name, text }))))
-        : make("p", { class: "empty-group", text: empty }))),
+        : !note && make("p", { class: "empty-group", text: empty }))),
     make("label", { class: "pick" }, make("span", { text: "Source" }),
       make("select", { id: "library-source", onchange: (event) => go(route, { from: event.target.value || undefined }) },
         ...sources.map(([value, text]) => make("option", { value, text })))),
@@ -328,8 +333,9 @@ const drawCases = () => {
   ] : []));
 };
 
-export const draw = (next) => {
+export const draw = (next, refresh) => {
   state = next;
+  refreshState = refresh;
   const section = region("library", "main", { "aria-label": "Library" });
   // While theme.toml does not build, a frame that drew before keeps that page.
   const kept = state.kept.length ? make("p", { class: "kept", role: "note", text: "theme.toml does not build. The frames show the last build that worked." }) : undefined;

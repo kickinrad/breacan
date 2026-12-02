@@ -13,7 +13,7 @@ SPDX-License-Identifier: Apache-2.0
 .library-panel a:hover { background: var(--raise); color: var(--ink); }
 .library-panel a[aria-current] { background: var(--mark-soft); color: var(--ink); }
 .sources { justify-self: start; flex-wrap: wrap; }
-.empty-group { margin: 0; padding-inline: 0.5rem; color: var(--ink-2); }
+.empty-group, .group-note { margin: 0; padding-inline: 0.5rem; color: var(--ink-2); }
 /* The select that stands in for the lists below 48rem. */
 .pick { display: none; align-items: center; gap: 0.5rem; }
 .pick span { min-inline-size: 3rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
