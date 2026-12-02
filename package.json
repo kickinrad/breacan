@@ -13,6 +13,7 @@
     "@fontsource-variable/inter": "latest",
     "@fontsource-variable/material-symbols-outlined": "latest",
     "@fontsource-variable/roboto-flex": "latest",
+    "@fontsource/pt-mono": "latest",
     "@google/design.md": "latest",
     "@terrazzo/parser": "latest",
     "happy-dom": "latest",

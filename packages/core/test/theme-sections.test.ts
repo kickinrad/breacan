@@ -43,7 +43,8 @@ const project = (files: Record<string, string>) => {
 };
 const breacan = (dir: string, ...args: string[]) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
-  return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
+  // These kits name Cascadia Code and Georgia, which no package serves; the warning for that is fonts.test.ts's to hold.
+  return { exitCode, stdout: stdout.toString(), stderr: stderr.toString().replace(/^warning: css: .* has no font package Breacán knows; it is not bundled\n/gm, "") };
 };
 const dump = (dir: string) => {
   expect(breacan(dir, "build").stderr).toBe("");

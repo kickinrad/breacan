@@ -9,6 +9,7 @@
         "@fontsource-variable/inter": "latest",
         "@fontsource-variable/material-symbols-outlined": "latest",
         "@fontsource-variable/roboto-flex": "latest",
+        "@fontsource/pt-mono": "latest",
         "@google/design.md": "latest",
         "@terrazzo/parser": "latest",
         "happy-dom": "latest",
@@ -52,12 +53,14 @@
         "@fontsource-variable/inter": "*",
         "@fontsource-variable/material-symbols-outlined": "*",
         "@fontsource-variable/roboto-flex": "*",
+        "@fontsource/pt-mono": "*",
       },
       "optionalPeers": [
         "@fontsource-variable/google-sans-flex",
         "@fontsource-variable/inter",
         "@fontsource-variable/material-symbols-outlined",
         "@fontsource-variable/roboto-flex",
+        "@fontsource/pt-mono",
       ],
     },
     "packages/design-md": {
@@ -117,6 +120,7 @@
         "@fontsource-variable/inter": "latest",
         "@fontsource-variable/material-symbols-outlined": "latest",
         "@fontsource-variable/roboto-flex": "latest",
+        "@fontsource/pt-mono": "^5.3.0",
       },
       "devDependencies": {
         "playwright-core": "latest",
@@ -193,6 +197,8 @@
     "@fontsource-variable/material-symbols-outlined": ["@fontsource-variable/material-symbols-outlined@5.3.9", "", {}, "sha512-Q4rqYIHWgXJ07+mq8e+8/UOtfKjbi9EEwjJOdaXRtGpeMfmzujBjfeZn4hVewghPl8aljwOAQfTMXLLslP8EKg=="],
 
     "@fontsource-variable/roboto-flex": ["@fontsource-variable/roboto-flex@5.3.0", "", {}, "sha512-bOxckUy0qXNRjhV6e4pcHGSvptix4ZRD1uaj5Za8h+p3qrb2GL4U4TQdpVmPSy0SmqwldfD+JJqEKdF68EyiAw=="],
+
+    "@fontsource/pt-mono": ["@fontsource/pt-mono@5.3.0", "", {}, "sha512-AKXUTYCdv53jAJyzk3AEns6PdOvL3u+AD9Y4Ms6BFFRC7WCqYOvywujYT3gs00sMBIPs/J8iY7SQljk3wRfovw=="],
 
     "@google/design.md": ["@google/design.md@0.4.0", "", { "dependencies": { "citty": "^0.1.6", "remark-frontmatter": "^5.0.0", "remark-mdx": "^3.1.1", "remark-parse": "^11.0.0", "remark-stringify": "^11.0.0", "unified": "^11.0.5", "unist-util-visit": "^5.1.0", "yaml": "^2.7.1", "zod": "^3.24.0" }, "bin": { "design.md": "dist/index.js", "designmd": "dist/index.js" } }, "sha512-7aNIv6hslxIZ9igXq1abbVu+ue/ft/oFMUrAuhzpVFijGr9v+l0CkkCBQsHozucNiZHIBS43XC6l8gYDZRys9Q=="],
 

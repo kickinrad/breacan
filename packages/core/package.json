@@ -37,13 +37,15 @@
     "@fontsource-variable/google-sans-flex": "*",
     "@fontsource-variable/inter": "*",
     "@fontsource-variable/material-symbols-outlined": "*",
-    "@fontsource-variable/roboto-flex": "*"
+    "@fontsource-variable/roboto-flex": "*",
+    "@fontsource/pt-mono": "*"
   },
   "peerDependenciesMeta": {
     "@fontsource-variable/google-sans-flex": { "optional": true },
     "@fontsource-variable/inter": { "optional": true },
     "@fontsource-variable/material-symbols-outlined": { "optional": true },
-    "@fontsource-variable/roboto-flex": { "optional": true }
+    "@fontsource-variable/roboto-flex": { "optional": true },
+    "@fontsource/pt-mono": { "optional": true }
   },
   "files": [
     "bin",
