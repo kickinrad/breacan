@@ -13,8 +13,9 @@ import { breacan, frameOf, open, project, route, setup, studio, tokyo } from "./
 setup();
 
 // Words that name plumbing: the base Breacán's foundation is built from, the old chain arrow, contrast floors, the
-// old "Built on" line, and any theme.toml table by its name.
-const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /\[(palette|roles|modes|contrast|platform|components|tokens|fonts|derived)[\].]/];
+// old "Built on" line, the parts behind a preview (a renderer, an addon, an anatomy table, the old dial), and any
+// theme.toml table by its name.
+const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /renderer/i, /addon/i, /anatomy/i, /\bdial\b/i, /\[(palette|roles|modes|contrast|platform|components|tokens|fonts|derived)[\].]/];
 
 // Every view the navigator offers, each place's pages included, and the Library's, which its own panel lists: a
 // component with its inspector open, a screen in every mode and an output's preview.
@@ -46,9 +47,11 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
       // innerText leaves out the frames, which draw the theme's own sample screens, not studio's text.
       // The check is for studio's plumbing words: the kit author's guidance ("Keep it neutral") is plain English, kept as written.
       expect(plumbingIn(await page.evaluate(() => {
-        // The Library's chips name the spec's own axis values, such as the button's neutral tone.
-        const quoted = [document.getElementById("theme-guidance"), document.getElementById("bar-cases")].filter((each) => each?.checkVisibility());
-        return quoted.reduce((text, each) => text.replace(each!.innerText, ""), document.body.innerText);
+        // A variant chip names the spec's own axis value as data, such as the button's "neutral" tone, which is no base.
+        const guidance = document.getElementById("theme-guidance");
+        const text = guidance?.checkVisibility() ? document.body.innerText.replace(guidance.innerText, "") : document.body.innerText;
+        const values = [...document.querySelectorAll<HTMLElement>("#bar-cases .chips[data-axis] .chip")].filter((each) => each.checkVisibility()).map((each) => each.textContent!);
+        return text.split("\n").filter((line) => !values.includes(line.trim())).join("\n");
       })), each).toEqual([]);
     }
     // No studio page puts a paragraph under a component's or a screen's title: a live component's caption holds its

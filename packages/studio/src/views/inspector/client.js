@@ -144,6 +144,8 @@ const mark = async () => {
 // A part opened from a frame takes the focus to its heading, scrolled into view: on a narrow screen the inspector
 // sits below the frames.
 let focusOnOpen = false;
+// What the inspector says when no column it can read shows: Project live draws the project's own pages.
+const NOTHING = "Nothing to inspect: Project live shows your app as it is. Tick another column to inspect its parts.";
 // The frame the inspector reads its values from: the one last clicked while its column shows, else the first column's.
 let clicked;
 const frameShown = () => {
@@ -385,7 +387,7 @@ const paint = () => {
     make("ul", {}, ...choices.map((each) => make("li", {}, make("button", { type: "button", id: `inspect-choice-${each.part}`, "data-part": each.part, text: each.part, onclick: () => { focusOnOpen = true; open(each.path, choicesMode); } })))));
   const body = details?.error || (details && details.path === fullPath()) ? detailsOf()
     : route.part ? []
-      : [make("p", { class: "hint", text: "Click a part in a frame, or pick one from the list." })];
+      : [make("p", { class: "hint", text: frameShown() ? "Click a part in a frame, or pick one from the list." : NOTHING })];
   aside.replaceChildren(...[pickFrom, list, make("div", { class: "details", "aria-live": "polite" }, ...body)].filter(Boolean));
   mark();
 };
@@ -405,6 +407,7 @@ const load = async () => {
   // Any request still out is for a part no longer asked for.
   const number = ++asked;
   if (!path) { details = route.part ? { error: `No part "${route.part}" here: a screen's part names its component, such as button.root.` } : undefined; return keeping(paint); }
+  if (!frameShown()) { details = { error: NOTHING, path }; return keeping(paint); }
   let next;
   try {
     const response = await fetch(`/api/inspect?part=${encodeURIComponent(path)}&mode=${encodeURIComponent(route.mode)}&frame=${encodeURIComponent(frameShown() ?? "")}`);

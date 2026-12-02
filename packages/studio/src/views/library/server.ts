@@ -45,24 +45,30 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
   // The platform each renderer's output serves, or null for one that draws the theme with no platform applied.
   const platformOf = Object.fromEntries(context.parts("output").filter((output) => renderers.includes(output.name)).map((output) => [output.name, output.platform ?? null]));
   const lastGood = new Map<string, RenderedPage>();
+  // The outputs whose last draw failed, while theme.toml builds: the panel keeps each one's group and says so, and
+  // studio's log gives the cause.
+  const undrawn = new Set<string>();
   const page = async (name: string) => {
     try {
       const drawn = withFaces(await context.render(name));
       lastGood.set(name, drawn);
+      undrawn.delete(name);
       return drawn;
     } catch (error) {
       // theme.toml does not build: the last page that drew stands in, as the outputs on disk do.
       const kept = live.problem() !== undefined && lastGood.get(name);
       if (kept) return kept;
+      if (live.problem() === undefined && !undrawn.has(name)) console.error(`studio: ${name} could not be drawn: ${(error as Error).message}`);
+      if (live.problem() === undefined) undrawn.add(name);
       throw error;
     }
   };
-  // Each renderer draws once now, so the panel lists its previews before any frame loads; one that fails lists none.
+  // Each output draws once now, so the panel lists its previews before any frame loads.
   await Promise.all(renderers.map((name) => page(name).catch(() => undefined)));
   const previews = () => renderers.flatMap((output) => previewsIn(lastGood.get(output)?.html ?? "").map(({ id, title }) => ({ name: `${output}.${id}`, output, id, title })));
   return {
     // `kept`: the renderers whose frame shows the last page that drew, while theme.toml does not build.
-    state: () => ({ screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), cases: CASES, previews: previews(), renderers, platformOf, dev, kept: live.problem() === undefined ? [] : [...lastGood.keys()] }),
+    state: () => ({ screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), cases: CASES, previews: previews(), undrawn: [...undrawn], renderers, platformOf, dev, kept: live.problem() === undefined ? [] : [...lastGood.keys()] }),
     async route(_, url) {
       const framed = url.pathname.match(/^\/frame\/([^/]+)\/(.*)$/);
       if (!framed) return undefined;
@@ -80,7 +86,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
   };
 };
 
-// A frame whose renderer failed: the reason, where the page would be, so the other frames still show.
+// A frame whose output failed to draw: the reason, where the page would be, so the other frames still show.
 const failed = (name: string, message: string, noBuild = false) => `<!doctype html>
 <html lang="en">
 <head>
@@ -88,6 +94,6 @@ const failed = (name: string, message: string, noBuild = false) => `<!doctype ht
 <title>${esc(name)}: not drawn</title>
 <style>:root { color-scheme: light dark; } body { margin: 0; padding: 1rem; font: 0.875rem/1.5 system-ui, sans-serif; color: CanvasText; background: Canvas; } pre { white-space: pre-wrap; }</style>
 </head>
-<body data-error="${esc(name)}"><p>The ${esc(name)} renderer could not draw the theme:</p><pre>${esc(message)}</pre>${noBuild ? "<p>No build has drawn yet, so there is no earlier page to show. Fix theme.toml, and this frame draws.</p>" : ""}</body>
+<body data-error="${esc(name)}"><p>${esc(name)} could not be drawn:</p><pre>${esc(message)}</pre>${noBuild ? "<p>No build has drawn yet, so there is no earlier page to show. Fix theme.toml, and this frame draws.</p>" : ""}</body>
 </html>
 `;

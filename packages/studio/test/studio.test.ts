@@ -282,11 +282,13 @@ test("a narrow screen stacks the columns, and every control stays on screen", as
   expect(new Set(lefts).size).toBe(1);
   expect(lefts).toHaveLength(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // A segmented control's input is see-through over its label, so its label is what must be on screen.
   const offscreen = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, summary, iframe")]
-    .filter((each) => each.checkVisibility() && !(each instanceof HTMLInputElement && each.closest(".segmented, .modes")))
+    .filter((each) => each.checkVisibility() || (each instanceof HTMLInputElement && each.closest(".segmented, .modes")?.checkVisibility()))
     .filter((each) => {
-      each.scrollIntoView({ block: "center", inline: "center" });
-      const box = each.getBoundingClientRect();
+      const shown = each instanceof HTMLInputElement && each.closest(".segmented, .modes") ? each.closest("label")! : each;
+      shown.scrollIntoView({ block: "center", inline: "center" });
+      const box = shown.getBoundingClientRect();
       return box.width === 0 || box.left < 0 || box.right > window.innerWidth || each.tabIndex < 0;
     }).map((each) => each.id || each.dataset.name || each.outerHTML.slice(0, 80)));
   expect(offscreen).toEqual([]);
@@ -554,7 +556,7 @@ test("only outputs with a renderer get a frame, any output's name works, and a p
   const page = await open(`${url}#view=screen`);
   expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "own"]);
   const frame = await frameOf(page, "own");
-  // The page's own stylesheet loads; studio's, which hides the rest of a page in the compare row, is not the page's.
+  // The page's own stylesheet loads; studio's, which hides the rest of a page in the Library, is not the page's.
   expect(await frame.evaluate(() => [...document.styleSheets].filter((sheet) => (sheet.ownerNode as Element).id !== "studio-view").length)).toBe(1);
   const file = await fetch(`${url}frame/own/look.css`);
   expect([file.status, file.headers.get("content-type"), await file.text()]).toEqual([200, "text/css", "p { color: CanvasText; }"]);
@@ -562,22 +564,28 @@ test("only outputs with a renderer get a frame, any output's name works, and a p
   await page.close();
 }, 60_000);
 
-test("a renderer that fails gets a frame that says why, and the other frames still draw", async () => {
+test("an output that fails to draw gets a frame that says why, keeps its group in the panel, logs the cause, and the other frames still draw", async () => {
   const dir = project(own(`() => { throw new Error("own cannot draw this"); }`));
   expect(breacan(dir, "build").exitCode).toBe(0);
-  const { url } = await studio(dir);
+  const { url, server } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await (await frameOf(page, "own")).textContent("body[data-error] pre")).toContain("own cannot draw this");
+  const failed = await frameOf(page, "own");
+  expect(await failed.textContent("body[data-error] p")).toBe("own could not be drawn:");
+  expect(await failed.textContent("body[data-error] pre")).toContain("own cannot draw this");
   expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
+  expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Yours (web)", "Yours (own)"]);
+  expect(await page.textContent('#library-panel .group[data-source="own"]')).toBe("Yours (own)Not drawn. Its column says why.");
   await page.close();
+  server.kill();
+  expect(await new Response(server.stderr).text()).toContain("studio: own could not be drawn: own cannot draw this");
 }, 60_000);
 
-test("a project with no renderer says how to get one", async () => {
+test("a project with no output that draws a preview says how to get one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.textContent("#frames .none")).toBe("This project has no output with a renderer. Add one, such as breacan/web, to see the theme here.");
+  expect(await page.textContent("#frames .none")).toBe("This project has no output that draws a preview. Add one, such as breacan/web, to see the theme here.");
   await page.close();
 }, 60_000);
 

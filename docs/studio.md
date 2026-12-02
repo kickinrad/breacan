@@ -16,7 +16,7 @@ Adaptations, Outputs and Project each say what they will hold until their pages 
 
 The Tokens page lists the core roles and the palette colours in the header's mode, filtered first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by the sources that kind holds. Each row has the token, its value and one source badge: "Yours", a kit by its name, or the foundation's. The sources come from `breacan check --json` (see [check --json](commands.md#check---json)); a token with no entry is the foundation's. A text style is one row per field, so each value has one source. Two sources with the same name, such as a kit called "Yours", read apart, and filter apart. While the theme does not build, the page shows the last good build and says so.
 
-The Library opens on the first component. A panel beside the navigator lists the spec's components and screens, and each output's own previews, such as Material's elevation levels. A preview is a section of a renderer's page with an `id` that marks no component or screen, named by its heading. The panel filters by source: All, Shared (the spec's own), an output that adds previews, or Project, which lists the project's own screens once the Project place adds them. Below 48rem a select stands in for the panel's lists.
+The Library opens on the first component. A panel beside the navigator lists the spec's components and screens, and each output's own previews, such as Material's elevation levels. A preview is a section of a renderer's page with an `id` that marks no component or screen, named by its heading. The panel filters by source: All, Shared (the spec's own), an output that adds previews, or Project, which lists the project's own screens once the Project place adds them. Below 48rem two selects stand in for the panel: one for the source and one for the page.
 
 The compare bar above the frames picks four things:
 
@@ -31,7 +31,7 @@ A component's caption shows a source badge, such as "From Material 3 · Radio bu
 
 Each frame is the page the core's `render(name)` returns, drawn from theme.toml as it is now. It is served at `/frame/<output>/`, with the page's own files beside it at `/frame/<output>/<path>`. Studio loads each face the page's stylesheets name that it ships (Google Sans Flex, Roboto Flex, Inter and Material Symbols Outlined), with its files at `/frame/<output>/fonts/`. The Apple frame draws in SF Pro on an Apple device and in Inter elsewhere.
 
-A renderer that fails gets a frame that shows its message, and the other frames still draw. While theme.toml does not build, each frame keeps the last page it drew, and a note above the frames says so. A project with no renderer gets a line that says to add one.
+An output that fails to draw gets a frame that shows its message ("NAME could not be drawn"), and the other frames still draw. Its group stays in the panel, marked not drawn, and studio's log gives the cause. While theme.toml does not build, each frame keeps the last page it drew, and a note above the frames says so. A project with no output that draws a preview gets a line that says to add one.
 
 The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. `--dev <url>` adds the Project live column, with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
 

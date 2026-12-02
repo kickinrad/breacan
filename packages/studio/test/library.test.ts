@@ -96,7 +96,7 @@ test("a component's variants are a chip group per axis and its states one more: 
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   const groups = await page.$$eval("#bar-cases .chips", (list) => list.map((each) => [each.getAttribute("aria-label"), [...each.querySelectorAll("button")].map((chip) => chip.dataset.case)]));
-  expect(groups).toEqual([["emphasis", ["filled", "tonal", "outlined", "text"]], ["tone", ["neutral", "danger"]], ["state", ["default", "hover", "pressed", "focus", "disabled"]]]);
+  expect(groups).toEqual([["Emphasis", ["filled", "tonal", "outlined", "text"]], ["Tone", ["neutral", "danger"]], ["State", ["default", "hover", "pressed", "focus", "disabled"]]]);
   const [{ frame }] = await frames(page);
   expect((await drawn(frame!, "button"))!.cases).toHaveLength(12);
   // One axis value narrows to every case with it.
@@ -248,4 +248,53 @@ test("in both modes, a click on a part in the night frame inspects it in night",
   // Both modes still show.
   expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toContain("web day");
   await page.close();
+}, 60_000);
+
+test("crossing 48rem in either direction swaps the panel's lists for its selects and folds or opens the chips, with no reload", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.goto(`${url}#view=component&name=button`);
+  await page.waitForSelector("body[data-ready]");
+  await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+  const shape = () => page.evaluate(() => ({
+    lists: document.querySelector<HTMLElement>("#library-panel .group")!.checkVisibility(),
+    selects: ["library-source", "library-pick"].map((id) => document.getElementById(id)!.checkVisibility()),
+    open: (document.getElementById("bar-fold") as HTMLDetailsElement).open,
+    // The fold's summary stays in the page, so a screen reader names the chips at every width.
+    summary: document.querySelector("#bar-fold summary")!.checkVisibility(),
+  }));
+  const wide = { lists: true, selects: [false, false], open: true, summary: true };
+  const narrow = { lists: false, selects: [true, true], open: false, summary: true };
+  expect(await shape()).toEqual(wide);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => !(document.getElementById("bar-fold") as HTMLDetailsElement).open);
+  expect(await shape()).toEqual(narrow);
+  // The source select narrows the page select to that source's pages.
+  await page.selectOption("#library-source", "material");
+  await page.waitForFunction(() => location.hash.includes("from=material"));
+  expect(await page.$$eval("#library-pick option", (list) => list.map((each) => each.textContent))).toEqual(["elevation"]);
+  await page.selectOption("#library-source", "");
+  await page.waitForFunction(() => !location.hash.includes("from="));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction(() => (document.getElementById("bar-fold") as HTMLDetailsElement).open);
+  expect(await shape()).toEqual(wide);
+  expect(await page.evaluate(() => (window as unknown as { stayed: boolean }).stayed)).toBe(true);
+  await page.close();
+}, 60_000);
+
+test("with only Project live ticked, the inspector says plainly there is nothing to inspect", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("<!doctype html><title>site</title><p>app</p>", { headers: { "Content-Type": "text/html" } }) });
+  try {
+    const { url } = await studio(dir, "--dev", `http://localhost:${site.port}/`);
+    const page = await open(`${url}#view=component&name=button&cols=project&part=root`);
+    await page.waitForSelector("#inspector .reason");
+    expect(await page.textContent("#inspector .reason")).toBe("Nothing to inspect: Project live shows your app as it is. Tick another column to inspect its parts.");
+    await page.goto(`${url}#view=component&name=switch&cols=project`);
+    await page.waitForFunction(() => document.querySelector("#inspector .hint")?.textContent?.startsWith("Nothing to inspect"));
+    await page.close();
+  } finally { site.stop(); }
 }, 60_000);

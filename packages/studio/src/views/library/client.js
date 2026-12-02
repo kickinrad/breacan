@@ -29,9 +29,13 @@ let state;
 
 // The columns a project offers, in the bar's order: each renderer's, then Project live's.
 const columnsOf = (current) => [...current.renderers, ...(current.dev ? ["project"] : [])];
-// What a column is called: its design language, Yours for the one that draws the theme with no platform applied, or
-// Project live.
-const labelOf = (column) => (column === "project" ? "Project live" : state.platformOf[column] ? layerName(state.platformOf[column], state.languages) : "Yours");
+// What a column is called: its design language, Yours for one that draws the theme with no platform applied (with its
+// output's name when there are several), or Project live.
+const labelOf = (column) => {
+  if (column === "project") return "Project live";
+  if (state.platformOf[column]) return layerName(state.platformOf[column], state.languages);
+  return state.renderers.filter((each) => !state.platformOf[each]).length > 1 ? `Yours (${column})` : "Yours";
+};
 const previewOf = (name) => state.previews.find((each) => each.name === name);
 /** The columns the route shows: an output's own preview in that output's alone, else those the route names, else every renderer's. */
 export const columnsShown = (shown = route) => {
@@ -45,8 +49,9 @@ const chipsOf = (cases) => [...cases.axes.flatMap((axis) => axis.values), ...cas
 // The project's own screens and previews, which the Project place adds (`state.projectItems`); until it does, the
 // Project source lists none.
 const projectItems = (current) => current.projectItems ?? [];
-// The sources the panel filters by: Shared (the spec's own), each output that adds previews, then Project.
-const sourcesOf = (current) => ["shared", ...new Set(current.previews.map((each) => each.output)), "project"];
+// The sources the panel filters by: Shared (the spec's own), each output that adds previews or failed to draw, then
+// Project.
+const sourcesOf = (current) => ["shared", ...current.renderers.filter((output) => current.undrawn.includes(output) || current.previews.some((each) => each.output === output)), "project"];
 
 // The Library's own choices from an asked route: those it can show, with defaults left out, and what it could not.
 const settleOwn = (current) => (asked) => {
@@ -237,8 +242,9 @@ const groupsOf = () => {
   return [
     { source: "shared", heading: "Components", items: state.components.map((name) => ({ view: "component", name, text: name })) },
     { source: "shared", heading: "Screens", items: state.screens.map((name) => ({ view: "screen", name, text: name })) },
-    ...outputs.map((output) => ({ source: output, heading: labelOf(output), items: state.previews.filter((each) => each.output === output).map((each) => ({ view: "preview", name: each.name, text: each.title })) })),
-    { source: "project", heading: "Project", items: projectItems(state) },
+    ...outputs.map((output) => ({ source: output, heading: labelOf(output), items: state.previews.filter((each) => each.output === output).map((each) => ({ view: "preview", name: each.name, text: each.title })),
+      empty: state.undrawn.includes(output) ? "Not drawn. Its column says why." : "" })),
+    { source: "project", heading: "Project", items: projectItems(state), empty: "Your project adds no screens yet." },
   ];
 };
 let drawnPanel;
@@ -252,14 +258,25 @@ const drawPanel = () => {
     make("fieldset", { class: "segmented sources" }, make("legend", { text: "Source" }),
       ...sources.map(([value, text]) => make("label", {},
         make("input", { type: "radio", name: "library-from", value, onchange: () => go(route, { from: value || undefined }) }), make("span", { text })))),
-    ...groups.map(({ source, heading, items }) => make("section", { class: "group", "data-source": source }, make("h2", { text: heading }),
+    ...groups.map(({ source, heading, items, empty }) => make("section", { class: "group", "data-source": source, "data-empty": items.length ? undefined : "" }, make("h2", { text: heading }),
       items.length
         ? make("ul", {}, ...items.map(({ view, name, text }) => make("li", {}, make("a", { "data-view": view, "data-name": name, text }))))
-        : make("p", { class: "empty-group", text: "Your project adds no screens yet." }))),
+        : make("p", { class: "empty-group", text: empty }))),
+    make("label", { class: "pick" }, make("span", { text: "Source" }),
+      make("select", { id: "library-source", onchange: (event) => go(route, { from: event.target.value || undefined }) },
+        ...sources.map(([value, text]) => make("option", { value, text })))),
     make("label", { class: "pick" }, make("span", { text: "Show" }),
-      make("select", { id: "library-pick", onchange: (event) => { const [view, name] = event.target.value.split(" "); go(route, { view, name }); } },
-        ...groups.filter(({ items }) => items.length).map(({ heading, items }) => make("optgroup", { label: heading },
-          ...items.map(({ view, name, text }) => make("option", { value: `${view} ${name}`, text })))))));
+      make("select", { id: "library-pick", onchange: (event) => { const [view, name] = event.target.value.split(" "); go(route, { view, name }); } })));
+  drawnPick = undefined;
+};
+// The page select's options: the pages of the chosen source, or of every source, by group.
+let drawnPick;
+const drawPick = () => {
+  const signature = `${drawnPanel} ${route.from ?? ""}`;
+  if (signature === drawnPick) return;
+  drawnPick = signature;
+  $("library-pick").replaceChildren(...groupsOf().filter(({ items, source }) => items.length && (!route.from || route.from === source)).map(({ heading, items }) => make("optgroup", { label: heading },
+    ...items.map(({ view, name, text }) => make("option", { value: `${view} ${name}`, text })))));
 };
 
 // The compare bar: a fieldset for each choice. Its controls stay while the choices they offer do, so a redraw never
@@ -301,12 +318,13 @@ const drawCases = () => {
     go(route, { show: next.join(",") || undefined });
   };
   const chip = (name, text, onclick) => make("button", { type: "button", class: "chip", "data-case": name, "aria-pressed": "false", text, onclick });
-  const chips = (heading, names) => make("div", { class: "chips", role: "group", "aria-label": heading },
+  // A group's heading in plain words: its axis's name, capitalised, or State.
+  const chips = (heading, names, axis) => make("div", { class: "chips", role: "group", "aria-label": heading, "data-axis": axis },
     make("span", { class: "legend", "aria-hidden": "true", text: heading }), ...names.map((name) => chip(name, name, toggle(name))));
   $("bar-cases").replaceChildren(...(key ? [
     chip("", "All", () => go(route, { show: undefined })),
-    ...axes.map((axis) => chips(axis.name, axis.values)),
-    chips("state", states),
+    ...axes.map((axis) => chips(`${axis.name[0].toUpperCase()}${axis.name.slice(1)}`, axis.values, axis.name)),
+    chips("State", states),
   ] : []));
 };
 
@@ -316,12 +334,12 @@ export const draw = (next) => {
   // While theme.toml does not build, a frame that drew before keeps that page.
   const kept = state.kept.length ? make("p", { class: "kept", role: "note", text: "theme.toml does not build. The frames show the last build that worked." }) : undefined;
   if (!section.childElementCount) {
-    section.append(make("nav", { class: "library-panel", id: "library-panel", "aria-label": "Library" }),
+    section.append(make("nav", { class: "library-panel", id: "library-panel", "aria-label": "Library pages" }),
       make("div", { class: "work" }, make("form", { class: "compare-bar", id: "compare-bar", "aria-label": "Compare", onsubmit: (event) => event.preventDefault() }),
         make("div", { class: "frames", id: "frames" })));
     drawBar();
     stacking.observe($("frames"));
-    if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "This project has no output with a renderer. Add one, such as breacan/web, to see the theme here." }));
+    if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "This project has no output that draws a preview. Add one, such as breacan/web, to see the theme here." }));
   }
   section.querySelector(".kept")?.remove();
   if (kept) $("compare-bar").after(kept);
@@ -338,8 +356,10 @@ export const update = (next, page) => {
     link.href = href(moved(route, { view: link.dataset.view, name: link.dataset.name }));
     if (link.dataset.view === route.view && link.dataset.name === route.name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
-  // A source with nothing to list shows only when chosen, to say so.
-  for (const each of $("library-panel").querySelectorAll(".group")) each.hidden = route.from ? each.dataset.source !== route.from : !each.querySelector("li");
+  // A source with nothing to list shows only when chosen, to say so, or when its output failed to draw.
+  drawPick();
+  for (const each of $("library-panel").querySelectorAll(".group")) each.hidden = route.from ? each.dataset.source !== route.from : each.dataset.source === "project" && !each.querySelector("li");
+  $("library-source").value = route.from ?? "";
   for (const input of $("library-panel").querySelectorAll('input[name="library-from"]')) input.checked = input.value === (route.from ?? "");
   $("library-pick").value = `${route.view} ${route.name}`;
   // The bar.
