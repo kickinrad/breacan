@@ -3,8 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple output: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
-// parsed in happy-dom, the source each section carries from the spec's Apple row, and the dial's four levels
-// over a theme with its own look.
+// parsed in happy-dom, the source each section carries from the spec's Apple row, and the Look over a theme with its own look.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +11,7 @@ import { join } from "node:path";
 import { Window } from "happy-dom";
 import { SPEC } from "breacan/components";
 import { contrast, srgb } from "breacan/color";
-import { pairProblems, readDial } from "../src/output.ts";
+import { pairProblems } from "../src/output.ts";
 import { CSS } from "../src/render.ts";
 
 const core = join(import.meta.dir, "../../core");
@@ -128,38 +127,6 @@ test("the page is Apple's in the light and the dark mode, with each mode's varia
   expect(varOf(base.html, "color-accent-default", "[data-theme=\"dark\"] {")).toBe("#0091ff");
 });
 
-test("the dial replaces only what the base chain gave: the theme's own values stay, and each replacement is listed", () => {
-  const at = (dial: string) => built({ dial }).html;
-  const native = at("native");
-  // The theme set its surface, tint and control corner, so they stay. The base chain gave the rest: Apple's raised surface, SF Pro, a 12 px container.
-  expect(varOf(native, "color-surface-default")).toBe("#fbf7f0");
-  expect(varOf(native, "color-accent-default")).toBe("#9c3a15");
-  expect(varOf(native, "corner-control")).toBe("2px");
-  expect(varOf(native, "color-surface-raised")).toBe("#f2f2f7");
-  expect(varOf(native, "font-body")).toContain("SF Pro");
-  expect(varOf(native, "corner-container")).toBe("12px");
-  const listed = (html: string) => [...html.matchAll(/data-changed="([^"]+)" data-mode="([^"]+)"/g)].map((match) => match[1]);
-  expect(listed(native)).toContain("color.surface.raised");
-  expect(listed(native)).toContain("corner.container");
-  expect(listed(native)).not.toContain("color.surface.default");
-  expect(listed(native)).not.toContain("corner.control");
-  expect(listed(native)).not.toContain("color.accent.default");
-  expect(native).toContain("<code>Color(.secondarySystemBackground)</code>");
-  const tinted = at("tinted");
-  expect(varOf(tinted, "color-surface-raised")).toBe("#f6f8fa");
-  expect(varOf(tinted, "font-body")).toContain("SF Pro");
-  expect(varOf(tinted, "corner-container")).toBe("12px");
-  expect(listed(tinted)).not.toContain("color.surface.raised");
-  const branded = at("branded");
-  expect(varOf(branded, "font-body")).not.toContain("SF Pro");
-  expect(varOf(branded, "corner-container")).toBe("8px");
-  expect(varOf(branded, "size-touch")).toBe("44px");
-  const signature = at("signature");
-  expect(varOf(signature, "icon-set")).toBe("Lucide");
-  expect(varOf(tinted, "icon-set")).toBe("SF Symbols");
-  expect(listed(signature)).toEqual([]);
-});
-
 // The same theme in two modes: the base's set is named for each mode in the core's resolver document. The night mode
 // states its own surface, tint and on-colour, since the theme's light ones cannot read there.
 const TWO_MODES = `${BRAND}
@@ -185,64 +152,38 @@ const twoModes = (options: Record<string, string>) => {
   return page(dir);
 };
 
-test("in a two-mode theme the dial changes each mode's values at every level, and lists them by mode", () => {
+test("in a two-mode theme the Look changes each mode's values, and lists them by mode", () => {
   const modes = (html: string, path: string) => [...html.matchAll(/data-changed="([^"]+)" data-mode="([^"]+)"/g)].filter((match) => match[1] === path).map((match) => match[2]).sort();
-  const native = twoModes({ dial: "native" });
-  expect(modes(native, "color.surface.raised")).toEqual(["day", "night"]);
-  expect(modes(native, "corner.container")).toEqual(["day", "night"]);
-  expect(modes(native, "color.surface.default")).toEqual([]);
-  expect(varOf(native, "color-surface-raised")).toBe("#f2f2f7");
-  expect(varOf(native, "color-surface-raised", '[data-theme="night"] {')).toBe("#1c1c1e");
-  expect(varOf(native, "font-body", '[data-theme="night"] {')).toContain("SF Pro");
-  const tinted = twoModes({ dial: "tinted" });
-  expect(modes(tinted, "color.surface.raised")).toEqual([]);
-  expect(modes(tinted, "corner.container")).toEqual(["day", "night"]);
-  expect(varOf(tinted, "color-surface-raised", '[data-theme="night"] {')).not.toBe("#1c1c1e");
-  const branded = twoModes({ dial: "branded" });
-  expect(modes(branded, "corner.container")).toEqual([]);
-  expect(modes(branded, "size.touch")).toEqual([]);
-  expect(modes(branded, "motion.duration.short")).toEqual([]);
-  const signature = twoModes({ dial: "signature" });
-  expect([...signature.matchAll(/data-changed=/g)]).toEqual([]);
-  // Taking a foundation at signature changes both modes.
-  expect(modes(twoModes({ dial: "signature", take: "shape" }), "corner.container")).toEqual(["day", "night"]);
+  const apple = twoModes({ look: "apple" });
+  // The theme set its surface, tint and control corner, and the Look takes Apple's over them in each mode.
+  expect(modes(apple, "color.surface.default")).toEqual(["day", "night"]);
+  expect(modes(apple, "color.accent.default")).toEqual(["day", "night"]);
+  expect(modes(apple, "corner.control")).toEqual(["day", "night"]);
+  expect(varOf(apple, "color-surface-raised")).toBe("#f2f2f7");
+  expect(varOf(apple, "color-surface-raised", '[data-theme="night"] {')).toBe("#1c1c1e");
+  expect(varOf(apple, "font-body", '[data-theme="night"] {')).toContain("SF Pro");
+  expect([...twoModes({ look: "yours" }).matchAll(/data-changed=/g)]).toEqual([]);
+  const shape = twoModes({ look: "yours, shape=apple" });
+  expect(modes(shape, "corner.control")).toEqual(["day", "night"]);
+  expect(modes(shape, "color.surface.default")).toEqual([]);
 });
 
-test("keep and take move one foundation against the level", () => {
-  expect(varOf(built({ dial: "native", keep: "shape" }).html, "corner-container")).toBe("8px");
-  const taken = built({ dial: "signature", take: "type" }).html;
-  expect(varOf(taken, "font-body")).toContain("SF Pro");
-  expect(varOf(taken, "corner-container")).toBe("8px");
-});
-
-test("a bad dial, a misspelled part or one in both lists fails and names its option", () => {
+test("an old dial, keep or take fails and says what to write instead", () => {
   const fail = (options: Record<string, string>) => {
     const run = breacan(project(BRAND, options), "build");
     expect(run.exitCode).not.toBe(0);
     return run.out;
   };
-  expect(fail({ dial: "native-ish" })).toContain('the option dial is "native-ish"; it can be native, tinted, branded, signature');
-  expect(fail({ dial: "native", keep: "colours" })).toContain("the option keep names colours, which is not a part of the look; the parts are colour, type, shape, spacing, motion, elevation, icons");
-  expect(fail({ keep: "type" })).toContain("the options keep and take move the dial's parts, and the dial is unset; set look instead");
-  expect(fail({ dial: "native", keep: "type", take: "type" })).toContain("the options keep and take both name type; name each part in one of them");
+  expect(fail({ dial: "native" })).toContain('the option "dial" is gone; set look instead');
+  expect(fail({ dial: "signature" })).toContain('"yours" for the old signature');
+  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set look instead, naming the part as yours');
+  expect(fail({ take: "type" })).toContain('the option "take" is gone; set look instead, naming the part as apple');
   expect(fail({ nope: "x" })).toContain("nope");
-  expect(() => readDial("tinted", "", "bogus")).toThrow("the option take names bogus");
-});
-
-test("a build refuses a theme tint that cannot read on the Apple surfaces the dial brings in, and names the pair, the mode and the dial", () => {
-  // In the dark scheme a gray accent reads 4.51:1 on the neutral surfaces, so the theme holds. Its accent text follows the accent
-  // and stays the theme's, and the dial's Apple surfaces are lighter, so it reads 3.88:1 on them.
-  const theme = 'name = "harbour"\nbase = "neutral"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.accent.default = "#878787"\n';
-  const run = breacan(project(theme, { dial: "native" }), "build");
-  expect(run.exitCode).toBe(1);
-  expect(run.out).toMatch(/color\.text\.accent reads 3\.\d\d:1 on color\.surface\.(raised|overlay), below 4\.5:1 \(mode night, dial native\)/);
-  // Kept from the theme, the same accent holds.
-  expect(breacan(project(theme, { dial: "tinted" }), "build").exitCode).toBe(0);
 });
 
 test("a theme whose own roles fail on the platform's family fails in the core, naming the platform", () => {
   const theme = 'name = "harbour"\nbase = "neutral"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.text.accent = "#878787"\n';
-  const run = breacan(project(theme, { dial: "tinted" }), "build");
+  const run = breacan(project(theme, { look: "tinted" }), "build");
   expect(run.exitCode).toBe(1);
   expect(run.out).toContain('the mode "night" of the platform apple does not hold');
 });
@@ -260,11 +201,11 @@ test("the surfaces and text the page draws meet the roles' contrast floors in ev
   }
 });
 
-test("the dial's recheck holds the theme's required pairs where the dialled tokens have both", () => {
+test("the recheck holds the theme's required pairs where the Look's tokens have both", () => {
   const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
-  expect(pairProblems(tokens, "light", "dial native", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, dial native)"]);
+  expect(pairProblems(tokens, "light", "look apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, look apple)"]);
 });
 
 // The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
@@ -406,9 +347,9 @@ test("an output with two Looks for one platform fails when the project loads, na
   expect(run.out).toContain('twice: the output "twice" has two Looks for the platform apple, "a" and "b"; give it one');
 });
 
-test("with neither look nor dial set, the Apple page draws yours: the theme's tint and corner, and nothing changed", () => {
+test("with no look set, the Apple page draws yours: the theme's tint and corner, and nothing changed", () => {
   const { html } = built({});
   expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
   expect(varOf(html, "corner-control")).toBe("2px");
-  expect(html).toContain('data-dial-changes="0"');
+  expect(html).toContain('data-look-changes="0"');
 });

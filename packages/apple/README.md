@@ -56,7 +56,7 @@ iOS has no checkbox or radio button, so the checkbox is a selection circle and t
 
 ## The Look
 
-The `look` option says, part by part, whether the iOS rendering takes Apple's values or keeps yours. [The Look](../../docs/look.md) has its parts, presets and defaults, and [the old dial](../../docs/look.md#the-old-dial) that it replaces. `breacan look apple colour=apple` sets one part from the command line. Each value the Look took from Apple appears on the page with Apple's symbol.
+The `look` option says, part by part, whether the iOS rendering takes Apple's values or keeps yours. [The Look](../../docs/look.md) has its parts, presets and defaults. An old `dial`, `keep` or `take` fails the build and says what to set instead. `breacan look apple colour=apple` sets one part from the command line. Each value the Look took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 

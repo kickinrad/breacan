@@ -39,7 +39,7 @@ An output declares each [Look](look.md) it has in `looks`, from a string option 
 
 Each token also says where its value came from, as `setBy`. Its value is `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`. It also has `set`, the name of the set that holds it (`theme`, `theme.<mode>`, a base's, an input's, `comp`).
 
-An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. So the `apple` output's old dial leaves alone any value the theme set. A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
+An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. An output's Look can still take the language's value over one the theme set ([The Look](look.md)). A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
 A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`. It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
 

@@ -181,7 +181,7 @@ test("a Look change comes only from a page studio serves, and names a real outpu
   const own = { Origin: url.slice(0, -1) };
   expect(await (await send(own, JSON.stringify({ output: "apple", option: "look" }))).json()).toEqual({ error: "A Look change names an output, an option and a list of settings" });
   expect(await (await send(own, JSON.stringify({ output: "nope", option: "look", settings: ["apple"] }))).json()).toEqual({ error: 'there is no output "nope"' });
-  expect((await (await send(own, JSON.stringify({ output: "apple", option: "dial", settings: ["apple"] }))).json()).error).toContain('the output "apple" has no Look in the option dial');
+  expect((await (await send(own, JSON.stringify({ output: "apple", option: "path", settings: ["apple"] }))).json()).error).toContain('the output "apple" has no Look in the option path');
   expect((await (await send(own, JSON.stringify({ output: "apple", option: "look", settings: ["colour=material"] }))).json()).error).toContain('output apple, option look: "colour=material" is not a preset');
   expect(read(dir, "breacan.config.ts")).toBe(before);
 });

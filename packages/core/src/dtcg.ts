@@ -4,7 +4,7 @@
 
 // The dtcg output: the theme's resolved tokens as DTCG 2025.10 files that any tool reads, Breacán too. <path>/<name>.tokens.json
 // holds the tokens, aliases resolved, and <path>/<name>.resolver.json is a DTCG resolver over it. The files are the
-// 0.x dtcg output's format byte for byte; its platform files come with the dial.
+// 0.x dtcg output's format byte for byte.
 import { join, resolve } from "node:path";
 import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
 import { text } from "./header.mjs";

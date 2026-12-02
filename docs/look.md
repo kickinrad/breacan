@@ -39,7 +39,7 @@ Four presets name the common settings.
 
 A Look option holds a preset, then each part that differs from it, comma-separated: `"branded, colour=apple"` is Branded with Apple's colour. `breacan look` writes the nearest preset and the fewest parts.
 
-An output with no Look set draws yours: every part keeps your theme's values. That holds for the `apple` output too, unless the project sets its old `dial` (see [the old dial](#the-old-dial)).
+An output with no Look set draws yours: every part keeps your theme's values.
 
 ## The Look options
 
@@ -75,16 +75,3 @@ The core holds the family with the Look applied to your theme's contrast rules i
 ## For an addon
 
 An output declares each Look it has in `looks`, from a string option to the platform base it adapts to, such as `looks: { look: "apple" }`. The core reads the option, applies the Look to that platform's family and gives the result in `context.looks[platform]` (see [Addons](addons.md#addons-and-parts)). The result holds the option, its value, each part's switch, the family with the Look applied and each value the Look changed. An output with two Looks for one platform fails when the project loads, since `context.looks` holds one per platform.
-
-## The old dial
-
-`shortcut: an old dial the project sets on the apple output reads while its look is unset. Task 18 of plans/studio-kit-flow.md removes it.` The dial's options are `dial` (`native`, `tinted`, `branded` or `signature`, with no default), `keep` and `take`, which move one part against the level. After the dial, the output holds the changed tokens to the roles' contrast floors, failing with the pair, the mode and the dial. Each level maps to its nearest Look:
-
-| Dial | Nearest Look |
-| --- | --- |
-| `native` | `apple` |
-| `tinted` | `tinted` |
-| `branded` | `branded` |
-| `signature` | `yours` |
-
-`keep` and `take` become parts set to `yours` or `apple` after the preset. The two differ in two ways. The dial replaced only values the base chain gave and left each value your theme set. Below `signature` it also kept your tint (`color.accent.*`, `color.on-accent.*`, `color.text.accent` and `color.focus`). A Look takes the language's value for its whole part.

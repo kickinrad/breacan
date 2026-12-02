@@ -1529,7 +1529,7 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
 // The document's permutations: one per context of its mode modifier, the default first, or one with no input when it
 // has none, each with its mode (`modes` says which, by name). Each is the sources of its sets merged in resolution order.
 // shortcut: reads only references to its own sets and modifiers with inline sources, which is all compile() writes;
-// read file references and more modifiers when the dial lands (task 13).
+// read file references and more modifiers when a project needs them.
 export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?: string, checks: Checks = NO_CHECKS): Permutation[] => {
   const layersOf = (refs: { $ref: string }[]) => refs.flatMap(({ $ref }) => {
     const name = $ref.match(/^#\/sets\/([^/]+)$/)?.[1];
@@ -1629,7 +1629,7 @@ const tokenPaths = (theme: Theme): [string, string][] => [
  * platform's base under the theme's chain and the theme's tables over both, and that platform's own tables
  * (`[platform.<name>.*]`, a mode's too) applied to it alone. Platforms are separate documents, not a second modifier: a
  * modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme, which it
- * is asked for and nothing else. The dial (task 13) is alias-only over them.
+ * is asked for and nothing else. A Look applies over them, per mode (look.ts).
  */
 export const resolveAll = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,

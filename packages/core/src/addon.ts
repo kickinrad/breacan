@@ -61,8 +61,7 @@ interface TokenShape {
   /**
    * Where the token's value came from: the theme (its tables, a mode's included), the base chain (the component
    * spec's defaults too), or an input. For an alias it is the origin of the token it resolves to, not of the alias: a
-   * base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. An
-   * output that adapts values, such as a dial, never replaces one the theme set. A composite value (a typography
+   * base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. A composite value (a typography
    * token) is the origin of the token itself, whatever its fields alias.
    */
   setBy: "theme" | "base" | "input";
@@ -566,6 +565,8 @@ interface PartShape<S extends OptionsSchema> {
   /** Unique across the project's addons. */
   name: string;
   options?: S;
+  /** Options this part no longer takes, each with what to write instead; a config that sets one fails with that message. */
+  removed?: Record<string, string>;
   /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
   rules?: LintRule[];
   /** Checks `breacan check` adds to its own. Any kind of part may carry them. */

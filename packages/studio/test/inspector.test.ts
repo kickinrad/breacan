@@ -70,10 +70,9 @@ test("a click on the button's root in the Material frame opens the inspector wit
 });
 
 test("each frame's part shows that frame's own value and its base's source", async () => {
-  // The Apple frame draws through the old dial, which keeps the theme chain's colours, so it draws another value than
-  // its resolution gives. shortcut: task 18 moves this to a Look when it removes the dial.
-  const config = read(project(), "breacan.config.ts").replace('"@breacan/material": { webLook: "branded" }', '"@breacan/material": { webLook: "branded" }, "@breacan/apple": { dial: "native" }');
-  expect(config).toContain('dial: "native"');
+  // The Apple frame draws the theme through its Look, so it can draw another value than its resolution gives.
+  const config = read(project(), "breacan.config.ts").replace('"@breacan/material": { webLook: "branded" }', '"@breacan/material": { webLook: "branded" }, "@breacan/apple": { look: "apple" }');
+  expect(config).toContain('look: "apple"');
   const dir = project(config);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
@@ -93,8 +92,15 @@ test("each frame's part shows that frame's own value and its base's source", asy
     expect(value, renderer).toBe(await drawn(frame));
     seen[renderer] = [value, (await text(page, `${background} .source`))!];
   }
-  // The inspector shows what the Apple frame draws and names the resolution's own value beside it.
-  expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #d9edff. The frame draws another.");
+  // The tonal fill is Apple's own in both, so the Apple frame draws what its resolution gives. The filled fill is the
+  // theme's accent, which the Apple Look replaces, so the inspector names the resolution's value beside what the frame draws.
+  expect(await page.$(`${background} .platform-value`)).toBeNull();
+  const apple = await frameOf(page, "apple");
+  const filled = '[data-component="button"][data-variant="emphasis=filled tone=neutral"]';
+  await apple.click(filled);
+  await page.waitForSelector(`${background} .platform-value`);
+  expect(await text(page, `${background} .value`)).toBe("#0088ff");
+  expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #0b5cad. The frame draws another.");
   expect(seen.material![1]).toBe("From Material 3, as md.sys.color.primary-container");
   expect(seen.apple![1]).toBe("Computed");
   expect(seen.web![1]).toBe("Our pick");
