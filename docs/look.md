@@ -62,7 +62,7 @@ The `react-native` output harmonizes nothing and has no springs: its Looks move 
 
 `breacan look` shows each output's Look. `breacan look apple` shows the `apple` output's, part by part.
 
-`breacan look apple colour=apple` sets the colour part to Apple's values. A setting is a preset, `<part>=<language>` or `<part>=yours`, and several apply in order. The command writes the option to `breacan.config.ts` and builds. A build that fails puts the config back. A config that links outside the project is refused before any write.
+`breacan look apple colour=apple` sets the colour part to Apple's values. A setting is a preset, `<part>=<language>` or `<part>=yours`, and several apply in order. The command writes the option to `breacan.config.ts` and builds. A build that fails puts the config back. A config that links outside the project is refused before any write. Studio's [Outputs page](studio.md) sets a Look the same way: a preset or a part switch writes the option and builds, and a failed build puts the config back and shows the build's own message. If the config cannot be put back, the error says why the build failed and why the restore did too.
 
 An output with two Looks, such as `react-native`, takes the one whose language a setting names. Give `--language <name>` with a preset such as `tinted`.
 

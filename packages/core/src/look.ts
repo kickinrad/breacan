@@ -160,6 +160,36 @@ ${describeFlags(LOOK_FLAGS)}`;
 const lookLines = (outputs: OutputSummary[]) => outputs.flatMap((output) => Object.entries(output.looks ?? {}).map(([option, language]) =>
   `${output.name}  ${option} (${language}): ${(output.options[option] as string | undefined) ?? "unset"}`));
 
+/**
+ * Applies `settings` to the Look `option` of `output` (a preset, or a part set to the language or to yours, as `setLook`
+ * reads them), writes the new value to breacan.config.ts, builds in a new process and returns the value written and
+ * what the build printed. The CLI and studio both call it. A bad setting or a build that fails changes nothing: the
+ * config goes back byte for byte, and a restore that fails says so with the build's own message. `build` is the
+ * build to run, for a test that fails it.
+ */
+export const writeLook = async (
+  root: string, output: OutputSummary, option: string, settings: string[], build: (root: string) => string = buildFresh,
+): Promise<{ value: string; built: string }> => {
+  const language = output.looks?.[option];
+  if (language === undefined) throw new Error(`look: the output "${output.name}" has no Look in the option ${option}`);
+  const where = `output ${output.name}, option ${option}`;
+  const parts = readLook((output.options[option] as string | undefined) ?? LOOK_DEFAULT, language, where);
+  const value = lookValue(setLook(parts, language, settings, where), language);
+  const file = join(root, CONFIG);
+  if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the Look to`);
+  // The config is written where it really is, so a link that leads out of the project is refused before any write.
+  await inProject(root, new Set(), "look: the config", CONFIG);
+  const before = await readFile(file);
+  await writeFile(file, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
+  try { return { value, built: build(root) }; }
+  catch (error) {
+    // The config goes back byte for byte; a restore that fails keeps the build's own message, in the text and as the cause.
+    try { await writeFile(file, before); }
+    catch (restore) { throw new Error(`look: the build failed (${(error as Error).message}) and ${CONFIG} could not be put back (${(restore as Error).message})`, { cause: error }); }
+    throw error;
+  }
+};
+
 /** `breacan look`: shows the outputs' Looks, or sets one output's and builds. */
 export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>, "root" | "args" | "outputs">) => {
   const { flags, positionals: [name, ...settings] } = readFlags("look", args, LOOK_FLAGS);
@@ -184,21 +214,7 @@ export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>
     console.log(`${name}  ${option} (${language}): ${current ?? `unset; a setting starts from ${LOOK_DEFAULT}`}`);
     return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "yours"}`).join("\n"));
   }
-  const value = lookValue(setLook(parts, language, settings, where), language);
-  const file = join(root, CONFIG);
-  if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the Look to`);
-  // The config is written where it really is, so a link that leads out of the project is refused before any write.
-  await inProject(root, new Set(), "look: the config", CONFIG);
-  const before = await readFile(file);
-  await writeFile(file, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
-  let built: string;
-  try { built = buildFresh(root); }
-  catch (error) {
-    // The config goes back byte for byte; a restore that fails keeps the build's error as its cause.
-    try { await writeFile(file, before); }
-    catch (restore) { throw new Error(`look: the build failed and ${CONFIG} could not be put back (${(restore as Error).message})`, { cause: error }); }
-    throw error;
-  }
+  const { value, built } = await writeLook(root, output, option, settings);
   console.log(`set ${option} of ${output.addon} to ${JSON.stringify(value)} in ${CONFIG}`);
   process.stdout.write(built);
 };

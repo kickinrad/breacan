@@ -44,6 +44,6 @@ export default defineAddon({
   name: "@breacan/apple",
   parts: [
     defineBase({ name: "apple", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
-    defineOutput({ name: "apple", platform: "apple", options: OPTIONS, looks: { look: "apple" }, write, render }),
+    defineOutput({ name: "apple", group: "apps", summary: "The theme in Apple's design language for an iOS app, with a preview.", platform: "apple", options: OPTIONS, looks: { look: "apple" }, write, render }),
   ],
 });

@@ -42,6 +42,8 @@ const ownVariables = (context: OutputContext<unknown>, permutations: Permutation
 
 export const mdSysOutput = defineOutput({
   name: "md-sys",
+  group: "apps",
+  summary: "The md.sys custom properties that Material's web components read.",
   platform: "material",
   options: sysOptions,
   looks: { sysLook: "material" },
@@ -74,6 +76,8 @@ const html = (context: OutputContext<{ webPath: string }>, framed = true): Rende
 
 export const materialWebOutput = defineOutput({
   name: "material",
+  group: "apps",
+  summary: "A theme for Material's web components, with a preview.",
   platform: "material",
   options: webOptions,
   looks: { webLook: "material" },

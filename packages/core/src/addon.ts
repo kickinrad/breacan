@@ -371,7 +371,7 @@ export interface CommandContext<O> {
    * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
    * fails for a theme that does not hold, and resolves it again on each call.
    */
-  platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations">>>;
+  platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations" | "language">>>;
   /**
    * The mapping table of every base in any chain the build loads, the theme's own and each platform's (a platform
    * base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk `bases` or
@@ -582,9 +582,16 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
   modes?: Record<string, Scheme> | ((options: OptionsOf<S>) => Record<string, Scheme>);
   tokens(context: BaseContext<OptionsOf<S>>): BaseResult | Promise<BaseResult>;
 }
+/** The groups studio's Outputs page lists outputs under. */
+export const OUTPUT_GROUPS = ["apps", "tools", "agents"] as const;
+export type OutputGroup = (typeof OUTPUT_GROUPS)[number];
 /** Writes files from the resolved tokens. */
 export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
   kind: "output";
+  /** One line saying what the output is for, in plain words, which studio's Outputs page shows under its name. */
+  summary?: string;
+  /** Where studio's Outputs page lists it: `apps` (files an app ships), `tools` (files other design tools read) or `agents` (files coding agents read). */
+  group?: OutputGroup;
   write(context: OutputContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
   /**
    * The platform base this output needs, such as `apple`. The core resolves that platform's family for the output

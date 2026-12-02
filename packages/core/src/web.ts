@@ -477,4 +477,4 @@ const write = async (context: OutputContext<{ path: string }>): Promise<OutputFi
 };
 
 /** The web addon: `addons: [web]` in breacan.config.ts. */
-export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", options, write, render: (context) => html(context) })] });
+export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", group: "apps", summary: "A gallery of every component and screen in plain HTML and CSS.", options, write, render: (context) => html(context) })] });

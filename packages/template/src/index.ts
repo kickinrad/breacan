@@ -27,6 +27,8 @@ export default defineAddon({
   name: "@breacan/template",
   parts: [defineOutput({
     name: "template",
+    group: "tools",
+    summary: "Your own files with the theme's colours filled in, for apps with no output of their own.",
     options,
     async write({ theme: { name, modes }, permutations, options: { from, to }, read }) {
       const values = new Map([["name", name]]);

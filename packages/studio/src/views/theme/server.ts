@@ -14,7 +14,7 @@ import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
 import { languageName } from "../../names.ts";
-import { json, NO_STORE, type Studio, type View } from "../../respond.ts";
+import { json, NO_STORE, ours, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
@@ -201,10 +201,6 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     // A file inside the project, and a regular one: a pipe would hold the request open.
     return at && !leaves(at) && (await stat(real).then((each) => each.isFile(), () => false)) ? real : undefined;
   };
-
-  // A write from this page only, as the edit route holds it: the browser sends Origin on a cross-site POST, and a JSON body
-  // needs a preflight this server never grants.
-  const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
 
   return {
     // Whether theme.toml parses: the specimen comes from its build, so it is not read when it does not.

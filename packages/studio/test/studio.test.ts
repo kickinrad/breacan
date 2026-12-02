@@ -173,7 +173,7 @@ test("the navigator lists studio's six places, and the inspector shows beside th
   expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
   const visible = () => page.isVisible("#inspector");
   expect(await visible()).toBe(true);
-  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "place-adaptations"], ["outputs", "place-outputs"], ["project", "place-project"], ["tokens", "tokens"]]) {
+  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "adaptations"], ["outputs", "outputs"], ["project", "place-project"], ["tokens", "tokens"]]) {
     await page.goto(`${url}#view=${view}`);
     await page.waitForSelector(`#${region}:not([hidden])`);
     expect(await visible(), view).toBe(false);

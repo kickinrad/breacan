@@ -139,12 +139,12 @@ const looksOf = (
   const family = platforms[platform];
   if (!family) {
     if (given[option] === undefined) return [];
-    throw new Error(`output ${output.name}: the option ${option} sets a Look in ${platform}, which this theme does not declare; add a [platform.${platform}] table to theme.toml, or remove the option`);
+    throw new Error(`output ${output.name}, option ${option}: it sets a Look in ${platform}, which this theme does not declare; add a [platform.${platform}] table to theme.toml, or remove the option`);
   }
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
   const broken = problems(permutations, platform);
   if (broken.length) {
-    throw new Error(`output ${output.name}: the Look ${JSON.stringify(value)} (option ${option}) does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nKeep the part that breaks as yours, or set the theme's colours to read on the language's.`);
+    throw new Error(`output ${output.name}, option ${option}: the Look ${JSON.stringify(value)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nKeep the part that breaks as yours, or set the theme's colours to read on the language's.`);
   }
   return [[platform, { option, value: value as string, parts, permutations, changes }]];
 }));
@@ -386,7 +386,7 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     tokens: async () => (await resolveTheme(project)).permutations,
     report: () => serial(() => reportOf(project)),
     theme: () => themeOf(project),
-    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations }]) => [name, { permutations }])),
+    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])),
     mappings: async () => (await resolveTheme(project, QUIET)).mappings,
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),

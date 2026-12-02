@@ -129,6 +129,19 @@ test("a check or an action with a bad shape fails the project's load, naming it"
   expect(report(dir).problems[0]!.message).toContain('app: an action of the part "app-brand" must be { name, summary, run }');
 });
 
+test("an output's summary and group must be a line of text and one of apps, tools or agents", () => {
+  const dir = project();
+  const addon = join(dir, "design/addon.ts");
+  const original = readFileSync(addon, "utf8");
+  const output = 'name: "app-brand",';
+  writeFileSync(addon, original.replace(output, `${output} group: "apps", summary: "A stylesheet.",`));
+  expect(report(dir).problems.filter((each) => each.kind === "build")).toEqual([]);
+  writeFileSync(addon, original.replace(output, `${output} group: "plugins",`));
+  expect(report(dir).problems[0]!.message).toContain('the group of the output "app-brand" must be one of apps, tools, agents, not "plugins"');
+  writeFileSync(addon, original.replace(output, `${output} summary: " ",`));
+  expect(report(dir).problems[0]!.message).toContain('the summary of the output "app-brand" must be one line of text');
+});
+
 test("an output may write bytes: they land as written, with no header, and the receipt holds them", () => {
   const dir = project();
   const bytes = new Uint8Array([0, 255, 10, 47, 42]);
