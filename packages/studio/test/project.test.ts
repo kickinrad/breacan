@@ -108,7 +108,7 @@ test("a project's own addon shows its screen and panel under Project, and its ac
   await page.waitForFunction(() => document.querySelector('#actions li[data-name="push-brand"] .answer')?.textContent === "Pushed the brand colour.");
   expect(existsSync(join(dir, "pushed.txt"))).toBe(true);
   await page.close();
-}, 60_000);
+});
 
 test("an action runs only with a fresh token its question issued, and the token is spent by one run", async () => {
   const dir = own();
@@ -136,7 +136,7 @@ test("an action runs only with a fresh token its question issued, and the token 
   expect(ran()).toBe(false);
   // Only the studio page asks or runs.
   expect((await send("ask", { name: "push-brand" }, "http://evil.example")).status).toBe(403);
-}, 60_000);
+});
 
 test("Review lists a failing pair with its ways out, a person fixes it, and the addon's check then shows beside it and is fixed too", async () => {
   const dir = own(true);
@@ -159,7 +159,7 @@ test("Review lists a failing pair with its ways out, a person fixes it, and the 
   expect(breacan(dir, "check").exitCode).toBe(0);
   expect(await page.textContent("#review .none")).toBe("Nothing to review.");
   await page.close();
-}, 60_000);
+});
 
 test("a person approves a pair with a reason, and a pair recorded with no reason shows as pending", async () => {
   const dir = own(true);
@@ -187,7 +187,7 @@ test("a person approves a pair with a reason, and a pair recorded with no reason
   expect(read(dir, "theme.toml")).toContain(REASON);
   expect(breacan(dir, "check").exitCode).toBe(0);
   await page.close();
-}, 60_000);
+});
 
 test("a way out a problem lacks shows disabled with its reason, and the others stay on", async () => {
   const dir = own();
@@ -204,7 +204,7 @@ test("a way out a problem lacks shows disabled with its reason, and the others s
   expect(await page.textContent(`${way("approve")} .hint`)).toBe("This check can't be approved");
   expect(await page.textContent(way("edit"))).toBe("Edit brand.toml");
   await page.close();
-}, 60_000);
+});
 
 test("a build that fails on a malformed exception shows its message in Review with no section name, and the review route refuses a value that is not text", async () => {
   const dir = own();
@@ -222,4 +222,4 @@ test("a build that fails on a malformed exception shows its message in Review wi
     expect(((await answer.json()) as { error: string }).error).toContain(said);
   }
   await page.close();
-}, 60_000);
+});

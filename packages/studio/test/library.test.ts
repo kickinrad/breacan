@@ -121,7 +121,7 @@ test("a component's variants are a chip group per axis and its states one more: 
   await page.waitForFunction(() => !location.hash.includes("show="));
   expect((await drawn((await frames(page))[0]!.frame, "chip"))!.cases).toEqual(["default", "selected", "hover", "pressed", "focus", "disabled"]);
   await page.close();
-}, 60_000);
+});
 
 test("the size draws each frame at a phone's, a tablet's or a desktop's width, scaled to fit down to half, past which the columns stack", async () => {
   const dir = project();
@@ -147,7 +147,7 @@ test("the size draws each frame at a phone's, a tablet's or a desktop's width, s
   await page.click(`#bar-size label:has-text("Tablet")`);
   await page.waitForFunction(() => location.hash.includes("size=tablet") && !document.getElementById("frames")!.hasAttribute("data-stacked"));
   await page.close();
-}, 60_000);
+});
 
 test("the panel filters by source: Shared lists the spec's, an output its own previews, which its column alone shows, and Project the project's", async () => {
   const dir = project();
@@ -182,7 +182,7 @@ test("the panel filters by source: Shared lists the spec's, an output its own pr
   expect(await groups()).toEqual(["Project"]);
   expect(await page.textContent('#library-panel .group[data-source="project"] p')).toBe("Your project adds no screens yet.");
   await page.close();
-}, 60_000);
+});
 
 test("a link with choices studio lacks says so and shows the rest", async () => {
   const dir = project();
@@ -195,7 +195,7 @@ test("a link with choices studio lacks says so and shows the rest", async () => 
   // The last column ticked stays ticked.
   expect(await page.isDisabled('input[name="library-cols"][value="apple"]')).toBe(true);
   await page.close();
-}, 60_000);
+});
 
 test("at 390 wide the panel is a select, the chips fold, the columns stack, and the keyboard reaches each choice with a visible focus", async () => {
   const dir = project();
@@ -232,7 +232,7 @@ test("at 390 wide the panel is a select, the chips fold, the columns stack, and 
   await page.waitForFunction(() => location.hash.includes("show=hover"));
   expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe("solid");
   await page.close();
-}, 60_000);
+});
 
 test("in both modes, a click on a part in the night frame inspects it in night", async () => {
   const dir = project();
@@ -248,7 +248,7 @@ test("in both modes, a click on a part in the night frame inspects it in night",
   // Both modes still show.
   expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toContain("web day");
   await page.close();
-}, 60_000);
+});
 
 test("crossing 48rem in either direction swaps the panel's lists for its selects and folds or opens the chips, with no reload", async () => {
   const dir = project();
@@ -282,7 +282,7 @@ test("crossing 48rem in either direction swaps the panel's lists for its selects
   expect(await shape()).toEqual(wide);
   expect(await page.evaluate(() => (window as unknown as { stayed: boolean }).stayed)).toBe(true);
   await page.close();
-}, 60_000);
+});
 
 test("with only Project live ticked, the inspector says plainly there is nothing to inspect", async () => {
   const dir = project();
@@ -297,4 +297,4 @@ test("with only Project live ticked, the inspector says plainly there is nothing
     await page.waitForFunction(() => document.querySelector("#inspector .hint")?.textContent?.startsWith("Nothing to inspect"));
     await page.close();
   } finally { site.stop(); }
-}, 60_000);
+});

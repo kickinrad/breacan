@@ -4,7 +4,7 @@
 
 // What studio's browser tests share: the fixture as a project, the real CLI, `breacan studio` on a free port, and a
 // Chrome that playwright-core drives. A test file calls `setup()` once at its top.
-import { afterAll, beforeAll } from "bun:test";
+import { afterAll, beforeEach, setDefaultTimeout } from "bun:test";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,12 +17,22 @@ export const core = join(here, "../../core");
 const dirs: string[] = [];
 const servers: ReturnType<typeof Bun.spawn>[] = [];
 export let browser: Browser;
-// A cold CI runner takes about 10 s to start Chromium, past bun's 5 s default; each browser test has its own limit
-// for the same reason.
-/** Starts Chrome before the file's tests, and stops it, every studio and every project after them. */
+// A cold CI runner takes about 10 s to start Chromium, and a busy machine takes as long to build and start a studio,
+// past bun's 5 s default; so each test file's limit is 60 s. A test that times out costs more than itself: bun then
+// kills every process the run started, so the file's Chrome closes and each later test would fail on it. Chrome
+// starts again before the next test, so a timeout fails one test only.
+/** Starts Chrome before each test that finds none running, and stops it, every studio and every project after the
+ * file's tests. */
 export const setup = () => {
-  beforeAll(launch, 60_000);
+  setDefaultTimeout(60_000);
+  beforeEach(async () => { if (!(await answers())) await launch(); }, 60_000);
   afterAll(stop);
+};
+// Whether Chrome still answers. Bun kills it a moment before the next test starts, so `isConnected()` alone can still
+// say yes; a context opened and closed asks Chrome itself.
+const answers = async () => {
+  if (!browser?.isConnected()) return false;
+  try { await (await browser.newContext()).close(); return true; } catch { return false; }
 };
 /** Starts Chrome for `browser`. */
 export const launch = async () => { browser = await chromium.launch({ executablePath: chrome() }); };
