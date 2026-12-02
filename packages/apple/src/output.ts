@@ -89,7 +89,7 @@ export const pairProblems = (tokens: Token[], mode: string, at: string, pairs: C
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   return pairs.filter(({ fg, bg }) => byPath.has(fg) && byPath.has(bg)).flatMap(({ fg, bg, min }) => {
     const ratio = contrast(solid(byPath.get(fg), fg, mode), solid(byPath.get(bg), bg, mode));
-    return ratio >= min ? [] : [`${fg} reads ${ratio.toFixed(2)}:1 on ${bg}, below the ${min}:1 that [[contrast.pairs]] requires (mode ${mode}, ${at})`];
+    return ratio >= min ? [] : [`${fg} reads ${ratio.toFixed(2)}:1 on ${bg}, below the ${min}:1 that the required pair needs (mode ${mode}, ${at})`];
   });
 };
 

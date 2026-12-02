@@ -230,7 +230,7 @@ test("a misspelled Look fails naming its option, and one set for a platform the 
   expect(bad.stderr).toContain('output react-native, option iosLook: "colur=apple" is not a preset');
   const undeclared = breacan(project('{ iosLook: "apple" }'), "build");
   expect(undeclared.exitCode).toBe(1);
-  expect(undeclared.stderr).toContain("output react-native: the option iosLook sets a Look in apple, which this theme does not declare; add a [platform.apple] table to theme.toml, or remove the option");
+  expect(undeclared.stderr).toContain("output react-native: the option iosLook sets a Look in apple, which this theme does not declare; add the platform apple to the theme, or remove the option");
   // Left at its default, the same Look is no error.
   expect(breacan(project(), "build").exitCode).toBe(0);
 });

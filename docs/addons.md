@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -130,9 +130,9 @@ A `fix` or `approve` file fails the same way unless it is a TOML file in the pro
 
 ### Actions
 
-Any part may carry `actions`, each `{ name, summary, run(context) }`: something an addon does when a person asks, such as pushing the theme to a design tool. The core asks before it runs one, showing its `summary`. `run` gets the context a command gets. An action's name is letters, digits and `-`, and unique across the project.
+Any part may carry `actions`, each `{ name, summary, run(context) }`: something an addon does when a person asks, such as pushing the theme to a design tool. The core asks before it runs one, showing its `summary`. `run` gets the context a command gets, and may return a line saying what it did, which `breacan action` and studio show. An action's name is letters, digits and `-`, and unique across the project.
 
-A command reaches actions through its context. `actions()` lists `{ name, summary, addon }` and runs none. `act(name, confirm)` calls `confirm(summary)` and runs the action only when it returns `true`, and returns whether it ran. It fails for an unknown action, naming the ones there are, and for one that throws, naming it. On the command line, [`breacan action`](commands.md#action) asks on the terminal.
+A command reaches actions through its context. `actions()` lists `{ name, summary, addon, own? }` and runs none. `act(name, confirm)` calls `confirm(summary)` and runs the action only when it returns `true`, and returns `{ ran: false }`, or `{ ran: true, result? }` with the line the action returned. It fails for an unknown action, naming the ones there are, and for one that throws, naming it. On the command line, [`breacan action`](commands.md#action) asks on the terminal.
 
 `shortcut: an action is the type and the confirm step only, and the core ships none. Upgrade when the first consumer (Penpot push, #229) lands.`
 
@@ -147,7 +147,7 @@ import app from "./design/addon.ts";
 export default defineConfig({ addons: [app] });
 ```
 
-Its parts, checks, actions and options work as any addon's do. Checks and actions sit on a part. A project with nothing to write still needs one, such as an output that writes the app's own constants.
+Its parts, checks, actions and options work as any addon's do. It sets `own: true` on the addon, so studio shows its screens, panels and actions under Project. Its output parts may carry a `screen`, `{ title, page(context) }`: a page of the app drawn with the theme, which follows every rule of a [panel](addons.md#panels). `screens()` and `screen(name, mode?)` on a command's context list and draw them as `panels()` and `panel()` do, and `panels()`, `screens()` and `actions()` mark an entry `own: true` when the project's own addon supplies it. Checks and actions sit on a part. A project with nothing to write still needs one, such as an output that writes the app's own constants.
 
 ### Renderers
 

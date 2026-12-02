@@ -127,14 +127,14 @@ test("[fonts] display keeps its own face when the theme gives one", () => {
 });
 
 test("a face set under [roles], or a bad [fonts] value, fails naming the table", () => {
-  expect(says({ "app/theme.toml": '[roles]\nfont.body = "Inter"\n' })).toContain('[roles] font.body is a face; set it under [fonts] as body = ["<family>", "<fallback>"]');
-  expect(says({ "app/theme.toml": '[fonts]\nserif = "Georgia"\n' })).toContain('[fonts] has an unknown key "serif" (expected body, display, mono, icon)');
-  expect(says({ "app/theme.toml": "[fonts]\nbody = []\n" })).toContain("[fonts] body must be a family or a list of families");
-  expect(says({ "app/theme.toml": '[fonts]\nicon = ["a", "b"]\n' })).toContain("[fonts] icon must be the icon set's name");
-  expect(says({ "app/theme.toml": '[roles]\ntype.body = "x"\n' })).toContain('[roles] type.body is a text style; give its fields, such as type.body = { size = "1rem", weight = 400 } (family, size, weight, line-height, tracking)');
+  expect(says({ "app/theme.toml": '[roles]\nfont.body = "Inter"\n' })).toContain('roles font.body is a face; set it under fonts as body = ["<family>", "<fallback>"]');
+  expect(says({ "app/theme.toml": '[fonts]\nserif = "Georgia"\n' })).toContain('the fonts setting has an unknown key "serif" (expected body, display, mono, icon)');
+  expect(says({ "app/theme.toml": "[fonts]\nbody = []\n" })).toContain("the fonts setting body must be a family or a list of families");
+  expect(says({ "app/theme.toml": '[fonts]\nicon = ["a", "b"]\n' })).toContain("the fonts setting icon must be the icon set's name");
+  expect(says({ "app/theme.toml": '[roles]\ntype.body = "x"\n' })).toContain('roles type.body is a text style; give its fields, such as type.body = { size = "1rem", weight = 400 } (family, size, weight, line-height, tracking)');
 });
 
-test("[derived] computes tints, on-colours and container text per mode, from the palette, the roles and other modes", () => {
+test("derived computes tints, on-colours and container text per mode, from the palette, the roles and other modes", () => {
   const dir = tokyo(DERIVED + EXCEPTION);
   const { own } = dump(dir);
   // Tokyo Material's secondary container and its text, in both modes, as the 0.x kit built them.
@@ -148,18 +148,18 @@ test("[derived] computes tints, on-colours and container text per mode, from the
   expect(css).toContain("--color-accent-2-muted: #2c3d3a;");
 });
 
-test("[derived] fails on a colour it cannot read, a name the palette has, an unknown key and a mode entry with no default", () => {
+test("derived fails on a colour it cannot read, a name the palette has, an unknown key and a mode entry with no default", () => {
   const with_ = (derived: string, mode = "") => says({ "kit/theme.toml": KIT, "app/theme.toml": `base = "../kit/theme.toml"\n\n[derived]\n${derived}\n${mode}` });
-  expect(with_('a = "b"\nb = "c"\nc = "a"')).toContain("[derived] a → b → c → a read each other");
-  expect(with_('a = { text = "teal", toward = "nothing", on = ["crust"] }')).toContain('[derived] a reads "nothing", which is not a palette colour');
-  expect(with_('a = "day.nothing"')).toContain("[derived] a reads day.nothing, but the mode day has no colour nothing");
-  expect(with_('a = "color.focus"')).toContain('[derived] a reads "color.focus", which is not a palette colour, a derived one, `<mode>.<name>`, a hex, or a colour role the theme sets');
-  expect(with_('teal = "#000000"')).toContain("[derived] teal is a palette colour already");
-  expect(with_('a = { tint = "teal", over = "crust", amount = 0.2, mix = 1 }')).toContain('[derived] a has an unknown key "mix" (a tint takes tint, over, amount)');
-  expect(with_('a = { tint = "teal", over = "crust", amount = 16 }')).toContain("[derived] a amount must be a fraction between 0 and 1");
-  expect(with_('a = { over = "crust" }')).toContain("[derived] a needs one of tint");
-  expect(with_('a = "teal"', '[modes.day.derived]\nb = "teal"\n')).toContain("[modes.day.derived] b replaces the default mode's b, which [derived] lacks");
-  expect(with_('a = { text = "teal", toward = "teal", on = ["teal"] }')).toContain("[derived] a: teal never reads at 4.5:1 on teal in the mode night, however far it mixes toward teal");
+  expect(with_('a = "b"\nb = "c"\nc = "a"')).toContain("derived a → b → c → a read each other");
+  expect(with_('a = { text = "teal", toward = "nothing", on = ["crust"] }')).toContain('derived a reads "nothing", which is not a palette colour');
+  expect(with_('a = "day.nothing"')).toContain("derived a reads day.nothing, but the mode day has no colour nothing");
+  expect(with_('a = "color.focus"')).toContain('derived a reads "color.focus", which is not a palette colour, a derived one, `<mode>.<name>`, a hex, or a colour role the theme sets');
+  expect(with_('teal = "#000000"')).toContain("derived teal is a palette colour already");
+  expect(with_('a = { tint = "teal", over = "crust", amount = 0.2, mix = 1 }')).toContain('derived a has an unknown key "mix" (a tint takes tint, over, amount)');
+  expect(with_('a = { tint = "teal", over = "crust", amount = 16 }')).toContain("derived a amount must be a fraction between 0 and 1");
+  expect(with_('a = { over = "crust" }')).toContain("derived a needs one of tint");
+  expect(with_('a = "teal"', '[modes.day.derived]\nb = "teal"\n')).toContain("modes.day.derived b replaces the default mode's b, which derived lacks");
+  expect(with_('a = { text = "teal", toward = "teal", on = ["teal"] }')).toContain("derived a: teal never reads at 4.5:1 on teal in the mode night, however far it mixes toward teal");
 });
 
 test("[contrast] lowers one pair's floor with a reason, and the build, the check and the receipt all show it", () => {
@@ -182,14 +182,14 @@ test("[contrast] lowers one pair's floor with a reason, and the build, the check
 test("[contrast] holds the pair to its min, and fails on a pair the build does not check, or a min at the floor, and leaves one with no why pending", () => {
   const exception = (fields: string) => breacan(tokyo(`${DERIVED}\n[contrast.exceptions.x]\n${fields}\n`), "build").stderr;
   const pair = 'fg = "color.on-accent-2.default"\nbg = "color.accent-2.default"';
-  expect(exception(`${pair}\nmin = 4.45\nwhy = "y"`)).toContain("below the 4.45:1 it needs with the [contrast.exceptions.x] exception");
-  expect(exception(`fg = "color.on-accent-2.default"\nbg = "color.surface.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.exceptions.x] color.on-accent-2.default on color.surface.default is not a pair the build checks; color.on-accent-2.default reads on color.accent-2.default");
-  expect(exception(`fg = "color.surface.default"\nbg = "color.text.default"\nmin = 4\nwhy = "y"`)).toContain("[contrast.exceptions.x] fg color.surface.default is not a role the build holds to a ratio");
-  expect(exception(`${pair}\nmin = 4.5\nwhy = "y"`)).toContain("[contrast.exceptions.x] min 4.5 is not below the 4.5:1 floor of color.on-accent-2.default, so it excepts nothing; remove it");
+  expect(exception(`${pair}\nmin = 4.45\nwhy = "y"`)).toContain("below the 4.45:1 it needs with the x exception");
+  expect(exception(`fg = "color.on-accent-2.default"\nbg = "color.surface.default"\nmin = 4\nwhy = "y"`)).toContain("the x exception color.on-accent-2.default on color.surface.default is not a pair the build checks; color.on-accent-2.default reads on color.accent-2.default");
+  expect(exception(`fg = "color.surface.default"\nbg = "color.text.default"\nmin = 4\nwhy = "y"`)).toContain("the x exception fg color.surface.default is not a role the build holds to a ratio");
+  expect(exception(`${pair}\nmin = 4.5\nwhy = "y"`)).toContain("the x exception min 4.5 is not below the 4.5:1 floor of color.on-accent-2.default, so it excepts nothing; remove it");
   // No reason: it lowers nothing, so the pair fails at its own floor and the problem says the exception waits.
-  expect(exception(`${pair}\nmin = 4.3`)).toContain("below the 4.5:1 it needs; [contrast.exceptions.x] has no why, so it lowers nothing until a person approves it");
-  expect(exception(`${pair}\nmin = 4.3\nwhy = 1`)).toContain("[contrast.exceptions.x] why must say why the exception is safe");
-  expect(exception(`${pair}\nmin = 4.3\nwhy = "y"\nmode = "day"`)).toContain('[contrast.exceptions.x] has an unknown key "mode" (expected fg, bg, min, why, or drop = true alone)');
+  expect(exception(`${pair}\nmin = 4.3`)).toContain("below the 4.5:1 it needs; approval pending: add a reason for the x exception, which lowers nothing until a person gives one");
+  expect(exception(`${pair}\nmin = 4.3\nwhy = 1`)).toContain("the x exception why must say why the exception is safe");
+  expect(exception(`${pair}\nmin = 4.3\nwhy = "y"\nmode = "day"`)).toContain('the x exception has an unknown key "mode" (expected fg, bg, min, why, or drop = true alone)');
 });
 
 test("a kit is a base: its modes, palette and faces lie under the theme's, and the receipt holds its file", () => {
@@ -223,9 +223,9 @@ test("a kit that is missing, unknown, starts from itself or moves the default mo
   expect(says({ "app/theme.toml": 'base = "../nowhere/theme.toml"\n' })).toContain("theme.toml: base names the kit ../nowhere/theme.toml, which is not there (../nowhere/theme.toml)");
   expect(says({ "app/theme.toml": 'base = "nothing-here"\n' })).toContain('base "nothing-here" is not one this project has (bases: neutral, fruit), nor a kit');
   expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n', "kit/theme.toml": 'base = "../app/theme.toml"\n' })).toContain("starts from itself (theme.toml → ../kit/theme.toml → theme.toml)");
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n\n[modes]\ndefault = "day"\n', "kit/theme.toml": KIT })).toContain('[modes] default = "day", but the kit ../kit/theme.toml describes the mode "night"');
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n\n[modes.dusk.roles]\ncolor.text.default = "text"\n', "kit/theme.toml": KIT })).toContain('[modes.dusk] needs media');
-  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n', "kit/theme.toml": '[palette]\nx = "red"\n' })).toContain("the kit ../kit/theme.toml: [palette] x must be a hex");
+  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n\n[modes]\ndefault = "day"\n', "kit/theme.toml": KIT })).toContain('the default mode is "day", but the kit ../kit/theme.toml describes the mode "night"');
+  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n\n[modes.dusk.roles]\ncolor.text.default = "text"\n', "kit/theme.toml": KIT })).toContain('the mode dusk needs media');
+  expect(says({ "app/theme.toml": 'base = "../kit/theme.toml"\n', "kit/theme.toml": '[palette]\nx = "red"\n' })).toContain("the kit ../kit/theme.toml: palette x must be a hex");
 });
 
 test("the css output can be left out, and an output that needs it then fails naming it", () => {
@@ -239,7 +239,7 @@ test("the css output can be left out, and an output that needs it then fails nam
   expect(breacan(web, "build").stderr).toContain('output web asks for the output "css", which this project lacks');
 });
 
-test("[derived] computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {
+test("derived computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {
   const kit = KIT.replace("[fonts]", '[derived]\nteal-container = { tint = "ink", over = "mantle", amount = 0.16 }\n\n[fonts]');
   const dir = project({ "kit/theme.toml": kit, "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}\n[derived]\nink = "teal"\n` });
   const { own } = dump(dir);
@@ -265,25 +265,25 @@ test("an exception that excepts nothing, two for one pair, or a drop with nothin
   const kit = `${KIT}${exception("kit-label")}`;
   // The pair reads 4.41:1 at worst; one that reads above its floor everywhere excepts nothing.
   expect(says({ "kit/theme.toml": KIT, "app/theme.toml": `base = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n${exception("x")}` }))
-    .toContain("[contrast.exceptions.x] color.on-accent-2.default on color.accent-2.default reads 21.00:1 at worst, at or above its 4.5:1 floor in every mode and family, so it excepts nothing; remove it");
+    .toContain("the x exception color.on-accent-2.default on color.accent-2.default reads 21.00:1 at worst, at or above its 4.5:1 floor in every mode and family, so it excepts nothing; remove it");
   const app = (extra: string) => `base = "../kit/theme.toml"\n\n${ROLES}${DERIVED}${extra}`;
-  expect(says({ "kit/theme.toml": kit, "app/theme.toml": app(exception("teal-label")) })).toContain("[contrast.exceptions.teal-label] and [contrast.exceptions.kit-label] both except color.on-accent-2.default on color.accent-2.default; keep one");
-  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app(exception("a") + exception("b").replace("min = 4.3", "min = 4.2")) })).toContain("[contrast.exceptions.b] and [contrast.exceptions.a] both except");
-  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app("\n[contrast.exceptions.gone]\ndrop = true\n") })).toContain("[contrast.exceptions.gone] drops an exception the kit ../kit/theme.toml does not have (its exceptions: none)");
+  expect(says({ "kit/theme.toml": kit, "app/theme.toml": app(exception("teal-label")) })).toContain("the teal-label exception and the kit-label exception both except color.on-accent-2.default on color.accent-2.default; keep one");
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app(exception("a") + exception("b").replace("min = 4.3", "min = 4.2")) })).toContain("the b exception and the a exception both except");
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app("\n[contrast.exceptions.gone]\ndrop = true\n") })).toContain("the gone exception is dropped, but the kit ../kit/theme.toml does not have it (its exceptions: none)");
   expect(says({ "kit/theme.toml": KIT, "app/theme.toml": "[contrast.exceptions.gone]\ndrop = true\n" }).length).toBeGreaterThan(0);
   // Dropping the kit's exception leaves the pair at its floor, so the build fails until the theme gives its own.
   expect(says({ "kit/theme.toml": kit, "app/theme.toml": app("\n[contrast.exceptions.kit-label]\ndrop = true\n") })).toContain("color.on-accent-2.default (#141414) reads 4.41:1 on color.accent-2.default (#118c74), below the 4.5:1 it needs");
   expect(says({ "kit/theme.toml": kit, "app/theme.toml": app(`\n[contrast.exceptions.kit-label]\ndrop = true\n${exception("mine")}`) })).toBe("");
-  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app('\n[contrast.teal]\nfg = "x"\n') })).toContain('[contrast] has an unknown key "teal" (expected exceptions, pairs): an exception is [contrast.exceptions.<name>]');
+  expect(says({ "kit/theme.toml": KIT, "app/theme.toml": app('\n[contrast.teal]\nfg = "x"\n') })).toContain('the contrast setting has an unknown key "teal" (expected exceptions, pairs): an exception is named under exceptions');
 });
 
 test("[[contrast.pairs]] holds a pair the kit requires in every mode and family, and fails on one no resolution has", () => {
   const pair = (fg: string, bg: string, min: number) => `\n[[contrast.pairs]]\nfg = "${fg}"\nbg = "${bg}"\nmin = ${min}\nwhy = "teal text on the page"\n`;
   expect(breacan(tokyo(pair("palette.teal", "palette.crust", 3)), "build").stderr).toBe("");
-  expect(breacan(tokyo(pair("palette.teal", "palette.crust", 4.5)), "build").stderr).toContain("palette.teal (#118c74) reads 4.18:1 on palette.crust (#ffffff), below the 4.5:1 that [[contrast.pairs]] requires");
-  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("[[contrast.pairs]] palette.nothing on palette.crust names a token no mode or platform family has, so it checks nothing");
+  expect(breacan(tokyo(pair("palette.teal", "palette.crust", 4.5)), "build").stderr).toContain("palette.teal (#118c74) reads 4.18:1 on palette.crust (#ffffff), below the 4.5:1 that the required pair needs");
+  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("the required pair palette.nothing on palette.crust names a token no mode or platform family has, so it checks nothing");
   const twice = pair("palette.teal", "palette.crust", 3) + pair("palette.teal", "palette.crust", 4);
-  expect(breacan(tokyo(twice), "build").stderr).toContain("[[contrast.pairs]] 1 and 2 both require palette.teal on palette.crust; keep one");
+  expect(breacan(tokyo(twice), "build").stderr).toContain("required pairs 1 and 2 both require palette.teal on palette.crust; keep one");
   // A theme's pair replaces its kit's for the same colours.
   const dir = project({ "kit/theme.toml": KIT + pair("palette.teal", "palette.crust", 4.5), "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}${pair("palette.teal", "palette.crust", 4)}` });
   expect(breacan(dir, "build").stderr).toBe("");
@@ -336,7 +336,7 @@ test("an output the last build wrote and this one does not is removed, or stops 
 test("a theme raises a kit's pair freely, and lowering one needs why and is listed in the build and the receipt", () => {
   const pair = (min: number, why = "") => `\n[[contrast.pairs]]\nfg = "palette.teal"\nbg = "palette.crust"\nmin = ${min}\n${why && `why = "${why}"\n`}`;
   const app = (extra: string) => ({ "kit/theme.toml": KIT + pair(4), "app/theme.toml": `base = "../kit/theme.toml"\n\n${ROLES}${extra}` });
-  expect(says(app(pair(3)))).toContain("[[contrast.pairs]] palette.teal on palette.crust lowers the kit ../kit/theme.toml's 4:1 to 3:1, so it needs why");
+  expect(says(app(pair(3)))).toContain("the required pair palette.teal on palette.crust lowers the kit ../kit/theme.toml's 4:1 to 3:1, so it needs why");
   const raised = breacan(project(app(pair(4.1))), "build");
   expect(raised.stderr).toBe("");
   expect(raised.stdout).not.toContain("lowered");
@@ -350,7 +350,7 @@ test("a theme raises a kit's pair freely, and lowering one needs why and is list
 test("a kit's exception that excepts nothing says to drop it", () => {
   const exception = '\n[contrast.exceptions.kit-label]\nfg = "color.on-accent-2.default"\nbg = "color.accent-2.default"\nmin = 4.3\nwhy = "a label"\n';
   expect(says({ "kit/theme.toml": KIT + exception, "app/theme.toml": `base = "../kit/theme.toml"\n${ROLES}color.accent-2.default = "#ffffff"\ncolor.on-accent-2.default = "#000000"\n` }))
-    .toContain("so it excepts nothing; it is the kit ../kit/theme.toml's, so drop it with drop = true under [contrast.exceptions.kit-label]");
+    .toContain("so it excepts nothing; it is the kit ../kit/theme.toml's, so drop it with drop = true in the kit-label exception");
 });
 
 test("a receipt entry that resolves outside the project is never removed", () => {
@@ -367,7 +367,7 @@ test("a receipt entry that resolves outside the project is never removed", () =>
   expect(readFileSync(victim, "utf8")).toBe("keep me\n");
 });
 
-test("[roles] sets a text style's fields over the base's, a mode's over the theme's, and a face of [fonts] follows it", () => {
+test("roles sets a text style's fields over the base's, a mode's over the theme's, and a face of [fonts] follows it", () => {
   const theme = `type.body = { size = "1rem", weight = 450, line-height = "1.625rem", tracking = "0.01rem" }
 type.title.family = "mono"
 type.caption.family = ["Georgia", "serif"]
@@ -388,15 +388,15 @@ type.body = { weight = 500 }
 
 test("a bad text style field fails naming the style and the field", () => {
   const style = (fields: string) => breacan(tokyo(`type.body = { ${fields} }\n`), "build").stderr;
-  expect(style('leading = 1.5')).toContain('[roles] type.body has an unknown field "leading" (a text style takes family, size, weight, line-height, tracking)');
-  expect(style('size = "big"')).toContain('[roles] type.body size must be a px or rem length above 0, such as "1rem", not "big"');
-  expect(style('weight = 1200')).toContain("[roles] type.body weight must be a number from 1 to 1000, not 1200");
-  expect(style('line-height = "1.5rem"')).toContain('[roles] type.body line-height "1.5rem" is a length, so its size must be in the same unit (size is 16px); give it as a ratio, such as 1.5');
-  expect(style('family = 3')).toContain("[roles] type.body family must be a face of [fonts] (body, display, mono), a family, or a list of families");
-  for (const size of ['"-1rem"', '"0rem"', "0"]) expect(style(`size = ${size}`)).toContain(`[roles] type.body size must be a px or rem length above 0`);
-  expect(style('line-height = inf')).toContain("[roles] type.body line-height must be a ratio above 0, such as 1.5, or a length above 0, not Infinity");
-  expect(style('size = "1rem", line-height = "0rem"')).toContain("[roles] type.body line-height must be a px or rem length above 0");
-  expect(breacan(tokyo("density = inf\n"), "build").stderr).toContain("[roles] density must be a finite number, not Infinity");
+  expect(style('leading = 1.5')).toContain('roles type.body has an unknown field "leading" (a text style takes family, size, weight, line-height, tracking)');
+  expect(style('size = "big"')).toContain('roles type.body size must be a px or rem length above 0, such as "1rem", not "big"');
+  expect(style('weight = 1200')).toContain("roles type.body weight must be a number from 1 to 1000, not 1200");
+  expect(style('line-height = "1.5rem"')).toContain('roles type.body line-height "1.5rem" is a length, so its size must be in the same unit (size is 16px); give it as a ratio, such as 1.5');
+  expect(style('family = 3')).toContain("roles type.body family must be a face of the fonts setting (body, display, mono), a family, or a list of families");
+  for (const size of ['"-1rem"', '"0rem"', "0"]) expect(style(`size = ${size}`)).toContain(`roles type.body size must be a px or rem length above 0`);
+  expect(style('line-height = inf')).toContain("roles type.body line-height must be a ratio above 0, such as 1.5, or a length above 0, not Infinity");
+  expect(style('size = "1rem", line-height = "0rem"')).toContain("roles type.body line-height must be a px or rem length above 0");
+  expect(breacan(tokyo("density = inf\n"), "build").stderr).toContain("roles density must be a finite number, not Infinity");
 });
 
 test("a base part listed after a kit, two kits with different default modes, and one role given twice fail, naming them", () => {
@@ -404,8 +404,8 @@ test("a base part listed after a kit, two kits with different default modes, and
   const dusk = KIT.replace('default = "night"', 'default = "day"').replace("[modes.day]", "[modes.night]").replace("[modes.day.palette]", "[modes.night.palette]").replace('scheme = "dark"\n\n[modes.night]', 'scheme = "light"\n\n[modes.night]').replace('media = "(prefers-color-scheme: light)"\nscheme = "light"', 'media = "(prefers-color-scheme: dark)"\nscheme = "dark"');
   expect(says({ "kit/theme.toml": KIT, "other/theme.toml": dusk, "app/theme.toml": 'base = ["../kit/theme.toml", "../other/theme.toml"]\n' }))
     .toContain('the kit ../other/theme.toml describes the default mode "day", but the kit ../kit/theme.toml before it describes "night"; a later kit keeps the default mode');
-  expect(says({ "app/theme.toml": '[roles]\n"corner.control" = "4px"\ncorner.control = "6px"\n' })).toContain("[roles] corner.control is given twice, as a quoted key and as dotted keys; keep one");
-  expect(says({ "app/theme.toml": '[tokens]\n"kit.gap" = "4px"\nkit.gap = "6px"\n' })).toContain("[tokens] kit.gap is given twice, as a quoted key and as dotted keys; keep one");
+  expect(says({ "app/theme.toml": '[roles]\n"corner.control" = "4px"\ncorner.control = "6px"\n' })).toContain("roles corner.control is given twice, as a quoted key and as dotted keys; keep one");
+  expect(says({ "app/theme.toml": '[tokens]\n"kit.gap" = "4px"\nkit.gap = "6px"\n' })).toContain("tokens kit.gap is given twice, as a quoted key and as dotted keys; keep one");
 });
 
 test("a list base chains its entries in order, later over earlier, each base once with neutral at the root", () => {

@@ -10,9 +10,9 @@ SPDX-License-Identifier: Apache-2.0
 
 The page has a header, a navigator and the views. The header shows the theme's name, its foundation ("Foundation: Material 3") and the kits it uses by name, the mode switch, and a check badge. The badge counts the problems `breacan check` finds, or says the build fails, and opens the Theme page. Studio's own chrome takes the scheme of the mode the header shows.
 
-The navigator lists six places: Theme, Library, Adaptations, Outputs, Project and Tokens. Each place's link opens its first page. While a place is open, its other pages show under it: Roles under Theme and the addons' panels under Outputs. The Library lists its own pages in its panel.
+The navigator lists six places: Theme, Library, Adaptations, Outputs, Project and Tokens. Each place's link opens its first page. While a place is open, its other pages show under it: Roles and Review under Theme, the addons' panels under Outputs, and the project's own screens, panels and actions under Project. The Library lists its own pages in its panel.
 
-Adaptations, Outputs and Project each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
+Adaptations and Outputs each say what they will hold until their pages are built. A view's page names its place (`client/navigator.js`). Studio names each design language from `src/names.ts`: Breacán (the `neutral` base), Material 3 and Apple.
 
 The Tokens page lists the core roles and the palette colours in the header's mode, filtered first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by the sources that kind holds. Each row has the token, its value and one source badge: "Yours", a kit by its name, or the foundation's. The sources come from `breacan check --json` (see [check --json](commands.md#check---json)); a token with no entry is the foundation's. A text style is one row per field, so each value has one source. Two sources with the same name, such as a kit called "Yours", read apart, and filter apart. While the theme does not build, the page shows the last good build and says so.
 
@@ -39,7 +39,7 @@ The address's hash holds the view, the name and the inspected part. It also hold
 
 A link with no view, or one studio does not have, opens the Theme page. A link with a column, size or source studio lacks says so and shows the rest. At 390 px wide the navigator, the Library and the inspector stack, and every control stays on screen.
 
-An addon's panel opens under Outputs, listed by its title. It draws in a frame with `sandbox` and no `allow-same-origin` or `allow-scripts`. The frame has an opaque origin, so the panel cannot call the edit API. It draws the mode the header shows. Studio serves it at `/panel/<output>/?mode=<mode>`, with its files at `/panel/<output>/<path>`, apart from the frames' `/frame/` paths.
+An addon's panel opens under Outputs, listed by its title. A panel of the project's own addon (see [A project's own addon](addons.md#a-projects-own-addon)) opens under Project instead. It draws in a frame with `sandbox` and no `allow-same-origin` or `allow-scripts`. The frame has an opaque origin, so the panel cannot call the edit API. It draws the mode the header shows. Studio serves it at `/panel/<output>/?mode=<mode>`, with its files at `/panel/<output>/<path>`, apart from the frames' `/frame/` paths.
 
 Each panel draws in its own worker, so a slow panel never holds up another. A panel that throws shows its message, and one that takes over 10 s is ended and says so. The other panels still draw. Studio keeps each drawn panel for its mode. A build, or a change to theme.toml, its kits or the config, replaces it.
 
@@ -98,3 +98,15 @@ Each edit changes one line of theme.toml (`packages/core/src/toml-edit.ts`, whic
 A change to theme.toml on disk also rebuilds and reloads. One that does not build, or a file that cannot be read, shows why and writes nothing. The problem stays on screen until a build succeeds, in a page opened later too. If an edit's build fails after theme.toml changed on disk, studio leaves the file as it is and builds it in turn. An edit that cannot reach the server, or a page that loses it, says so in the status line.
 
 The server answers only to `127.0.0.1` and `localhost` on its port, so a DNS-rebinding page can neither read the theme nor edit it. It takes an edit only as JSON from its own origin.
+
+## Review
+
+Review, under Theme, lists every problem `breacan check` finds, the core's and each addon's check (its kind reads as the check and its addon, such as "Brand · app"). Each problem shows Fix, Edit and Approve, and one it lacks shows disabled with its reason, such as "No automatic fix". Fix sets the value the problem names. Edit goes to the Roles page for a colour, and names the file for any other problem. Approve takes a reason a person types, and writes it through the same core path as [`breacan review`](commands.md#review). An approval with no reason is never sent, and studio never answers for the person. An approval recorded with no reason yet shows as pending until one is given. Fix and Approve rebuild, and the list redraws only when the problems change, so a reason being typed stays.
+
+`GET /api/review` gives the problems with their fixes and approvals, and `POST /api/review` takes `{ fix: <id> }` or `{ approve: <id>, reason }`. Both come from the studio page only.
+
+## Project
+
+A project's own addon (`own: true`, see [A project's own addon](addons.md#a-projects-own-addon)) shows under Project. Its screens (`screen`) and panels (`panel`) draw in a sandboxed frame in the mode the header shows, at `/screen/<output>/` and `/panel/<output>/`, as a panel is served. Its checks show in Review.
+
+Actions lists every action the project's addons add, with its summary. Running one opens a dialog that asks the action's question. The dialog is a step in the page: it stops other websites and replayed requests, using a single-use token that `POST /api/ask` issues and `POST /api/act` spends. It does not stop a program on your computer. Any program running as you can run an action, as it can with `breacan action --yes`. The line the action returns shows under it.

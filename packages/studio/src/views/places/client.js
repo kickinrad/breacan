@@ -11,7 +11,6 @@ export const order = 5;
 const PLACES = [
   { view: "adaptations", label: "Adaptations", says: "Your theme in each design language your outputs use, such as Material 3 or Apple, with how each colour, type style and corner carries over." },
   { view: "outputs", label: "Outputs", says: "Each output your projects install, grouped as apps, tools and agents, with its files, a snippet to copy and its Look." },
-  { view: "project", label: "Project", says: "Your project's own screens, checks and panels, beside the theme they use." },
 ];
 
 export const pages = () => PLACES.map(({ view, label }) => ({ view, place: view, label }));

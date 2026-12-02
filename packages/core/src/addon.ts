@@ -185,10 +185,11 @@ export interface Panel<O> {
   page(context: PanelContext<O>): Page | Promise<Page>;
 }
 
-/** A panel as `panels()` lists it: its output's name and its title. */
+/** A panel or screen as `panels()` and `screens()` list it: its output's name and its title, and `own` when a project's own addon supplies it. */
 export interface PanelEntry {
   name: string;
   title: string;
+  own?: true;
 }
 
 /** A file an output writes, its path from the project root: text, or bytes such as a font. Only text gets the generated header. */
@@ -393,20 +394,25 @@ export interface CommandContext<O> {
   /** The actions of every part, in addon order. It runs none. */
   actions(): ActionEntry[];
   /**
-   * Runs the action `name` once `confirm` says yes to its summary, and returns whether it ran. It fails for an
+   * Runs the action `name` once `confirm` says yes to its summary, and returns whether it ran, with the text the action
+   * returned. It fails for an
    * unknown action, naming the ones there are, and for one that throws, naming it.
    */
-  act(name: string, confirm: (summary: string) => boolean | Promise<boolean>): Promise<boolean>;
+  act(name: string, confirm: (summary: string) => boolean | Promise<boolean>): Promise<ActionRun>;
   /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
   render(name: string): Promise<RenderedPage>;
   /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
   panels(): PanelEntry[];
+  /** The output parts that have a screen, each with the screen's title. It runs no screen. */
+  screens(): PanelEntry[];
   /**
    * The page the panel of output `name` draws in the mode named `mode` (the theme's default mode when omitted), from
    * the project as `build` would give it. It fails for an output with no panel, naming the ones that have, for a mode
    * the theme lacks, naming its modes, and for a panel that throws or returns no `html`, naming the output.
    */
   panel(name: string, mode?: string): Promise<Page>;
+  /** The page the screen of output `name` draws in the mode named `mode`, as `panel` draws a panel, and it fails in the same ways. */
+  screen(name: string, mode?: string): Promise<Page>;
 }
 
 /**
@@ -525,14 +531,20 @@ export interface Action<O> {
   name: string;
   /** One line saying what it does, asked as the question before it runs. */
   summary: string;
-  run(context: CommandContext<O>): void | Promise<void>;
+  /** What it does. It may return a line saying what it did, which studio and `breacan action` show. */
+  run(context: CommandContext<O>): void | string | Promise<void | string>;
 }
+
+/** What `act` returns: whether the action ran and, when it did, the line it returned. */
+export type ActionRun = { ran: false } | { ran: true; result?: string };
 
 /** An action as `actions()` lists it: its name, its summary and its addon. */
 export interface ActionEntry {
   name: string;
   summary: string;
   addon: string;
+  /** Set when a project's own addon supplies it. */
+  own?: true;
 }
 
 /** One value a lint rule flags: where it starts in the file's text, and the text to show. */
@@ -632,6 +644,11 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    */
   panel?: Panel<OptionsOf<S>>;
   /**
+   * A page of the project's own app drawn with the theme, shown in studio's Project place in the mode the header names. It
+   * is a panel in every rule: the same `page(context)`, the same sandbox, and a page that is `{ html, files? }`.
+   */
+  screen?: Panel<OptionsOf<S>>;
+  /**
    * How an app uses what the output writes, such as the line that imports its stylesheet, for studio to show beside the
    * output. It gets the output's options, as `outputs()` lists them, so the paths it names are the project's own.
    */
@@ -652,6 +669,8 @@ export type Part = InputPart<any> | BasePart<any> | OutputPart<any> | CommandPar
 export interface Addon {
   /** An npm package name, such as `@breacan/tailwind`, or a project's own addon's name; the config keys the addon's options by it. */
   name: string;
+  /** Set on a project's own addon, the one its `breacan.config.ts` imports from a file of its own, so studio shows its screens, panels and actions under Project. */
+  own?: boolean;
   /** The contract version the addon was written for. */
   contract?: number;
   parts: Part[];

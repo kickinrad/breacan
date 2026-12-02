@@ -14,7 +14,7 @@ import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
 import { languageName } from "../../names.ts";
-import { json, NO_STORE, type Studio, type View } from "../../respond.ts";
+import { fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
@@ -202,17 +202,13 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return at && !leaves(at) && (await stat(real).then((each) => each.isFile(), () => false)) ? real : undefined;
   };
 
-  // A write from this page only, as the edit route holds it: the browser sends Origin on a cross-site POST, and a JSON body
-  // needs a preflight this server never grants.
-  const ours = (request: Request) => request.headers.get("origin") === `http://${request.headers.get("host")}` && request.headers.get("content-type") === "application/json";
-
   return {
     // Whether theme.toml parses: the specimen comes from its build, so it is not read when it does not.
     state: () => ({ themeParsed: live.current().parsed }),
     async route(request, url) {
       // Builds again, as `breacan build` does, so outputs edited by hand, or out of date, match the theme again.
       if (url.pathname === "/api/rebuild" && request.method === "POST") {
-        if (!ours(request)) return json({ error: "A rebuild comes from a page this server serves" }, 403);
+        if (!fromPage(request)) return json({ error: "A rebuild comes from a page this server serves" }, 403);
         try { await live.serial(() => live.built()); return json({ rebuilt: true }); }
         catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
       }

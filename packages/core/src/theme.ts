@@ -142,7 +142,7 @@ const flatten = (table: Record<string, unknown>, at: string[] = []): [string, un
 export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = [], scope = projectScope(root)): Promise<Theme> => {
   const { theme: own, entries, first } = await readThemeFile(root, file, bases, scope);
   if (!entries.some((entry) => entry.kit)) {
-    if (own.drops?.length) fail(`[contrast.exceptions.${own.drops[0]}] drops an exception, but the theme starts from no kit`);
+    if (own.drops?.length) fail(`the ${own.drops[0]} exception is dropped, but the theme starts from no kit`);
     return own;
   }
   // Each entry in order, later over earlier: a base part joins the chain; a kit joins its own base parts and lays its
@@ -227,9 +227,9 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
     modes = own.modes;
   } else if (kit.modes && own.modes) {
     const kitDefault = Object.keys(kit.modes)[0];
-    if (first !== undefined && first !== kitDefault) fail(`[modes] default = "${first}", but the kit ${path} describes the mode "${kitDefault}" with its own tables; a theme on a kit keeps its default mode`);
+    if (first !== undefined && first !== kitDefault) fail(`the default mode is "${first}", but the kit ${path} describes the mode "${kitDefault}" with its own tables; a theme on a kit keeps its default mode`);
     for (const name of Object.keys(own.modes)) {
-      if (name === kitDefault && first === undefined) fail(`[modes.${name}] is the kit's default mode; its tables are the theme's plain [palette] and [roles]`);
+      if (name === kitDefault && first === undefined) fail(`the mode ${name} is the kit's default mode; its tables are the theme's plain palette and roles`);
       if (!Object.hasOwn(kit.modes, name) && !own.modes[name].media) fail(needsMedia(name));
     }
     modes = {};
@@ -261,7 +261,7 @@ const contrastOver = (kit: Theme, own: Theme, path: string) => {
   const exceptions = { ...kit.contrast };
   const exceptionKits: Record<string, string> = Object.fromEntries(Object.keys(exceptions).map((name) => [name, kit.exceptionKits?.[name] ?? path]));
   for (const name of own.drops ?? []) {
-    if (!Object.hasOwn(exceptions, name)) fail(`[contrast.exceptions.${name}] drops an exception the kit ${path} does not have (its exceptions: ${Object.keys(exceptions).join(", ") || "none"})`);
+    if (!Object.hasOwn(exceptions, name)) fail(`the ${name} exception is dropped, but the kit ${path} does not have it (its exceptions: ${Object.keys(exceptions).join(", ") || "none"})`);
     delete exceptions[name];
     delete exceptionKits[name];
   }
@@ -272,7 +272,7 @@ const contrastOver = (kit: Theme, own: Theme, path: string) => {
   for (const pair of ownPairs) {
     const under = kit.pairs?.find((each) => each.fg === pair.fg && each.bg === pair.bg);
     if (!under || pair.min >= under.min) continue;
-    if (!pair.why) fail(`[[contrast.pairs]] ${pair.fg} on ${pair.bg} lowers the kit ${path}'s ${under.min}:1 to ${pair.min}:1, so it needs why`);
+    if (!pair.why) fail(`the required pair ${pair.fg} on ${pair.bg} lowers the kit ${path}'s ${under.min}:1 to ${pair.min}:1, so it needs why`);
     lowered.push({ fg: pair.fg, bg: pair.bg, min: pair.min, from: under.min, kit: path, why: pair.why! });
   }
   const pairs = [...(kit.pairs ?? []).filter((pair) => !ownPairs.some((each) => each.fg === pair.fg && each.bg === pair.bg)), ...ownPairs];
@@ -282,7 +282,7 @@ const contrastOver = (kit: Theme, own: Theme, path: string) => {
 // How to be rid of an exception that excepts nothing: drop a kit's, remove the theme's own.
 const removeHint = (theme: Theme, name: string) => {
   const kit = theme.exceptionKits?.[name];
-  return kit ? `it is the kit ${kit}'s, so drop it with drop = true under [contrast.exceptions.${name}]` : "remove it";
+  return kit ? `it is the kit ${kit}'s, so drop it with drop = true in the ${name} exception` : "remove it";
 };
 
 // One theme.toml, read and checked, with the kit its base names, if any. A theme on a kit may leave out what the kit's
@@ -346,13 +346,13 @@ const originsOf = (theme: Theme): Origins => {
 
 // [fonts]: body, display and mono are each a family or a list of families, the fallbacks after it; icon is the icon set's name.
 const readFonts = (value: unknown) => {
-  if (value !== undefined && !isTable(value)) fail('[fonts] must be a table, such as body = ["Inter", "sans-serif"]');
+  if (value !== undefined && !isTable(value)) fail('the fonts setting must be a table, such as body = ["Inter", "sans-serif"]');
   const fonts: Record<string, string | string[]> = {};
   for (const [key, face] of Object.entries((value ?? {}) as Record<string, unknown>)) {
-    if (!Object.hasOwn(FONTS, key)) fail(`[fonts] has an unknown key "${key}" (expected ${Object.keys(FONTS).join(", ")})`);
+    if (!Object.hasOwn(FONTS, key)) fail(`the fonts setting has an unknown key "${key}" (expected ${Object.keys(FONTS).join(", ")})`);
     const families = key === "icon" ? [face] : Array.isArray(face) ? face : [face];
     if (!families.length || families.some((each) => typeof each !== "string" || !each.trim())) {
-      fail(key === "icon" ? `[fonts] icon must be the icon set's name, such as "Material Symbols Outlined"` : `[fonts] ${key} must be a family or a list of families, such as ["Inter", "sans-serif"]`);
+      fail(key === "icon" ? `the fonts setting icon must be the icon set's name, such as "Material Symbols Outlined"` : `the fonts setting ${key} must be a family or a list of families, such as ["Inter", "sans-serif"]`);
     }
     fonts[key] = face as string | string[];
   }
@@ -362,31 +362,31 @@ const readFonts = (value: unknown) => {
 // [derived]: each name a colour, or a table that computes one. `on` takes a colour or a list of them.
 const DERIVED_KINDS: Record<string, string[]> = { tint: ["tint", "over", "amount"], best: ["best", "on"], text: ["text", "toward", "on", "ratio"] };
 const readDerived = (table: string, value: unknown) => {
-  if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table`);
+  if (value !== undefined && !isTable(value)) fail(`${table} must be a table`);
   const derived: Record<string, DerivedRule> = {};
-  const colour = (where: string, each: unknown) => { if (typeof each !== "string" || !each) fail(`[${table}] ${where} must name a colour`); return each as string; };
+  const colour = (where: string, each: unknown) => { if (typeof each !== "string" || !each) fail(`${table} ${where} must name a colour`); return each as string; };
   const colours = (where: string, each: unknown) => {
     const list = Array.isArray(each) ? each : [each];
-    if (!list.length) fail(`[${table}] ${where} must name a colour or a list of colours`);
+    if (!list.length) fail(`${table} ${where} must name a colour or a list of colours`);
     return list.map((one, at) => colour(`${where}[${at}]`, one));
   };
   for (const [name, rule] of Object.entries((value ?? {}) as Record<string, unknown>)) {
-    if (!NAME.test(name)) fail(`[${table}] "${name}" is not a valid name`);
+    if (!NAME.test(name)) fail(`${table} "${name}" is not a valid name`);
     if (typeof rule === "string") { derived[name] = colour(name, rule); continue; }
-    if (!isTable(rule)) fail(`[${table}] ${name} must be a colour, or a table with tint, best or text`);
+    if (!isTable(rule)) fail(`${table} ${name} must be a colour, or a table with tint, best or text`);
     const kinds = Object.keys(DERIVED_KINDS).filter((kind) => Object.hasOwn(rule as object, kind));
-    if (kinds.length !== 1) fail(`[${table}] ${name} needs one of tint (a colour over another), best (the colour that reads best on a fill) or text (a colour mixed until it reads)`);
+    if (kinds.length !== 1) fail(`${table} ${name} needs one of tint (a colour over another), best (the colour that reads best on a fill) or text (a colour mixed until it reads)`);
     const [kind] = kinds;
-    for (const key of Object.keys(rule as object)) if (!DERIVED_KINDS[kind].includes(key)) fail(`[${table}] ${name} has an unknown key "${key}" (a ${kind} takes ${DERIVED_KINDS[kind].join(", ")})`);
+    for (const key of Object.keys(rule as object)) if (!DERIVED_KINDS[kind].includes(key)) fail(`${table} ${name} has an unknown key "${key}" (a ${kind} takes ${DERIVED_KINDS[kind].join(", ")})`);
     const r = rule as Record<string, unknown>;
     if (kind === "tint") {
-      if (typeof r.amount !== "number" || !(r.amount > 0 && r.amount < 1)) fail(`[${table}] ${name} amount must be a fraction between 0 and 1, the share of tint over the colour`);
+      if (typeof r.amount !== "number" || !(r.amount > 0 && r.amount < 1)) fail(`${table} ${name} amount must be a fraction between 0 and 1, the share of tint over the colour`);
       derived[name] = { tint: colour(`${name}.tint`, r.tint), over: colour(`${name}.over`, r.over), amount: r.amount as number };
     } else if (kind === "best") {
-      if (!Array.isArray(r.best) || !r.best.length) fail(`[${table}] ${name} best must list the colours to choose from`);
+      if (!Array.isArray(r.best) || !r.best.length) fail(`${table} ${name} best must list the colours to choose from`);
       derived[name] = { best: colours(`${name}.best`, r.best), on: colours(`${name}.on`, r.on) };
     } else {
-      if (r.ratio !== undefined && (typeof r.ratio !== "number" || !(r.ratio >= 1))) fail(`[${table}] ${name} ratio must be a contrast ratio, 1 or more`);
+      if (r.ratio !== undefined && (typeof r.ratio !== "number" || !(r.ratio >= 1))) fail(`${table} ${name} ratio must be a contrast ratio, 1 or more`);
       derived[name] = { text: colour(`${name}.text`, r.text), toward: colour(`${name}.toward`, r.toward), on: colours(`${name}.on`, r.on), ...(r.ratio !== undefined && { ratio: r.ratio as number }) };
     }
   }
@@ -397,18 +397,18 @@ const readDerived = (table: string, value: unknown) => {
 // kit's exception of that name; each [[contrast.pairs]] entry is a pair the theme requires to read at min.
 const readContrast = (value: unknown) => {
   if (value === undefined) return {};
-  if (!isTable(value)) fail("[contrast] must be a table, with [contrast.exceptions.<name>] and [[contrast.pairs]]");
+  if (!isTable(value)) fail("the contrast setting must be a table, with named exceptions and required pairs");
   for (const key of Object.keys(value as object)) {
-    if (!CONTRAST_TABLES.includes(key)) fail(`[contrast] has an unknown key "${key}" (expected ${CONTRAST_TABLES.join(", ")}): an exception is [contrast.exceptions.<name>], a required pair [[contrast.pairs]]`);
+    if (!CONTRAST_TABLES.includes(key)) fail(`the contrast setting has an unknown key "${key}" (expected ${CONTRAST_TABLES.join(", ")}): an exception is named under exceptions, a required pair is listed under pairs`);
   }
   const { exceptions: given = {}, pairs: listed = [] } = value as Record<string, unknown>;
-  if (!isTable(given)) fail("[contrast.exceptions] must be a table of named exceptions, such as [contrast.exceptions.teal-label]");
-  if (!Array.isArray(listed)) fail("[contrast] pairs must be a list of tables, as [[contrast.pairs]]");
+  if (!isTable(given)) fail("the contrast exceptions must be a table of named exceptions, such as teal-label");
+  if (!Array.isArray(listed)) fail("the contrast pairs must be a list of tables");
   const ratio = (where: string, min: unknown, what: string) => { if (typeof min !== "number" || !(min >= 1)) fail(`${where} min must be ${what}, 1 or more`); };
   const exceptions: Record<string, HeldException> = {};
   const drops: string[] = [];
   for (const [name, each] of Object.entries(given as Record<string, unknown>)) {
-    const where = `[contrast.exceptions.${name}]`;
+    const where = `the ${name} exception`;
     if (!NAME.test(name)) fail(`${where} is not a valid name`);
     if (!isTable(each)) fail(`${where} must be a table with fg, bg, min and why`);
     if (Object.hasOwn(each as object, "drop")) {
@@ -425,7 +425,7 @@ const readContrast = (value: unknown) => {
     exceptions[name] = { name, fg: fg as string, bg: bg as string, min: min as number, ...(typeof why === "string" && why.trim() && { why }) };
   }
   const pairs = listed.map((each, at): ContrastPair => {
-    const where = `[[contrast.pairs]] ${at + 1}`;
+    const where = `required pair ${at + 1}`;
     if (!isTable(each)) fail(`${where} must be a table with fg, bg and min`);
     for (const key of Object.keys(each as object)) if (!CONTRAST_KEYS.includes(key)) fail(`${where} has an unknown key "${key}" (expected ${CONTRAST_KEYS.join(", ")})`);
     const { fg, bg, min, why } = each as Record<string, unknown>;
@@ -436,7 +436,7 @@ const readContrast = (value: unknown) => {
   });
   for (const [at, pair] of pairs.entries()) {
     const twin = pairs.findIndex((each) => each.fg === pair.fg && each.bg === pair.bg);
-    if (twin !== at) fail(`[[contrast.pairs]] ${twin + 1} and ${at + 1} both require ${pair.fg} on ${pair.bg}; keep one`);
+    if (twin !== at) fail(`required pairs ${twin + 1} and ${at + 1} both require ${pair.fg} on ${pair.bg}; keep one`);
   }
   return { contrast: exceptions, pairs, ...(drops.length && { drops }) };
 };
@@ -448,11 +448,11 @@ const approved = (theme: Theme) => Object.values(theme.contrast ?? {}).filter((e
 
 // A palette table's colours by name.
 const readPalette = (table: string, value: unknown) => {
-  if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table`);
+  if (value !== undefined && !isTable(value)) fail(`${table} must be a table`);
   const palette: Record<string, string> = {};
   for (const [key, hex] of Object.entries((value ?? {}) as Record<string, unknown>)) {
-    if (!NAME.test(key)) fail(`[${table}] "${key}" is not a valid name`);
-    if (typeof hex !== "string" || !HEX.test(hex)) fail(`[${table}] ${key} must be a hex like #rrggbb, not ${JSON.stringify(hex)}`);
+    if (!NAME.test(key)) fail(`${table} "${key}" is not a valid name`);
+    if (typeof hex !== "string" || !HEX.test(hex)) fail(`${table} ${key} must be a hex like #rrggbb, not ${JSON.stringify(hex)}`);
     palette[key] = hex as string;
   }
   return palette;
@@ -460,12 +460,12 @@ const readPalette = (table: string, value: unknown) => {
 
 // A platform table's roles and components, by base name: [platform.<name>.roles] and [platform.<name>.components].
 const readPlatforms = (table: string, value: unknown) => {
-  if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table of platforms, such as [${table}.material.roles]`);
+  if (value !== undefined && !isTable(value)) fail(`${table} must be a table of platforms, such as ${table}.material.roles`);
   const roles: Theme["platform"] = {};
   const components: Record<string, Record<string, string | number>> = {};
   for (const [each, tables] of Object.entries((value ?? {}) as Record<string, unknown>)) {
-    if (!isTable(tables)) fail(`[${table}.${each}] must be a table`);
-    for (const key of Object.keys(tables as object)) if (!PLATFORM_KEYS.includes(key)) fail(`[${table}.${each}] has an unknown key "${key}" (expected ${PLATFORM_KEYS.join(", ")})`);
+    if (!isTable(tables)) fail(`${table}.${each} must be a table`);
+    for (const key of Object.keys(tables as object)) if (!PLATFORM_KEYS.includes(key)) fail(`${table}.${each} has an unknown key "${key}" (expected ${PLATFORM_KEYS.join(", ")})`);
     roles[each] = readRoles(`${table}.${each}.roles`, (tables as Record<string, unknown>).roles);
     components[each] = readRoles(`${table}.${each}.components`, (tables as Record<string, unknown>).components);
   }
@@ -474,7 +474,7 @@ const readPlatforms = (table: string, value: unknown) => {
 
 // A tokens table: a path to a value, or to a table holding `value` and optionally `type` and `description` (`why` is read as one).
 const readTokens = (table: string, value: unknown) => {
-  if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table`);
+  if (value !== undefined && !isTable(value)) fail(`${table} must be a table`);
   const tokens: Record<string, TokenSpec> = {};
   const walk = (node: Record<string, unknown>, at: string[]) => {
     for (const [key, each] of Object.entries(node)) {
@@ -483,17 +483,17 @@ const readTokens = (table: string, value: unknown) => {
       // is named `value` only when that child is itself a table (`value = { value = "4px" }`); otherwise it is a misspelt spec.
       const withValue = isTable(each) && Object.hasOwn(each, "value");
       const stray = withValue ? Object.keys(each).filter((field) => !TOKEN_FIELDS.includes(field)) : [];
-      if (withValue && stray.length && !isTable(each.value)) fail(`[${table}] ${path} has a value and the key ${stray.map((field) => JSON.stringify(field)).join(", ")}; a token takes only value, type and description (a group with a child named value writes it as a table: value = { value = ... })`);
+      if (withValue && stray.length && !isTable(each.value)) fail(`${table} ${path} has a value and the key ${stray.map((field) => JSON.stringify(field)).join(", ")}; a token takes only value, type and description (a group with a child named value writes it as a table: value = { value = ... })`);
       const isSpec = withValue && !stray.length;
-      if ((isSpec || !isTable(each)) && Object.hasOwn(tokens, path)) fail(`[${table}] ${path} is given twice, as a quoted key and as dotted keys; keep one`);
+      if ((isSpec || !isTable(each)) && Object.hasOwn(tokens, path)) fail(`${table} ${path} is given twice, as a quoted key and as dotted keys; keep one`);
       if (isTable(each) && !isSpec) walk(each, [...at, key]);
       else if (isTable(each)) {
-        if (each.type !== undefined && typeof each.type !== "string") fail(`[${table}] ${path} type must be a string`);
+        if (each.type !== undefined && typeof each.type !== "string") fail(`${table} ${path} type must be a string`);
         const description = each.description ?? each.why;
-        if (description !== undefined && typeof description !== "string") fail(`[${table}] ${path} description must be a string`);
+        if (description !== undefined && typeof description !== "string") fail(`${table} ${path} description must be a string`);
         tokens[path] = { value: each.value, ...(each.type !== undefined && { type: each.type as string }), ...(description !== undefined && { description: description as string }) };
       } else if (typeof each === "string" || typeof each === "number") tokens[path] = each;
-      else fail(`[${table}] ${path} must be a value, or a table with a value`);
+      else fail(`${table} ${path} must be a value, or a table with a value`);
     }
   };
   walk((value ?? {}) as Record<string, unknown>, []);
@@ -546,28 +546,28 @@ const GROUPS = new Set([...ROLES.map((role) => role.path.split(".")[0]), "palett
 // hold only the modes it gives tables, and its default, when it names one, comes back as `first`.
 const readModes = (value: unknown, partial = false): { first?: string; modes: Record<string, ModeTables> } | undefined => {
   if (value === undefined) return undefined;
-  if (!isTable(value)) return fail('[modes] must be a table, such as default = "night"');
+  if (!isTable(value)) return fail('the modes setting must be a table, such as default = "night"');
   const { default: first, scheme: firstScheme, ...others } = value;
-  if (isTable(firstScheme)) fail('[modes.scheme] is not a mode: a mode is never named "scheme". scheme = "light" or "dark" under [modes] states the default mode\'s scheme');
-  if (isTable(first)) fail('[modes.default] is not a mode: a mode is never named "default". Name the default mode with default = "<name>" and give the others tables of their own');
+  if (isTable(firstScheme)) fail('the modes setting has a table named scheme, which is not a mode: a mode is never named "scheme". scheme = "light" or "dark" beside default states the default mode\'s scheme');
+  if (isTable(first)) fail('the modes setting has a table named default, which is not a mode: a mode is never named "default". Name the default mode with default = "<name>" and give the others tables of their own');
   if (!(partial && first === undefined) && (typeof first !== "string" || !NAME.test(first) || first === "default")) fail(NO_DEFAULT);
-  if (first === undefined && firstScheme !== undefined) fail('[modes] scheme states the default mode\'s scheme, so it needs default = "<mode name>" beside it');
-  for (const mode of [...(first === undefined ? [] : [first]), ...Object.keys(others)]) if (GROUPS.has(mode as string)) fail(`the mode name "${mode}" is a token group ([modes.${mode}] would read as a token path in \`<mode>.<name>\`); name the mode otherwise`);
+  if (first === undefined && firstScheme !== undefined) fail('the modes setting states a scheme for the default mode, so it needs default = "<mode name>" beside it');
+  for (const mode of [...(first === undefined ? [] : [first]), ...Object.keys(others)]) if (GROUPS.has(mode as string)) fail(`the mode name "${mode}" is a token group (the mode ${mode} would read as a token path in \`<mode>.<name>\`); name the mode otherwise`);
   // An object lists whole-number keys first, which would put a mode before the default.
   for (const mode of [...(first === undefined ? [] : [first]), ...Object.keys(others)]) if (/^\d+$/.test(mode as string)) fail(`the mode name "${mode}" is a whole number; name a mode with a letter, such as "m${mode}"`);
   const readScheme = (table: string, scheme: unknown) => {
-    if (scheme !== undefined && !SCHEMES.includes(scheme as string)) fail(`[${table}] scheme must be "light" or "dark", not ${JSON.stringify(scheme)}`);
+    if (scheme !== undefined && !SCHEMES.includes(scheme as string)) fail(`${table} scheme must be "light" or "dark", not ${JSON.stringify(scheme)}`);
     return scheme as Scheme | undefined;
   };
   const modes: NonNullable<Theme["modes"]> = first === undefined ? {} : { [first as string]: { ...(firstScheme !== undefined && { scheme: readScheme("modes", firstScheme) }), palette: {}, roles: {}, platform: {}, components: {}, platformComponents: {} } };
   for (const [mode, table] of Object.entries(others)) {
-    if (!NAME.test(mode)) fail(`[modes.${mode}] is not a valid mode name`);
-    if (mode === first) fail(`[modes] ${mode} is the default mode; its tables are the theme's plain [palette] and [roles]`);
-    if (!isTable(table)) fail(`[modes] ${mode} must be a table, such as [modes.${mode}] with media = "(prefers-color-scheme: light)"`);
-    for (const key of Object.keys(table as object)) if (!MODE_KEYS.includes(key)) fail(`[modes.${mode}] has an unknown key "${key}" (expected ${MODE_KEYS.join(", ")})`);
+    if (!NAME.test(mode)) fail(`${mode} is not a valid mode name`);
+    if (mode === first) fail(`${mode} is the default mode; its tables are the theme's plain palette and roles`);
+    if (!isTable(table)) fail(`the mode ${mode} must be a table, with media = "(prefers-color-scheme: light)" for example`);
+    for (const key of Object.keys(table as object)) if (!MODE_KEYS.includes(key)) fail(`the mode ${mode} has an unknown key "${key}" (expected ${MODE_KEYS.join(", ")})`);
     const t = table as Record<string, unknown>;
     if (!(partial && t.media === undefined) && (typeof t.media !== "string" || !t.media)) fail(needsMedia(mode));
-    if (t.media !== undefined && !isMediaQueryList(t.media as string)) fail(`[modes.${mode}] media ${JSON.stringify(t.media)} is not a media query list, such as "(prefers-color-scheme: light)" or "screen and (min-width: 40rem)"`);
+    if (t.media !== undefined && !isMediaQueryList(t.media as string)) fail(`the mode ${mode} media ${JSON.stringify(t.media)} is not a media query list, such as "(prefers-color-scheme: light)" or "screen and (min-width: 40rem)"`);
     modes[mode] = {
       ...(t.media !== undefined && { media: t.media as string }), ...(t.scheme !== undefined && { scheme: readScheme(`modes.${mode}`, t.scheme) }),
       palette: readPalette(`modes.${mode}.palette`, t.palette), roles: readRoles(`modes.${mode}.roles`, t.roles), ...tablesOf(readPlatforms(`modes.${mode}.platform`, t.platform), `modes.${mode}`, t),
@@ -575,18 +575,18 @@ const readModes = (value: unknown, partial = false): { first?: string; modes: Re
   }
   return { ...(first !== undefined && { first: first as string }), modes };
 };
-const NO_DEFAULT = '[modes] needs default = "<mode name>", the mode the theme\'s own tables describe; "default" itself is not a mode name';
-const needsMedia = (mode: string) => `[modes.${mode}] needs media, the query that selects it, such as "(prefers-color-scheme: light)"`;
+const NO_DEFAULT = 'the modes setting needs default = "<mode name>", the mode the theme\'s own tables describe; "default" itself is not a mode name';
+const needsMedia = (mode: string) => `the mode ${mode} needs media, the query that selects it, such as "(prefers-color-scheme: light)"`;
 
 // A roles table's values by role path: each a palette name, a hex, a length or a number.
 const readRoles = (table: string, value: unknown) => {
-  if (value !== undefined && !isTable(value)) fail(`[${table}] must be a table`);
+  if (value !== undefined && !isTable(value)) fail(`${table} must be a table`);
   const roles: Record<string, string | number> = {};
   for (const [path, each] of flatten((value ?? {}) as Record<string, unknown>)) {
     // A list of strings is a text style's family; any other list, or a value of another kind, is no role value.
     const family = Array.isArray(each) && each.length > 0 && each.every((one) => typeof one === "string");
-    if (typeof each !== "string" && typeof each !== "number" && !family) fail(`[${table}] ${path} must be a palette name, a hex, a length or a number`);
-    if (Object.hasOwn(roles, path)) fail(`[${table}] ${path} is given twice, as a quoted key and as dotted keys; keep one`);
+    if (typeof each !== "string" && typeof each !== "number" && !family) fail(`${table} ${path} must be a palette name, a hex, a length or a number`);
+    if (Object.hasOwn(roles, path)) fail(`${table} ${path} is given twice, as a quoted key and as dotted keys; keep one`);
     roles[path] = each as string | number;
   }
   return roles;
@@ -741,7 +741,7 @@ export const platformsOf = (theme: Theme, bases: BasePart[]): string[] => {
   const names = [theme.platform, theme.platformComponents ?? {}, ...Object.values(theme.modes ?? {}).flatMap((mode) => [mode.platform, mode.platformComponents ?? {}])]
     .flatMap((table) => Object.keys(table));
   const declared = [...new Set(names)];
-  for (const name of declared) platformBase(name, bases, `[platform.${name}]`);
+  for (const name of declared) platformBase(name, bases, `the platform ${name}`);
   return declared;
 };
 
@@ -769,7 +769,7 @@ const put = (tree: TokenTree, path: string, token: unknown) => {
 // length or a number is the value.
 const roleToken = (table: string, path: string, value: string | number, palette: Record<string, string>, modes: Record<string, Record<string, string>>) => {
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) fail(`[${table}] ${path} must be a finite number, not ${value}`);
+    if (!Number.isFinite(value)) fail(`${table} ${path} must be a finite number, not ${value}`);
     return { $type: "number", $value: value };
   }
   if (Object.hasOwn(palette, value)) return { $type: "color", $value: `{palette.${value}}` };
@@ -778,12 +778,12 @@ const roleToken = (table: string, path: string, value: string | number, palette:
   if (length) return { $type: "dimension", $value: { value: Number(length[1]), unit: length[2] } };
   const parts = value.split(".");
   const [mode, name] = parts;
-  if (parts.length > 2 && Object.hasOwn(modes, mode)) fail(`[${table}] ${path} = ${JSON.stringify(value)}: a colour of another mode is \`<mode>.<name>\`, two parts`);
+  if (parts.length > 2 && Object.hasOwn(modes, mode)) fail(`${table} ${path} = ${JSON.stringify(value)}: a colour of another mode is \`<mode>.<name>\`, two parts`);
   if (parts.length === 2 && Object.hasOwn(modes, mode)) {
-    if (!Object.hasOwn(modes[mode], name)) fail(`[${table}] ${path} = ${JSON.stringify(value)}: the mode ${mode} has no palette colour ${name} (its palette: ${Object.keys(modes[mode]).join(", ") || "none"})`);
+    if (!Object.hasOwn(modes[mode], name)) fail(`${table} ${path} = ${JSON.stringify(value)}: the mode ${mode} has no palette colour ${name} (its palette: ${Object.keys(modes[mode]).join(", ") || "none"})`);
     return { $type: "color", $value: srgb(modes[mode][name]) };
   }
-  return fail(`[${table}] ${path} = ${JSON.stringify(value)} is not a palette colour (palette: ${Object.keys(palette).join(", ") || "none"}), a hex, a px or rem length, or a number`);
+  return fail(`${table} ${path} = ${JSON.stringify(value)} is not a palette colour (palette: ${Object.keys(palette).join(", ") || "none"}), a hex, a px or rem length, or a number`);
 };
 
 /**
@@ -798,11 +798,11 @@ const deriveColours = (theme: Theme, modes: ThemeMode[], palettes: Record<string
   const tablesOf = (mode: string) => (mode !== first && theme.modes && Object.hasOwn(theme.modes, mode) ? theme.modes[mode] : undefined);
   for (const { name: mode } of modes.slice(1)) {
     for (const name of Object.keys(tablesOf(mode)?.derived ?? {})) {
-      if (!Object.hasOwn(own, name)) fail(`[modes.${mode}.derived] ${name} replaces the default mode's ${name}, which [derived] lacks; give it there first`);
+      if (!Object.hasOwn(own, name)) fail(`modes.${mode}.derived ${name} replaces the default mode's ${name}, which derived lacks; give it there first`);
     }
   }
   for (const name of Object.keys(own)) {
-    for (const { name: mode } of modes) if (Object.hasOwn(palettes[mode], name)) fail(`[derived] ${name} is a palette colour already; a derived colour takes a name of its own`);
+    for (const { name: mode } of modes) if (Object.hasOwn(palettes[mode], name)) fail(`derived ${name} is a palette colour already; a derived colour takes a name of its own`);
   }
   // A colour a rule reads, as a hex, in one mode.
   const colourIn = (mode: string, ref: string, where: string, depth = 0): string => {
@@ -819,7 +819,7 @@ const deriveColours = (theme: Theme, modes: ThemeMode[], palettes: Record<string
     const value = tables.map((each) => each.roles[ref]).find((each) => each !== undefined)
       ?? tables.flatMap((each) => Object.values(each.platform)).map((roles) => roles[ref]).find((each) => each !== undefined);
     if (typeof value === "string") return colourIn(mode, value, where, depth + 1);
-    return fail(`${where} reads ${JSON.stringify(ref)}, which is not a palette colour, a derived one, \`<mode>.<name>\`, a hex, or a colour role the theme sets in [roles] or [platform.<name>.roles]`);
+    return fail(`${where} reads ${JSON.stringify(ref)}, which is not a palette colour, a derived one, \`<mode>.<name>\`, a hex, or a colour role the theme sets in roles or a platform's roles`);
   };
   // The derived names a colour reference reaches: itself, `<mode>.<name>`, or through a role's value in any mode's tables.
   const everyTables = [theme, ...modes.slice(1).map(({ name }) => tablesOf(name)).filter((each) => each !== undefined)];
@@ -839,7 +839,7 @@ const deriveColours = (theme: Theme, modes: ThemeMode[], palettes: Record<string
   const visiting: string[] = [];
   const visit = (name: string) => {
     if (order.includes(name)) return;
-    if (visiting.includes(name)) fail(`[derived] ${[...visiting.slice(visiting.indexOf(name)), name].join(" → ")} read each other; one of them must read a colour of its own`);
+    if (visiting.includes(name)) fail(`derived ${[...visiting.slice(visiting.indexOf(name)), name].join(" → ")} read each other; one of them must read a colour of its own`);
     visiting.push(name);
     const rules = [own[name], ...modes.slice(1).map(({ name: mode }) => tablesOf(mode)?.derived?.[name])].filter((each) => each !== undefined);
     for (const ref of rules.flatMap(refsOf)) for (const needed of reaches(ref)) visit(needed);
@@ -851,7 +851,7 @@ const deriveColours = (theme: Theme, modes: ThemeMode[], palettes: Record<string
   for (const [name, fallback] of order.map((each) => [each, own[each]] as const)) {
     for (const { name: mode } of modes) {
       const rule = tablesOf(mode)?.derived?.[name] ?? fallback;
-      const where = `[${tablesOf(mode)?.derived?.[name] ? `modes.${mode}.` : ""}derived] ${name}`;
+      const where = `${tablesOf(mode)?.derived?.[name] ? `modes.${mode}.` : ""}derived ${name}`;
       const read = (ref: string) => colourIn(mode, ref, where);
       let made: { hex: string; description: string };
       if (typeof rule === "string") made = { hex: read(rule), description: `Derived: ${rule}.` };
@@ -883,7 +883,7 @@ const FACES = ["body", "display", "mono"];
 const faceValue = (where: string, given: unknown) => {
   if (typeof given === "string" && FACES.includes(given)) return `{font.${given}}`;
   if ((typeof given === "string" && given.trim()) || (Array.isArray(given) && given.length && given.every((each) => typeof each === "string" && each.trim()))) return given;
-  return fail(`${where} must be a face of [fonts] (${FACES.join(", ")}), a family, or a list of families`);
+  return fail(`${where} must be a face of the fonts setting (${FACES.join(", ")}), a family, or a list of families`);
 };
 
 // The style a core role carries that a path is a part of, by the base's mapping: md.sys.typescale.body-large.size is
@@ -905,7 +905,7 @@ const gatherStyles = (table: string, entries: Record<string, string | number>, i
     const at = path.lastIndexOf(".");
     const [style, field] = [path.slice(0, at), path.slice(at + 1)];
     if (at > 0 && isStyle(style)) {
-      if (!STYLE_FIELDS.includes(field)) fail(`[${table}] ${style} has an unknown field "${field}" (a text style takes ${STYLE_FIELDS.join(", ")})`);
+      if (!STYLE_FIELDS.includes(field)) fail(`${table} ${style} has an unknown field "${field}" (a text style takes ${STYLE_FIELDS.join(", ")})`);
       styles.set(style, { ...styles.get(style), [field]: value });
     } else plain.push([path, value]);
   }
@@ -924,7 +924,7 @@ const baseValue = (bases: { tree: TokenTree }[], path: string): unknown => {
 // A text style from its fields over the value the base chain gives it. `family` is a face of [fonts] (`body`, `display`,
 // `mono`), which the style then follows, or a family or a list of them; a length line height becomes DTCG's ratio to the size.
 const styleToken = (table: string, path: string, fields: Record<string, unknown>, under: unknown) => {
-  const where = `[${table}] ${path}`;
+  const where = `${table} ${path}`;
   const value: Record<string, unknown> = isTable(under) ? { ...under } : {};
   // A size and a line height are above 0; a tracking may be 0 or below.
   const length = (field: string, given: unknown, positive = false) => {
@@ -1034,7 +1034,7 @@ export const modesOf = (theme: Theme, chained: BasePart[], optionsOf: (base: Bas
     if (GROUPS.has(name)) fail(`the base ${owner} declares a mode named "${name}", which is a token group; name the mode otherwise`);
   }
   if (!theme.modes) {
-    if (!declared || !known.length) fail(`no base in the chain ${chained.map((base) => base.name).join(" → ")} declares its modes, and theme.toml has no [modes]`);
+    if (!declared || !known.length) fail(`no base in the chain ${chained.map((base) => base.name).join(" → ")} declares its modes, and the theme states no modes`);
     // A mode the chain declares carries the query of its scheme, so an output can select it.
     return known.map((name, at) => ({ name, scheme: declared![name], ...(at > 0 && { media: `(prefers-color-scheme: ${declared![name]})` }) }));
   }
@@ -1137,17 +1137,17 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     const roles: TokenTree = {};
     const set = (table: string, path: string, value: string | number, type: unknown) => {
       // A face takes a face of [fonts], a family or a list of them; a weight takes a number.
-      if (type === "fontFamily") return void put(roles, path, { $type: "fontFamily", $value: faceValue(`[${table}] ${path}`, value) });
+      if (type === "fontFamily") return void put(roles, path, { $type: "fontFamily", $value: faceValue(`${table} ${path}`, value) });
       if (type === "fontWeight") {
-        if (typeof value !== "number" || !(value >= 1 && value <= 1000)) fail(`[${table}] ${path} is a font weight, a number from 1 to 1000, not ${JSON.stringify(value)}`);
+        if (typeof value !== "number" || !(value >= 1 && value <= 1000)) fail(`${table} ${path} is a font weight, a number from 1 to 1000, not ${JSON.stringify(value)}`);
         return void put(roles, path, { $type: "fontWeight", $value: value });
       }
-      if (Array.isArray(value)) fail(`[${table}] ${path} takes a palette name, a hex, a length or a number, not a list; a list is a face's families`);
+      if (Array.isArray(value)) fail(`${table} ${path} takes a palette name, a hex, a length or a number, not a list; a list is a face's families`);
       const token = roleToken(table, path, value, palettes[mode], palettes);
-      if (type !== undefined && token.$type !== type) fail(`[${table}] ${path} is a ${type}, not a ${token.$type}`);
+      if (type !== undefined && token.$type !== type) fail(`${table} ${path} is a ${type}, not a ${token.$type}`);
       // A text style's size or line height, as a platform names its parts, is above 0.
       const part = path.split(".").at(-1)!;
-      if (token.$type === "dimension" && ["size", "line-height"].includes(part) && !((token.$value as { value: number }).value > 0)) fail(`[${table}] ${path} must be a px or rem length above 0, not ${JSON.stringify(value)}`);
+      if (token.$type === "dimension" && ["size", "line-height"].includes(part) && !((token.$value as { value: number }).value > 0)) fail(`${table} ${path} must be a px or rem length above 0, not ${JSON.stringify(value)}`);
       put(roles, path, token);
     };
     // A text style's fields (`type.body.size`, or `type.body = { size = ... }`) gather into one typography value.
@@ -1156,18 +1156,18 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     if (mode === first) for (const [path, fields] of styles) firstStyles.set(path, fields);
     for (const [path, value] of plainRoles) {
       const role = roleAt(path);
-      if (!role && path.startsWith(`${COMP}.`)) fail(`[${at}roles] ${path} is a component token; set it under [${at}components]`);
+      if (!role && path.startsWith(`${COMP}.`)) fail(`${at}roles ${path} is a component token; set it under ${at}components`);
       const face = Object.entries(FONTS).find(([, each]) => each === path)?.[0];
-      if (face) fail(`[${at}roles] ${path} is a face; set it under [fonts] as ${face} = ${face === "icon" ? '"<icon set>"' : '["<family>", "<fallback>"]'}`);
-      if (role?.type === "typography") fail(`[${at}roles] ${path} is a text style; give its fields, such as ${path} = { size = "1rem", weight = 400 } (${STYLE_FIELDS.join(", ")})`);
+      if (face) fail(`${at}roles ${path} is a face; set it under fonts as ${face} = ${face === "icon" ? '"<icon set>"' : '["<family>", "<fallback>"]'}`);
+      if (role?.type === "typography") fail(`${at}roles ${path} is a text style; give its fields, such as ${path} = { size = "1rem", weight = 400 } (${STYLE_FIELDS.join(", ")})`);
       if (!role) {
         const owner = bases.findLast(({ tree }) => lookup(tree, path));
         const core = owner && aliasedRole(owner.tree, path);
         fail(core
-          ? `[${at}roles] ${path} is base ${owner!.name}'s name for the core role ${core}; set ${core} instead`
+          ? `${at}roles ${path} is base ${owner!.name}'s name for the core role ${core}; set ${core} instead`
           : owner
-            ? `[${at}roles] ${path} is not a core role; it is base ${owner.name}'s own, so set it under [${at}platform.${owner.name}.roles]`
-            : `[${at}roles] ${path} is not a role (docs/theme.md lists the core roles)`);
+            ? `${at}roles ${path} is not a core role; it is base ${owner.name}'s own, so set it under ${at}platform.${owner.name}.roles`
+            : `${at}roles ${path} is not a role (docs/theme.md lists the core roles)`);
       }
       set(`${at}roles`, path, value, role!.type);
     }
@@ -1175,10 +1175,10 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     // a table with a type for what a plain value cannot say. They cannot take a core role's path or the component or palette groups.
     for (const [path, spec] of Object.entries(own.tokens ?? {})) {
       const table = `${at}tokens`;
-      if (Object.values(FONTS).includes(path)) fail(`[${table}] ${path} is a face; set it under [fonts]`);
-      if (roleAt(path)) fail(`[${table}] ${path} is a core role; set it under [${at}roles]`);
-      if (path === COMP || path.startsWith(`${COMP}.`)) fail(`[${table}] ${path} is a component token; set it under [${at}components]`);
-      if (path === "palette" || path.startsWith("palette.")) fail(`[${table}] ${path} is in the palette group, which [${at}palette] makes`);
+      if (Object.values(FONTS).includes(path)) fail(`${table} ${path} is a face; set it under fonts`);
+      if (roleAt(path)) fail(`${table} ${path} is a core role; set it under ${at}roles`);
+      if (path === COMP || path.startsWith(`${COMP}.`)) fail(`${table} ${path} is a component token; set it under ${at}components`);
+      if (path === "palette" || path.startsWith("palette.")) fail(`${table} ${path} is in the palette group, which ${at}palette makes`);
       const { value, type, description } = typeof spec === "object" ? spec : { value: spec, type: undefined, description: undefined };
       let made: Record<string, unknown>;
       if (typeof value === "string" && ALIAS_VALUE.test(value)) made = { ...(type && { $type: type }), $value: value };
@@ -1187,12 +1187,12 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
         const [, amount, unit] = value.match(DURATION)!;
         made = { $type: "duration", $value: { value: Number(amount), unit } };
       } else if (typeof value === "string" || typeof value === "number") made = roleToken(table, path, value, palettes[mode], palettes);
-      else if (type === undefined) return fail(`[${table}] ${path} needs a type, since its value is not a string or a number`);
+      else if (type === undefined) return fail(`${table} ${path} needs a type, since its value is not a string or a number`);
       else made = { $type: type, $value: value };
-      if (type !== undefined && made.$type !== undefined && made.$type !== type) fail(`[${table}] ${path} is a ${type}, but its value reads as a ${made.$type}`);
+      if (type !== undefined && made.$type !== undefined && made.$type !== type) fail(`${table} ${path} is a ${type}, but its value reads as a ${made.$type}`);
       // A token a base already sets keeps its type: the theme changes the value, not what the value means.
       const held = bases.map(({ name, tree }) => ({ name, found: lookup(tree, path) })).findLast(({ found }) => found?.type !== undefined);
-      if (made.$type !== undefined && held && held.found!.type !== made.$type) fail(`[${table}] ${path} is a ${made.$type}, but the base ${held.name} sets it as a ${held.found!.type}`);
+      if (made.$type !== undefined && held && held.found!.type !== made.$type) fail(`${table} ${path} is a ${made.$type}, but the base ${held.name} sets it as a ${held.found!.type}`);
       put(roles, path, description ? { ...made, $description: description } : made);
     }
     for (const [name, platformRoles] of Object.entries(own.platform)) {
@@ -1201,20 +1201,20 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       if (!base) continue;
       const table = `${at}platform.${name}.roles`;
       for (const [path, value] of Object.entries(platformRoles)) {
-        if (roleAt(path)) fail(`[${at}platform.${name}.roles] ${path} is a core role; set it under [${at}roles]`);
-        if (path.startsWith(`${COMP}.`)) fail(`[${at}platform.${name}.roles] ${path} is a component token; set it under [${at}platform.${name}.components]`);
+        if (roleAt(path)) fail(`${at}platform.${name}.roles ${path} is a core role; set it under ${at}roles`);
+        if (path.startsWith(`${COMP}.`)) fail(`${at}platform.${name}.roles ${path} is a component token; set it under ${at}platform.${name}.components`);
         const known = lookup(base!.tree, path);
         if (!known) {
           // A part of a style a core role carries, such as md.sys.typescale.body-large.size, is that role's to set.
           const carrier = carriedStyle(loaded.mappings[name], path);
           fail(carrier
-            ? `[${table}] ${path} is part of ${carrier.token}, which the core role ${carrier.role} carries; set ${carrier.role}.${({ font: "family" } as Record<string, string>)[path.split(".").at(-1)!] ?? path.split(".").at(-1)} under [${at}roles]`
-            : `[${table}] ${path} is not a role base ${name} has`);
+            ? `${table} ${path} is part of ${carrier.token}, which the core role ${carrier.role} carries; set ${carrier.role}.${({ font: "family" } as Record<string, string>)[path.split(".").at(-1)!] ?? path.split(".").at(-1)} under ${at}roles`
+            : `${table} ${path} is not a role base ${name} has`);
         }
         // A name that stands for a core role is the role's to set; one with a mapping row of its own (a style's face that
         // follows a font role by default) is the platform's.
         const core = loaded.mappings[name]?.[path] ? undefined : aliasedRole(base!.tree, path);
-        if (core) fail(`[${at}platform.${name}.roles] ${path} is base ${name}'s name for the core role ${core}; set ${core} under [${at}roles]`);
+        if (core) fail(`${at}platform.${name}.roles ${path} is base ${name}'s name for the core role ${core}; set ${core} under ${at}roles`);
         set(table, path, value, known!.type);
       }
     }
@@ -1227,7 +1227,7 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
       if (typeof value === "string" && value.includes(".") && !LENGTH.test(value) && !Object.hasOwn(palettes[mode], value)) {
         const target = typeAt(value);
         if (target) {
-          if (target !== type) fail(`[${table}] ${path} is a ${type}, but ${value} is a ${target}`);
+          if (target !== type) fail(`${table} ${path} is a ${type}, but ${value} is a ${target}`);
           return void put(roles, path, { $type: type, $value: `{${value}}` });
         }
       }
@@ -1235,16 +1235,16 @@ export const compile = (theme: Theme, loaded: LoadedBases, inputs: { name: strin
     };
     const spec = new Map(componentTokens().map((token) => [token.path, PROPERTIES[token.property]!.type]));
     for (const [path, value] of Object.entries(own.components ?? {})) {
-      if (!spec.has(path)) fail(`[${at}components] ${path} is not a component token (docs/components.md gives the paths)`);
+      if (!spec.has(path)) fail(`${at}components ${path} is not a component token (docs/components.md gives the paths)`);
       component(`${at}components`, path, value, spec.get(path));
     }
     for (const [name, table] of Object.entries(own.platformComponents ?? {})) {
       const base = bases.find((each) => each.name === name);
       if (!base) continue;
       for (const [path, value] of Object.entries(table)) {
-        if (spec.has(path)) fail(`[${at}platform.${name}.components] ${path} is in the component spec; set it under [${at}components]`);
+        if (spec.has(path)) fail(`${at}platform.${name}.components ${path} is in the component spec; set it under ${at}components`);
         const known = path.startsWith(`${COMP}.`) ? lookup(base!.tree, path) : undefined;
-        if (!known) fail(`[${at}platform.${name}.components] ${path} is not a component token base ${name} has`);
+        if (!known) fail(`${at}platform.${name}.components ${path} is not a component token base ${name} has`);
         component(`${at}platform.${name}.components`, path, value, known!.type);
       }
     }
@@ -1309,13 +1309,13 @@ const NO_CHECKS: Checks = { floor: (_fg, _bg, ratio) => [ratio], pairs: [], exce
 const checkExceptions = (theme: Theme) => {
   const exceptions = Object.values(theme.contrast ?? {});
   for (const { name, fg, bg, min } of exceptions) {
-    const where = `[contrast.exceptions.${name}]`;
+    const where = `the ${name} exception`;
     const role = roleAt(fg);
-    if (!role?.contrast) fail(`${where} fg ${fg} is not a role the build holds to a ratio (those are the roles docs/theme.md's contrast table lists); a pair of other tokens is a [[contrast.pairs]] entry`);
+    if (!role?.contrast) fail(`${where} fg ${fg} is not a role the build holds to a ratio (those are the roles docs/theme.md's contrast table lists); a pair of other tokens is a required pair`);
     if (!role!.contrast!.on.includes(bg)) fail(`${where} ${fg} on ${bg} is not a pair the build checks; ${fg} reads on ${role!.contrast!.on.join(", ")}`);
     if (min >= role!.contrast!.ratio) fail(`${where} min ${min} is not below the ${role!.contrast!.ratio}:1 floor of ${fg}, so it excepts nothing; ${removeHint(theme, name)}`);
     const twin = exceptions.find((each) => each.name !== name && each.fg === fg && each.bg === bg);
-    if (twin) fail(`[contrast.exceptions.${twin.name}] and ${where} both except ${fg} on ${bg}; keep one (a theme drops a kit's with drop = true)`);
+    if (twin) fail(`the ${twin.name} exception and ${where} both except ${fg} on ${bg}; keep one (a theme drops a kit's with drop = true)`);
   }
 };
 
@@ -1474,7 +1474,7 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
   if (surface && text) {
     const actual: Scheme = luminance(surface) < luminance(text) ? "dark" : "light";
     if (actual !== mode.scheme) {
-      problems.push({ kind: "scheme", token: "color.surface.default", message: `its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: under [modes] beside default = "<name>" for the default mode, or in [modes.${mode.name}] for another` });
+      problems.push({ kind: "scheme", token: "color.surface.default", message: `its scheme is ${mode.scheme}, but color.surface.default (${surface}) is ${actual === "dark" ? "darker" : "lighter"} than color.text.default (${text}); state scheme = "${actual}" for it: in the modes setting beside default = "<name>" for the default mode, or in the mode ${mode.name} for another` });
     }
   }
   const seen = new Set(["color.surface.default", "color.text.default"]);
@@ -1493,7 +1493,7 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
       problems.push({
         kind: "contrast", check: "role", token: role.path, bg: on, reads: Math.floor(reads * 100) / 100, needs, pair: { fg: role.path, bg: on },
         ...(exception && { exception: exception.name, ...(waiting && { pending: true }) }),
-        message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the [contrast.exceptions.${excepted}] exception` : ""}${waiting ? `; [contrast.exceptions.${waiting}] has no why, so it lowers nothing until a person approves it` : ""}`,
+        message: `${role.path} (${fg}) reads ${reads.toFixed(2)}:1 on ${on} (${bg}), below the ${needs}:1 it needs${excepted ? ` with the ${excepted} exception` : ""}${waiting ? `; approval pending: add a reason for the ${waiting} exception, which lowers nothing until a person gives one` : ""}`,
       });
     }
   }
@@ -1502,10 +1502,10 @@ export const problemsIn = (mode: ThemeMode, tokens: Token[], components: Token[]
   for (const { fg, bg, min } of pairs) {
     if (!every.has(fg) || !every.has(bg)) continue;
     const [fore, back] = [fg, bg].map((path) => hexOf(every.get(path)));
-    if (!fore || !back) { problems.push({ kind: "opaque", check: "required", token: fg, bg, message: `[[contrast.pairs]] ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it` }); continue; }
+    if (!fore || !back) { problems.push({ kind: "opaque", check: "required", token: fg, bg, message: `the required pair ${fg} on ${bg} is not an opaque pair, so no ratio can be measured for it` }); continue; }
     const reads = contrast(fore, back);
     measuredPairs.push({ fg, fgHex: fore, bgHex: back, needs: min });
-    if (reads < min) problems.push({ kind: "contrast", check: "required", token: fg, bg, reads: Math.floor(reads * 100) / 100, needs: min, message: `${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that [[contrast.pairs]] requires` });
+    if (reads < min) problems.push({ kind: "contrast", check: "required", token: fg, bg, reads: Math.floor(reads * 100) / 100, needs: min, message: `${fg} (${fore}) reads ${reads.toFixed(2)}:1 on ${bg} (${back}), below the ${min}:1 that the required pair needs` });
   }
   const all = [...problems, ...contrastProblems(tokens, components, undefined, { floor: (fg, bg, ratio) => floor(fg, bg, ratio)[0], exceptionFor, measured: measuredPairs })];
   // One fix per foreground: the nearest colour that passes every pair it is measured in, the passing ones too.
@@ -1651,7 +1651,7 @@ export const resolveAll = async (
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
     const held = loaded.modes.map((mode) => loaded.byMode[mode.name].find((each) => each.name === name)).filter((each) => each !== undefined);
     for (const [table, path] of tokenPaths(theme)) {
-      if (held.some((each) => lookup(each!.tree, path))) fail(`[${table}] ${path} is a token of the platform base ${name}; set it under [${table.replace(/tokens$/, "")}platform.${name}.roles]`);
+      if (held.some((each) => lookup(each!.tree, path))) fail(`${table} ${path} is a token of the platform base ${name}; set it under ${table.replace(/tokens$/, "")}platform.${name}.roles`);
     }
     Object.assign(resolved.mappings, loaded.mappings);
     // The language alone: the platform base's own chain, in the theme's modes, with none of the theme's bases or tables.
@@ -1673,14 +1673,14 @@ export const resolveAll = async (
     }
     // Every mode has both roles as opaque colours, or its contrast check would have failed it.
     const floor = roleAt(exception.fg)!.contrast!.ratio;
-    if (worst!.reads >= floor) fail(`[contrast.exceptions.${exception.name}] ${exception.fg} on ${exception.bg} reads ${worst!.reads.toFixed(2)}:1 at worst, at or above its ${floor}:1 floor in every mode and family, so it excepts nothing; ${removeHint(theme, exception.name)}`);
+    if (worst!.reads >= floor) fail(`the ${exception.name} exception ${exception.fg} on ${exception.bg} reads ${worst!.reads.toFixed(2)}:1 at worst, at or above its ${floor}:1 floor in every mode and family, so it excepts nothing; ${removeHint(theme, exception.name)}`);
     return { ...exception, floor, ...worst!, reads: Math.floor(worst!.reads * 100) / 100 };
   });
   resolved.contrast = read.filter((each): each is ContrastRead => each.why !== undefined);
   // A required pair must name tokens some resolution has, or it checks nothing.
   for (const { fg, bg } of theme.pairs ?? []) {
     const found = families.some(([, permutations]) => permutations.some(({ tokens, components }) => [fg, bg].every((path) => [...tokens, ...components].some((token) => token.path === path))));
-    if (!found) fail(`[[contrast.pairs]] ${fg} on ${bg} names a token no mode or platform family has, so it checks nothing`);
+    if (!found) fail(`the required pair ${fg} on ${bg} names a token no mode or platform family has, so it checks nothing`);
   }
   return resolved;
 };

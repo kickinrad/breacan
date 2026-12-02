@@ -45,6 +45,15 @@ export const sourceBadge = (section, language) => {
     : make("span", { class: "badge", "data-source": section.dataset.source, text });
 };
 
+const KNOWN_KINDS = { contrast: "Contrast", opaque: "Values to review", scheme: "Scheme", receipt: "Files", build: "Build" };
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1).replaceAll("-", " ");
+/** A problem kind in words: the core's own by its title, an addon's `<addon>/<check>` as "Check · addon". */
+export const kindName = (kind) => KNOWN_KINDS[kind] ?? (kind.includes("/") ? `${capital(kind.split("/")[1])} · ${kind.split("/")[0]}` : capital(kind));
+
+// studio rebuilds when theme.toml changes, so a message that tells the reader to run `breacan build` says what happened only.
+/** A check's message as studio says it: without the instruction to run the build, which studio does itself. */
+export const plain = (message) => message.replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim();
+
 /** The header's status line: what happened last, marked when it is a problem. */
 export const status = (message, problem = false) => {
   const line = $("status");

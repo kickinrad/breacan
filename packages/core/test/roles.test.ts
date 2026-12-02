@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The core's roles: the neutral base gives each one a value that reads, a chain must cover them all, a base's
-// mapping table must match what it sets, and theme.toml's [platform] tables are checked as [roles] is.
+// mapping table must match what it sets, and theme.toml's [platform] tables are checked as roles is.
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -98,6 +98,6 @@ test("a mapping row may be resolved: published, named by the platform, with a no
 test("theme.toml reads [platform.<name>.roles] and refuses any other key there", async () => {
   const read = await toml('[platform.material.roles]\nmd.sys.color.surface-dim = "#101010"\n');
   expect(read.platform).toEqual({ material: { "md.sys.color.surface-dim": "#101010" } });
-  await expect(toml('[platform.material]\ndial = "native"\n')).rejects.toThrow('[platform.material] has an unknown key "dial" (expected roles, components)');
-  await expect(toml('[roles]\n"md.sys.x" = 1\n').then((each) => load(each).then((loaded) => compile(each, loaded)))).rejects.toThrow("[roles] md.sys.x is not a role");
+  await expect(toml('[platform.material]\ndial = "native"\n')).rejects.toThrow('platform.material has an unknown key "dial" (expected roles, components)');
+  await expect(toml('[roles]\n"md.sys.x" = 1\n').then((each) => load(each).then((loaded) => compile(each, loaded)))).rejects.toThrow("roles md.sys.x is not a role");
 });

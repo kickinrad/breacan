@@ -77,7 +77,9 @@ const checkAddons = (addons: Addon[]) => {
     for (const part of addon.parts) {
       if (!KINDS.includes(part?.kind)) throw new Error(`${addon.name}: a part has kind "${part?.kind}"; the kinds are ${KINDS.join(", ")}`);
       if (typeof part.name !== "string" || part.name.includes(".")) throw new Error(`${addon.name}: a part's name cannot hold a "." (${JSON.stringify(part.name)}), since a set made for it is named \`<part>.<mode>\``);
-      if (part.kind === "output" && part.panel !== undefined && (typeof part.panel?.title !== "string" || part.panel.title === "" || typeof part.panel.page !== "function")) throw new Error(`${addon.name}: the panel of the output "${part.name}" must be { title, page }: title names its entry in studio, and page(context) draws it`);
+      for (const field of ["panel", "screen"] as const) {
+        if (part.kind === "output" && part[field] !== undefined && (typeof part[field]?.title !== "string" || part[field].title === "" || typeof part[field].page !== "function")) throw new Error(`${addon.name}: the ${field} of the output "${part.name}" must be { title, page }: title names its entry in studio, and page(context) draws it`);
+      }
       const held = owners.get(part.name);
       if (held && held.addon !== addon.name) throw new Error(`${addon.name} and ${held.addon} both provide a part named "${part.name}"`);
       if (held?.kinds.has(part.kind)) throw new Error(`${addon.name} has two ${part.kind} parts named "${part.name}"`);

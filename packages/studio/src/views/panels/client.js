@@ -8,9 +8,11 @@
 import { make, region } from "/client/dom.js";
 
 export const order = 20;
+// A project's own panels sit under Project, so these are the outputs' alone.
+const outputs = (state) => state.panels.filter((each) => !each.own);
 // The panel page is declared even with no panel, so a link to one that is gone is told so by name.
 export const pages = (state) => [
-  { view: "panel", place: "outputs", noun: "panel", heading: "Panels", names: state.panels.map(({ name }) => name), titles: Object.fromEntries(state.panels.map(({ name, title }) => [name, title])) },
+  { view: "panel", place: "outputs", noun: "panel", heading: "Panels", names: outputs(state).map(({ name }) => name), titles: Object.fromEntries(outputs(state).map(({ name, title }) => [name, title])) },
 ];
 
 let state;
