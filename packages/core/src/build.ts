@@ -139,7 +139,7 @@ const looksOf = (
   const family = platforms[platform];
   if (!family) {
     if (given[option] === undefined) return [];
-    throw new Error(`output ${output.name}: the option ${option} sets a Look in ${platform}, which this theme does not declare; add a [platform.${platform}] table to theme.toml, or remove the option`);
+    throw new Error(`output ${output.name}: the option ${option} sets a Look in ${platform}, which this theme does not declare; add the platform ${platform} to the theme, or remove the option`);
   }
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
   const broken = problems(permutations, platform);
