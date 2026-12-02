@@ -65,11 +65,11 @@ const scan = (lines: string[]) => {
   });
 };
 
-const verify = (text: string, path: string, value: Value | undefined) => {
+const verify = (text: string, path: string, value: Value | undefined, name = "theme.toml") => {
   let parsed;
   try { parsed = Bun.TOML.parse(text); }
-  catch (error) { throw new Error(`theme.toml: ${value === undefined ? "removing" : "setting"} ${path} would make it invalid TOML (${(error as Error).message})`, { cause: error }); }
-  if (lookup(parsed, path) !== value) throw new Error(`theme.toml: ${value === undefined ? "removing" : "setting"} ${path} did not land`);
+  catch (error) { throw new Error(`${name}: ${value === undefined ? "removing" : "setting"} ${path} would make it invalid TOML (${(error as Error).message})`, { cause: error }); }
+  if (lookup(parsed, path) !== value) throw new Error(`${name}: ${value === undefined ? "removing" : "setting"} ${path} did not land`);
   return text;
 };
 
@@ -95,8 +95,9 @@ const linesOf = (text: string) => {
   };
 };
 
-/** `text` with `path` set to `value`: the key's own line changed when it is set, else one line added. */
-export const setValue = (text: string, path: string, value: Value): string => {
+/** `text` with `path` set to `value`: the key's own line changed when it is set, else one line added. `name` is the
+ * file's, for its errors: theme.toml, or the store an addon's approval names. */
+export const setValue = (text: string, path: string, value: Value, name = "theme.toml"): string => {
   const file = linesOf(text);
   const { lines } = file;
   const scanned = scan(lines);
@@ -104,9 +105,9 @@ export const setValue = (text: string, path: string, value: Value): string => {
   if (found !== -1) {
     const { pair } = scanned[found]!;
     const rest = pair![4]!;
-    if (/^[[{]/.test(rest)) throw new Error(`theme.toml: ${path} is written as a list or inline table, which cannot be edited in place`);
+    if (/^[[{]/.test(rest)) throw new Error(`${name}: ${path} is written as a list or inline table, which cannot be edited in place`);
     lines[found] = pair![1]! + pair![2]! + pair![3]! + literal(value) + rest.slice(valueEnd(rest));
-    return verify(file.text(), path, value);
+    return verify(file.text(), path, value, name);
   }
   const table = tableOf(path);
   const key = path.split(".").slice(table.length);
@@ -118,7 +119,7 @@ export const setValue = (text: string, path: string, value: Value): string => {
     const quoted = pairs.some((line) => /^["']/.test(line.pair![2]!) && keyParts(line.pair![2]!).length === 1 && keyParts(line.pair![2]!)[0]!.includes("."));
     const spelt = quoted && key.length > 1 ? JSON.stringify(key.join(".")) : key.map((part) => (BARE.test(part) ? part : JSON.stringify(part))).join(".");
     file.insert((pairs.at(-1)?.at ?? header?.at ?? -1) + 1, `${spelt} = ${literal(value)}`);
-    return verify(file.text(), path, value);
+    return verify(file.text(), path, value, name);
   }
   // A new table: after the last table that shares its parent (so [modes.night.roles] follows [modes.night]), else at the end.
   const parent = joined(table.slice(0, -1));
@@ -128,13 +129,13 @@ export const setValue = (text: string, path: string, value: Value): string => {
   const end = kin.at(-1)?.at;
   if (end === undefined || !scanned.slice(end + 1).some((line) => line.header)) {
     file.append(...block);
-    return verify(file.text(), path, value);
+    return verify(file.text(), path, value, name);
   }
   // Another table follows: back over the blank lines and comments that open it.
   let at = end;
   while (at > 0 && (!lines[at]!.trim() || lines[at]!.trim().startsWith("#"))) at--;
   file.insert(at + 1, "", ...block);
-  return verify(file.text(), path, value);
+  return verify(file.text(), path, value, name);
 };
 
 /** `text` without `path`: the key's line removed, its table left in place. It fails when theme.toml does not set the key on a line of its own. */

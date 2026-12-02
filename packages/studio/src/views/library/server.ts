@@ -8,12 +8,12 @@
 // are each component's gallery cases, named as every renderer's gallery names them (`data-case`).
 //
 // A frame is the page an output part with `render` draws from theme.toml as it holds it now, at /frame/<output>/, with
-// the files it names beside it under that folder, with the faces it names loaded (fonts.ts). When theme.toml stops
+// the files it names beside it under that folder, with the faces it names loaded (`withFaces` from breacan/fonts). When theme.toml stops
 // building, a frame keeps the last page that drew, so the Library still shows the last good build.
 import { extname } from "node:path";
 import type { RenderedPage } from "breacan";
 import { axes, combos, INTERACTION, SPEC } from "breacan/components";
-import { withFaces } from "../../fonts.ts";
+import { withFaces } from "breacan/fonts";
 import { esc, html, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".json": "application/json" };
@@ -50,7 +50,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
   const undrawn = new Set<string>();
   const page = async (name: string) => {
     try {
-      const drawn = withFaces(await context.render(name));
+      const drawn = withFaces(await context.render(name), import.meta.dir);
       lastGood.set(name, drawn);
       undrawn.delete(name);
       return drawn;
