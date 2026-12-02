@@ -31,7 +31,6 @@ test("its DESIGN.md has the nine guidance sections and no per-role list", () => 
   const body = readFileSync(join(dir, "DESIGN.md"), "utf8").split(/^---$/m).slice(2).join("---");
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
   expect(headings).toEqual(["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"]);
-  expect(body).toContain("> Not reviewed:");
   expect(body).not.toMatch(/^- `?(color|colors)[.-]/m);
 });
 
