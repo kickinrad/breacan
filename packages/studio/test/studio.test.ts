@@ -5,7 +5,7 @@
 // `breacan studio` on a fixture project, run by the real CLI and driven in Chrome through playwright-core. The fixture
 // lists the real renderers: the core's web, and the workspace's @breacan/material and @breacan/apple.
 import { expect, test } from "bun:test";
-import { chmodSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { SPEC } from "breacan/components";
@@ -245,26 +245,27 @@ test("a mode removed from theme.toml while it is shown gives way to the first mo
 test("a view folder's name may hold digits; one studio cannot route stops it at start, naming the folder", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
-  const views = join(here, "../src/views");
+  // The project gets its own copy of studio, so the views added here reach no other studio, in this run or another
+  // run from the same checkout.
+  const own = join(dir, "node_modules/@breacan/studio");
+  const shared = join(here, "..");
+  rmSync(own);
+  cpSync(shared, own, { recursive: true, filter: (path) => !["test", "node_modules"].some((skip) => path.startsWith(join(shared, skip))) });
+  const views = join(own, "src/views");
   const good = join(views, "x1");
   mkdirSync(good);
-  try {
-    writeFileSync(join(good, "client.js"), "export const order = 50;\nexport const draw = () => {};\nexport const update = () => {};\n");
-    const { url, server } = await studio(dir);
-    expect((await (await fetch(`${url}api/state`)).json()).views).toContain("x1");
-    expect((await fetch(`${url}views/x1/client.js`)).status).toBe(200);
-    const page = await open(`${url}#view=screen`);
-    expect(await page.$$eval("#frames figure", (figures) => figures.length)).toBe(3);
-    await page.close();
-    server.kill();
-  } finally { rmSync(good, { recursive: true }); }
-  const bad = join(views, "Bad_view");
-  mkdirSync(bad);
-  try {
-    const { exitCode, out } = breacan(dir, "studio", "--port", "0");
-    expect(exitCode).not.toBe(0);
-    expect(out).toContain('studio: a view\'s folder name is lowercase letters, digits and "-", starting with a letter, not "Bad_view"');
-  } finally { rmSync(bad, { recursive: true }); }
+  writeFileSync(join(good, "client.js"), "export const order = 50;\nexport const draw = () => {};\nexport const update = () => {};\n");
+  const { url, server } = await studio(dir);
+  expect((await (await fetch(`${url}api/state`)).json()).views).toContain("x1");
+  expect((await fetch(`${url}views/x1/client.js`)).status).toBe(200);
+  const page = await open(`${url}#view=screen`);
+  expect(await page.$$eval("#frames figure", (figures) => figures.length)).toBe(3);
+  await page.close();
+  server.kill();
+  mkdirSync(join(views, "Bad_view"));
+  const { exitCode, out } = breacan(dir, "studio", "--port", "0");
+  expect(exitCode).not.toBe(0);
+  expect(out).toContain('studio: a view\'s folder name is lowercase letters, digits and "-", starting with a letter, not "Bad_view"');
 });
 
 test("a narrow screen stacks the columns, and every control stays on screen", async () => {
