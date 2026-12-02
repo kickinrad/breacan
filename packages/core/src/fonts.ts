@@ -21,7 +21,11 @@ export const FACES: Record<string, string> = {
   Roboto: "@fontsource-variable/roboto-flex",
   Inter: "@fontsource-variable/inter",
   "Material Symbols Outlined": "@fontsource-variable/material-symbols-outlined",
+  "PT Mono": "@fontsource/pt-mono",
 };
+
+// The families a stylesheet resolves without a file: CSS's generic families and the system-font keywords.
+const VIEWERS = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|math|emoji|fangsong|-apple-system|blinkmacsystemfont)$/i;
 
 interface Loaded { pkg: string; license: string; css: string; files: { name: string; content: Uint8Array }[] }
 
@@ -97,7 +101,12 @@ export const importLine = ({ path, from }: { path: string; from: string }) => {
  * notice in `path/licenses/`, which the stylesheet names. Nothing when no served face is named.
  */
 export const fontFiles = (tokens: Token[], path: string, from: string, warn: (message: string) => void, also?: string): OutputFile[] => {
-  const { css, files, licenses, missing } = facesOf(familiesOf(tokens), "files", from, also);
+  const names = familiesOf(tokens);
+  // The first family of each font role's stack is the face the kit means; the rest are fallbacks (Menlo, Consolas)
+  // that the viewer has. An icon set such as Lucide is drawn by the kit, not served as a font.
+  const roles = tokens.filter((token) => token.type === "fontFamily" && token.path.startsWith("font.")).map((token) => [token.value as string | string[]].flat()[0]!);
+  const { css, files, licenses, missing } = facesOf(names, "files", from, also);
+  for (const face of roles.filter((family) => !Object.hasOwn(FACES, family) && !VIEWERS.test(family))) warn(`${face} has no font package Breacán knows; it is not bundled`);
   for (const pkg of missing) warn(`${pkg} is not installed, so its faces are not written; add it to the project (bun add ${pkg})`);
   if (!files.length) return [];
   const notices = [...licenses].map(([pkg, text]) => ({ pkg, path: join(path, "licenses", `${pkg.split("/").pop()}.txt`), text }));

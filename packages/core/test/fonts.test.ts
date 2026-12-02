@@ -25,7 +25,7 @@ const project = (fonts: string, installed = true) => {
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   if (installed) {
-    mkdirSync(join(dir, "node_modules/@fontsource-variable"), { recursive: true });
+    for (const pkg of new Set(Object.values(FACES))) mkdirSync(join(dir, "node_modules", dirname(pkg)), { recursive: true });
     for (const pkg of new Set(Object.values(FACES))) symlinkSync(dirname(fileURLToPath(import.meta.resolve(`${pkg}/package.json`))), join(dir, "node_modules", pkg));
   }
   writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [], options: { breacan: { path: "styles/tokens.css" } } });\n');
@@ -68,11 +68,11 @@ test("the build writes each face the theme names, as bytes, with @font-face rule
   expect(breacan(dir, "check").stderr).toContain("src/styles/fonts/files/inter-latin-wght-normal.woff2 was edited by hand");
 });
 
-test("a face Breacán does not serve is the viewer's own: nothing is written and nothing is said", () => {
+test("a face Breacán does not serve writes nothing and is named in a warning", () => {
   const dir = project('body = ["Comic Neue", "sans-serif"]');
   const built = breacan(dir, "build");
   expect(built.exitCode).toBe(0);
-  expect(built.stderr).toBe("");
+  expect(built.stderr).toContain("Comic Neue has no font package Breacán knows; it is not bundled");
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });
 
@@ -118,4 +118,21 @@ test("a face whose package is not installed is named by package and writes nothi
   const warned: string[] = [];
   expect(fontFiles(tokens, "src/styles/fonts", none, (message) => warned.push(message), none)).toEqual([]);
   expect(warned).toEqual(["@fontsource-variable/inter is not installed, so its faces are not written; add it to the project (bun add @fontsource-variable/inter)"]);
+});
+
+test("a theme naming PT Mono writes its files and licence beside tokens.css", () => {
+  const dir = project('body = ["Inter", "sans-serif"]\ndisplay = ["Inter", "sans-serif"]\nmono = ["PT Mono", "monospace"]');
+  const { exitCode, stderr } = breacan(dir, "build");
+  expect(exitCode).toBe(0);
+  expect(stderr).not.toMatch(/no font package/);
+  expect(readFileSync(join(dir, "src/styles/fonts/fonts.css"), "utf8")).toContain('font-family: "PT Mono"');
+  expect(existsSync(join(dir, "src/styles/fonts/files/pt-mono-latin-400-normal.woff2"))).toBe(true);
+  expect(readFileSync(join(dir, "src/styles/fonts/licenses/pt-mono.txt"), "utf8")).toContain("SIL Open Font License");
+});
+
+test("a named face the table does not know warns; generic families do not", () => {
+  const tokens = [{ path: "font.body", type: "fontFamily", value: ["Comic Neue", "system-ui", "sans-serif"] }] as never;
+  const warned: string[] = [];
+  fontFiles(tokens, "src/styles/fonts", here, (message) => warned.push(message), here);
+  expect(warned).toEqual(["Comic Neue has no font package Breacán knows; it is not bundled"]);
 });
