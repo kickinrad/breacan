@@ -14,7 +14,7 @@ import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
 import { languageName, themeLabel } from "../../names.ts";
-import { fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
+import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
@@ -227,7 +227,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
         let file;
         try { file = faces().files.find((each) => each.path === `fonts/${font[1]}`); }
         catch (error) { return new Response(error instanceof Error ? error.message : String(error), { status: 500, headers: NO_STORE }); }
-        return file ? new Response(file.content, { headers: { ...NO_STORE, "Content-Type": "font/woff2" } }) : new Response("Not found", { status: 404 });
+        return file ? new Response(bodyOf(file.content), { headers: { ...NO_STORE, "Content-Type": "font/woff2" } }) : new Response("Not found", { status: 404 });
       }
       const opened = url.pathname.match(/^\/file\/(.+)$/);
       if (!opened) return undefined;

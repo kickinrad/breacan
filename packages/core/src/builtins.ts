@@ -134,12 +134,12 @@ export const builtins = defineAddon({
           return console.log(listed.length ? listed.map((each) => `${each.name}  ${each.summary} (${each.addon})`).join("\n") : "no addon adds an action");
         }
         // The confirm step: the person answers on the terminal, or --yes answers for them; with neither, nothing runs.
-        const { ran, result } = await act(name, (summary) => {
+        const run = await act(name, (summary) => {
           if (flags.yes) return true;
           if (!process.stdin.isTTY) throw new Error(`action: ${name} asks before it runs, and there is no terminal to ask on; give --yes to answer for the person`);
           return /^y(es)?$/i.test(prompt(`${summary} Run ${name}? [y/N]`)?.trim() ?? "");
         });
-        console.log(ran ? `ran ${name}${result ? `: ${result}` : ""}` : `did not run ${name}`);
+        console.log(run.ran ? `ran ${name}${run.result ? `: ${run.result}` : ""}` : `did not run ${name}`);
       },
     }),
     defineCommand({

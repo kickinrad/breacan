@@ -10,7 +10,7 @@
 //
 // With no `look` set, the page draws the theme's.
 import { join } from "node:path";
-import { ROLES, type ContrastException, type ContrastPair, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token } from "breacan";
+import { ROLES, type ContrastException, type ContrastPair, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token, type TokenValues } from "breacan";
 import { contrast } from "breacan/color";
 import { cssValue, cssVar, withTracking } from "breacan/css";
 import { increased } from "./contrast.ts";
@@ -80,8 +80,8 @@ const variables = (modes: { permutation: Permutation; tokens: Token[] }[]) => {
 const STAND_IN = "Inter";
 const standIn = (family: unknown) => (Array.isArray(family) && family.includes("-apple-system") && !family.includes(STAND_IN)
   ? family.flatMap((face) => (face === "-apple-system" ? [face, STAND_IN] : [face])) : family);
-const withStandIn = (tokens: Token[]): Token[] => tokens.map((token) => {
-  if (token.type === "fontFamily") return { ...token, value: standIn(token.value) as Token["value"] };
+const withStandIn = (tokens: Token[]): Token[] => tokens.map((token): Token => {
+  if (token.type === "fontFamily") return { ...token, value: standIn(token.value) as TokenValues["fontFamily"] };
   if (token.type === "typography") return { ...token, value: { ...(token.value as object), fontFamily: standIn((token.value as { fontFamily: unknown }).fontFamily) } };
   return token;
 });

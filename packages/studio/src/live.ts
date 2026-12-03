@@ -174,7 +174,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   // too. A fresh check costs tens of milliseconds, which a local tool can pay for each read of the state.
   const fresh = async (): Promise<Problem[]> => {
     await syncConfig();
-    if (configError !== undefined) return [{ kind: "build", message: configError }];
+    if (configError !== undefined) return [{ kind: "build", id: "build", message: configError }];
     return (await context.problems()) as Problem[];
   };
 

@@ -26,7 +26,7 @@ test("every entry passes, the bundled copy matches, and each @breacan package is
   expect(problems).toEqual([]);
   expect(readFileSync(join(root, "packages/core/src/addon-index.json"), "utf8")).toBe(bundle(entries));
   const packages = readdirSync(join(root, "packages")).filter((dir) => dir !== "core");
-  for (const dir of packages) expect(entries.map((entry) => entry.name)).toContain(`@breacan/${dir}`);
+  for (const dir of packages) expect(entries.map((entry) => (entry as { name: string }).name)).toContain(`@breacan/${dir}`);
 });
 
 test("the script exits 1 on a bad entry in an isolated index, naming the file, and 0 on the repo's index", () => {

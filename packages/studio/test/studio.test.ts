@@ -279,7 +279,7 @@ test("a narrow screen stacks the columns, and every control stays on screen", as
   // The frame scrolls to the screen within itself; studio's page stays at its top.
   await frameOf(page, "web");
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const lefts = await page.$$eval("#frames figure", (figures) => figures.filter((each) => !each.hidden).map((each) => Math.round(each.getBoundingClientRect().left)));
+  const lefts = await page.$$eval("#frames figure", (figures) => figures.filter((each) => !(each as HTMLElement).hidden).map((each) => Math.round(each.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
   expect(lefts).toHaveLength(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

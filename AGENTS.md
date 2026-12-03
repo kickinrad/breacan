@@ -5,6 +5,7 @@ Builds a project's `theme.toml` (DTCG 2025.10 tokens underneath) into files for 
 ## Commands
 
 - `mise run setup`, then `mise run test`. `mise run check` starts the core and prints its usage.
+- `mise run typecheck` runs `tsc --noEmit` (strict) over every package; CI runs it.
 - `bun test` in `packages/core` tests the core alone.
 - `mise run pack-smoke` installs the packed core in an empty folder as a consumer would.
 - `mise run local-registry` runs a local npm registry with every workspace package published to it, for trying a first-run flow before the packages are on npm (`bunx breacan init`, then `bunx breacan studio`). It prints the environment that points bun at it. Run `bunx` with no `breacan` on the PATH, or it runs that one.

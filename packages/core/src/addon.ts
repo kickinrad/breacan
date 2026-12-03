@@ -231,6 +231,16 @@ export interface MappingRow {
   resolved?: true;
 }
 
+/** What every part may do besides return its result: read a project file, and tell the person running the build. */
+export interface Talk {
+  /** Reads a file from the project root and records it as a build input, so `breacan check` holds it. */
+  read(path: string): Promise<string>;
+  /** Prints a line to stdout, prefixed with the part's name. */
+  log(message: string): void;
+  /** Prints a line to stderr, prefixed with `warning:` and the part's name. The build goes on. */
+  warn(message: string): void;
+}
+
 export interface InputContext<O> extends Talk {
   options: O;
 }

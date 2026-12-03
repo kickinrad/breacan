@@ -9,6 +9,10 @@ run = "bun install --frozen-lockfile"
 # The core starts and prints its usage.
 run = "bun packages/core/bin/breacan.mjs --help >/dev/null"
 
+[tasks.typecheck]
+# TypeScript checks every package, strict, without writing a file.
+run = "bunx tsc --noEmit"
+
 [tasks.test]
 run = "bun test"
 

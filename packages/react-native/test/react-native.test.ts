@@ -99,7 +99,7 @@ test("path moves the file and must end in .ts; a misspelt option lists the known
 });
 
 // The write function over resolutions made by hand.
-const part = reactNative.parts[0] as OutputPart<{ path: string }>;
+const part = reactNative.parts[0] as OutputPart<{ path: { type: "string"; description: string; required: true } }>;
 // A hand-made resolution has the mode its input names, `night` when it names none.
 const write = (permutations: Partial<Permutation>[]) => part.write({
   theme: { name: "acme", modes: [] },

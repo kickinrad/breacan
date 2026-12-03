@@ -139,7 +139,7 @@ test("compile writes one document: the modes are a modifier whose contexts are t
     const tokens = [...own, ...components];
     const theirs = resolver.apply(input);
     expect(Object.keys(theirs).sort()).toEqual(tokens.map((token) => token.path).sort());
-    for (const token of tokens) if (token.type === "color") expect(theirs[token.path].$value.components, `${input.mode} ${token.path}`).toEqual(token.value.components);
+    for (const token of tokens) if (token.type === "color") expect((theirs[token.path].$value as { components: unknown }).components, `${input.mode} ${token.path}`).toEqual(token.value.components);
   }
 });
 

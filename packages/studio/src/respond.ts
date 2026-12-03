@@ -9,6 +9,9 @@ import type { Live } from "./live.ts";
 // own controls over the editor.
 export const NO_STORE = { "Cache-Control": "no-store" };
 
+/** A file's content as a response body: text as it is, bytes copied into a plain ArrayBuffer, which `Response` takes. */
+export const bodyOf = (content: string | Uint8Array): string | Uint8Array<ArrayBuffer> => (typeof content === "string" ? content : new Uint8Array(content));
+
 /** Text made safe inside HTML. */
 export const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
 

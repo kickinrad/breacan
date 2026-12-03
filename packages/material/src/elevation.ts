@@ -32,7 +32,7 @@ const px = (value: number) => ({ value, unit: "px" });
  * DTCG colour value. DTCG 2025.10 cannot give a reference an opacity, so the value holds the colour the base gives
  * md.sys.color.shadow; the renderer draws from the variable, which a theme's override reaches.
  */
-export const shadowValue = (level: number, shadow: { components: number[]; hex: string }) => {
+export const shadowValue = (level: number, shadow: { components: (number | "none")[]; hex: string }) => {
   const at = LEVELS[level];
   if (!at) throw new Error(`material: Material's elevation has no level ${level}; it has 0 to 5`);
   return ([[at.key, OPACITY.key], [at.ambient, OPACITY.ambient]] as const).map(([[y, blur, spread], alpha]) =>

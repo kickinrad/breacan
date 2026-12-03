@@ -80,7 +80,7 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   });
   const normal = await drawn();
   expect(normal.button).toBe(red);
-  expect(normal.error).toBe(root("md-sys-color-error"));
+  expect(normal.error).toBe(root("md-sys-color-error")!);
   // Material's shadow, black at 30% and 15%, at level 1: the neutral base's raised height is 1px.
   expect(normal.card).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 2px 0px, color(srgb 0 0 0 / 0.15) 0px 1px 3px 1px");
   expect(normal.duration).not.toMatch(/^0s/);

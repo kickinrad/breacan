@@ -157,7 +157,7 @@ test("the resolver document is one Terrazzo's DTCG 2025.10 parser reads to the s
   const tokens = [...own, ...components];
   expect(input).toEqual({});
   expect(Object.keys(theirs).sort()).toEqual(tokens.map((token) => token.path).sort());
-  for (const token of tokens) if (token.type === "color") expect(theirs[token.path].$value.components).toEqual(token.value.components);
+  for (const token of tokens) if (token.type === "color") expect((theirs[token.path].$value as { components: unknown }).components).toEqual(token.value.components);
 });
 
 test("build writes the stylesheet and receipt; check passes, then fails on a hand edit", () => {

@@ -126,7 +126,7 @@ export const page = ({ name, variables, components, modes = [], icons, springs }
   for (const [component, { platforms: { material } }] of Object.entries(SPEC.components)) {
     const open = `<section class="bc-specimen" id="component-${component}" data-component="${component}">`;
     if (!html.includes(open)) throw new Error(`material: the web renderer's page has no section for ${component}`);
-    const source = ` data-source="${material.status}"${material.name ? ` data-source-name="${esc(material.name)}"` : ""} data-source-cite="${esc(material.cite)}"`;
+    const source = ` data-source="${material.status}"${material.name ? ` data-source-name="${esc(material.name)}"` : ""} data-source-cite="${esc(material.cite!)}"`;
     html = html.replace(open, open.replace(">", `${source}>`));
   }
   return html;
