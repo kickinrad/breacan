@@ -1,6 +1,6 @@
 {
   "packages/agent-plugin": "0.0.0",
-  "packages/apple": "0.0.0",
+  "packages/apple": "0.1.0",
   "packages/claude-design": "0.0.0",
   "packages/core": "0.0.0",
   "packages/design-md": "0.0.0",
