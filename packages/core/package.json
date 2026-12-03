@@ -1,6 +1,6 @@
 {
   "name": "breacan",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Build one look into each platform's native theme files from DTCG design tokens.",
   "type": "module",
   "license": "Apache-2.0",
@@ -42,12 +42,24 @@
     "@fontsource/pt-mono": "*"
   },
   "peerDependenciesMeta": {
-    "@fontsource-variable/cascadia-code": { "optional": true },
-    "@fontsource-variable/google-sans-flex": { "optional": true },
-    "@fontsource-variable/inter": { "optional": true },
-    "@fontsource-variable/material-symbols-outlined": { "optional": true },
-    "@fontsource-variable/roboto-flex": { "optional": true },
-    "@fontsource/pt-mono": { "optional": true }
+    "@fontsource-variable/cascadia-code": {
+      "optional": true
+    },
+    "@fontsource-variable/google-sans-flex": {
+      "optional": true
+    },
+    "@fontsource-variable/inter": {
+      "optional": true
+    },
+    "@fontsource-variable/material-symbols-outlined": {
+      "optional": true
+    },
+    "@fontsource-variable/roboto-flex": {
+      "optional": true
+    },
+    "@fontsource/pt-mono": {
+      "optional": true
+    }
   },
   "files": [
     "bin",
