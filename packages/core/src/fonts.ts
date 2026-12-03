@@ -21,6 +21,7 @@ export const FACES: Record<string, string> = {
   Roboto: "@fontsource-variable/roboto-flex",
   Inter: "@fontsource-variable/inter",
   "Material Symbols Outlined": "@fontsource-variable/material-symbols-outlined",
+  "Cascadia Code": "@fontsource-variable/cascadia-code",
   "PT Mono": "@fontsource/pt-mono",
 };
 

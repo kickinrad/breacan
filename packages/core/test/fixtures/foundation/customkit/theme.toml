@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 William Tierney
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# A kit on a foundation the project provides, which is not a platform's.
+name = "customkit"
+foundation = "custom"

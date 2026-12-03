@@ -247,7 +247,7 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
     }
   } else modes = kit.modes;
   return {
-    file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }),
+    file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...((own.foundation ?? kit.foundation) !== undefined && { foundation: (own.foundation ?? kit.foundation)! }),
     palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
     components: merge(kit.components, own.components), tokens: merge(kit.tokens, own.tokens), platformComponents: byPlatform(kit.platformComponents, own.platformComponents),
     fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), ...contrastOver(kit, own, path),

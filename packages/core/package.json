@@ -34,6 +34,7 @@
     "magicast": "latest"
   },
   "peerDependencies": {
+    "@fontsource-variable/cascadia-code": "*",
     "@fontsource-variable/google-sans-flex": "*",
     "@fontsource-variable/inter": "*",
     "@fontsource-variable/material-symbols-outlined": "*",
@@ -41,6 +42,7 @@
     "@fontsource/pt-mono": "*"
   },
   "peerDependenciesMeta": {
+    "@fontsource-variable/cascadia-code": { "optional": true },
     "@fontsource-variable/google-sans-flex": { "optional": true },
     "@fontsource-variable/inter": { "optional": true },
     "@fontsource-variable/material-symbols-outlined": { "optional": true },
