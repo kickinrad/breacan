@@ -1,6 +1,6 @@
 {
   "name": "@breacan/template",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Breacán template addon.",
   "type": "module",
   "license": "Apache-2.0",
