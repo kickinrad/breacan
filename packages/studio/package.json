@@ -27,7 +27,7 @@
     "playwright-core": "latest"
   },
   "dependencies": {
-    "@fontsource-variable/cascadia-code": "^5.3.0",
+    "@fontsource-variable/cascadia-code": "latest",
     "@fontsource-variable/google-sans-flex": "latest",
     "@fontsource-variable/inter": "latest",
     "@fontsource-variable/material-symbols-outlined": "latest",

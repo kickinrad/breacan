@@ -58,15 +58,19 @@ const buildTimeout = () => {
   return seconds;
 };
 
+// The build leads its own process group, so one signal ends it and every helper it started, which would otherwise hold
+// the output pipes open after the build is gone.
+const killGroup = (pid: number) => { try { process.kill(-pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; } };
+
 /**
  * `buildFresh` without blocking the caller: the same new process, awaited. Studio uses it, so a build never stops its
  * server. A build that runs past the timeout is killed and fails with a message that says so, so an addon that hangs
  * cannot hold studio's queue of edits.
  */
 export const buildFreshAsync = async (root: string, seconds = buildTimeout()) => {
-  const child = Bun.spawn([process.execPath, process.argv[1]!, "build"], { cwd: root, stdout: "pipe", stderr: "pipe" });
+  const child = Bun.spawn([process.execPath, process.argv[1]!, "build"], { cwd: root, stdout: "pipe", stderr: "pipe", detached: true });
   let late = false;
-  const timer = setTimeout(() => { late = true; child.kill("SIGKILL"); }, seconds * 1000);
+  const timer = setTimeout(() => { late = true; killGroup(child.pid); }, seconds * 1000);
   try {
     const [stdout, stderr, exitCode] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
     if (late) throw new Error(`the build did not finish in ${seconds} seconds, so it was stopped; an addon may be stuck. Run breacan build to see where`);

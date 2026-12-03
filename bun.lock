@@ -5,7 +5,7 @@
     "": {
       "name": "breacan",
       "devDependencies": {
-        "@fontsource-variable/cascadia-code": "^5.3.0",
+        "@fontsource-variable/cascadia-code": "latest",
         "@fontsource-variable/google-sans-flex": "latest",
         "@fontsource-variable/inter": "latest",
         "@fontsource-variable/material-symbols-outlined": "latest",
@@ -53,6 +53,7 @@
         "magicast": "latest",
       },
       "peerDependencies": {
+        "@fontsource-variable/cascadia-code": "*",
         "@fontsource-variable/google-sans-flex": "*",
         "@fontsource-variable/inter": "*",
         "@fontsource-variable/material-symbols-outlined": "*",
@@ -60,6 +61,7 @@
         "@fontsource/pt-mono": "*",
       },
       "optionalPeers": [
+        "@fontsource-variable/cascadia-code",
         "@fontsource-variable/google-sans-flex",
         "@fontsource-variable/inter",
         "@fontsource-variable/material-symbols-outlined",
@@ -120,7 +122,7 @@
       "name": "@breacan/studio",
       "version": "0.0.0",
       "dependencies": {
-        "@fontsource-variable/cascadia-code": "^5.3.0",
+        "@fontsource-variable/cascadia-code": "latest",
         "@fontsource-variable/google-sans-flex": "latest",
         "@fontsource-variable/inter": "latest",
         "@fontsource-variable/material-symbols-outlined": "latest",

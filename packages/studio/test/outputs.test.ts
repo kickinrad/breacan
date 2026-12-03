@@ -22,7 +22,7 @@ export default defineAddon({ name: "brand", parts: [defineOutput({
   options: { path: { type: "string", description: "Where the module goes.", default: "src/brand.ts" } },
   // While the test holds a build (a hold file), the build process says so and waits; studio's own runs never wait.
   write: ({ options }) => {
-    if (process.argv[2] === "build" && existsSync("hold")) { writeFileSync("building.flag", "1"); while (existsSync("hold")) Bun.sleepSync(20); }
+    if (process.argv[2] === "build" && existsSync("hold")) { writeFileSync("building.flag", "1"); if (existsSync("helper")) Bun.spawn(["sleep", "300"], { stdio: ["ignore", "inherit", "inherit"] }); while (existsSync("hold")) Bun.sleepSync(20); }
     return [{ path: options.path, content: "export const brand = 1;\\n" }];
   },
   snippet: (options) => \`import { brand } from "./\${options.path.replace(/\\.ts$/, "")}";\`,
@@ -174,8 +174,15 @@ test("a build that hangs fails the Look change after the timeout, and the next c
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studioWith({ BREACAN_BUILD_TIMEOUT: "4" }, dir);
   const edit = (settings: string[]) => fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ output: "apple", option: "look", settings }) });
+  // The build starts a helper that shares its output and would outlive it: the whole group is stopped, or the edit hangs.
   writeFileSync(join(dir, "hold"), "");
+  writeFileSync(join(dir, "helper"), "");
+  const config = read(dir, "breacan.config.ts");
+  const began = Date.now();
   const hung = await edit(["tinted"]);
+  expect(Date.now() - began).toBeLessThan(15_000);
+  expect(read(dir, "breacan.config.ts")).toBe(config);
+  rmSync(join(dir, "helper"));
   expect(hung.status).toBe(400);
   expect((await hung.json()).error).toContain("the build did not finish in 4 seconds, so it was stopped");
   // The held build was killed and the config is as it was; with the hold gone, the next change builds and writes.

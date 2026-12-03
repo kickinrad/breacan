@@ -154,6 +154,12 @@ test("a kit's custom foundation carries to an app that sets none, in check --jso
   expect(checkJson(app).report.theme!.foundation).toBe("custom");
 });
 
+test("an app with no foundation on a platform kit, then a kit declaring breacan, stands on the platform", () => {
+  const app = project('name = "app"\ntheme = ["./platkit/theme.toml", "./breackit/theme.toml"]\n');
+  expect(breacan(app, "build").exitCode).toBe(0);
+  expect(checkJson(app).report.theme!.foundation).toBe("plat");
+});
+
 test("a foundation the chain contradicts, or Breacán's own base by another name, fails and names why", () => {
   const says = (theme: string) => {
     const { exitCode, report } = checkJson(project(theme));
