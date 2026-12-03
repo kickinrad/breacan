@@ -9,7 +9,8 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { breacan, browser, frameOf, here, open, project, read, setup, studio, tokyo } from "./harness.ts";
+import adaptationsView from "../src/views/adaptations/server.ts";
+import { breacan, browser, frameOf, here, open, project, read, setup, studio, studioWith, tokyo } from "./harness.ts";
 
 setup();
 
@@ -21,7 +22,7 @@ export default defineAddon({ name: "brand", parts: [defineOutput({
   options: { path: { type: "string", description: "Where the module goes.", default: "src/brand.ts" } },
   // While the test holds a build (a hold file), the build process says so and waits; studio's own runs never wait.
   write: ({ options }) => {
-    if (process.argv[2] === "build" && existsSync("hold")) { writeFileSync("building.flag", "1"); while (existsSync("hold")) Bun.sleepSync(20); }
+    if (process.argv[2] === "build" && existsSync("hold")) { writeFileSync("building.flag", "1"); if (existsSync("helper")) Bun.spawn(["sleep", "300"], { stdio: ["ignore", "inherit", "inherit"] }); while (existsSync("hold")) Bun.sleepSync(20); }
     return [{ path: options.path, content: "export const brand = 1;\\n" }];
   },
   snippet: (options) => \`import { brand } from "./\${options.path.replace(/\\.ts$/, "")}";\`,
@@ -168,6 +169,29 @@ test("studio answers while a Look change builds", async () => {
   expect((await edit).status).toBe(200);
 });
 
+test("a build that hangs fails the Look change after the timeout, and the next change still runs", async () => {
+  const dir = full();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studioWith({ BREACAN_BUILD_TIMEOUT: "4" }, dir);
+  const edit = (settings: string[]) => fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ output: "apple", option: "look", settings }) });
+  // The build starts a helper that shares its output and would outlive it: the whole group is stopped, or the edit hangs.
+  writeFileSync(join(dir, "hold"), "");
+  writeFileSync(join(dir, "helper"), "");
+  const config = read(dir, "breacan.config.ts");
+  const began = Date.now();
+  const hung = await edit(["tinted"]);
+  expect(Date.now() - began).toBeLessThan(15_000);
+  expect(read(dir, "breacan.config.ts")).toBe(config);
+  rmSync(join(dir, "helper"));
+  expect(hung.status).toBe(400);
+  expect((await hung.json()).error).toContain("the build did not finish in 4 seconds, so it was stopped");
+  // The held build was killed and the config is as it was; with the hold gone, the next change builds and writes.
+  rmSync(join(dir, "hold"));
+  const before = read(dir, "breacan.config.ts");
+  expect((await edit(["tinted"])).status).toBe(200);
+  expect(read(dir, "breacan.config.ts")).not.toBe(before);
+}, 60_000);
+
 test("a Look change comes only from a page studio serves, and names a real output and option", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -242,6 +266,42 @@ test("the translation table has a column for every output that uses the adaptati
   expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Apple value", "Apple preview takes", "iOS plain takes"]);
   expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "harbour", "harbour (no Look)"]);
   expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Apple preview", "iOS plain"]);
+  await page.close();
+});
+
+test("an adaptation whose sources cannot be read still gives its table, with the reason beside it", async () => {
+  const view = adaptationsView({
+    context: { outputs: async () => [], parts: () => [] },
+    live: {
+      fresh: async () => [],
+      current: () => ({ unbuilt: undefined, platformBases: {}, mappings: {}, platforms: { apple: { language: [] } }, permutations: [], bases: [], foundation: "breacan", report: undefined, reportError: "the sea is dry" }),
+    },
+  } as never);
+  const answer = await (await view.route!(new Request("http://127.0.0.1/api/adaptations"), new URL("http://127.0.0.1/api/adaptations")))!.json();
+  expect(answer.adaptations[0].table).toEqual({ parts: [], sourcesError: "the sea is dry" });
+});
+
+test("the Adaptations page says a Look cannot be read, with its reason in the column, and shows the sources error beside the table", async () => {
+  const dir = full();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=adaptations&name=apple`);
+  await page.waitForSelector("#adaptations table");
+  await page.route("**/api/adaptations", async (request) => {
+    const response = await request.fetch();
+    const body = await response.json();
+    for (const adaptation of body.adaptations) {
+      adaptation.table.sourcesError = "the sea is dry";
+      for (const output of adaptation.outputs) output.looks = output.looks.map(() => ({ option: "look", language: "apple", name: "Apple", error: "the Look is a riddle" }));
+    }
+    await request.fulfill({ response, json: body });
+  });
+  await page.reload();
+  await page.waitForSelector("#adaptations p.problem");
+  expect(await page.textContent("#adaptations p.problem")).toBe("The theme's sources cannot be read: the sea is dry");
+  expect(await page.$$eval("#adaptations .users .look", (list) => list.map((each) => each.textContent))).toEqual(expect.arrayContaining(["Look cannot be read"]));
+  const cells = await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents();
+  expect(cells[2]).toBe("the Look is a riddle");
   await page.close();
 });
 

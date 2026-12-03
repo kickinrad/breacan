@@ -13,6 +13,7 @@ export default defineAddon({
       name: "swatch",
       load: () => ({ palette: { "swatch-1": "#3355aa" }, tokens: { swatch: { gap: { $type: "dimension", $value: { value: 4, unit: "px" } } } } }),
     }),
+    defineBase({ name: "custom", base: "neutral", tokens: () => ({ tokens: { custom: { gap: { $type: "dimension", $value: { value: 3, unit: "px" } } } } }) }),
     defineBase({
       name: "plat",
       base: "neutral",

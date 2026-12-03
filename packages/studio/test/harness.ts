@@ -80,8 +80,10 @@ export const breacan = (dir: string, ...args: string[]) => {
   return { exitCode, out: `${stdout}${stderr}` };
 };
 // Starts `breacan studio` on a free port and returns its address once it listens.
-export const studio = async (dir: string, ...args: string[]) => {
-  const server = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "studio", "--port", "0", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+export const studio = (dir: string, ...args: string[]) => studioWith({}, dir, ...args);
+// The same with `env` added to the server's environment.
+export const studioWith = async (env: Record<string, string>, dir: string, ...args: string[]) => {
+  const server = Bun.spawn(["bun", join(core, "bin/breacan.mjs"), "studio", "--port", "0", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...env } });
   servers.push(server);
   const reader = server.stdout.getReader();
   let text = "";

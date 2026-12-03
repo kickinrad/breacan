@@ -46,6 +46,8 @@ Fonts Breacán serves (SIL Open Font License 1.1)
     (https://github.com/googlefonts/roboto-flex)
   - @fontsource-variable/inter, OFL-1.1, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
   - @fontsource-variable/material-symbols-outlined, OFL-1.1, Copyright Google Inc.
+  - @fontsource-variable/cascadia-code, OFL-1.1, Copyright Google Inc., as the package's own licence states
+    (font by Microsoft, https://github.com/microsoft/cascadia-code)
   - @fontsource/pt-mono, OFL-1.1, Copyright 2010 ParaType Inc., ParaType Ltd.
 
   Leonardo imports apca-w3 (a restrictive W3 license, which depends on AGPL-3.0 colorparsley) for an APCA

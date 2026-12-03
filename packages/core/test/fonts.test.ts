@@ -130,6 +130,15 @@ test("a theme naming PT Mono writes its files and licence beside tokens.css", ()
   expect(readFileSync(join(dir, "src/styles/fonts/licenses/pt-mono.txt"), "utf8")).toContain("SIL Open Font License");
 });
 
+test("a theme naming Cascadia Code writes its files and licence beside tokens.css", () => {
+  const dir = project('body = ["Inter", "sans-serif"]\ndisplay = ["Inter", "sans-serif"]\nmono = ["Cascadia Code", "monospace"]');
+  const { exitCode, stderr } = breacan(dir, "build");
+  expect(exitCode).toBe(0);
+  expect(stderr).not.toMatch(/no font package/);
+  expect(readFileSync(join(dir, "src/styles/fonts/fonts.css"), "utf8")).toContain('font-family: "Cascadia Code"');
+  expect(existsSync(join(dir, "src/styles/fonts/licenses/cascadia-code.txt"))).toBe(true);
+});
+
 test("a named face the table does not know warns; generic families do not", () => {
   const tokens = [{ path: "font.body", type: "fontFamily", value: ["Comic Neue", "system-ui", "sans-serif"] }] as never;
   const warned: string[] = [];

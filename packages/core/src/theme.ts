@@ -59,6 +59,8 @@ export interface Theme {
   named?: boolean;
   /** `foundation`, as this file states it: "breacan" or a base part's name. A kit's lies in its own file. */
   foundation?: string;
+  /** A foundation the kits it starts from declare, other than "breacan": the one that stands when the theme names none and its chain holds no platform base. */
+  inherited?: string;
   /** The base parts the theme starts from, in order, later over earlier: its foundation's, then each theme's (a kit's) own. */
   base: string | string[];
   /** Named raw colours, as #rrggbb. */
@@ -246,8 +248,9 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
       };
     }
   } else modes = kit.modes;
+  const inherited = [own.foundation, own.inherited, kit.foundation, kit.inherited].find((each) => each !== undefined && each !== BREACAN);
   return {
-    file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }),
+    file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }), ...(inherited !== undefined && { inherited }),
     palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
     components: merge(kit.components, own.components), tokens: merge(kit.tokens, own.tokens), platformComponents: byPlatform(kit.platformComponents, own.platformComponents),
     fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), ...contrastOver(kit, own, path),
@@ -632,7 +635,7 @@ export const foundationOf = (theme: Theme, bases: BasePart[]): string => {
   const platforms = chain(theme.base, bases).filter((base) => base.platform).map((base) => base.name);
   const through = theme.kits?.length ? ` (the themes it starts from included: ${theme.kits.join(", ")})` : "";
   if (platforms.length > 1) fail(`the theme starts from the platform bases ${platforms.join(" and ")}${through}, but a theme has one foundation; keep one`);
-  const found = platforms[0] ?? (theme.foundation !== undefined ? theme.foundation : BREACAN);
+  const found = platforms[0] ?? theme.foundation ?? theme.inherited ?? BREACAN;
   if (theme.foundation !== undefined && theme.foundation !== found) fail(`foundation is "${theme.foundation}", but the theme starts from the platform base ${found}${through}; a theme has one foundation`);
   return found;
 };
