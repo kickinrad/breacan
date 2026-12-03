@@ -14,7 +14,7 @@ import { extname } from "node:path";
 import type { RenderedPage } from "breacan";
 import { axes, combos, INTERACTION, SPEC } from "breacan/components";
 import { withFaces } from "breacan/fonts";
-import { esc, html, NO_STORE, type Studio, type View } from "../../respond.ts";
+import { bodyOf, esc, html, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 const TYPES: Record<string, string> = { ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".json": "application/json" };
 
@@ -81,7 +81,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       const wanted = decodeURIComponent(framed[2]);
       const found = drawn.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);
       if (!found) return new Response("Not found", { status: 404 });
-      return new Response(found.content, { headers: { ...NO_STORE, "Content-Type": TYPES[extname(wanted)] ?? "application/octet-stream" } });
+      return new Response(bodyOf(found.content), { headers: { ...NO_STORE, "Content-Type": TYPES[extname(wanted)] ?? "application/octet-stream" } });
     },
   };
 };

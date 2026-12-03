@@ -13,7 +13,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "breacan";
-import { NO_STORE, esc, type Studio, type View } from "../../respond.ts";
+import { NO_STORE, bodyOf, esc, type Studio, type View } from "../../respond.ts";
 
 const TIMEOUT = 10_000;
 /** What a page is drawn as: a panel, or a screen of the project's own app, which is a panel in every rule. */
@@ -102,7 +102,7 @@ export default ({ context, live }: Studio): View => {
       const file = drawnPage.files?.find((each) => each.path.replace(/^\.\//, "") === wanted);
       if (!file) return notFound();
       // A font loads into an opaque origin only with CORS, so a file (never the page) allows any origin to read it.
-      return new Response(file.content, { headers: { ...HEADERS, "Access-Control-Allow-Origin": "*", "Content-Type": Bun.file(wanted).type } });
+      return new Response(bodyOf(file.content), { headers: { ...HEADERS, "Access-Control-Allow-Origin": "*", "Content-Type": Bun.file(wanted).type } });
     },
   };
 };

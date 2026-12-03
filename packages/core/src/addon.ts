@@ -150,7 +150,7 @@ export interface LookResult {
 /** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
 export interface PageFile {
   path: string;
-  content: string | Uint8Array<ArrayBuffer>;
+  content: string | Uint8Array;
 }
 
 /**
@@ -196,7 +196,7 @@ export interface PanelEntry {
 /** A file an output writes, its path from the project root: text, or bytes such as a font. Only text gets the generated header. */
 export interface OutputFile {
   path: string;
-  content: string | Uint8Array<ArrayBuffer>;
+  content: string | Uint8Array;
 }
 
 /**

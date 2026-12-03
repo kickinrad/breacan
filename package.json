@@ -1,6 +1,6 @@
 {
   "name": "breacan",
-  "description": "The Breacán workspace: the core and its addons, built from DTCG 2025.10 design tokens.",
+  "description": "The Breac\u00e1n workspace: the core and its addons, built from DTCG 2025.10 design tokens.",
   "type": "module",
   "license": "Apache-2.0",
   "private": true,
@@ -16,11 +16,11 @@
     "@fontsource/pt-mono": "latest",
     "@google/design.md": "latest",
     "@terrazzo/parser": "latest",
-    "@types/bun": "^1.4.5",
-    "@types/pngjs": "^6.0.5",
+    "@types/bun": "latest",
+    "@types/pngjs": "latest",
     "happy-dom": "latest",
     "lightningcss": "latest",
     "tailwindcss": "latest",
-    "typescript": "^7.0.2"
+    "typescript": "latest"
   }
 }
