@@ -22,7 +22,7 @@
 // Material's surface, surface-container-low, -container, -container-high and -container-highest, the text
 // on-surface's and the quieter text on-surface-variant's.
 import { basename } from "node:path";
-import { defineAddon, defineOutput, paletteOf, type OutputContext, type ThemeMode } from "breacan";
+import { defineAddon, defineOutput, paletteOf, type OptionsOf, type OutputContext, type ThemeMode } from "breacan";
 import { contrast, linear, rgb } from "breacan/color";
 
 const SLOT_KEYS = ["primary", "accent", "secondary", "success", "info", "warning", "error"] as const;
@@ -165,7 +165,7 @@ const envFile = (c: Config, palette: Record<"dark" | "light", Palette>) => {
     `# Light mode = ${c.modes.light}, dark mode = ${c.modes.dark}. Mealie reads these at startup; recreate the container after changes.`,
     "# Comments give the palette token and the contrast of the text Vuetify places on the fill.",
   ];
-  for (const [mode, variant] of [["LIGHT", "light"], ["DARK", "dark"]]) {
+  for (const [mode, variant] of [["LIGHT", "light"], ["DARK", "dark"]] as const) {
     lines.push("", `# ${mode}: ${c.title} ${c.modes[variant]}`);
     for (const slot of SLOT_KEYS) {
       const token = c.palette.slots[slot];
@@ -188,7 +188,7 @@ const cssFile = (c: Config, palette: Record<"dark" | "light", Palette>) => {
     `/* ${c.title} for Mealie: full-look overlay. */`,
     `/* Served by a reverse proxy that injects <link rel="stylesheet" href="/${basename(c.path)}.css"> into the Mealie index.html. */`,
   ];
-  for (const variant of ["light", "dark"]) {
+  for (const variant of ["light", "dark"] as const) {
     const p = palette[variant];
     // Text on a fill: the mode's text colour, or its darkest or base layer, whichever reads best.
     const onFill = (fill: string) => [p[text], p[darkest], p[base]].map((hex: string) => ({ c: hex, ratio: contrast(hex, fill) })).sort((x, y) => y.ratio - x.ratio)[0];
@@ -248,7 +248,7 @@ const cssFile = (c: Config, palette: Record<"dark" | "light", Palette>) => {
   }
   return `${lines.join('\n')}\n`;
 };
-type Context = Pick<OutputContext<Record<string, string>>, "theme" | "permutations" | "options">;
+type Context = Pick<OutputContext<OptionsOf<typeof options>>, "theme" | "permutations" | "options">;
 
 // The config and the palette of each Mealie theme, from the project: what the files and the panel draw.
 const resolve = ({ theme, permutations, options }: Context) => {

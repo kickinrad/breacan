@@ -37,6 +37,10 @@ const readOrUndefined = async (path) => {
 // generated header the check holds them to, `contrast` lists the theme's exceptions to a contrast floor and `lowered`
 // the kit pairs it lowers, so none is silent. `owner` names the output that wrote a file, and `writers` lists every
 // output that ran, so a reader can tell an output that wrote nothing from one the build never ran.
+/**
+ * @param {{ engine: string, inputs: (string | undefined)[], outputs: { path: string, content: unknown }[], header: (output: any) => boolean,
+ *   owner: (output: any) => string | undefined, writers: string[], contrast?: readonly object[], lowered?: readonly object[] }} build
+ */
 export const receipt = async ({ engine, inputs, outputs, header, owner, writers, contrast = [], lowered = [] }) => {
   const written = new Set(outputs.map((output) => rel(output.path)));
   const read = [...new Set(inputs.filter(Boolean).map(rel))].filter((path) => !written.has(path) && path !== RECEIPT);

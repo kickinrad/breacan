@@ -27,7 +27,7 @@ export const FACES: Record<string, string> = {
 // The families a stylesheet resolves without a file: CSS's generic families and the system-font keywords.
 const VIEWERS = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|math|emoji|fangsong|-apple-system|blinkmacsystemfont)$/i;
 
-interface Loaded { pkg: string; license: string; css: string; files: { name: string; content: Uint8Array }[] }
+interface Loaded { pkg: string; license: string; css: string; files: { name: string; content: Uint8Array<ArrayBuffer> }[] }
 
 // The folder of `pkg` as node_modules holds it, looking up from `place` like node does. Not `require.resolve`, which
 // Bun answers from a cache that remembers a miss. Only a package that is not there is a miss: any other failure to read

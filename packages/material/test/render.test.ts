@@ -42,7 +42,7 @@ test("the page draws every component and screen, each section carrying its cover
   for (const [name, { platforms: { material } }] of Object.entries(SPEC.components)) {
     const section = document.querySelector(`#component-${name}`)!;
     expect(section.getAttribute("data-source"), name).toBe(material.status);
-    expect(section.getAttribute("data-source-cite"), name).toBe(material.cite);
+    expect(section.getAttribute("data-source-cite"), name).toBe(material.cite!);
     expect(section.getAttribute("data-source-name") ?? undefined, name).toBe(material.name);
   }
   expect(document.querySelector("#component-select")!.getAttribute("data-source")).toBe("derived");

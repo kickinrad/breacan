@@ -25,6 +25,6 @@ export function byPath<T extends { path: string }>(tokens: T[]): Map<string, T>;
 /** Hex to `[h, s, l]`, h in degrees and s, l in percent, rounded. */
 export function hsl(hex: string): [number, number, number];
 /** A `#rrggbb` hex as a DTCG 2025.10 colour value. */
-export function srgb(hex: string): TokenValues["color"];
+export function srgb(hex: string): TokenValues["color"] & { hex: string };
 /** Hex to `[r, g, b]`, each 0 to 255. */
 export function rgb(hex: string): [number, number, number];

@@ -16,7 +16,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { leaves } from "./paths.mjs";
-import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, Permutation, PlatformResolution, Problem, Scheme, Source, ThemeMode, Token, TokenTree } from "./addon.ts";
+import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, OptionsOf, OptionsSchema, Permutation, PlatformResolution, Problem, Scheme, Source, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
 import { Hct, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
 import { componentTokens, componentTree, contrastProblems, type FoundProblem, hexOf, isComponentToken, type Measured, PROPERTIES } from "./components.ts";
@@ -131,7 +131,7 @@ export type TokenSpec = string | number | { value: unknown; type?: string; descr
 const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 /** An error in what theme.toml says, as distinct from a failure of the code that reads it. */
 export class ThemeError extends Error {}
-const fail = (message: string): never => { throw new ThemeError(`theme.toml: ${message}`); };
+const fail: (message: string) => never = (message) => { throw new ThemeError(`theme.toml: ${message}`); };
 
 // TOML nests a dotted key (color.surface.default = …) into tables; a role is the path down to a value.
 const flatten = (table: Record<string, unknown>, at: string[] = []): [string, unknown][] => Object.entries(table).flatMap(([key, value]) =>
@@ -1030,7 +1030,7 @@ const aliasedRole = (tree: TokenTree, path: string) => {
 /** The theme's modes, the default first: its own, each with the scheme it states or the chain's declaration gives, else the chain's. */
 export const modesOf = (theme: Theme, chained: BasePart[], optionsOf: (base: BasePart) => Record<string, unknown> = () => ({})): ThemeMode[] => {
   const declaring = chained.findLast((base) => base.modes);
-  const declared = typeof declaring?.modes === "function" ? declaring.modes(optionsOf(declaring)) : declaring?.modes;
+  const declared = typeof declaring?.modes === "function" ? declaring.modes(optionsOf(declaring) as OptionsOf<OptionsSchema>) : declaring?.modes;
   const known = Object.keys(declared ?? {});
   for (const name of known) {
     const owner = chained.findLast((base) => base.modes)!.name;

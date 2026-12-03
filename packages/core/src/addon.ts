@@ -150,7 +150,7 @@ export interface LookResult {
 /** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
 export interface PageFile {
   path: string;
-  content: string | Uint8Array;
+  content: string | Uint8Array<ArrayBuffer>;
 }
 
 /**
@@ -196,7 +196,7 @@ export interface PanelEntry {
 /** A file an output writes, its path from the project root: text, or bytes such as a font. Only text gets the generated header. */
 export interface OutputFile {
   path: string;
-  content: string | Uint8Array;
+  content: string | Uint8Array<ArrayBuffer>;
 }
 
 /**
@@ -229,6 +229,16 @@ export interface MappingRow {
    * and accessibility settings (https://developer.apple.com/design/human-interface-guidelines/color).
    */
   resolved?: true;
+}
+
+/** What every part may do besides return its result: read a project file, and tell the person running the build. */
+export interface Talk {
+  /** Reads a file from the project root and records it as a build input, so `breacan check` holds it. */
+  read(path: string): Promise<string>;
+  /** Prints a line to stdout, prefixed with the part's name. */
+  log(message: string): void;
+  /** Prints a line to stderr, prefixed with `warning:` and the part's name. The build goes on. */
+  warn(message: string): void;
 }
 
 export interface InputContext<O> extends Talk {

@@ -7,7 +7,7 @@
 // addon never decides that a problem is approved.
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
-import type { Finding, OutputContext, Part, Problem, ThemeMode } from "./addon.ts";
+import type { Finding, OptionsOf, OptionsSchema, OutputContext, Part, Problem, ThemeMode } from "./addon.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import type { Project } from "./project.ts";
 import { RECEIPT } from "./receipt.mjs";
@@ -95,7 +95,7 @@ const read = async (finding: unknown, where: string, modes: ThemeMode[], root: s
  * one approval, which lists every problem it clears.
  */
 export const addonProblems = async (
-  project: Project, contextFor: (part: Part) => OutputContext<Record<string, unknown>>, modes: ThemeMode[], written: Set<string>,
+  project: Project, contextFor: (part: Part) => OutputContext<OptionsOf<OptionsSchema>>, modes: ThemeMode[], written: Set<string>,
 ): Promise<{ problems: Problem[]; approved: string[] }> => {
   const problems: Problem[] = [];
   const approved: string[] = [];
