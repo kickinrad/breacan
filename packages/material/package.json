@@ -1,6 +1,6 @@
 {
   "name": "@breacan/material",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Breacán material addon: Material 3's baseline as a base, the md.sys names and a Material rendering of the component spec.",
   "type": "module",
   "license": "Apache-2.0",
