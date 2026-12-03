@@ -10,7 +10,7 @@
   "packages/obsidian": "0.0.0",
   "packages/react-native": "0.0.0",
   "packages/studio": "0.0.0",
-  "packages/tailwind": "0.0.0",
+  "packages/tailwind": "0.1.0",
   "packages/template": "0.0.0",
   "packages/website": "0.0.0"
 }

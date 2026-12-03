@@ -1,6 +1,6 @@
 {
   "name": "@breacan/tailwind",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Breacán output: a Tailwind v4 theme over the runtime CSS variables.",
   "type": "module",
   "license": "Apache-2.0",
