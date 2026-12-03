@@ -1,6 +1,6 @@
 {
   "name": "@breacan/studio",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Breacán studio: preview every platform and edit the theme.",
   "type": "module",
   "license": "Apache-2.0",
