@@ -37,7 +37,7 @@ test("a theme.toml that changes while the check reads it is read again, so the r
   }));
   expect(reads).toBe(2);
   expect(live.current().name).toBe("two");
-  expect(live.current().report?.theme?.sources).toEqual({ day: { read: 2 } });
+  expect<unknown>(live.current().report?.theme?.sources).toEqual({ day: { read: 2 } });
 });
 
 test("a theme.toml that keeps changing opens with no tokens and says why", async () => {

@@ -41,7 +41,7 @@ export const readStudioFlags = (args: string[]) => {
 
 export default defineAddon({
   name: "@breacan/studio",
-  parts: [defineCommand({
+  parts: [defineCommand<{}>({
     name: "studio",
     summary: "Preview every platform and edit the theme.",
     help: STUDIO_HELP,

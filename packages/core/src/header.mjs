@@ -25,6 +25,10 @@ export const hasHeader = (content) => content.split("\n", WINDOW).some((line) =>
 export const wantsHeader = (path) => extname(path) in styles;
 
 // A theme with no version (the core's theme.toml has none) leaves it out.
+/**
+ * @param {{ name: string, version?: string }} theme
+ * @param {string} target
+ */
 export const text = ({ name, version }, target) => {
   const parts = [name, version ?? "", target];
   if (parts.some((part) => /[\r\n]|\*\/|-->/.test(part))) throw new Error(`Header text for ${target} cannot hold a newline, "*/" or "-->"`);

@@ -33,7 +33,7 @@ const checkJson = (dir: string) => {
   const { exitCode, stdout } = breacan(dir, "check", "--json");
   return { exitCode, report: JSON.parse(stdout) as CheckReport };
 };
-const KIT = { source: "kit", kit: "kit/theme.toml" };
+const KIT = { source: "kit", kit: "kit/theme.toml" } as const;
 
 test("check --json reports the foundation, the kits and who supplied each value, a text style split by field", () => {
   const dir = project();

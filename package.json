@@ -17,8 +17,11 @@
     "@fontsource/pt-mono": "latest",
     "@google/design.md": "latest",
     "@terrazzo/parser": "latest",
+    "@types/bun": "latest",
+    "@types/pngjs": "latest",
     "happy-dom": "latest",
     "lightningcss": "latest",
-    "tailwindcss": "latest"
+    "tailwindcss": "latest",
+    "typescript": "latest"
   }
 }

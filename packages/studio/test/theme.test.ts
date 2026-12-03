@@ -134,7 +134,7 @@ test("a new palette colour added on the Theme page writes its one line of theme.
   await page.click('#theme-palette form.add button[type="submit"]');
   await page.waitForSelector("#status:text('Saved foam and rebuilt')");
   expect(read(dir, "theme.toml").replace('foam = "#e0f2f1"\n', "")).toBe(before);
-  expect(Bun.TOML.parse(read(dir, "theme.toml")).palette).toMatchObject({ foam: "#e0f2f1" });
+  expect((Bun.TOML.parse(read(dir, "theme.toml")) as { palette: unknown }).palette).toMatchObject({ foam: "#e0f2f1" });
   // The new colour shows in the palette, among the colours no role uses, with its source.
   await page.waitForSelector('[data-palette="foam"]');
   expect(await page.$eval('[data-palette="foam"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("unused");
