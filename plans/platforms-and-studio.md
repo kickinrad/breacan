@@ -1,0 +1,161 @@
+---
+title: "Platforms, frameworks and a three-place studio"
+slug: platforms-and-studio
+type: plan
+status: in-progress
+priority: high
+project: breacan
+run: here
+appetite: project
+assignee: claude
+created: 2026-12-05
+author: claude
+tags: [breacan, studio, ux, platform, framework, design-language, look]
+---
+
+# Platforms, frameworks and a three-place studio
+
+> [!abstract] TL;DR
+> Breacán gets a model a newcomer can hold in five words: theme, design language, foundation, platform and framework. Studio shrinks from six places to three: Theme, Preview and Files. The Look becomes one setting per platform, and a starter kit never has to touch it.
+
+## Context
+
+The owner finds studio and its outputs confusing, and a review on 2026-12-04 agreed. Outputs are named for the files an addon writes, so Material shows twice, three previews sit in the list, and one React Native card covers two phones. The Look control repeats four presets and seven switches on every output card. Three of studio's six places are nearly empty in both real kits.
+
+The owner and Claude redrew the shape from a clean sheet. The sketches are on the [review page](https://claude.ai/artifact/Kqtq6RFtHRcseTRtzXnBFF). One bar guides every choice: a new user understands each thing they meet, or never meets it.
+
+## Outcome
+
+A newcomer runs `breacan init`, opens studio, and sees their theme on a web page in a browser mockup, with nothing to set up. To ship to a phone they add that platform, and its files appear under it. Studio has three places, and no screen shows the words adaptation, output or Look.
+
+## Decisions
+
+The owner settled these on 2026-12-04 and 2026-12-05.
+
+**The five words**
+
+- **Theme:** what you bring.
+- **Design language:** a complete published look: Breacán's plain one (built in), Material 3 or Apple. Each comes as an addon.
+- **Foundation:** the design language a theme starts from. There is always one, and it is Breacán's unless the theme names another.
+- **Platform:** where an app runs. This plan builds Web, iPhone and Android. A platform draws in its own design language, and Web draws in the foundation.
+- **Framework:** what you build with on a platform, such as HTML and CSS, Tailwind or React Native. It writes the files.
+
+**The setting**
+
+- Each platform has one setting: how far it follows its design language. It has four stops, with the theme first: theme, branded, tinted, then the design language. The seven parts stay for fine-tuning.
+- It starts at theme. It is stored in `breacan.config.ts`, keyed by platform.
+- It replaces the Look options on each output (`look`, `sysLook`, `webLook`, `iosLook`, `androidLook`).
+
+**What gets written**
+
+- **Web** is one card. The core writes HTML and CSS. The platform's design language draws the components. When the foundation is Material 3, the Material addon also writes Material's own variable names, and they appear nowhere else.
+- **React Native** writes one file for each phone, `tokens.ios.ts` and `tokens.android.ts`, with the same export shape. The platform-free values go.
+- **Preview pages** are no longer written to disk. Studio draws them. `components.css` is still written.
+- **Coding agents** are one output: a shared skill folder and a manifest for each agent named in the config. Claude is the default and covers Claude Code and Claude Design. Codex and AGY are optional. `init` and `add` may look for installed agents; a build never does.
+- **Guidance** resolves once as a chain: the foundation's, then each kit's, then the theme's own. DESIGN.md, the coding-agent skills and studio all read that chain. A foundation's reference skill moves into its addon and is copied into the kit's skill folder.
+
+**The theme file**
+
+- The table `[platform.<name>]` becomes `[language.<name>]`, because platform now means Web, iPhone or Android.
+
+**Studio**
+
+- **Places:** studio has three, named Theme, Preview and Files.
+- **Theme** takes in Roles and Tokens as one table, "All values", with Edit on each row. One mode shows at a time, picked in the header.
+- **Preview** shows one column for each platform, drawn in its device mockup. The setting sits above each column. It stays folded while it is at theme. "Fine-tune" opens the seven parts and "See the values" opens the side-by-side table.
+- **Files** shows a card for each platform, with each framework's files under it. DTCG tokens, DESIGN.md and the coding-agent skills sit below. The cards hold no controls.
+- **Review** opens from the header's check badge as a side panel, on any place, only when something fails.
+- **Project** shows only when the project adds a screen, a panel or an action. Actions stay as built.
+
+## Approach
+
+The work reuses what exists.
+
+- **The Look's engine stays.** `look.ts` keeps its parts, presets, `readLook` and `applyLook`. Only its key changes, from an addon's option to a platform. The core applies it once for each platform in a build, where today it applies it for each output (`build.ts:132-150`). `writeLook` still writes `breacan.config.ts` through `wire.ts`.
+- **The contract changes once.** It gets one version bump, made of renames and a few fields:
+  - A design-language base renames `platform: true` to `language: true` and names the platforms it is native to. Apple names iPhone and Material names Android.
+  - An output names the platforms its files run on and its framework, and loses `looks`.
+  - The config gains `platforms`, such as `{ web: "theme", iphone: "branded" }`.
+- **The renderers stay where they are.** One core function picks who draws each platform: the renderer whose design language matches the platform's, or the core's web renderer when none does.
+- **Old options fail by name.** Each addon lists its old Look option in the existing `removed` map (`project.ts:131`), so an old config says what replaced it.
+- **Studio's view folders stay the unit.** Theme absorbs the editor and tokens views. The Library becomes Preview. The outputs and panels views become Files. The review view keeps its 33-line server and gets a panel for a client.
+- **The editor's write-back stays.** "All values" calls the existing `/api/edit`.
+
+**Seam:** the test seam is the studio Playwright suite (`packages/studio/test/`), run on the fixture and the two Tokyo kits. The core's fixture tests, which run the real CLI (`check --json`), cover the model. The golden harness compares bytes, so each task that moves bytes adds its `MOVES` entries.
+
+Wide changes go as expand, migrate, contract. The build reads `[language.*]` beside `[platform.*]`. The kits move over. Then the old table fails by name. Nothing is on npm, so no outside consumer breaks.
+
+**Prefactors come first**, because studio is rebuilt on them: one read of the kit per studio refresh, guidance resolved once, and component cases listed once.
+
+**Known effects**, accepted with the model:
+
+- A kit on Material 3 gets its `[language.material]` values in its plain CSS, since Web now draws in the foundation. Tokyo Material's and Boombox's CSS bytes move once.
+- Boombox's two web settings become one, `theme, motion=material`. Its Material-named variables gain Material's motion.
+- Under an Apple foundation, the core draws the web's components on Apple's values, because Apple's renderer draws only iOS controls.
+- In the config the fourth stop is written `language`. Studio shows the design language's name.
+
+## Out of scope
+
+- SwiftUI and other native files (#97). This plan leaves the Apple addon a framework slot for it.
+- Mac, iPad and Windows PC platforms, and the Fluent design language (#96).
+- Tailwind beyond keeping it working under Web.
+- The other review findings. Task 1 files them as Issues. They are the two golden test sets, the addon index's duplicate part lists, the shared mode CSS writer, the uncalled reader, studio's folder scan and the stale plan states.
+- Removing actions.
+
+## Acceptance
+
+Each check fails at today's main (75370b8).
+
+- [ ] In an empty folder, `breacan init --yes` then `breacan studio` shows a button in Preview inside a browser mockup. The terminal's first next step is `breacan studio`.
+- [ ] Studio's nav holds exactly Theme, Preview and Files. No visible text on any place contains adaptation, output or Look, and the studio-prose script passes.
+- [ ] Boombox's Files place shows Web, iPhone and Android cards. Its build writes `tokens.ios.ts` and `tokens.android.ts` and no preview `index.html`.
+- [ ] In Boombox's Preview, moving the iPhone setting from Branded to Apple changes the iPhone column's accent. The change is written under `platforms` in `breacan.config.ts`, and `breacan check` passes.
+- [ ] Tokyo Material's config holds no Look option and its Files place shows one Web card. A kit on Breacán's foundation builds web files with no `--md-sys-` name in them.
+- [ ] Editing a row in Theme's "All values" writes `theme.toml`, and the new value appears in that row.
+- [ ] On a fixture with a failing pair, the badge reads "1 problem" on every place and opens the panel there. Fix clears it.
+- [ ] A test counts one read of the kit for each studio refresh.
+- [ ] The DESIGN.md of a kit on Material 3 has a "From Material 3" section. Its skill folder holds Material's reference. Its build writes a manifest for each agent named, and `agy plugin validate` passes on the result.
+- [ ] A kit with no action, screen or panel of its own shows no Project place.
+- [ ] Guard, not red: a kit at the default setting keeps its CSS bytes, apart from moves the PR names.
+- [ ] Outside proof: a fresh agent with only the README goes from an empty folder to naming its iPhone file, with no question asked.
+
+## Tasks
+
+Fewer, larger tasks than the last plan, with one owner for each shared file. Shared files are marked, and `Blocked by` orders them.
+
+- [ ] 1. Amend ADR-027 through Curator for the five words, the setting and what is written. File the out-of-scope findings as Issues. Route: here. Demo: Curator cites the amendment, and the Issues exist. Blocked by: none.
+- [ ] 2. Prefactor: give the core one `snapshot()` beside the command methods (`build.ts:385-404`), and move studio's `live.ts` and its view servers onto it. Shared: `build.ts`. Route: implementation-hard. Demo: the Acceptance read-count test. Blocked by: none.
+- [ ] 3. Prefactor: resolve guidance once, in a new `guidance.ts`, as the chain with one parser. List each component's cases once in `components.ts`. Move DESIGN.md, studio's Theme page, both renderers and the Library onto them. Shared: `components.ts`, `design-md/src/index.ts`. Route: implementation. Demo: a kit's DESIGN.md holds its foundation's, its kit's and its own notes. Blocked by: none.
+- [ ] 4. The tracer for the model. Make the contract change, read `[language.*]` beside `[platform.*]`, apply the setting once for each platform, and resolve each platform an output names. `breacan look` takes a platform. `init` asks where the app runs, wires the web renderer and prints `breacan studio` first. Shared: `addon.ts`, `build.ts`, `look.ts`, `project.ts`, `wire.ts`, `theme.ts`, `components.ts`, `init.ts`, `tests/golden.ts`. Route: implementation-hard. Demo: `breacan look web branded` rewrites the config and the CSS, and `check --json` reports the platforms. Blocked by: 2, 3.
+- [ ] 5. Material: draw Web and Android, write Material's names only on a Material foundation, write no preview page, and take in the reference skill's text. Shared: `tests/golden.ts`. Route: implementation. Demo: the Tokyo Material and Breacán-foundation Acceptance checks, from the CLI. Blocked by: 4.
+- [ ] 6. Apple: draw iPhone, write no files, leave an empty slot for SwiftUI, and take in the reference skill's text. Shared: `tests/golden.ts`. Route: implementation. Demo: a build writes nothing under `ports/apple`, and studio still draws iPhone. Blocked by: 4.
+- [ ] 7. React Native: write `tokens.ios.ts` and `tokens.android.ts` into a folder, with one export shape. Shared: `tests/golden.ts`. Route: implementation. Demo: a fixture that imports both files passes `tsc`. Blocked by: 4.
+- [ ] 8. Rebuild the coding-agent output: one skill folder, a manifest for each agent, Claude Design under Claude, the foundation's reference copied in, and agent detection in `init` and `add`. Shared: `design-md/src/index.ts`, `init.ts`. Route: implementation. Demo: the agents Acceptance check. Blocked by: 3, 5, 6.
+- [ ] 9. Studio's shell, Theme and Files: three places, "All values" with Edit, one mode, platform cards with each framework's files, and Project hidden when empty. Shared: `client/navigator.js`, `studio.test.ts`. Route: implementation-hard. Demo: the Acceptance nav, edit, Files and Project checks. Blocked by: 4.
+- [ ] 10. Studio's Preview and Review: platform columns in device mockups for Web, iPhone and Android, the setting above each column, Fine-tune, See the values, and the check badge's panel. Shared: `client/navigator.js`, `studio.test.ts`. Route: implementation-hard. Demo: the Boombox setting and the badge Acceptance checks. Blocked by: 5, 6, 7, 9.
+- [ ] 11. Migrate the kits: Tokyo Mono and Tokyo Material here, and Boombox as a PR for the owner, with a note to Dex on the React Native import. Then make `[platform.*]` fail by name. Shared: `theme.ts`, `tests/golden.ts`. Route: implementation. Demo: each kit builds on the new names, and an old table fails with the new name in the message. Blocked by: 5, 6, 7, 8.
+- [ ] 12. Close out. Remove the old views and the two reference plugins, sweep the docs and the glossary, and run the newcomer proof. Route: docs-sweep. Demo: every Acceptance check passes. Blocked by: 10, 11.
+
+## Run
+
+Lane: here. This session orchestrates.
+
+- **Workers:** each task runs as a child through `dispatch run <route> --provider claude --parent`, in its own worktree.
+- **Review:** each PR gets `delivery:reviewer`. Tasks 2, 4 and 10 also get a second read from another model family, since the contract and Preview are hard to reverse. Later rounds check only the fixes, and only blockers fail.
+- **Merging:** merge only when CI is green.
+- **Parallel:** tasks 1, 2 and 3 start together. After 4, tasks 5, 6, 7 and 9 run together. Each of 5, 6 and 7 appends its own block to `MOVES`.
+
+## Verification
+
+- `mise run test` and `mise run typecheck` pass on each PR.
+- `bun test tests/kits.test.ts` holds the goldens, with each moved digest named in `MOVES`.
+- Open studio on Tokyo Material and Boombox and walk the three places against the review page's sketches.
+- Run `agy plugin validate` on a built kit's skill folder.
+- Run the newcomer proof with a fresh agent that has only the README.
+
+## Related
+
+- The [review page](https://claude.ai/artifact/Kqtq6RFtHRcseTRtzXnBFF), with the sketches and the 16 findings.
+- `plans/studio-kit-flow.md`, which this Plan follows.
+- ADR-027, which task 1 amends.
+- Issues #96 and #97.
