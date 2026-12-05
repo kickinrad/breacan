@@ -13,6 +13,7 @@ import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
+import { blocksOf, kitLayers, mergeChain, notesBeside, resolveChain } from "breacan/guidance";
 import { languageName, themeLabel } from "../../names.ts";
 import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
@@ -96,50 +97,16 @@ export const grouped = (problems: Problem[]) => {
   };
 };
 
-/**
- * notes.md as the page shows it: a section per `## ` heading, each a list of paragraphs and bulleted lists. The `# `
- * title is the kit's name, which the page already shows.
- * shortcut: reads headings, paragraphs and `- ` lists only; upgrade to a Markdown parser when guidance needs more.
- */
-export const readGuidance = (text: string) => {
-  const sections: { heading: string; blocks: ({ kind: "p"; text: string } | { kind: "ul"; items: string[] })[] }[] = [];
-  let paragraph: string[] = [];
-  const flush = () => {
-    if (paragraph.length) sections.at(-1)?.blocks.push({ kind: "p", text: paragraph.join(" ") });
-    paragraph = [];
-  };
-  for (const line of text.split(/\r?\n/)) {
-    if (/^#\s/.test(line)) { flush(); continue; }
-    const heading = /^##\s+(.+)$/.exec(line);
-    if (heading) { flush(); sections.push({ heading: heading[1]!.trim(), blocks: [] }); continue; }
-    if (!sections.length) continue;
-    const item = /^[-*]\s+(.+)$/.exec(line);
-    if (item) {
-      flush();
-      const last = sections.at(-1)!.blocks.at(-1);
-      if (last?.kind === "ul") last.items.push(item[1]!.trim());
-      else sections.at(-1)!.blocks.push({ kind: "ul", items: [item[1]!.trim()] });
-      continue;
-    }
-    if (!line.trim()) { flush(); continue; }
-    paragraph.push(line.trim());
-  }
-  flush();
-  return sections.filter((section) => section.blocks.length);
-};
-
 export default ({ context, live }: Studio, fonts: { from?: string; also?: string } = {}): View => {
   const outputs = () => context.outputs();
 
-  // The kit's guidance: notes.md beside theme.toml, else beside the nearest kit's theme.toml that has one.
+  // The guidance chain the build reads (`breacan/guidance`): each kit's notes.md beside its theme.toml, then the theme's own.
   const guidance = async () => {
     const { kits } = await context.theme();
-    for (const at of [relative(context.root, live.themeFile), ...kits.map((kit) => kit.file)]) {
-      const file = join(dirname(at), "notes.md");
-      const text = await readFile(join(context.root, file), "utf8").catch(() => undefined);
-      if (text !== undefined) return { file, sections: readGuidance(text) };
-    }
-    return undefined;
+    const own = relative(context.root, live.themeFile);
+    const chain = await resolveChain([...kitLayers(kits), { from: "theme", name: own, file: notesBeside(own) }], (file) => readFile(join(context.root, file), "utf8").catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; }));
+    const merged = mergeChain(chain);
+    return { files: chain.map((layer) => layer.file), sections: [...merged.sections].map(([heading, text]) => ({ heading, blocks: blocksOf(text) })) };
   };
 
   const sources = async () => sourceWords(await context.report());

@@ -25,6 +25,7 @@
     "./css": "./src/css.ts",
     "./dtcg": "./src/dtcg.ts",
     "./fonts": "./src/fonts.ts",
+    "./guidance": "./src/guidance.ts",
     "./scheme": "./src/scheme.ts",
     "./toml-edit": "./src/toml-edit.ts",
     "./web": "./src/web.ts"

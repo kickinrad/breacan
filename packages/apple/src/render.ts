@@ -12,7 +12,7 @@
 // so it follows the theme, the mode and the Look. It reads no component tokens: Apple's controls take their look from
 // the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
 import type { AnatomyTable } from "breacan";
-import { axes, children, combos, instanceMarks, INTERACTION, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
+import { axes, casesOf, children, instanceMarks, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
 import { anatomySelector, cssFont } from "breacan/css";
 
 type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
@@ -185,17 +185,10 @@ export const source = (name: string) => {
   return ` data-source="${status}"${native ? ` data-source-name="${esc(native)}"` : ""}`;
 };
 
-// The gallery: each component by default, in each other combination of its axes, in each of its own states and in
-// each interaction state.
+// The gallery: each component in each of its cases (`casesOf`).
 const gallery = () => Object.entries(SPEC.components).map(([name, component]: [string, ComponentSpec]) => {
   const draw = (html: string) => (name === "dialog" ? scrim(html) : html);
-  const cases: [string, string][] = [["default", draw(renderComponent(name, component.example))]];
-  for (const combo of combos(component).slice(1)) {
-    const label = axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" ");
-    cases.push([label, draw(renderComponent(name, { ...component.example, ...combo }))]);
-  }
-  for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
-  if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
+  const cases = casesOf(component).map(({ label, state, combo }): [string, string] => [label, draw(renderComponent(name, { ...component.example, ...combo }, state === "default" ? undefined : state))]);
   return `<section class="ios-specimen" id="component-${name}" data-component="${name}"${source(name)}><h2>${esc(name)}</h2>`
     + `<div class="ios-cases">${cases.map(([label, html]) => `<figure class="ios-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
 }).join("\n");

@@ -154,6 +154,20 @@ const filled = (component: ComponentSpec, when: Record<string, string>) => Objec
 /** The non-default axis values of a combination, in axis order: its path segments and its classes. */
 export const marks = (component: ComponentSpec, combo: Record<string, string>): string[] =>
   axes(component).filter(({ name, values }) => combo[name] !== values[0]).map(({ name }) => combo[name]!);
+
+/** One gallery case: its `label` (`data-case`), the `state` it shows ("default" for none), and, for a combination of the axes, its `combo`. */
+export interface Case { label: string; state: string; combo?: Record<string, string> }
+
+/**
+ * A component's gallery cases, the one list every renderer and studio's Library read: the default, each other
+ * combination of its axes labelled by its non-default values, then its own states and the interaction states.
+ */
+export const casesOf = (component: ComponentSpec): Case[] => [
+  { label: "default", state: "default" },
+  ...combos(component).slice(1).map((combo) => ({ label: marks(component, combo).join(" "), state: "default", combo })),
+  ...[...Object.keys(component.states ?? {}), ...(component.interactive ? INTERACTION : [])].map((state) => ({ label: state, state })),
+];
+
 const pathOf = (name: string, component: ComponentSpec, combo: Record<string, string>, part: string, states: string[], property: string) =>
   ["comp", name, ...marks(component, combo), part, ...states, property].join(".");
 const props = (part: PartSpec) => Object.entries(part).filter(([key]) => key !== "in");
