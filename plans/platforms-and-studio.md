@@ -123,7 +123,7 @@ Each check fails at today's main (75370b8).
 
 Fewer, larger tasks than the last plan, with one owner for each shared file. Shared files are marked, and `Blocked by` orders them.
 
-- [ ] 1. Amend ADR-027 through Curator for the five words, the setting and what is written. File the out-of-scope findings as Issues. Route: here. Demo: Curator cites the amendment, and the Issues exist. Blocked by: none.
+- [x] 1. Amend ADR-027 through Curator for the five words, the setting and what is written. File the out-of-scope findings as Issues. Route: here. Demo: Curator cites the amendment, and the Issues exist. Blocked by: none.
 - [ ] 2. Prefactor: give the core one `snapshot()` beside the command methods (`build.ts:385-404`), and move studio's `live.ts` and its view servers onto it. Shared: `build.ts`. Route: implementation-hard. Demo: the Acceptance read-count test. Blocked by: none.
 - [ ] 3. Prefactor: resolve guidance once, in a new `guidance.ts`, as the chain with one parser. List each component's cases once in `components.ts`. Move DESIGN.md, studio's Theme page, both renderers and the Library onto them. Shared: `components.ts`, `design-md/src/index.ts`. Route: implementation. Demo: a kit's DESIGN.md holds its foundation's, its kit's and its own notes. Blocked by: none.
 - [ ] 4. The tracer for the model. Make the contract change, read `[language.*]` beside `[platform.*]`, apply the setting once for each platform, and resolve each platform an output names. `breacan look` takes a platform. `init` asks where the app runs, wires the web renderer and prints `breacan studio` first. Shared: `addon.ts`, `build.ts`, `look.ts`, `project.ts`, `wire.ts`, `theme.ts`, `components.ts`, `init.ts`, `tests/golden.ts`. Route: implementation-hard. Demo: `breacan look web branded` rewrites the config and the CSS, and `check --json` reports the platforms. Blocked by: 2, 3.
@@ -144,6 +144,10 @@ Lane: here. This session orchestrates.
 - **Review:** each PR gets `delivery:reviewer`. Tasks 2, 4 and 10 also get a second read from another model family, since the contract and Preview are hard to reverse. Later rounds check only the fixes, and only blockers fail.
 - **Merging:** merge only when CI is green.
 - **Parallel:** tasks 1, 2 and 3 start together. After 4, tasks 5, 6, 7 and 9 run together. Each of 5, 6 and 7 appends its own block to `MOVES`.
+
+### Log
+
+- 2026-12-05: build started. Task 1 done here, Demo passed first try: Curator amended ADR-027 in place, and the out-of-scope findings are Issues #284 to #289. Tasks 2 (implementation-hard) and 3 (implementation) run as children in their own worktrees.
 
 ## Verification
 
