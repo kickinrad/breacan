@@ -131,10 +131,10 @@ export const readGuidance = (text: string) => {
 export default ({ context, live }: Studio, fonts: { from?: string; also?: string } = {}): View => {
   const outputs = () => context.outputs();
 
-  // The snapshot a page reads beside the frames: the frames' own, or while theme.toml on disk does not build, the last
-  // one taken, which says what it gives now.
+  // The snapshot the check comes from, the last one taken: the frames' own, or, after a change that does not build,
+  // the one that says what it gives now. Sources, guidance and check all come from it.
   const snapshotShown = () => {
-    const at = live.problem() === undefined ? live.current() : live.latest();
+    const at = live.latest();
     if ("error" in at) throw new Error(at.error);
     return at;
   };
@@ -223,6 +223,8 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
         catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
       }
       if (url.pathname === "/api/theme") {
+        // A change in flight lands first, so the page and its check come from one snapshot.
+        await live.settled();
         const [shown, notes, problems] = await Promise.all([attempt(specimen), attempt(guidance), live.fresh()]);
         // `{}` when the faces load, `{ error }` naming the missing package when they cannot.
         const loaded = await attempt(async () => { faces(); return {}; });

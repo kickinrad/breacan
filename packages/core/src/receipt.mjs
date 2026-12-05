@@ -119,8 +119,9 @@ export const save = async (text) => {
 // not read. `known` holds the bytes a build already read of some inputs, by path: those are hashed as read, so the
 // check holds the receipt to what the build parsed, and reads none of them again.
 const unreadable = (path, error) => (error.code === "ENOTFILE" ? error.message : `${path} cannot be read (${error.message})`);
-/** @param {any} held @param {Set<string>} [only] @param {Map<string, Uint8Array>} [known] */
-export const drift = async (held, only, known = new Map()) => {
+// Each input gone or changed since the build.
+/** @param {any} held @param {Map<string, Uint8Array>} [known] */
+const driftedInputs = async (held, known = new Map()) => {
   const found = [];
   const taken = new Map([...known].map(([path, bytes]) => [rel(path), bytes]));
   for (const [path, hash] of Object.entries(held.inputs)) {
@@ -129,6 +130,12 @@ export const drift = async (held, only, known = new Map()) => {
     else if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
     else if (sha(text) !== hash) found.push({ file: path, message: `${path} changed since the last build; run breacan build` });
   }
+  return found;
+};
+// Each output missing, without its header or edited by hand; with `only`, the outputs in that set.
+/** @param {any} held @param {Set<string>} [only] */
+const driftedOutputs = async (held, only) => {
+  const found = [];
   for (const [path, { sha256, header }] of Object.entries(held.outputs)) {
     if (only && !only.has(path)) continue;
     const text = await readOrUndefined(path).catch((error) => error);
@@ -140,24 +147,40 @@ export const drift = async (held, only, known = new Map()) => {
   }
   return found;
 };
+/** @param {any} held @param {Set<string>} [only] @param {Map<string, Uint8Array>} [known] */
+export const drift = async (held, only, known) => [...await driftedInputs(held, known), ...await driftedOutputs(held, only)];
 
-// Holds the tree to the receipt. `candidates` are the input files that exist now, so a new one is caught too;
-// `written` are the paths this build writes, which must be exactly the receipt's outputs; `known` is as `drift` takes it.
-/** @param {Map<string, Uint8Array>} [known] */
-export const checkReceipt = async (held, candidates, written, known) => {
+/**
+ * The tree held to the receipt, in the order a check lists it: `listed`, each output the receipt and this build
+ * disagree on, which reads nothing; `inputs`, each input new since the build (of `candidates`, the input files that
+ * exist now), gone or changed; `outputs`, each output of `written` missing, without its header or edited by hand.
+ * `known` is as `drift` takes it. `read` names the parts read from disk; a part it leaves out is empty.
+ * @param {any} held @param {string[]} candidates @param {string[]} written @param {Map<string, Uint8Array>} [known]
+ * @param {{ inputs?: boolean, outputs?: boolean }} [read]
+ */
+export const receiptParts = async (held, candidates, written, known, read = { inputs: true, outputs: true }) => {
   if (!isMap(held) || !isMap(held.inputs) || !isMap(held.outputs) || Object.values(held.outputs).some((entry) => !isMap(entry) || typeof entry.sha256 !== "string")) {
     throw one(RECEIPT, `${RECEIPT} is not a receipt this engine reads; run breacan build`);
   }
-  // Every file is checked before any fails, so the error lists each one that differs, once.
-  const stale = [];
-  const differs = (file, message) => stale.push({ file, message });
   const outputs = new Set(Object.keys(held.outputs));
   const now = new Set(written.map(rel));
-  for (const path of [...now].sort()) if (!outputs.has(path)) differs(path, `${path} is not in the receipt; run breacan build`);
-  for (const path of [...outputs].sort()) if (!now.has(path)) differs(path, `${path} is in the receipt, but the build no longer writes it; run breacan build`);
-  for (const path of [...new Set(candidates.map(rel))].filter((each) => !outputs.has(each) && each !== RECEIPT).sort()) {
-    if (!(path in held.inputs)) differs(path, `${path} is new since the last build; run breacan build`);
-  }
-  stale.push(...await drift(held, now, known));
+  const listed = [
+    ...[...now].sort().filter((path) => !outputs.has(path)).map((path) => ({ file: path, message: `${path} is not in the receipt; run breacan build` })),
+    ...[...outputs].sort().filter((path) => !now.has(path)).map((path) => ({ file: path, message: `${path} is in the receipt, but the build no longer writes it; run breacan build` })),
+  ];
+  const added = [...new Set(candidates.map(rel))].filter((each) => !outputs.has(each) && each !== RECEIPT && !(each in held.inputs)).sort()
+    .map((path) => ({ file: path, message: `${path} is new since the last build; run breacan build` }));
+  return {
+    listed,
+    inputs: read.inputs ? [...added, ...await driftedInputs(held, known)] : [],
+    outputs: read.outputs ? await driftedOutputs(held, now) : [],
+  };
+};
+
+// Holds the tree to the receipt: every file is checked before any fails, so the error lists each one that differs, once.
+/** @param {any} held @param {string[]} candidates @param {string[]} written @param {Map<string, Uint8Array>} [known] */
+export const checkReceipt = async (held, candidates, written, known) => {
+  const { listed, inputs, outputs } = await receiptParts(held, candidates, written, known);
+  const stale = [...listed, ...inputs, ...outputs];
   if (stale.length) throw new Stale(stale);
 };

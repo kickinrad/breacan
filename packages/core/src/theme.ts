@@ -13,7 +13,7 @@
 // each mode's palette, and [contrast] names the exceptions to a role pair's floor. A theme may start from a kit, another
 // theme.toml, whose tables lie under its own.
 import { existsSync, realpathSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { leaves } from "./paths.mjs";
 import { LENGTH } from "./css.ts";
@@ -197,8 +197,7 @@ const projectScope = (root: string): string[] => {
  * repository for the project's own files, the package for a package's. A package kit resolves from the folder of the
  * file that names it, as Node and Bun resolve an import, so a package's own theme is that package's dependency.
  */
-// A kit named by a path that is not there joins `reads` as tried, so a caller sees it appear.
-// shortcut: a kit named by a package that is not installed is not tried, so installing it shows after the next read; upgrade when a reader must see a package arrive.
+// A kit named by a path that is not there joins `reads` as tried, so a caller can watch for it.
 const kitOf = (root: string, file: string, base: string, scope: string[], bases: string[] | undefined, reads: ThemeReads): { path: string; scope: string[] } => {
   const fromRoot = (path: string) => relative(root, path).split("\\").join("/");
   const from = dirname(resolvePath(root, file));
@@ -206,7 +205,7 @@ const kitOf = (root: string, file: string, base: string, scope: string[], bases:
   if (/^\.{1,2}\//.test(base) || base.endsWith(".toml")) {
     const path = resolvePath(from, base);
     if (!existsSync(path)) {
-      reads.set(fromRoot(path), { stamp: "gone" });
+      reads.set(fromRoot(path), {});
       fail(`theme names the kit ${base}, which is not there (${fromRoot(path)})`);
     }
     if (!scope.some((dir) => inside(realpathSync(path), dir))) fail(`theme names the kit ${base}, which lies outside ${scope.length > 1 ? "the project and its git repository" : "its package"} (${realpathSync(path)}); a kit from elsewhere is an installed package`);
@@ -296,22 +295,16 @@ const removeHint = (theme: Theme, name: string) => {
 };
 
 /**
- * Each theme.toml a read took or tried, by its path from the root: its stamp on disk just before the read, and its
- * bytes or why it could not be read. A caller parses, and hashes, what was read, and asks the stamps whether a file
- * changed since, reading none.
+ * Each theme.toml a read took or tried, by its path from the root, with its bytes or why it could not be read. A caller
+ * parses, and hashes, what was read, and watches every file named, one that was not there included.
  */
-export type ThemeReads = Map<string, { stamp: string; bytes?: Buffer; error?: Error }>;
-
-// A file's modified time, size and inode, or "gone": a change to any of them is a change to the file.
-const fileStamp = (path: string) => stat(path).then((found) => `${found.mtimeMs}:${found.size}:${found.ino}`, () => "gone");
+export type ThemeReads = Map<string, { bytes?: Buffer; error?: Error }>;
 
 /** A theme.toml's text: as `reads` holds it, else read once from disk and kept there, failure included. */
 export const themeText = async (root: string, file: string, reads: ThemeReads): Promise<string> => {
   if (!reads.has(file)) {
-    const path = join(root, file);
-    const stamp = await fileStamp(path);
-    try { reads.set(file, { stamp, bytes: await readFile(path) }); }
-    catch (error) { reads.set(file, { stamp, error: new Error(`${file}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "not found; run breacan init" : (error as Error).message}`, { cause: error }) }); }
+    try { reads.set(file, { bytes: await readFile(join(root, file)) }); }
+    catch (error) { reads.set(file, { error: new Error(`${file}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "not found; run breacan init" : (error as Error).message}`, { cause: error }) }); }
   }
   const held = reads.get(file)!;
   if (!held.bytes) throw held.error ?? new Error(`${file}: not found`);
@@ -321,9 +314,6 @@ export const themeText = async (root: string, file: string, reads: ThemeReads): 
 /** The bytes each file of `reads` was read as, by its path from the root. */
 export const bytesRead = (reads: ThemeReads) => new Map([...reads].flatMap(([file, held]) => (held.bytes ? [[file, held.bytes] as const] : [])));
 
-/** Whether a file `reads` took or tried differs on disk now, by its stamp. It reads none. */
-export const readsChanged = async (root: string, reads: ThemeReads) =>
-  (await Promise.all([...reads].map(async ([file, held]) => (await fileStamp(join(root, file))) !== held.stamp))).some(Boolean);
 
 // One theme.toml, read and checked, with the kit its base names, if any. A theme on a kit may leave out what the kit's
 // modes state; `first` is the default mode it names.

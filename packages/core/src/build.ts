@@ -15,8 +15,8 @@ import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
-import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, bytesRead, readsChanged, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
+import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, receiptParts, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
+import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, bytesRead, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -384,20 +384,40 @@ const snapshotOf = async (project: Project): Promise<Snapshot> => {
   const report = await got(() => reportOf(project, run));
   const said = <T>(each: Got<T>): T | Unread => (failed(each) ? { error: reason(each.error) } : each);
   const files = failed(prepared) ? undefined : prepared.ran.files;
-  const reads = failed(prepared) ? undefined : prepared.reads;
-  return { file: themeFile(project), text: said(text), parsed: said(parsed), theme: said(theme), resolved: said(resolved), problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report),
-    receipt: () => (files ? receiptNow(files, reads) : Promise.resolve([])), changed: () => readsChanged(project.root, taken) };
+  const own = problems.filter((problem) => problem.kind === "receipt").map(({ fix: _fix, ...problem }) => problem);
+  // The inputs as this read finds them against the receipt: the per-request check reads outputs only.
+  const inputs = files && !failed(prepared) ? await receiptInputs(files, prepared.reads) : [];
+  return {
+    file: themeFile(project), files: [...taken.keys()], text: said(text), parsed: said(parsed), theme: said(theme), resolved: said(resolved),
+    problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report),
+    building: own.some((problem) => problem.message === BUILDING),
+    receipt: () => receiptNow(files, inputs, own),
+  };
 };
 
-// The receipt's problems now, for a run that finished: each output, and each input but theme.toml and its kits, as it is
-// on disk; those as the run read them. It runs no part.
-const receiptNow = async ({ inputs, written }: { inputs: string[]; written: string[] }, reads?: ThemeReads): Promise<Problem[]> => {
+// A receipt's entries as problems; none when it lists none.
+const receiptOf = (entries: { file: string; message: string }[]) => (entries.length ? receiptProblems(new Stale(entries)) : []);
+
+// Each input new, gone or changed since the build, against the receipt as the run found it: theme.toml and its kits
+// as the run read them. A receipt that is missing, marked or unreadable gives none here; `receiptNow` says so.
+const receiptInputs = async ({ inputs, written }: { inputs: string[]; written: string[] }, reads: ThemeReads): Promise<Problem[]> => {
+  const held = await readReceipt().catch(() => undefined);
+  if (!isTable(held) || held.building === true) return [];
+  return receiptParts(held, inputs.filter((path) => existsSync(path)), written, bytesRead(reads), { inputs: true, outputs: false })
+    .then(({ inputs: found }) => receiptOf(found), () => []);
+};
+
+// The receipt's problems now, in the order a check lists them: the outputs held to it as they are on disk, and the
+// inputs as the snapshot found them. It reads the receipt and the outputs, and no input. A build running marks the
+// receipt, and the mark is the one problem. A snapshot whose run did not finish keeps its own receipt problems.
+const receiptNow = async (files: { inputs: string[]; written: string[] } | undefined, inputs: Problem[], own: Problem[]): Promise<Problem[]> => {
   try {
     const held = await readReceipt();
+    if (isTable(held)) marked(held);
+    if (!files) return own;
     if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
-    marked(held);
-    await checkReceipt(held, inputs.filter((path) => existsSync(path)), written, reads && bytesRead(reads));
-    return [];
+    const { listed, outputs } = await receiptParts(held, [], files.written, undefined, { inputs: false, outputs: true });
+    return [...receiptOf(listed), ...inputs, ...receiptOf(outputs)];
   } catch (error) {
     return problemsOf(error);
   }
