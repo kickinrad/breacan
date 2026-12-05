@@ -346,15 +346,23 @@ export interface OutputSummary {
  * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
  * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
  * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
- * whether it (or a kit) states its modes in [modes].
+ * whether it (or a kit) states its modes in [modes], and its [contrast.exceptions] as the kits and theme.toml merge
+ * them: each kit's from the farthest, then theme.toml's own, a later one replacing one of its name and `drop = true`
+ * removing it. A pending exception, with no `why`, is listed too.
  */
-export type ThemeRead = ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean };
+export type ThemeRead = ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean; exceptions: { name: string; fg: string; bg: string; min: number }[] };
 
 /** A part of a snapshot that cannot be had: the reason, as the error that stopped it says it. */
 export interface Unread { error: string }
 
 /** What `CommandContext.snapshot()` gives: one read of theme.toml and its kits, and each part of the project shown from it. */
 export interface Snapshot {
+  /** theme.toml's path from the root, as the config sets it. */
+  file: string;
+  /** theme.toml's text, as this read took it; `Unread` when it cannot be read. The theme and its kits come from the same bytes. */
+  text: string | Unread;
+  /** The tables theme.toml's text parses to, under `tables`; `Unread`, with the parser's reason, when it is not valid TOML or cannot be read. */
+  parsed: { tables: Record<string, unknown> } | Unread;
   /** As `theme()` gives it; `Unread` when theme.toml or a kit cannot be read. */
   theme: ThemeRead | Unread;
   /**
@@ -403,10 +411,11 @@ export interface CommandContext<O> {
    */
   report(): Promise<CheckReport>;
   /**
-   * One read of theme.toml and its kits, and everything a command shows from it: the theme as `theme()` gives it, its
-   * resolutions, `problems()` and `report()`. Each part comes from the same text, so a value never pairs with a source
-   * or a problem of another edit. A part that cannot be had holds why instead. It prints nothing, and waits for a
-   * `build()` of this context in progress.
+   * One read of theme.toml and its kits, and everything a command shows from it: theme.toml's text and tables, the
+   * theme as `theme()` gives it, its resolutions, `problems()` and `report()`. Each part comes from the same bytes, so a
+   * value never pairs with a source or a problem of another edit; the check hashes those bytes too, and reads neither
+   * file again. A part that cannot be had holds why instead. The inputs and bases tell their lines once, as a build's
+   * do. It waits for a `build()` of this context in progress.
    */
   snapshot(): Promise<Snapshot>;
   /**

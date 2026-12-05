@@ -186,7 +186,7 @@ test("a source report that fails says why beside the specimen, which still shows
   // The server: a report that fails gives the specimen a reason of its own, not values with no source.
   const view = themeView({
     context: { root: here, renderers: () => [], parts: () => [] },
-    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "breacan", kits: [], reportError: "the sea is dry" }), problem: () => undefined, fresh: async () => [], themeFile: join(here, "theme.toml") },
+    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "breacan", kits: [], checked: { reportError: "the sea is dry" } }), problem: () => undefined, fresh: async () => [], themeFile: join(here, "theme.toml") },
   } as never);
   const answer = await (await view.route!(new Request("http://127.0.0.1/api/theme"), new URL("http://127.0.0.1/api/theme")))!.json();
   expect(answer.specimen.sourcesError).toBe("the sea is dry");

@@ -2,30 +2,34 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The snapshot studio serves from: values and sources come from one read of theme.toml, and a check that cannot give
-// sources keeps its own reason. A stand-in context reads and edits a real theme.toml; the real one, on a copy of the
-// fixture, counts the reads of the kit.
+// The snapshot studio serves from: one read of theme.toml and its kits gives the text, the values, the sources and the
+// problems, and a check that cannot give sources keeps its own reason. A stand-in context gives the snapshot as the
+// core would; the real one, on a copy of the fixture, counts the reads of theme.toml and its kit.
 import { expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import * as files from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { CommandContext } from "breacan";
+import type { CommandContext, Snapshot } from "breacan";
 import { commandContext } from "../../core/src/build.ts";
 import { loadProject } from "../../core/src/project.ts";
 import { openLive } from "../src/live.ts";
+import inspector from "../src/views/inspector/server.ts";
 import { breacan, project as fixture } from "./harness.ts";
 
 const project = () => {
   const root = mkdtempSync(join(tmpdir(), "breacan-live-"));
-  writeFileSync(join(root, "theme.toml"), 'name = "one"\n');
+  writeFileSync(join(root, "theme.toml"), 'name = "disk"\n');
   return root;
 };
-const theme = { file: "theme.toml", statesModes: false, bases: [], platformBases: {}, kits: [], foundation: "breacan" };
-const context = (root: string, report: () => Promise<unknown>) => ({
+const theme = { file: "theme.toml", statesModes: false, bases: [], platformBases: {}, kits: [], foundation: "breacan", exceptions: [] };
+// A stand-in core whose snapshot read `text`, and whose check gives `report`.
+const context = (root: string, report: () => Promise<unknown>, text: Snapshot["text"] = 'name = "read"\n') => ({
   root,
-  theme: async () => theme,
   snapshot: async () => ({
+    file: "theme.toml",
+    text,
+    parsed: typeof text === "string" ? { tables: Bun.TOML.parse(text) } : text,
     theme,
     resolved: { permutations: [], platforms: {}, mappings: {} },
     problems: [],
@@ -33,62 +37,90 @@ const context = (root: string, report: () => Promise<unknown>) => ({
   }),
   reload: async () => {},
 }) as unknown as CommandContext<Record<string, never>>;
+const passes = async () => ({ ok: true, problems: [], theme: { name: "read", foundation: "breacan", kits: [], sources: {} } });
 
-test("a studio refresh reads the kit once, and takes every part it shows from that read", async () => {
+// A copy of the fixture whose theme.toml starts from the fixture's theme as a kit, built, with the cwd at its root as
+// the CLI starts a command; `run` gets its command context, and the folder goes after.
+const onKit = async (run: (context: CommandContext<Record<string, never>>, root: string) => Promise<void>) => {
   const root = fixture();
-  // The fixture's theme as a kit that the project's theme.toml starts from.
   mkdirSync(join(root, "kit"));
   renameSync(join(root, "theme.toml"), join(root, "kit/theme.toml"));
   writeFileSync(join(root, "theme.toml"), 'name = "app"\ntheme = "./kit/theme.toml"\n');
   expect(breacan(root, "build").exitCode).toBe(0);
-  // A command runs with the cwd at the project root, as the CLI starts it.
   const cwd = process.cwd();
   process.chdir(root);
-  const reads = spyOn(files, "readFile");
   try {
     const loaded = await loadProject(root);
-    const live = await openLive(commandContext(loaded, loaded.addons[0]!.parts[0]!, []) as CommandContext<Record<string, never>>);
-    reads.mockClear();
-    await live.refresh();
-    // A read of the kit is a read of its text; the check also hashes its bytes, as it hashes every input, to hold the
-    // tree to the receipt.
-    const kit = join(root, "kit/theme.toml");
-    expect(reads.mock.calls.filter(([path, encoding]) => resolve(String(path)) === kit && encoding === "utf8")).toHaveLength(1);
+    await run(commandContext(loaded, loaded.addons[0]!.parts[0]!, []) as CommandContext<Record<string, never>>, root);
+  } finally {
+    process.chdir(cwd);
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+test("a studio refresh reads theme.toml and its kit once each, and the inspector answers from that read", async () => {
+  await onKit(async (context, root) => {
+    const live = await openLive(context);
+    const view = inspector({ context, live } as never);
+    const ask = async (path: string) => (await view.route!(new Request(`http://127.0.0.1${path}`), new URL(`http://127.0.0.1${path}`)))!.json();
+    const [frame] = context.renderers();
+    // Each renderer's anatomy is read once, as the view starts; that read is not the refresh's.
+    for (const name of context.renderers()) await ask(`/api/anatomy?renderer=${name}`);
+    const reads = spyOn(files, "readFile");
+    try {
+      await live.refresh();
+      const answer = await ask(`/api/inspect?part=button.root&mode=day&frame=${frame}`);
+      expect(answer.error).toBeUndefined();
+      // Every read, as text or as bytes: the check hashes the bytes the core parsed, not a second read.
+      const of = (path: string) => reads.mock.calls.filter(([each]) => resolve(String(each)) === join(root, path)).length;
+      expect([of("theme.toml"), of("kit/theme.toml")]).toEqual([1, 1]);
+    } finally {
+      reads.mockRestore();
+    }
     const now = live.current();
     expect(now.unbuilt).toBeUndefined();
     expect(now.kits).toEqual([{ file: "kit/theme.toml", name: "harbour" }]);
     expect(now.permutations.map((each) => each.mode.name)).toEqual(["day", "night"]);
     expect(now.report?.theme?.sources).toBeDefined();
     expect(Object.keys(now.mappings).length).toBeGreaterThan(0);
-  } finally {
-    reads.mockRestore();
-    process.chdir(cwd);
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
-test("a theme.toml that changes while the check reads it is read again, so the report is the new text's", async () => {
-  const root = project();
-  let reads = 0;
-  const live = await openLive(context(root, async () => {
-    // The first read of the check finds the file edited under it.
-    if (++reads === 1) writeFileSync(join(root, "theme.toml"), 'name = "two"\n');
-    return { ok: true, problems: [], theme: { foundation: "breacan", kits: [], sources: { day: { read: reads } } } };
-  }));
-  expect(reads).toBe(2);
-  expect(live.current().name).toBe("two");
-  expect<unknown>(live.current().report?.theme?.sources).toEqual({ day: { read: 2 } });
+test("an edit that lands after the core reads theme.toml leaves the snapshot whole: its text, values, sources and problems are the read's", async () => {
+  await onKit(async (context, root) => {
+    const real = files.readFile;
+    const reads = spyOn(files, "readFile").mockImplementation((async (...args: Parameters<typeof real>) => {
+      const bytes = await real(...args);
+      // The edit lands just after theme.toml is read, before anything else reads it.
+      if (resolve(String(args[0])) === join(root, "theme.toml")) writeFileSync(join(root, "theme.toml"), 'name = "edited"\ntheme = "./kit/theme.toml"\n');
+      return bytes;
+    }) as typeof real);
+    let snapshot: Snapshot;
+    try { snapshot = await context.snapshot(); } finally { reads.mockRestore(); }
+    expect(snapshot.text).toBe('name = "app"\ntheme = "./kit/theme.toml"\n');
+    expect(snapshot.parsed).toEqual({ tables: { name: "app", theme: "./kit/theme.toml" } });
+    expect(snapshot.theme).toMatchObject({ name: "app" });
+    expect(snapshot.report).toMatchObject({ ok: true, theme: { name: "app" } });
+    // The check holds the tree to the bytes it parsed, which the receipt names, not to the edit on disk.
+    expect(snapshot.problems).toEqual([]);
+  });
 });
 
-test("a theme.toml that keeps changing opens with no tokens and says why", async () => {
+test("studio takes theme.toml's text and name from the core's read, not from the file as it is now", async () => {
   const root = project();
-  let edits = 0;
-  const live = await openLive(context(root, async () => {
-    writeFileSync(join(root, "theme.toml"), `name = "edit${++edits}"\n`);
-    return { ok: true, problems: [], theme: { foundation: "breacan", kits: [], sources: {} } };
-  }));
-  expect(live.current().unbuilt).toContain("kept changing");
-  expect(readFileSync(join(root, "theme.toml"), "utf8")).toContain("edit");
+  const live = await openLive(context(root, passes));
+  expect(live.current().text).toBe('name = "read"\n');
+  expect(live.current().name).toBe("read");
+  expect(live.current().report?.theme?.name).toBe("read");
+});
+
+test("a theme.toml the core cannot read fails the refresh, naming it, and the last snapshot stands", async () => {
+  const root = project();
+  let text: Snapshot["text"] = 'name = "read"\n';
+  const live = await openLive({ ...context(root, passes), snapshot: async () => ({ ...(await context(root, passes, text).snapshot()) }) } as CommandContext<Record<string, never>>);
+  text = { error: "theme.toml: not found; run breacan init" };
+  await expect(live.refresh()).rejects.toThrow("theme.toml: not found; run breacan init");
+  expect(live.current().name).toBe("read");
 });
 
 test("a check that cannot give sources keeps its reason in the snapshot", async () => {

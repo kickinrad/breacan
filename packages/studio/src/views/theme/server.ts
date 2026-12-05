@@ -131,10 +131,18 @@ export const readGuidance = (text: string) => {
 export default ({ context, live }: Studio, fonts: { from?: string; also?: string } = {}): View => {
   const outputs = () => context.outputs();
 
-  // The kit's guidance: notes.md beside theme.toml, else beside the nearest kit's theme.toml that has one, from the
-  // read the frames show.
+  // The snapshot a page reads beside the frames: the frames' own, or while theme.toml on disk does not build, the last
+  // one taken, which says what it gives now.
+  const snapshotShown = () => {
+    const at = live.problem() === undefined ? live.current() : live.latest();
+    if ("error" in at) throw new Error(at.error);
+    return at;
+  };
+
+  // The kit's guidance: notes.md beside theme.toml, else beside the nearest kit's theme.toml that has one.
   const guidance = async () => {
-    const { kits } = live.current();
+    const { kits, themeError } = snapshotShown();
+    if (themeError !== undefined) throw new Error(themeError);
     for (const at of [relative(context.root, live.themeFile), ...kits.map((kit) => kit.file)]) {
       const file = join(dirname(at), "notes.md");
       const text = await readFile(join(context.root, file), "utf8").catch(() => undefined);
@@ -143,14 +151,8 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return undefined;
   };
 
-  // The sources of the build the frames show. While theme.toml on disk does not build, they are not read: the check
-  // already says why.
-  const sources = async () => {
-    const stale = live.problem();
-    if (stale !== undefined) throw new Error(stale);
-    const { report, reportError } = live.current();
-    return sourceWords(report, reportError);
-  };
+  // Who supplied each value, as the check of that snapshot says.
+  const sources = async () => { const { checked } = snapshotShown(); return sourceWords(checked.report, checked.reportError); };
 
   // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
   const specimen = async () => {
