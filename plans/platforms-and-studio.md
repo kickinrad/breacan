@@ -148,6 +148,7 @@ Lane: here. This session orchestrates.
 ### Log
 
 - 2026-12-05: build started. Task 1 done here, Demo passed first try: Curator amended ADR-027 in place, and the out-of-scope findings are Issues #284 to #289. Tasks 2 (implementation-hard) and 3 (implementation) run as children in their own worktrees.
+- 2026-12-05: coordinator decisions. Task 3 adds an optional `guidance` field to a foundation's base and the kit list to what an output receives, with no version bump; task 4 still makes the one bump. Task 2's review (two FAIL reads on #290) found draws through `render()` still resolve the kit per request: task 10 moves the Library and the panels onto the snapshot when it rebuilds them as Preview.
 
 ## Verification
 
