@@ -136,9 +136,11 @@ test("a kit edited by hand is caught by the watcher, even one the same size with
     try {
       expect(await state()).toEqual([]);
       const kit = join(root, "kit/theme.toml");
-      const { atime, mtime } = statSync(kit);
+      const { atimeMs, mtimeMs } = statSync(kit);
       writeFileSync(kit, readFileSync(kit, "utf8").replace('sea = "#0b5cad"', 'sea = "#0b5cae"'));
-      utimesSync(kit, atime, mtime);
+      // Its size, inode and modified time are as they were: only its bytes tell the edit.
+      utimesSync(kit, atimeMs / 1000, mtimeMs / 1000);
+      expect(statSync(kit).mtimeMs).toBe(mtimeMs);
       expect(await until((problems) => problems.length > 0)).toEqual(["kit/theme.toml changed since the last build; run breacan build"]);
     } finally { server.stop(true); }
   });
