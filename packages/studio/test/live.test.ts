@@ -6,7 +6,7 @@
 // problems, and a check that cannot give sources keeps its own reason. A stand-in context gives the snapshot as the
 // core would; the real one, on a copy of the fixture, counts the reads of theme.toml and its kit.
 import { expect, spyOn, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import * as files from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,7 +14,6 @@ import type { CommandContext, Snapshot } from "breacan";
 import { commandContext } from "../../core/src/build.ts";
 import { loadProject } from "../../core/src/project.ts";
 import { openLive } from "../src/live.ts";
-import { serve } from "../src/server.ts";
 import inspector from "../src/views/inspector/server.ts";
 import { breacan, project as fixture } from "./harness.ts";
 
@@ -35,9 +34,6 @@ const context = (root: string, report: () => Promise<unknown>, text: Snapshot["t
     resolved: { permutations: [], platforms: {}, mappings: {} },
     problems: [],
     report: await report().catch((error: Error) => ({ error: error.message })),
-    receipt: async () => [],
-    files: ["theme.toml"],
-    building: false,
   }),
   reload: async () => {},
 }) as unknown as CommandContext<Record<string, never>>;
@@ -87,118 +83,6 @@ test("a studio refresh reads theme.toml and its kit once each, and the inspector
     expect(now.permutations.map((each) => each.mode.name)).toEqual(["day", "night"]);
     expect(now.report?.theme?.sources).toBeDefined();
     expect(Object.keys(now.mappings).length).toBeGreaterThan(0);
-  });
-});
-
-test("the state, review and inspector routes read neither theme.toml nor its kit, and the state still finds an output edited by hand", async () => {
-  await onKit(async (context, root) => {
-    const server = await serve(context, { port: 0 });
-    const get = async (path: string) => (await fetch(`http://127.0.0.1:${server.port}${path}`)).json();
-    const [frame] = context.renderers();
-    // Each renderer's anatomy is read once, as studio starts; that read is not a route's.
-    for (const name of context.renderers()) await get(`/api/anatomy?renderer=${name}`);
-    const reads = spyOn(files, "readFile");
-    try {
-      expect((await get("/api/state")).problems).toEqual([]);
-      expect((await get("/api/review")).problems).toEqual([]);
-      expect((await get(`/api/inspect?part=button.root&mode=day&frame=${frame}`)).error).toBeUndefined();
-      appendFileSync(join(root, "styles/tokens.css"), "\n");
-      expect((await get("/api/state")).problems.map((each: { message: string }) => each.message)).toEqual(["styles/tokens.css was edited by hand; change the kit's inputs and run breacan build"]);
-      const of = (path: string) => reads.mock.calls.filter(([each]) => resolve(String(each)) === join(root, path)).length;
-      expect([of("theme.toml"), of("kit/theme.toml")]).toEqual([0, 0]);
-    } finally {
-      reads.mockRestore();
-      server.stop(true);
-    }
-  });
-});
-
-// Studio served in process on the kit project: `get` answers a route as JSON, and `until` asks the state until it says
-// what `ready` waits for, since a watched change lands a moment after the write.
-const served = async (context: CommandContext<Record<string, never>>) => {
-  const server = await serve(context, { port: 0 });
-  const get = async (path: string) => (await fetch(`http://127.0.0.1:${server.port}${path}`)).json();
-  const state = async () => ((await get("/api/state")).problems as { message: string }[]).map((each) => each.message);
-  const until = async (ready: (problems: string[]) => boolean) => {
-    for (let waited = 0; ; waited++) {
-      const problems = await state();
-      if (ready(problems)) return problems;
-      expect(waited).toBeLessThan(100);
-      await Bun.sleep(50);
-    }
-  };
-  return { server, get, state, until };
-};
-
-test("a kit edited by hand is caught by the watcher, even one the same size with its modified time put back", async () => {
-  await onKit(async (context, root) => {
-    const { server, state, until } = await served(context);
-    try {
-      expect(await state()).toEqual([]);
-      const kit = join(root, "kit/theme.toml");
-      const { atimeMs, mtimeMs } = statSync(kit);
-      writeFileSync(kit, readFileSync(kit, "utf8").replace('sea = "#0b5cad"', 'sea = "#0b5cae"'));
-      // Its size, inode and modified time are as they were: only its bytes tell the edit.
-      utimesSync(kit, atimeMs / 1000, mtimeMs / 1000);
-      expect(statSync(kit).mtimeMs).toBe(mtimeMs);
-      expect(await until((problems) => problems.length > 0)).toEqual(["kit/theme.toml changed since the last build; run breacan build"]);
-    } finally { server.stop(true); }
-  });
-});
-
-test("while a build in another process marks the receipt, the state says so, and once the mark clears it is the check again", async () => {
-  await onKit(async (_, root) => {
-    const file = join(root, "breacan.receipt.json");
-    const before = readFileSync(file, "utf8");
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(before), building: true }));
-    // Studio starts on the marked receipt: the snapshot's check stops at the mark.
-    const loaded = await loadProject(root);
-    const { server, state, until } = await served(commandContext(loaded, loaded.addons[0]!.parts[0]!, []) as CommandContext<Record<string, never>>);
-    try {
-      const building = await state();
-      expect(building).toHaveLength(1);
-      expect(building[0]).toContain("build");
-      appendFileSync(join(root, "styles/tokens.css"), "\n");
-      expect(await state()).toEqual(building);
-      // The build ends: its receipt replaces the mark, and the state is the check of the tree.
-      writeFileSync(file, before);
-      expect(await until((problems) => problems[0] !== building[0])).toEqual(["styles/tokens.css was edited by hand; change the kit's inputs and run breacan build"]);
-    } finally { server.stop(true); }
-  });
-});
-
-test("after the theme moves to another kit, before a rebuild, a state request reads neither kit", async () => {
-  await onKit(async (_, root) => {
-    mkdirSync(join(root, "other"));
-    writeFileSync(join(root, "other/theme.toml"), readFileSync(join(root, "kit/theme.toml"), "utf8").replace('name = "harbour"', 'name = "other"'));
-    writeFileSync(join(root, "theme.toml"), 'name = "app"\ntheme = "./other/theme.toml"\n');
-    const loaded = await loadProject(root);
-    const { server, state } = await served(commandContext(loaded, loaded.addons[0]!.parts[0]!, []) as CommandContext<Record<string, never>>);
-    const reads = spyOn(files, "readFile");
-    try {
-      const problems = await state();
-      // The receipt still lists the old kit: the inputs come from the snapshot's own check, and a request reads only outputs.
-      expect(problems).toEqual(["other/theme.toml is new since the last build; run breacan build", "theme.toml changed since the last build; run breacan build"]);
-      const of = (path: string) => reads.mock.calls.filter(([each]) => resolve(String(each)) === join(root, path)).length;
-      expect([of("theme.toml"), of("kit/theme.toml"), of("other/theme.toml")]).toEqual([0, 0, 0]);
-    } finally {
-      reads.mockRestore();
-      server.stop(true);
-    }
-  });
-});
-
-test("after a kit stops parsing, the Theme page's sources, guidance and check all say so, from one snapshot", async () => {
-  await onKit(async (context, root) => {
-    const { server, get, until } = await served(context);
-    try {
-      writeFileSync(join(root, "kit/theme.toml"), "name = \n");
-      const [problem] = await until((problems) => problems.length > 0);
-      expect(problem).toContain("kit/theme.toml");
-      const theme = await get("/api/theme");
-      expect(theme.specimen.sourcesError).toBe(problem);
-      expect(theme.guidance.error).toBe(problem);
-    } finally { server.stop(true); }
   });
 });
 

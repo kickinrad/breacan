@@ -186,7 +186,7 @@ test("a source report that fails says why beside the specimen, which still shows
   // The server: a report that fails gives the specimen a reason of its own, not values with no source.
   const view = themeView({
     context: { root: here, renderers: () => [], parts: () => [] },
-    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "breacan" }), latest: () => ({ kits: [], checked: { reportError: "the sea is dry" } }), settled: async () => {}, fresh: async () => [], themeFile: join(here, "theme.toml") },
+    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "breacan", kits: [], checked: { reportError: "the sea is dry" } }), problem: () => undefined, fresh: async () => [], themeFile: join(here, "theme.toml") },
   } as never);
   const answer = await (await view.route!(new Request("http://127.0.0.1/api/theme"), new URL("http://127.0.0.1/api/theme")))!.json();
   expect(answer.specimen.sourcesError).toBe("the sea is dry");
@@ -543,7 +543,7 @@ test("a missing font package is carried in /api/theme and answered by the font r
   const tokens = [{ path: "type.body", type: "typography", value: { fontFamily: ["Inter", "sans-serif"] } }];
   const view = themeView({
     context: { root: here, report: async () => ({ ok: true, problems: [] }), theme: async () => ({ kits: [] }), renderers: () => [], parts: () => [] },
-    live: { current: () => ({ permutations: [{ tokens }], unbuilt: undefined, foundation: "breacan" }), latest: () => ({ kits: [], checked: {} }), settled: async () => {}, fresh: async () => [], themeFile: join(here, "theme.toml") },
+    live: { current: () => ({ permutations: [{ tokens }], unbuilt: undefined, foundation: "breacan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
   } as never, { from: none, also: none });
   const get = async (path: string) => (await view.route!(new Request(`http://127.0.0.1${path}`), new URL(`http://127.0.0.1${path}`)))!;
   try {

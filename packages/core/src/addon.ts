@@ -378,17 +378,6 @@ export interface Snapshot {
   problems: Problem[];
   /** As `report()` gives it; `Unread` when its layers or sources fail and the check does not say why. */
   report: CheckReport | Unread;
-  /** Each theme.toml this snapshot read or tried, by its path from the root: theme.toml and every kit, one that is not there included. */
-  files: string[];
-  /** Whether the receipt was marked by a build running when this snapshot was taken, so its check stopped at the mark. */
-  building: boolean;
-  /**
-   * The receipt's problems now, as `problems` lists them: each output held to the receipt as it is on disk, and each
-   * input as this snapshot found it. It reads the receipt and the outputs, and no input, so a hand edit to an output
-   * shows on each call. While a build runs, the receipt's mark is the one problem. A snapshot whose build did not run
-   * keeps its own receipt problems.
-   */
-  receipt(): Promise<Problem[]>;
 }
 
 export interface CommandContext<O> {
