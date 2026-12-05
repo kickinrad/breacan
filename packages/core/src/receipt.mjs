@@ -116,12 +116,15 @@ export const save = async (text) => {
 
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each
 // output missing, without its header or edited by hand. With `only`, the outputs in that set; an output outside it is
-// not read.
+// not read. `known` holds the bytes a build already read of some inputs, by path: those are hashed as read, so the
+// check holds the receipt to what the build parsed, and reads none of them again.
 const unreadable = (path, error) => (error.code === "ENOTFILE" ? error.message : `${path} cannot be read (${error.message})`);
-export const drift = async (held, only) => {
+/** @param {any} held @param {Set<string>} [only] @param {Map<string, Uint8Array>} [known] */
+export const drift = async (held, only, known = new Map()) => {
   const found = [];
+  const taken = new Map([...known].map(([path, bytes]) => [rel(path), bytes]));
   for (const [path, hash] of Object.entries(held.inputs)) {
-    const text = await readOrUndefined(path).catch((error) => error);
+    const text = taken.has(path) ? taken.get(path) : await readOrUndefined(path).catch((error) => error);
     if (text instanceof Error) found.push({ file: path, message: unreadable(path, text) });
     else if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
     else if (sha(text) !== hash) found.push({ file: path, message: `${path} changed since the last build; run breacan build` });
@@ -139,8 +142,9 @@ export const drift = async (held, only) => {
 };
 
 // Holds the tree to the receipt. `candidates` are the input files that exist now, so a new one is caught too;
-// `written` are the paths this build writes, which must be exactly the receipt's outputs.
-export const checkReceipt = async (held, candidates, written) => {
+// `written` are the paths this build writes, which must be exactly the receipt's outputs; `known` is as `drift` takes it.
+/** @param {Map<string, Uint8Array>} [known] */
+export const checkReceipt = async (held, candidates, written, known) => {
   if (!isMap(held) || !isMap(held.inputs) || !isMap(held.outputs) || Object.values(held.outputs).some((entry) => !isMap(entry) || typeof entry.sha256 !== "string")) {
     throw one(RECEIPT, `${RECEIPT} is not a receipt this engine reads; run breacan build`);
   }
@@ -154,6 +158,6 @@ export const checkReceipt = async (held, candidates, written) => {
   for (const path of [...new Set(candidates.map(rel))].filter((each) => !outputs.has(each) && each !== RECEIPT).sort()) {
     if (!(path in held.inputs)) differs(path, `${path} is new since the last build; run breacan build`);
   }
-  stale.push(...await drift(held, now));
+  stale.push(...await drift(held, now, known));
   if (stale.length) throw new Stale(stale);
 };

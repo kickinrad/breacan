@@ -9,19 +9,13 @@
 import { watch } from "node:fs";
 import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
+import type { CommandContext, Permutation, Problem, Snapshot, ThemeMode, ThemeRead, Unread } from "breacan";
 import { NO_STORE } from "./respond.ts";
 
 export type Live = Awaited<ReturnType<typeof openLive>>;
 
 export const openLive = async (context: CommandContext<Record<string, never>>) => {
   const { root } = context;
-  // theme() reads theme.toml and the bases, so it fails with the very problem the person has to see: the default file stands in.
-  // shortcut: a project with `paths.theme` and a theme that does not parse opens on theme.toml, which then is not found;
-  // upgrade when a command can read the config's paths without reading the theme.
-  const themeFile = join(root, await context.theme().then((each) => each.file, () => "theme.toml"));
-  const file = relative(root, themeFile);
-
   // The config a process loads at start is the one it keeps. Studio reads it again when the file changes, so its checks and
   // builds are the ones `breacan check` and `breacan build` give now; a config that does not load is the problem it reports.
   const configFile = join(root, "breacan.config.ts");
@@ -52,50 +46,51 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     return modes.map((mode) => ({ input: {}, mode, tokens: [], components: [] }));
   };
 
-  // `tolerant`: a theme that does not parse, names a base that is missing, or does not resolve (a contrast floor missed)
-  // still opens, with no tokens and the first reason.
-  const take = async (tolerant: boolean) => {
-    const text = await readFile(themeFile, "utf8");
+  // One snapshot of the core: theme.toml's text and tables, the theme, its resolutions and what the check finds, all
+  // from one read of theme.toml and its kits, so no part comes from another edit. A theme that does not parse, names a
+  // base that is missing, or does not resolve (a contrast floor missed) has no tokens, and `unbuilt` gives the first
+  // reason; a theme.toml that cannot be read fails.
+  const take = async () => {
+    const read = await context.snapshot();
+    if (typeof read.text !== "string") throw new Error(read.text.error);
     let unbuilt: string | undefined;
-    const fail = (error: unknown) => {
-      if (!tolerant) throw error;
-      unbuilt ??= error instanceof Error ? error.message : String(error);
-    };
+    const fail = (why: string) => { unbuilt ??= why; };
+    const parsed = !("error" in read.parsed);
     let toml: Record<string, unknown> = {};
-    let parsed = true;
-    try { toml = Bun.TOML.parse(text) as Record<string, unknown>; } catch (error) { parsed = false; fail(error); }
+    if ("error" in read.parsed) fail(read.parsed.error); else toml = read.parsed.tables;
     let permutations: Permutation[] = [];
-    try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
+    if ("error" in read.resolved) { fail(read.resolved.error); permutations = modesOf(toml); } else permutations = read.resolved.permutations;
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
-    // A theme that does not read has no foundation to name.
-    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [] };
-    try { chains = await context.theme(); } catch (error) { fail(error); }
-    const { statesModes, bases, platformBases, kits, foundation } = chains;
-    const problems: Problem[] = await context.problems();
+    // A theme that does not read has no foundation to name, and says why in `themeError`.
+    let chains: Pick<ThemeRead, "statesModes" | "bases" | "platformBases" | "kits" | "exceptions"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [], exceptions: [] };
+    if ("error" in read.theme) fail(read.theme.error); else chains = read.theme;
+    const { statesModes, bases, platformBases, kits, foundation, exceptions } = chains;
+    const problems: Problem[] = read.problems;
     // Who supplied each value, from this build, so a page that opens after a later edit fails shows both together.
-    let reportError: string | undefined;
-    const report = unbuilt === undefined ? await context.report().catch((error) => { reportError = error instanceof Error ? error.message : String(error); return undefined; }) : undefined;
+    const reportError = unbuilt === undefined && "error" in read.report ? read.report.error : undefined;
+    const report = unbuilt === undefined && !("error" in read.report) ? read.report : undefined;
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
-    const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
-    return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, reportError, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }) };
+    const { platforms, mappings }: Pick<Exclude<Snapshot["resolved"], Unread>, "platforms" | "mappings"> = unbuilt === undefined && !("error" in read.resolved) ? read.resolved : { platforms: {}, mappings: {} };
+    // The check's own report, whatever the build: the sources a page shows while theme.toml on disk does not build.
+    const checked = "error" in read.report ? { reportError: read.report.error } : { report: read.report };
+    return {
+      file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, exceptions, platforms, mappings, problems, report, reportError, checked, unbuilt,
+      ...("error" in read.theme && { themeError: read.theme.error }), name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }),
+    };
   };
-  // The tokens, the sources and the problems are read apart, each from the file on disk. A theme.toml that changed
-  // while they were read pairs values with sources of another build, so the snapshot is taken again.
-  const snapshot = async (tolerant = false) => {
-    for (let tries = 1; ; tries++) {
-      const taken = await take(tolerant);
-      if (await readFile(themeFile, "utf8").catch(() => taken.text) === taken.text) return taken;
-      if (tries === 3) {
-        const why = `${file} kept changing while it was read`;
-        if (!tolerant) throw new Error(why);
-        return { ...taken, unbuilt: taken.unbuilt ?? why };
-      }
-    }
-  };
-  let current = await snapshot(true);
+  let current = await take();
+  // The last snapshot taken, built or not, or why theme.toml could not be read: what theme.toml on disk gives now,
+  // which a page shows beside the last build while theme.toml does not build.
+  let latest: Awaited<ReturnType<typeof take>> | { error: string } = current;
+  const themeFile = join(root, current.file);
+  const file = relative(root, themeFile);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
   let problem: string | undefined = current.unbuilt === undefined ? undefined : `${file} does not build, and no build has drawn yet: ${current.unbuilt}`;
+  // A snapshot taken after a build fails, so `latest` says what theme.toml on disk gives now.
+  const recheck = async () => {
+    try { latest = await take(); } catch (error) { latest = { error: error instanceof Error ? error.message : String(error) }; }
+  };
 
   const clients = new Set<ReadableStreamDefaultController>();
   // A page that went away without closing its stream is dropped, so it cannot fail an edit that has already landed.
@@ -110,14 +105,18 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   const refresh = async () => {
     await syncConfig();
     if (configError !== undefined) throw new Error(configError);
-    current = await snapshot();
+    const taken = await take();
+    latest = taken;
+    if (taken.unbuilt !== undefined) throw new Error(taken.unbuilt);
+    current = taken;
     problem = undefined;
     send("reload", {});
   };
   const built = async () => {
     await syncConfig();
     if (configError !== undefined) throw new Error(configError);
-    await context.build();
+    try { await context.build(); }
+    catch (error) { await recheck(); throw error; }
     await refresh();
   };
   // One change at a time: an edit and a change on disk never build over each other.
@@ -148,7 +147,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   const onDisk = () => serial(async () => {
     let text: string;
     try { text = await readFile(themeFile, "utf8"); }
-    catch (error) { known = undefined; return report(`${file} cannot be read (${(error as Error).message})`); }
+    catch (error) { known = undefined; latest = { error: `${file} cannot be read (${(error as Error).message})` }; return report(`${file} cannot be read (${(error as Error).message})`); }
     if (text === known) return;
     known = text;
     try { await built(); }
@@ -187,5 +186,5 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   // Takes the text on disk as the text studio built from, after a write the watcher need not rebuild.
   const adopt = async () => { known = await readFile(themeFile, "utf8"); };
 
-  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, review, adopt, fail: report, serial, built, refresh, write, events };
+  return { context, themeFile, file, current: () => current, latest: () => latest, problem: () => problem, fresh, review, adopt, fail: report, serial, built, refresh, write, events };
 };

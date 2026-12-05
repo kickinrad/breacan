@@ -51,7 +51,7 @@ A panel file's path must be relative. It may start with one `./` but has no othe
 
 Studio opens on the Theme page, a specimen of the theme from `GET /api/theme`. A fact that cannot be read says why beside the others. The head shows the theme's name in its display face, its foundation and kits, and the check's verdict.
 
-Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: the theme's, each kit's, and the foundation's, from the sources `report()` gives. A role links to its field on the Roles page.
+Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: the theme's, each kit's, and the foundation's, from the sources in the `report` of the snapshot the frames show (`snapshot()`). A role links to its field on the Roles page.
 
 The palette shows each colour in every mode side by side, grouped by what its roles colour: accents, status colours, surfaces and text, on colours, and those no role uses. Each names its source. Picking one opens its editor in the mode the header shows, which names the modes an edit reaches and how many roles it colours. A refused edit's reason shows in that editor. A form below the palette adds a colour in that mode. It refuses a name the palette has and a missing hex before it sends anything.
 
@@ -83,7 +83,7 @@ The hash's `part` is the part's component token path without `comp.` and the pro
 
 For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says who set that value: the theme's name (theme.toml or an input), a kit, a design language by name, or the component's default. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
 
-The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A platform's frame reads them from that platform's resolution (`platforms()`). The source comes from that frame's chain, through `mappings()`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as an output's [Look](look.md) can, the inspector names both.
+The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A platform's frame reads them from that platform's resolution (the snapshot's `resolved.platforms`). The source comes from that frame's chain, through `resolved.mappings`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as an output's [Look](look.md) can, the inspector names both.
 
 A theme's `[contrast.exceptions]` entry for that pair lowers the floor, as the build's check does, and the inspector names the exception.
 

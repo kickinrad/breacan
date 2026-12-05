@@ -145,8 +145,8 @@ const flatten = (table: Record<string, unknown>, at: string[] = []): [string, un
  * (`<package>/theme.toml`). A kit's tables lie under the theme's own, and its own foundation continues the chain.
  * `bases` are the project's base parts.
  */
-export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = [], scope = projectScope(root)): Promise<Theme> => {
-  const { theme: own, entries, first } = await readThemeFile(root, file, bases, scope);
+export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = [], scope = projectScope(root), reads: ThemeReads = new Map()): Promise<Theme> => {
+  const { theme: own, entries, first } = await readThemeFile(root, file, bases, scope, reads);
   if (!entries.some((entry) => entry.kit)) {
     if (own.drops?.length) fail(`the ${own.drops[0]} exception is dropped, but the theme starts from no kit`);
     return own;
@@ -162,7 +162,7 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     if (!kit) { parts.push(name); continue; }
     if ([file, ...seen].includes(kit.path)) fail(`the kit ${kit.path} starts from itself (${[...seen, file, kit.path].join(" → ")})`);
     let read: Theme;
-    try { read = await readTheme(root, kit.path, bases, [...seen, file], kit.scope); }
+    try { read = await readTheme(root, kit.path, bases, [...seen, file], kit.scope, reads); }
     catch (error) { throw new Error(`the kit ${kit.path}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
     parts.push(...[read.base].flat());
     files.push(kit.path, ...(read.kits ?? []));
@@ -290,12 +290,22 @@ const removeHint = (theme: Theme, name: string) => {
   return kit ? `it is the kit ${kit}'s, so drop it with drop = true in the ${name} exception` : "remove it";
 };
 
+/** The bytes of each theme.toml a read took, by its path from the root, so a caller parses, and hashes, what it read. */
+export type ThemeReads = Map<string, Buffer>;
+
+/** A theme.toml's text: the bytes `reads` holds for it, else read once from disk and kept there. */
+export const themeText = async (root: string, file: string, reads: ThemeReads): Promise<string> => {
+  if (!reads.has(file)) {
+    try { reads.set(file, await readFile(join(root, file))); }
+    catch (error) { throw new Error(`${file}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "not found; run breacan init" : (error as Error).message}`, { cause: error }); }
+  }
+  return reads.get(file)!.toString("utf8");
+};
+
 // One theme.toml, read and checked, with the kit its base names, if any. A theme on a kit may leave out what the kit's
 // modes state; `first` is the default mode it names.
-const readThemeFile = async (root: string, file: string, bases: string[] | undefined, scope: string[]): Promise<{ theme: Theme; entries: { name: string; kit?: { path: string; scope: string[] } }[]; first?: string }> => {
-  let text;
-  try { text = await readFile(join(root, file), "utf8"); }
-  catch (error) { throw new Error(`${file}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "not found; run breacan init" : (error as Error).message}`, { cause: error }); }
+const readThemeFile = async (root: string, file: string, bases: string[] | undefined, scope: string[], reads: ThemeReads): Promise<{ theme: Theme; entries: { name: string; kit?: { path: string; scope: string[] } }[]; first?: string }> => {
+  const text = await themeText(root, file, reads);
   let toml: unknown;
   try { toml = Bun.TOML.parse(text); }
   catch (error) { return fail(`not valid TOML (${(error as Error).message})`); }
