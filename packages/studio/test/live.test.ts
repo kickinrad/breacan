@@ -6,7 +6,7 @@
 // problems, and a check that cannot give sources keeps its own reason. A stand-in context gives the snapshot as the
 // core would; the real one, on a copy of the fixture, counts the reads of theme.toml and its kit.
 import { expect, spyOn, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import * as files from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,6 +14,7 @@ import type { CommandContext, Snapshot } from "breacan";
 import { commandContext } from "../../core/src/build.ts";
 import { loadProject } from "../../core/src/project.ts";
 import { openLive } from "../src/live.ts";
+import { serve } from "../src/server.ts";
 import inspector from "../src/views/inspector/server.ts";
 import { breacan, project as fixture } from "./harness.ts";
 
@@ -34,6 +35,8 @@ const context = (root: string, report: () => Promise<unknown>, text: Snapshot["t
     resolved: { permutations: [], platforms: {}, mappings: {} },
     problems: [],
     report: await report().catch((error: Error) => ({ error: error.message })),
+    receipt: async () => [],
+    changed: async () => false,
   }),
   reload: async () => {},
 }) as unknown as CommandContext<Record<string, never>>;
@@ -83,6 +86,29 @@ test("a studio refresh reads theme.toml and its kit once each, and the inspector
     expect(now.permutations.map((each) => each.mode.name)).toEqual(["day", "night"]);
     expect(now.report?.theme?.sources).toBeDefined();
     expect(Object.keys(now.mappings).length).toBeGreaterThan(0);
+  });
+});
+
+test("the state, review and inspector routes read neither theme.toml nor its kit, and the state still finds an output edited by hand", async () => {
+  await onKit(async (context, root) => {
+    const server = await serve(context, { port: 0 });
+    const get = async (path: string) => (await fetch(`http://127.0.0.1:${server.port}${path}`)).json();
+    const [frame] = context.renderers();
+    // Each renderer's anatomy is read once, as studio starts; that read is not a route's.
+    for (const name of context.renderers()) await get(`/api/anatomy?renderer=${name}`);
+    const reads = spyOn(files, "readFile");
+    try {
+      expect((await get("/api/state")).problems).toEqual([]);
+      expect((await get("/api/review")).problems).toEqual([]);
+      expect((await get(`/api/inspect?part=button.root&mode=day&frame=${frame}`)).error).toBeUndefined();
+      appendFileSync(join(root, "styles/tokens.css"), "\n");
+      expect((await get("/api/state")).problems.map((each: { message: string }) => each.message)).toEqual(["styles/tokens.css was edited by hand; change the kit's inputs and run breacan build"]);
+      const of = (path: string) => reads.mock.calls.filter(([each]) => resolve(String(each)) === join(root, path)).length;
+      expect([of("theme.toml"), of("kit/theme.toml")]).toEqual([0, 0]);
+    } finally {
+      reads.mockRestore();
+      server.stop(true);
+    }
   });
 });
 

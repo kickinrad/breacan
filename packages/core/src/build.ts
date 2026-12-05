@@ -16,7 +16,7 @@ import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
+import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, bytesRead, readsChanged, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -68,7 +68,9 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
   const optionsOf = (base: BasePart) => project.optionsFor(base);
   let resolution: ReturnType<typeof resolveAll> | undefined;
   const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project)));
-  return { theme, reads, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved };
+  // What the outputs wrote and every file the run read, once a run of this read finishes: the receipt is held to them.
+  const ran: { files?: { inputs: string[]; written: string[] } } = {};
+  return { theme, reads, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved, ran };
 };
 
 // The theme resolved, and the files every part read on the way.
@@ -194,6 +196,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
   for (const { fg, bg, min, from, kit, why } of lowered) say.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
+  if (prepared) prepared.ran.files = { inputs: [...inputs], written: outputs.map((output) => output.path) };
   return { reads, inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered, contextFor, modes: theme.modes as ThemeMode[], written: new Set(writers.keys()) };
 };
 
@@ -241,7 +244,7 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
   marked(held);
   try {
     // theme.toml and its kits are hashed as they were read, so the problems hold the tree to the very theme the outputs came from.
-    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path), reads);
+    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path), bytesRead(reads));
   } catch (error) {
     // A build that began, or finished, while the tree was hashed: the receipt is not the one read, so the difference is
     // not a hand edit. Read it again, once, and say a build is running if it is.
@@ -352,7 +355,7 @@ const runOf = async (project: Project, say: Say) => {
   const prepared = failed(read) ? read : await got(() => prepare(project, say, reads, read));
   const problems = failed(prepared) ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared).then(() => [], problemsOf);
   const theme = failed(read) ? read : await got(() => themeOf(project, read));
-  return { text, prepared, problems, theme };
+  return { reads, text, prepared, problems, theme };
 };
 
 // `breacan check --json`: the check's problems, and the theme's layers and sources from the same run of the inputs. A
@@ -372,7 +375,7 @@ const reportOf = async (project: Project, { prepared, problems, theme: layers }:
 // fixes' own runs tell none.
 const snapshotOf = async (project: Project): Promise<Snapshot> => {
   const run = await runOf(project, LOUD);
-  const { text, prepared, problems, theme } = run;
+  const { reads: taken, text, prepared, problems, theme } = run;
   const parsed = failed(text) ? text : await got(() => ({ tables: Bun.TOML.parse(text) as Record<string, unknown> }));
   const resolved = failed(prepared) ? prepared : await got(async () => {
     const { permutations, platforms, mappings } = await prepared.resolved();
@@ -380,7 +383,24 @@ const snapshotOf = async (project: Project): Promise<Snapshot> => {
   });
   const report = await got(() => reportOf(project, run));
   const said = <T>(each: Got<T>): T | Unread => (failed(each) ? { error: reason(each.error) } : each);
-  return { file: themeFile(project), text: said(text), parsed: said(parsed), theme: said(theme), resolved: said(resolved), problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report) };
+  const files = failed(prepared) ? undefined : prepared.ran.files;
+  const reads = failed(prepared) ? undefined : prepared.reads;
+  return { file: themeFile(project), text: said(text), parsed: said(parsed), theme: said(theme), resolved: said(resolved), problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report),
+    receipt: () => (files ? receiptNow(files, reads) : Promise.resolve([])), changed: () => readsChanged(project.root, taken) };
+};
+
+// The receipt's problems now, for a run that finished: each output, and each input but theme.toml and its kits, as it is
+// on disk; those as the run read them. It runs no part.
+const receiptNow = async ({ inputs, written }: { inputs: string[]; written: string[] }, reads?: ThemeReads): Promise<Problem[]> => {
+  try {
+    const held = await readReceipt();
+    if (held === undefined) throw new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]);
+    marked(held);
+    await checkReceipt(held, inputs.filter((path) => existsSync(path)), written, reads && bytesRead(reads));
+    return [];
+  } catch (error) {
+    return problemsOf(error);
+  }
 };
 
 // Each problem with its fix only where the fix holds: set where the theme keeps the value (a palette entry the value

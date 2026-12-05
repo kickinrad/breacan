@@ -59,7 +59,7 @@ Type draws each text style in its own face, size, weight and tracking, with the 
 
 Guidance shows the kit's design rules from `notes.md` beside theme.toml, or beside the nearest kit's, as headings, paragraphs and lists.
 
-Check, under the head when there are problems, lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the ratio it needs, and each mode and platform it fails in, with that place's own ratio.
+Check, under the head when there are problems, lists each problem `breacan check` finds. It holds the outputs to the receipt afresh whenever the page asks, so an output edited by hand shows without a build. A request reads neither theme.toml nor a kit: when one changes on disk (its modified time, size or inode), the next request reads it once, so a kit edited by hand shows too. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the ratio it needs, and each mode and platform it fails in, with that place's own ratio.
 
 A row also names the component parts the role reaches, each linking to the inspector. The role links to the Roles page, with its field focused. The build's own message shows once, as one line.
 

@@ -23,13 +23,15 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   let configStamp = await fileStamp(configFile);
   let configError: string | undefined;
   // One reload at a time, and every read that finds the config changed waits for it: none answers from the old config.
-  let syncing: Promise<void> | undefined;
-  const syncConfig = (): Promise<void> => (syncing ??= (async () => {
+  // It says whether the config changed, so a reader takes the check of the new one.
+  let syncing: Promise<boolean> | undefined;
+  const syncConfig = (): Promise<boolean> => (syncing ??= (async () => {
     const now = await fileStamp(configFile);
-    if (now === configStamp) return;
+    if (now === configStamp) return false;
     configStamp = now;
     try { await context.reload(); configError = undefined; }
     catch (error) { configError = error instanceof Error ? error.message : String(error); }
+    return true;
   })().finally(() => { syncing = undefined; }));
 
   // The modes theme.toml itself states, for a theme that does not resolve yet: no tokens, but the modes the person sees.
@@ -75,7 +77,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     // The check's own report, whatever the build: the sources a page shows while theme.toml on disk does not build.
     const checked = "error" in read.report ? { reportError: read.report.error } : { report: read.report };
     return {
-      file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, exceptions, platforms, mappings, problems, report, reportError, checked, unbuilt,
+      receipt: read.receipt, changed: read.changed, file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, exceptions, platforms, mappings, problems, report, reportError, checked, unbuilt,
       ...("error" in read.theme && { themeError: read.theme.error }), name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }),
     };
   };
@@ -87,10 +89,12 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   const file = relative(root, themeFile);
   // The last problem with theme.toml on disk, held until a build succeeds, so a page that opens later shows it too.
   let problem: string | undefined = current.unbuilt === undefined ? undefined : `${file} does not build, and no build has drawn yet: ${current.unbuilt}`;
-  // A snapshot taken after a build fails, so `latest` says what theme.toml on disk gives now.
-  const recheck = async () => {
+  // A snapshot taken after a build fails, or a file changes, so `latest` says what theme.toml on disk gives now. Calls
+  // that overlap share one.
+  let rechecking: Promise<void> | undefined;
+  const recheck = () => (rechecking ??= (async () => {
     try { latest = await take(); } catch (error) { latest = { error: error instanceof Error ? error.message : String(error) }; }
-  };
+  })().finally(() => { rechecking = undefined; }));
 
   const clients = new Set<ReadableStreamDefaultController>();
   // A page that went away without closing its stream is dropped, so it cannot fail an edit that has already landed.
@@ -169,20 +173,21 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     }), { headers: { ...NO_STORE, "Content-Type": "text/event-stream" } });
   };
 
-  // The problems `breacan check` finds now, not as the last build left them: a file edited by hand, or a config changed, shows
-  // too. A fresh check costs tens of milliseconds, which a local tool can pay for each read of the state.
-  const fresh = async (): Promise<Problem[]> => {
-    await syncConfig();
+  // The problems `breacan check` finds now, not as the last build left them: the last snapshot's, with the receipt held
+  // to the tree on each call, so an output edited by hand shows at once. A call reads neither theme.toml nor a kit: when
+  // one differs on disk from the snapshot's read (by its stamp), or the config changed, a new snapshot is taken first,
+  // read once for every call after it. With `fixes`, each problem has the fix and the approval it takes, for Review.
+  const problemsNow = async (fixes = false): Promise<Problem[]> => {
+    const configChanged = await syncConfig();
+    if (configError === undefined && (configChanged || (!("error" in latest) && await latest.changed()))) await recheck();
     if (configError !== undefined) return [{ kind: "build", id: "build", message: configError }];
-    return (await context.problems()) as Problem[];
+    const at = latest;
+    if ("error" in at) return [{ kind: "build", id: "build", message: at.error }];
+    const found = (fixes ? at.checked.report?.problems : undefined) ?? at.problems;
+    return [...found.filter((each) => each.kind !== "receipt"), ...await at.receipt()];
   };
-
-  // Every problem the check finds now, each with the fix and the approval it takes, for Review.
-  const review = async (): Promise<Problem[]> => {
-    await syncConfig();
-    if (configError !== undefined) return [{ kind: "build", id: "build", message: configError }];
-    return (await context.report()).problems;
-  };
+  const fresh = () => problemsNow();
+  const review = () => problemsNow(true);
   // Takes the text on disk as the text studio built from, after a write the watcher need not rebuild.
   const adopt = async () => { known = await readFile(themeFile, "utf8"); };
 

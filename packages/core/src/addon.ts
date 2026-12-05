@@ -378,6 +378,14 @@ export interface Snapshot {
   problems: Problem[];
   /** As `report()` gives it; `Unread` when its layers or sources fail and the check does not say why. */
   report: CheckReport | Unread;
+  /**
+   * The receipt's problems now, as `problems` lists them: each output, and each input but theme.toml and its kits, as
+   * it is on disk, and those two as this snapshot read them. It runs no part and reads neither theme file, so a hand
+   * edit to an output shows on each call; `changed()` says when a theme file needs a new snapshot. Empty when the build did not run.
+   */
+  receipt(): Promise<Problem[]>;
+  /** Whether theme.toml, or a kit this snapshot read or tried to read, differs on disk now, by its modified time, size and inode. It reads neither. */
+  changed(): Promise<boolean>;
 }
 
 export interface CommandContext<O> {
