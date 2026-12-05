@@ -9,14 +9,14 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, LookResult, OutputFile, OutputPart, OutputSummary, Part, Permutation, PlatformResolution, Problem, Talk, ThemeMode } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, LookResult, OutputFile, OutputPart, OutputSummary, Part, Permutation, PlatformResolution, Problem, Snapshot, Talk, ThemeMode, ThemeRead } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
+import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -39,10 +39,13 @@ const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
 // The platforms the project's outputs need, each with the output that needs it.
 const neededPlatforms = (project: Project) => partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : []));
 
-// What resolving the theme starts from: theme.toml and its kits read, the version, and every input run, with the
-// files each part read on the way.
-const prepare = async (project: Project, say: Say) => {
-  const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
+// theme.toml and its kits, read: the one read every view of a run starts from.
+const readOf = (project: Project) => readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
+
+// What resolving the theme starts from: theme.toml and its kits read (or the read given), the version, and every input
+// run, with the files each part read on the way. `resolved()` resolves the theme once however many ask.
+const prepare = async (project: Project, say: Say, given?: Theme) => {
+  const theme = given ?? await readOf(project);
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
   let version: string | undefined;
@@ -56,15 +59,19 @@ const prepare = async (project: Project, say: Say) => {
   const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read, say) }));
   const tokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) });
-  return { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf: (base: BasePart) => project.optionsFor(base) };
+  const optionsOf = (base: BasePart) => project.optionsFor(base);
+  let resolution: ReturnType<typeof resolveAll> | undefined;
+  const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project)));
+  return { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf, resolved };
 };
 
 // The theme resolved, and the files every part read on the way.
-// A caller that also needs the sources gives what `prepare` returned, so the inputs run once for both.
+// A caller that also needs the sources or the resolution gives what `prepare` returned, so the inputs run, and the
+// theme resolves, once for all.
 type Prepared = Awaited<ReturnType<typeof prepare>>;
 const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf } = prepared ?? await prepare(project, say);
-  const resolved = await resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project));
+  const { theme, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say);
+  const resolved = await resolve();
   return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
@@ -311,28 +318,54 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   return results;
 };
 
-// theme.toml as the build reads it, with its layers and chains: it runs no base.
-const themeOf = async (project: Project) => {
+// theme.toml as the build reads it, with its layers and chains, from a read of it: it runs no base.
+const themeOf = (project: Project, theme: Theme): ThemeRead => {
   const bases = partsOf(project, "base");
-  const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
   const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
   const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
   const kits = (theme.kits ?? []).map((file) => ({ file, name: theme.kitNames![file]! }));
   return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
 };
 
-// `breacan check --json`: the check's problems, and the theme's layers and sources from the same run of the inputs, so
-// a live input cannot give the report two themes. A build that fails may stop before the layers or the sources; its
-// problem already says why, so they are left out. Any other failure to read them is an error of its own.
-const reportOf = async (project: Project): Promise<CheckReport> => {
-  const prepared = await prepare(project, QUIET).catch((error: unknown) => ({ error }));
-  const problems = "error" in prepared ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared).then(() => [], problemsOf);
-  const failed = problems.some((problem) => problem.kind === "build");
-  const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (failed) return undefined; throw error; });
-  const theme = await settle(() => themeOf(project));
-  const sources = theme && !("error" in prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
-  const fixed = "error" in prepared ? problems : await withFixes(project, prepared, problems);
+// A step that failed, kept as the error that stopped it, so each view of one run can say why it has none.
+type Got<T> = T | { error: unknown };
+const got = <T>(work: () => T | Promise<T>): Promise<Got<T>> => Promise.resolve().then(work).catch((error: unknown) => ({ error }));
+const failed = <T extends object>(each: Got<T>): each is { error: unknown } => "error" in each;
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+// One read of theme.toml and its kits, with the inputs run on it and the check's problems: what both `report()` and
+// `snapshot()` start from, so a live input cannot give either two themes.
+const runOf = async (project: Project) => {
+  const read = await got(() => readOf(project));
+  const prepared = failed(read) ? read : await got(() => prepare(project, QUIET, read));
+  const problems = failed(prepared) ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared).then(() => [], problemsOf);
+  const theme = failed(read) ? read : await got(() => themeOf(project, read));
+  return { prepared, problems, theme };
+};
+
+// `breacan check --json`: the check's problems, and the theme's layers and sources from the same run of the inputs. A
+// build that fails may stop before the layers or the sources; its problem already says why, so they are left out. Any
+// other failure to read them is an error of its own.
+const reportOf = async (project: Project, { prepared, problems, theme: layers }: Awaited<ReturnType<typeof runOf>>): Promise<CheckReport> => {
+  const stopped = problems.some((problem) => problem.kind === "build");
+  const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (stopped) return undefined; throw error; });
+  const theme = failed(layers) ? await settle(() => Promise.reject(layers.error)) : layers;
+  const sources = theme && !failed(prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
+  const fixed = failed(prepared) ? problems : await withFixes(project, prepared, problems);
   return { ok: !problems.length, problems: fixed, ...(theme && { theme: { ...(theme.name !== undefined && { name: theme.name }), foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
+};
+
+// `snapshot()`: the theme, its resolutions, the problems and the report, all from one read of theme.toml and its kits.
+const snapshotOf = async (project: Project): Promise<Snapshot> => {
+  const run = await runOf(project);
+  const { prepared, problems, theme } = run;
+  const resolved = failed(prepared) ? prepared : await got(async () => {
+    const { permutations, platforms, mappings } = await prepared.resolved();
+    return { permutations, platforms: Object.fromEntries(Object.entries(platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])), mappings };
+  });
+  const report = await got(() => reportOf(project, run));
+  const said = <T extends object>(each: Got<T>) => (failed(each) ? { error: reason(each.error) } : each);
+  return { theme: said(theme), resolved: said(resolved), problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report) };
 };
 
 // Each problem with its fix only where the fix holds: set where the theme keeps the value (a palette entry the value
@@ -383,11 +416,9 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     check: () => serial(() => check(project)),
     // A fix is checked by a full resolve, which report() runs; problems() gives none.
     problems: () => serial(() => check(project, QUIET).then(() => [], (error) => problemsOf(error).map(({ fix: _fix, ...problem }) => problem))),
-    tokens: async () => (await resolveTheme(project)).permutations,
-    report: () => serial(() => reportOf(project)),
-    theme: () => themeOf(project),
-    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])),
-    mappings: async () => (await resolveTheme(project, QUIET)).mappings,
+    report: () => serial(async () => reportOf(project, await runOf(project))),
+    theme: async () => themeOf(project, await readOf(project)),
+    snapshot: () => serial(() => snapshotOf(project)),
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
     renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),

@@ -342,6 +342,36 @@ export interface OutputSummary {
   error?: string;
 }
 
+/**
+ * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
+ * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
+ * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
+ * whether it (or a kit) states its modes in [modes].
+ */
+export type ThemeRead = ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean };
+
+/** A part of a snapshot that cannot be had: the reason, as the error that stopped it says it. */
+export interface Unread { error: string }
+
+/** What `CommandContext.snapshot()` gives: one read of theme.toml and its kits, and each part of the project shown from it. */
+export interface Snapshot {
+  /** As `theme()` gives it; `Unread` when theme.toml or a kit cannot be read. */
+  theme: ThemeRead | Unread;
+  /**
+   * The theme resolved: each mode's permutation; each platform's resolution, by the platform base's name, for each
+   * platform the theme declares or an output needs, as an output gets them in `OutputContext.platforms` less the mapping
+   * table; and the mapping table of every base in any chain the build loads, the theme's own and each platform's (a
+   * platform base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk
+   * `bases` or `platformBases` from `theme` to find the table that gives a role its source. `Unread` when the theme
+   * does not hold.
+   */
+  resolved: { permutations: Permutation[]; platforms: Record<string, Pick<PlatformResolution, "permutations" | "language">>; mappings: Record<string, Mapping> } | Unread;
+  /** As `problems()` gives them. */
+  problems: Problem[];
+  /** As `report()` gives it; `Unread` when its layers or sources fail and the check does not say why. */
+  report: CheckReport | Unread;
+}
+
 export interface CommandContext<O> {
   /** The project root; the command runs with it as the cwd. */
   root: string;
@@ -364,14 +394,8 @@ export interface CommandContext<O> {
    * prints nothing. It waits for a `build()` of this context in progress, and reads the tree afresh on each call.
    */
   problems(): Promise<Problem[]>;
-  tokens(): Promise<Permutation[]>;
-  /**
-   * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
-   * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
-   * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
-   * whether it (or a kit) states its modes in [modes]. It reads theme.toml and the project's parts and runs no base.
-   */
-  theme(): Promise<ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
+  /** theme.toml as the build reads it (`ThemeRead`). It reads theme.toml and the project's parts and runs no base. */
+  theme(): Promise<ThemeRead>;
   /**
    * What `breacan check --json` prints: `problems()`, and the theme's layers and sources from the same run of the
    * inputs. The sources come from the compiled theme with no check run, so a theme that fails a contrast pair keeps
@@ -379,18 +403,12 @@ export interface CommandContext<O> {
    */
   report(): Promise<CheckReport>;
   /**
-   * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
-   * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
-   * fails for a theme that does not hold, and resolves it again on each call.
+   * One read of theme.toml and its kits, and everything a command shows from it: the theme as `theme()` gives it, its
+   * resolutions, `problems()` and `report()`. Each part comes from the same text, so a value never pairs with a source
+   * or a problem of another edit. A part that cannot be had holds why instead. It prints nothing, and waits for a
+   * `build()` of this context in progress.
    */
-  platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations" | "language">>>;
-  /**
-   * The mapping table of every base in any chain the build loads, the theme's own and each platform's (a platform
-   * base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk `bases` or
-   * `platformBases` from `theme()` to find the table that gives a role its source. It fails for a theme that does
-   * not hold, and resolves it again on each call.
-   */
-  mappings(): Promise<Record<string, Mapping>>;
+  snapshot(): Promise<Snapshot>;
   /**
    * Each output part, in order, with its `platform`, its own `options` and the files the last build's receipt says it
    * wrote, as paths from the root. It reads the receipt and the tree and runs no output, and it runs on the same queue

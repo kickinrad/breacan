@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `theme()`, `snapshot()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -45,9 +45,11 @@ A command's `theme()` gives theme.toml's path from the root (`file`), its `found
 
 A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
 
-A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations and its language alone (`language`: the platform base's own values, with none of the theme's), by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
+A command's `snapshot()` reads theme.toml and its kits once and gives everything shown from that read, so no part comes from another edit. It gives `theme`, as `theme()` gives it; `problems`, as `problems()` gives them; `report`, as `report()` gives it; and `resolved`, the theme resolved. A part that cannot be had holds `{ error }`, the reason, instead. It prints nothing and runs on the same queue as `build()`.
 
-To find the table that gives a role its source, walk `bases` or `platformBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
+`resolved` holds each mode's `permutations`. Its `platforms` holds what an output's `platforms` holds, less the mapping table: each platform's permutations and its language alone (`language`: the platform base's own values, with none of the theme's), by the platform base's name. Its `mappings` holds the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
+
+To find the table that gives a role its source, walk `bases` or `platformBases` from the snapshot's `theme`. `resolved` is `{ error }` when the theme does not hold.
 
 A command's `outputs()` lists each output part in order. Each entry has its `name`, its `addon`, the `platform` it needs, its `looks` and its own `options` (the keys of its schema, not the rest of its addon's block). It also has the `files` the last build's receipt says it wrote. It reads the receipt and the tree, runs no output, and runs on the same queue as `build()`.
 

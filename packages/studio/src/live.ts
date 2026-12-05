@@ -9,7 +9,7 @@
 import { watch } from "node:fs";
 import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import type { CommandContext, Permutation, Problem, ThemeMode } from "breacan";
+import type { CommandContext, Permutation, Problem, Snapshot, ThemeMode, ThemeRead, Unread } from "breacan";
 import { NO_STORE } from "./respond.ts";
 
 export type Live = Awaited<ReturnType<typeof openLive>>;
@@ -57,31 +57,34 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
   const take = async (tolerant: boolean) => {
     const text = await readFile(themeFile, "utf8");
     let unbuilt: string | undefined;
-    const fail = (error: unknown) => {
+    const fail = (why: unknown) => {
+      const error = why instanceof Error ? why : new Error(String(why));
       if (!tolerant) throw error;
-      unbuilt ??= error instanceof Error ? error.message : String(error);
+      unbuilt ??= error.message;
     };
     let toml: Record<string, unknown> = {};
     let parsed = true;
     try { toml = Bun.TOML.parse(text) as Record<string, unknown>; } catch (error) { parsed = false; fail(error); }
+    // One read of theme.toml and its kits gives every part below, so none comes from another edit.
+    const read = await context.snapshot();
     let permutations: Permutation[] = [];
-    try { permutations = await context.tokens(); } catch (error) { fail(error); permutations = modesOf(toml); }
+    if ("error" in read.resolved) { fail(read.resolved.error); permutations = modesOf(toml); } else permutations = read.resolved.permutations;
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
     // A theme that does not read has no foundation to name.
-    let chains: Pick<Awaited<ReturnType<typeof context.theme>>, "statesModes" | "bases" | "platformBases" | "kits"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [] };
-    try { chains = await context.theme(); } catch (error) { fail(error); }
+    let chains: Pick<ThemeRead, "statesModes" | "bases" | "platformBases" | "kits"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [] };
+    if ("error" in read.theme) fail(read.theme.error); else chains = read.theme;
     const { statesModes, bases, platformBases, kits, foundation } = chains;
-    const problems: Problem[] = await context.problems();
+    const problems: Problem[] = read.problems;
     // Who supplied each value, from this build, so a page that opens after a later edit fails shows both together.
-    let reportError: string | undefined;
-    const report = unbuilt === undefined ? await context.report().catch((error) => { reportError = error instanceof Error ? error.message : String(error); return undefined; }) : undefined;
+    const reportError = unbuilt === undefined && "error" in read.report ? read.report.error : undefined;
+    const report = unbuilt === undefined && !("error" in read.report) ? read.report : undefined;
     // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
-    const [platforms, mappings] = unbuilt === undefined ? await Promise.all([context.platforms(), context.mappings()]) : [{}, {}];
+    const { platforms, mappings }: Pick<Exclude<Snapshot["resolved"], Unread>, "platforms" | "mappings"> = unbuilt === undefined && !("error" in read.resolved) ? read.resolved : { platforms: {}, mappings: {} };
     return { text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, platforms, mappings, problems, report, reportError, unbuilt, name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }) };
   };
-  // The tokens, the sources and the problems are read apart, each from the file on disk. A theme.toml that changed
-  // while they were read pairs values with sources of another build, so the snapshot is taken again.
+  // The text is read apart from the core's snapshot, each from the file on disk. A theme.toml that changed between them
+  // pairs the text with values of another edit, so the snapshot is taken again.
   const snapshot = async (tolerant = false) => {
     for (let tries = 1; ; tries++) {
       const taken = await take(tolerant);

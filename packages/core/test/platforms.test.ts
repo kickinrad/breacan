@@ -333,12 +333,11 @@ const probe = defineAddon({ name: "probe", parts: [
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build, reload, parts }) => {
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, snapshot, outputs, problems, build, reload, parts }) => {
     const out = {};
     for (const call of args) {
       if (call === "theme") out.theme = await theme();
-      if (call === "mappings") out.mappings = await mappings().catch((error) => ({ error: error.message }));
-      if (call === "platforms") out.platforms = await platforms();
+      if (call === "snapshot") out.snapshot = await snapshot();
       if (call === "outputs") out.outputs = await outputs();
       if (call === "problems") out.problems = await problems();
       if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
@@ -440,30 +439,33 @@ test("the receipt names the output that wrote each file and every output that ra
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
-test("theme() reads theme.toml and runs no base, while mappings() and platforms() resolve the bases", () => {
+test("theme() reads theme.toml and runs no base, while the snapshot's resolutions resolve the bases and say why they fail", () => {
   const dir = factsProject();
-  const said = facts(dir, { BOMB: "1" }, "theme", "mappings");
+  const said = facts(dir, { BOMB: "1" }, "theme", "snapshot");
   expect(said.out.theme.bases).toEqual(["counted", "neutral"]);
   expect(said.out.theme).not.toHaveProperty("mappings");
-  expect(said.out.mappings).toEqual({ error: expect.stringContaining("bomb") });
+  // The read holds, so the snapshot's theme is there beside the reason it has no resolutions.
+  expect(said.out.snapshot.theme).toEqual(said.out.theme);
+  expect(said.out.snapshot.resolved).toEqual({ error: expect.stringContaining("bomb") });
+  expect(said.out.snapshot.problems).toEqual([expect.objectContaining({ kind: "build", message: expect.stringContaining("bomb") })]);
 });
 
-test("mappings() holds every base of every chain by name, and platforms() leaves the tables to it", () => {
+test("the snapshot's mappings hold every base of every chain by name, and its platforms leave the tables to them", () => {
   const dir = factsProject();
-  const { out } = facts(dir, {}, "mappings", "platforms");
+  const { snapshot: { resolved } } = facts(dir, {}, "snapshot").out;
   // The theme's own chain (neutral; `counted` returns none) and each platform's, platform bases included.
-  expect(Object.keys(out.mappings).sort()).toEqual(["fruit", "mint", "neutral"]);
-  expect(out.mappings.fruit["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
-  expect(out.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
-  expect(out.mappings.neutral["color.surface.default"].source).toBeString();
-  expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
-  expect(Object.keys(out.platforms.mint)).toEqual(["permutations", "language"]);
-  expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
+  expect(Object.keys(resolved.mappings).sort()).toEqual(["fruit", "mint", "neutral"]);
+  expect(resolved.mappings.fruit["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
+  expect(resolved.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
+  expect(resolved.mappings.neutral["color.surface.default"].source).toBeString();
+  expect(Object.keys(resolved.platforms)).toEqual(["fruit", "mint"]);
+  expect(Object.keys(resolved.platforms.mint)).toEqual(["permutations", "language"]);
+  expect(resolved.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
 });
 
-test("mappings() and platforms() resolve the theme on each call, so they follow an edit to any input", () => {
+test("a snapshot resolves the theme on each call, so it follows an edit to any input", () => {
   const dir = factsProject();
-  const { out } = facts(dir, {}, "mappings", "calls", "platforms", "calls");
+  const { out } = facts(dir, {}, "snapshot", "calls", "snapshot", "calls");
   expect(out.calls[1]).toBeGreaterThan(out.calls[0]);
 });
 
