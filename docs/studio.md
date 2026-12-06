@@ -51,7 +51,7 @@ A panel file's path must be relative. It may start with one `./` but has no othe
 
 Studio opens on the Theme page, a specimen of the theme from `GET /api/theme`. A fact that cannot be read says why beside the others. The head shows the theme's name in its display face, its foundation and kits, and the check's verdict.
 
-Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: the theme's, each kit's, and the foundation's, from the sources in the `report` of the snapshot the frames show (`snapshot()`). A role links to its field on the Roles page.
+Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: the theme's, each kit's, and the foundation's, from the sources `report()` gives. A role links to its field on the Roles page.
 
 The palette shows each colour in every mode side by side, grouped by what its roles colour: accents, status colours, surfaces and text, on colours, and those no role uses. Each names its source. Picking one opens its editor in the mode the header shows, which names the modes an edit reaches and how many roles it colours. A refused edit's reason shows in that editor. A form below the palette adds a colour in that mode. It refuses a name the palette has and a missing hex before it sends anything.
 

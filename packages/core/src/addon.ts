@@ -402,6 +402,7 @@ export interface CommandContext<O> {
    * prints nothing. It waits for a `build()` of this context in progress, and reads the tree afresh on each call.
    */
   problems(): Promise<Problem[]>;
+  tokens(): Promise<Permutation[]>;
   /** theme.toml as the build reads it (`ThemeRead`). It reads theme.toml and the project's parts and runs no base. */
   theme(): Promise<ThemeRead>;
   /**
@@ -410,6 +411,19 @@ export interface CommandContext<O> {
    * them. It prints nothing, and waits for a `build()` of this context in progress.
    */
   report(): Promise<CheckReport>;
+  /**
+   * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
+   * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
+   * fails for a theme that does not hold, and resolves it again on each call.
+   */
+  platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations" | "language">>>;
+  /**
+   * The mapping table of every base in any chain the build loads, the theme's own and each platform's (a platform
+   * base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk `bases` or
+   * `platformBases` from `theme()` to find the table that gives a role its source. It fails for a theme that does
+   * not hold, and resolves it again on each call.
+   */
+  mappings(): Promise<Record<string, Mapping>>;
   /**
    * One read of theme.toml and its kits, and everything a command shows from it: theme.toml's text and tables, the
    * theme as `theme()` gives it, its resolutions, `problems()` and `report()`. Each part comes from the same bytes, so a

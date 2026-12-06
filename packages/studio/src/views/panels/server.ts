@@ -71,8 +71,7 @@ export default ({ context, live }: Studio): View => {
   // the next build; upgrade when a part can name the files it reads.
   const drawn = new Map<string, { build: unknown; stamps: string; page: Promise<Page> }>();
   const pageOf = async (field: Field, name: string, mode: string | undefined) => {
-    const { kits } = live.current();
-    const { file } = live;
+    const { file, kits } = await context.theme();
     const stamps = [file, ...kits.map((kit) => kit.file), "breacan.config.ts"].map((path) => stamp(join(context.root, path))).join();
     const key = `${field}\0${name}\0${mode ?? ""}`;
     const kept = drawn.get(key);

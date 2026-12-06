@@ -68,7 +68,7 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
   const optionsOf = (base: BasePart) => project.optionsFor(base);
   let resolution: ReturnType<typeof resolveAll> | undefined;
   const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project)));
-  return { theme, reads, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved };
+  return { theme, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved };
 };
 
 // The theme resolved, and the files every part read on the way.
@@ -76,16 +76,16 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
 // theme resolves, once for all.
 type Prepared = Awaited<ReturnType<typeof prepare>>;
 const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { theme, reads, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say);
+  const { theme, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say);
   const resolved = await resolve();
-  return { reads, raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
+  return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
 const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { reads, raw, theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say, prepared);
+  const { raw, theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say, prepared);
   const parts = partsOf(project, "output");
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
@@ -136,7 +136,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return result;
   };
-  return { reads, theme, inputs, permutations, parts, files, contextFor, contrast };
+  return { theme, inputs, permutations, parts, files, contextFor, contrast };
 };
 
 // Each Look the output declares, by platform: its option read (a bad value fails, naming the output and the option),
@@ -163,7 +163,7 @@ const looksOf = (
 }));
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
-  const { reads, theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
+  const { theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
   const outputs: OutputFile[] = [];
   // The output that wrote each file, for the receipt.
   const owners = new Map<OutputFile, string>();
@@ -194,7 +194,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
   for (const { fg, bg, min, from, kit, why } of lowered) say.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
-  return { reads, inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered, contextFor, modes: theme.modes as ThemeMode[], written: new Set(writers.keys()) };
+  return { inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered, contextFor, modes: theme.modes as ThemeMode[], written: new Set(writers.keys()) };
 };
 
 // One [contrast] exception as the build and the check print it: never silent.
@@ -225,10 +225,12 @@ export const build = async (project: Project) => {
 // A build that marked the receipt has the tree half written, so what differs is not a hand edit.
 const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
 
-export const check = async (project: Project, say: Say = LOUD, again = true, prepared?: Prepared): Promise<void> => {
+// `known`: the bytes a snapshot read of theme.toml and its kits, hashed as read so its problems hold the tree to the
+// very theme its other parts came from. Any other check reads every input from disk.
+export const check = async (project: Project, say: Say = LOUD, again = true, prepared?: Prepared, known?: ThemeReads): Promise<void> => {
   // Before the outputs run: no writer is asked to answer for a tree a build is rewriting.
   marked(await readReceipt().catch(() => undefined));
-  const { reads, inputs, outputs, contextFor, modes, written } = await run(project, say, prepared);
+  const { inputs, outputs, contextFor, modes, written } = await run(project, say, prepared);
   // The addons' checks run on the theme the outputs were written from; their problems join the receipt's, so the list is whole.
   const found = await addonProblems(project, contextFor as (part: Part) => ReturnType<typeof contextFor>, modes, written);
   for (const line of found.approved) say.log(line);
@@ -240,15 +242,14 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
   if (held === undefined) return failed(new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]));
   marked(held);
   try {
-    // theme.toml and its kits are hashed as they were read, so the problems hold the tree to the very theme the outputs came from.
-    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path), reads);
+    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path), known);
   } catch (error) {
     // A build that began, or finished, while the tree was hashed: the receipt is not the one read, so the difference is
     // not a hand edit. Read it again, once, and say a build is running if it is.
     const after = await readReceipt().catch(() => undefined);
     marked(after);
     // Again from the same read: a caller that gave one gets problems of that theme, not of a newer one.
-    if (again && JSON.stringify(after) !== JSON.stringify(held)) return check(project, say, false, prepared);
+    if (again && JSON.stringify(after) !== JSON.stringify(held)) return check(project, say, false, prepared, known);
     if (error instanceof Stale) return failed(error);
     throw error;
   }
@@ -345,12 +346,13 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 // One read of theme.toml and its kits, with the inputs run on it and the check's problems: what both `report()` and
 // `snapshot()` start from, so a live input cannot give either two themes. theme.toml's text is read first, so a theme
 // that does not parse still has it; the theme is read from those same bytes. `say` tells the inputs' and the bases' lines.
-const runOf = async (project: Project, say: Say) => {
+// `hashRead`: the check hashes those bytes too, for a snapshot; otherwise it reads the tree, as `check()` does.
+const runOf = async (project: Project, say: Say, hashRead = false) => {
   const reads: ThemeReads = new Map();
   const text = await got(() => themeText(project.root, themeFile(project), reads));
   const read = failed(text) ? text : await got(() => readOf(project, reads));
   const prepared = failed(read) ? read : await got(() => prepare(project, say, reads, read));
-  const problems = failed(prepared) ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared).then(() => [], problemsOf);
+  const problems = failed(prepared) ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared, hashRead ? reads : undefined).then(() => [], problemsOf);
   const theme = failed(read) ? read : await got(() => themeOf(project, read));
   return { text, prepared, problems, theme };
 };
@@ -371,7 +373,7 @@ const reportOf = async (project: Project, { prepared, problems, theme: layers }:
 // read of theme.toml and its kits. It tells the inputs' and the bases' lines once, as a build does; the check's and the
 // fixes' own runs tell none.
 const snapshotOf = async (project: Project): Promise<Snapshot> => {
-  const run = await runOf(project, LOUD);
+  const run = await runOf(project, LOUD, true);
   const { text, prepared, problems, theme } = run;
   const parsed = failed(text) ? text : await got(() => ({ tables: Bun.TOML.parse(text) as Record<string, unknown> }));
   const resolved = failed(prepared) ? prepared : await got(async () => {
@@ -431,8 +433,11 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     check: () => serial(() => check(project)),
     // A fix is checked by a full resolve, which report() runs; problems() gives none.
     problems: () => serial(() => check(project, QUIET).then(() => [], (error) => problemsOf(error).map(({ fix: _fix, ...problem }) => problem))),
+    tokens: async () => (await resolveTheme(project)).permutations,
     report: () => serial(async () => reportOf(project, await runOf(project, QUIET))),
     theme: async () => themeOf(project, await readOf(project)),
+    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])),
+    mappings: async () => (await resolveTheme(project, QUIET)).mappings,
     snapshot: () => serial(() => snapshotOf(project)),
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
