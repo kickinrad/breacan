@@ -125,7 +125,8 @@ test("after only a kit stops parsing, the Theme page's guidance and sources say 
 test("a panel drawn before the theme named a new kit draws again once that kit breaks, though no refresh ran", async () => {
   await onKit(async (context, root) => {
     // The refresh last saw the old kit; theme.toml now names another, which no build has read yet.
-    const live = { current: () => ({ kits: [{ file: "kit/theme.toml", name: "harbour" }] }), file: "theme.toml" };
+    const build = { kits: [{ file: "kit/theme.toml", name: "harbour" }] };
+    const live = { current: () => build, file: "theme.toml" };
     const view = panelsView({ context, live } as never);
     const page = async () => (await view.route!(new Request("http://127.0.0.1/panel/counted/"), new URL("http://127.0.0.1/panel/counted/")))!.text();
     mkdirSync(join(root, "other"));
@@ -140,12 +141,16 @@ test("a panel drawn before the theme named a new kit draws again once that kit b
 });
 
 test("a kit saved while a check runs is a change to problems(), and only the snapshot holds the tree to the bytes it read", async () => {
-  await onKit(async (context) => {
+  await onKit(async (context, root) => {
+    const kit = join(root, "kit/theme.toml");
+    const built = readFileSync(kit, "utf8");
     process.env.EDIT_KIT = "1";
     try {
-      // The snapshot's problems are those of the theme it read, so they pair with its values.
+      expect((await context.problems()).map((each) => each.message)).toEqual(["kit/theme.toml changed since the last build; run breacan build"]);
+      // The kit as built again, saved once more mid-read: the snapshot's problems are those of the theme it read, so they pair with its values.
+      writeFileSync(kit, built);
       expect((await context.snapshot()).problems).toEqual([]);
-      expect((await context.problems()).map((each) => each.message)).toContain("kit/theme.toml changed since the last build; run breacan build");
+      expect(readFileSync(kit, "utf8")).not.toBe(built);
     } finally {
       delete process.env.EDIT_KIT;
     }
