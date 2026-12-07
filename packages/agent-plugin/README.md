@@ -32,7 +32,7 @@ Codex's and AGY's manifests also have the version that `paths.version` names.
 
 ### Claude Design
 
-`claude-design/project/` holds the files of a Claude Design System artifact; publish that folder to the artifact. It has `tokens.json` (the artifact type's list-shaped tokens), `tokens.css` (the same values) and `components/bundle.css` (the theme's stylesheet and the web renderer's component CSS). It also has a README, a `Cover`, and a `components/<Name>/preview.html` and `README.md` for each component of the spec. It reads the css output, so a build with `platforms: { web: false }` fails.
+`claude-design/project/` holds the files of a Claude Design System artifact; publish that folder to the artifact. It has `tokens.json` (the artifact type's list-shaped tokens), `tokens.css` (the same values) and `components/bundle.css` (the theme's stylesheet and the web renderer's component CSS). It also has a README, a `Cover`, and a `components/<Name>/preview.html` and `README.md` for each component of the spec. With `platforms: { web: false }`, the build writes the rest of the folder and no Claude Design files. It reads the css output, so a project that sets `css: false` fails.
 
 Options, under `@breacan/agent-plugin` in `breacan.config.ts`:
 

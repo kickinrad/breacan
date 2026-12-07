@@ -6,7 +6,7 @@
 // <path>/claude-design/project/ (publish that folder to the artifact). tokens.json is the type's list-shaped tokens and
 // tokens.css the same values as the page compiles them; components/bundle.css is the theme's stylesheet with the web
 // renderer's component CSS; each component of the spec is a components/<Name>/preview.html drawn by the web renderer,
-// with its README, and Cover is drawn from the accent roles and the corner scale. The artifact's index
+// with its README, and Cover is drawn from the accent roles and the corner scale. With Web switched off, none is written. The artifact's index
 // (project/design-system.json) is the publisher's, not written here.
 import { roleAt, type OutputContext, type OutputFile, type Token } from "breacan";
 import { combos, SPEC } from "breacan/components";
@@ -90,6 +90,10 @@ const platform = (row: { name?: string; cite?: string; status: string }, who: st
 // The page shows a theme per mode: each colour's value by mode where the modes differ, and the default mode for every
 // other family.
 export const claudeDesign = async ({ theme, permutations, options, read, output }: OutputContext<{ path: string; notes?: string }>): Promise<OutputFile[]> => {
+  // Claude Design shows the web's stylesheet, so with Web switched off there is none to write.
+  // The css output's stylesheet is its first file; the font files after it are not read.
+  const [stylesheet] = await output("css", { ifOn: true });
+  if (!stylesheet) return [];
   const title = theme.name;
   const [{ tokens, components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
@@ -129,11 +133,9 @@ export const claudeDesign = async ({ theme, permutations, options, read, output 
     "",
   ].join("\n");
 
+  if (typeof stylesheet.content !== "string") throw new Error(`the css output writes ${stylesheet.path} as bytes, and agent-plugin reads its stylesheet as text for Claude Design`);
+  const variables = stylesheet.content.trim();
   // The faces, then the theme's variables, then the component rules over them.
-  // The css output's stylesheet is its first file; the font files after it are not read.
-  const [stylesheet] = await output("css");
-  if (typeof stylesheet!.content !== "string") throw new Error(`the css output writes ${stylesheet!.path} as bytes, and agent-plugin reads its stylesheet as text for Claude Design`);
-  const variables = stylesheet!.content.trim();
   const bundle = [`/* ${header} */`, ...fontLinks(tokens).map((href) => `@import url("${href}");`), variables, componentCss(components, SPEC, modes).trim(), ""].join("\n");
 
   const preview = (group: string | undefined, height: number, inner: string) => `${card(group, height)}\n<!-- ${header} -->\n${inner}\n`;
