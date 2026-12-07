@@ -7,9 +7,9 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
-import { leaves } from "./paths.mjs";
+import { leaves, realInside } from "./paths.mjs";
 import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
@@ -75,15 +75,18 @@ export const readReceipt = async () => {
 };
 
 // The outputs the last build wrote that this one does not (`written`), which are still on disk: each with whether it
-// was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one.
+// was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one, and
+// one that a link now leads out of the project fails before it is read.
 export const staleOutputs = async (held, written) => {
   if (!isMap(held) || !isMap(held.outputs)) return [];
   const now = new Set(written.map(rel));
   const stale = [];
+  const root = await realpath(".");
   for (const [path, entry] of Object.entries(held.outputs)) {
     // Only a file inside the project, as the path resolves: `src/../../x` is outside it.
     const at = rel(path);
     if (now.has(at) || at === "" || leaves(at)) continue;
+    await realInside(root, resolve(at), `the last build wrote ${at}`);
     const text = await readOrUndefined(at);
     if (text !== undefined) stale.push({ path: at, edited: !isMap(entry) || sha(text) !== entry.sha256 });
   }
