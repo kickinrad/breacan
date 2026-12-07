@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The claude-design output through a real build: the files of a Claude Design System artifact, with the markers its
+// Claude Design, as the coding-agent output writes it, through a real build: the files of a Claude Design System artifact, with the markers its
 // page reads on line 1, a preview and README for each component of the spec, and a tokens.json in the page's shape.
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HEADER_LINE } from "../../core/src/header.mjs";
@@ -16,14 +16,15 @@ const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
 const THEME = 'name = "ember"\n\n[palette]\nink = "#1a1a2e"\npaper = "#fbf7f0"\nflame = "#b3410c"\n\n[roles]\n"color.surface.default" = "paper"\n"color.text.default" = "ink"\n"color.accent.default" = "flame"\n';
+// `options` is the output's option block, without its `path`.
 const project = (options = "{}") => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-claude-design-"));
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
-  symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/claude-design"));
+  for (const name of ["agent-plugin", "design-md"]) symlinkSync(join(here, "../..", name), join(dir, "node_modules/@breacan", name));
   writeFileSync(join(dir, "theme.toml"), THEME);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport claudeDesign from "@breacan/claude-design";\nexport default defineConfig({ addons: [claudeDesign], options: { "@breacan/claude-design": ${options} } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: [designMd, agentPlugin], options: { "@breacan/agent-plugin": { path: "plugins/ember", ...${options} } } });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -35,7 +36,7 @@ const built = (options?: string) => {
   expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
   return dir;
 };
-const file = (dir: string, path: string) => readFileSync(join(dir, "ports/claude-design/project", path), "utf8");
+const file = (dir: string, path: string) => readFileSync(join(dir, "plugins/ember/claude-design/project", path), "utf8");
 const pascal = (name: string) => name.split("-").map((part) => part[0]!.toUpperCase() + part.slice(1)).join("");
 
 test("writes the system's files with the markers its page reads on line 1, and the check passes on them", () => {
@@ -97,7 +98,7 @@ test("a theme with modes shows a theme per mode: colours by mode in tokens.json,
   const dir = project('{}');
   writeFileSync(join(dir, "theme.toml"), `${THEME}\n[modes]\ndefault = "day"\nscheme = "light"\n\n[modes.night]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[modes.night.palette]\nink = "#f4efe6"\npaper = "#14110f"\nflame = "#ff9a66"\n\n[modes.night.roles]\n"color.accent.default" = "night.flame"\n"color.accent.default" = "night.paper"\n`.replace('"color.accent.default" = "night.paper"', '"color.surface.default" = "night.paper"\n"color.text.default" = "night.ink"'));
   writeFileSync(join(dir, "VERSION"), "2.1.0\n");
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport claudeDesign from "@breacan/claude-design";\nexport default defineConfig({ paths: { version: "VERSION" }, addons: [claudeDesign] });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ paths: { version: "VERSION" }, addons: [designMd, agentPlugin], options: { "@breacan/agent-plugin": { path: "plugins/ember" } } });\n`);
   expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
   const data = JSON.parse(file(dir, "tokens.json"));
   expect(data.color.themes).toEqual([{ id: "day", name: "Day" }, { id: "night", name: "Night" }]);
@@ -109,13 +110,4 @@ test("a theme with modes shows a theme per mode: colours by mode in tokens.json,
   expect(file(dir, "tokens.css").split("\n")[1]).toContain("from ember 2.1.0, output claude-design");
   expect(file(dir, "components/bundle.css")).toContain('[data-theme="night"]');
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
-});
-
-test("a theme whose name starts with a symbol fails, naming it", () => {
-  const dir = project();
-  writeFileSync(join(dir, "theme.toml"), THEME.replace('name = "ember"', 'name = "_ember"'));
-  const result = breacan(dir, "build");
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr).toContain("_ember");
-  expect(existsSync(join(dir, "ports/claude-design"))).toBe(false);
 });

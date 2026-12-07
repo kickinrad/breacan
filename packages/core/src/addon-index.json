@@ -2,7 +2,7 @@
   {
     "name": "@breacan/agent-plugin",
     "type": "official",
-    "description": "Agent plugin files for a kit.",
+    "description": "A skill folder for coding agents, and Claude Design files.",
     "repository": "https://github.com/kickinrad/breacan",
     "parts": []
   },
@@ -15,13 +15,6 @@
       "base:apple",
       "output:apple"
     ]
-  },
-  {
-    "name": "@breacan/claude-design",
-    "type": "official",
-    "description": "Claude Design design-system output.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
   },
   {
     "name": "@breacan/design-md",

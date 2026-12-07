@@ -49,7 +49,6 @@ export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
   if (path.startsWith("ports/tailwind/")) return "tailwind";
-  if (path.startsWith("ports/claude-design/")) return "claude-design";
   if (kit === "tokyo-material" && path.startsWith("plugins/")) return "agent-plugin";
   if (kit === "tokyo-mono" && /^(base16|ports|plugins)\//.test(path)) return "template";
   return undefined;
@@ -181,6 +180,13 @@ for (const platform of ["ios", "android"]) {
 for (const key of ["design-md/tokyo-material/DESIGN.md", "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md"]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += " It gains a \"From Material 3\" section: the material base's guidance, which says where each of Material's values lives.";
+}
+
+// The coding agents are one output: it lists the foundation's reference, and holds Claude Design's files, byte for byte,
+// under plugins/<theme>/claude-design/ where they were under ports/claude-design/.
+for (const key of ["agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/index.md"]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += " It lists foundation.md, the foundation's reference text.";
 }
 
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes

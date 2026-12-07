@@ -35,13 +35,6 @@
         "breacan": "*",
       },
     },
-    "packages/claude-design": {
-      "name": "@breacan/claude-design",
-      "version": "0.0.0",
-      "peerDependencies": {
-        "breacan": "*",
-      },
-    },
     "packages/core": {
       "name": "breacan",
       "version": "0.0.0",
@@ -174,8 +167,6 @@
     "@breacan/agent-plugin": ["@breacan/agent-plugin@workspace:packages/agent-plugin"],
 
     "@breacan/apple": ["@breacan/apple@workspace:packages/apple"],
-
-    "@breacan/claude-design": ["@breacan/claude-design@workspace:packages/claude-design"],
 
     "@breacan/design-md": ["@breacan/design-md@workspace:packages/design-md"],
 

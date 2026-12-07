@@ -33,7 +33,7 @@ The body is the theme's [guidance](../../docs/glossary.md). The foundation's com
 > Not reviewed: an agent drafted this guidance, and no person has checked it yet.
 ```
 
-The breacan plugin's `make-kit` skill drafts the guidance to the same sections. The `agent-plugin` and `claude-design` addons take the same file as their `notes` option.
+The breacan plugin's `make-kit` skill drafts the guidance to the same sections. The `agent-plugin` addon takes the same file as its `notes` option.
 
 The file is generated whole, so guidance goes in `notes.md`, not in `DESIGN.md`. The generated header is a YAML comment inside the front matter, since a DESIGN.md reader needs the front matter on line 1. The fill of `color.accent.default` is named `primary`, the colour the format asks for.
 

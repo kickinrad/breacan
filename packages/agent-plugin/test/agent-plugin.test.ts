@@ -21,7 +21,7 @@ const project = (options = '{ path: "plugins/ember" }', addons = "[designMd, age
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
-  for (const name of ["agent-plugin", "design-md"]) symlinkSync(join(here, "../..", name), join(dir, "node_modules/@breacan", name));
+  for (const name of ["agent-plugin", "design-md", "material"]) symlinkSync(join(here, "../..", name), join(dir, "node_modules/@breacan", name));
   writeFileSync(join(dir, "theme.toml"), THEME);
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: ${addons}, options: { "@breacan/agent-plugin": ${options} } });\n`);
   return dir;
@@ -143,4 +143,66 @@ test("the plugin needs the design-md output and the path option, and says so", (
   const bare = breacan(project("{}"), "build");
   expect(bare.exitCode).not.toBe(0);
   expect(bare.stderr).toContain("path");
+});
+
+const manifestsOf = (dir: string) => [".claude-plugin", ".codex-plugin", ".antigravity-plugin"].filter((folder) => existsSync(join(dir, "plugins/ember", folder, "plugin.json")));
+
+test("a config that names no agent gets Claude's manifest alone", () => {
+  expect(manifestsOf(built())).toEqual([".claude-plugin"]);
+});
+
+test("each agent the config names gets a manifest over the same skill folder", () => {
+  expect(manifestsOf(built('{ path: "plugins/ember", codex: true }'))).toEqual([".claude-plugin", ".codex-plugin"]);
+  const dir = built('{ path: "plugins/ember", codex: true, agy: true }');
+  expect(manifestsOf(dir)).toEqual([".claude-plugin", ".codex-plugin", ".antigravity-plugin"]);
+  const claude = JSON.parse(at(dir, ".claude-plugin/plugin.json"));
+  expect(JSON.parse(at(dir, ".codex-plugin/plugin.json"))).toEqual({ ...claude, skills: "./skills/" });
+  expect(JSON.parse(at(dir, ".antigravity-plugin/plugin.json"))).toEqual(claude);
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("a theme's version goes in Codex's and AGY's manifests, not Claude's", () => {
+  const dir = project('{ path: "plugins/ember", codex: true, agy: true }');
+  writeFileSync(join(dir, "VERSION"), "2.1.0\n");
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, readFileSync(config, "utf8").replace("defineConfig({", 'defineConfig({ paths: { version: "VERSION" },'));
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(JSON.parse(at(dir, ".claude-plugin/plugin.json")).version).toBeUndefined();
+  expect(JSON.parse(at(dir, ".codex-plugin/plugin.json")).version).toBe("2.1.0");
+  expect(JSON.parse(at(dir, ".antigravity-plugin/plugin.json")).version).toBe("2.1.0");
+});
+
+test.skipIf(!Bun.which("agy"))("agy plugin validate passes on the built folder", () => {
+  const dir = built('{ path: "plugins/ember", agy: true }');
+  const result = Bun.spawnSync(["agy", "plugin", "validate", join(dir, "plugins/ember")], { stderr: "pipe" });
+  expect(result.exitCode, `${result.stdout}${result.stderr}`).toBe(0);
+});
+
+test("on a theme that stands on Material 3, the skill folder holds Material's reference, listed in the index", () => {
+  const dir = project(undefined, "[material, designMd, agentPlugin]");
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, `import material from "@breacan/material";\n${readFileSync(config, "utf8")}`);
+  writeFileSync(join(dir, "theme.toml"), 'name = "ember"\nfoundation = "material"\n');
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  const reference = at(dir, `${references}/foundation.md`);
+  expect(reference).toContain("# From Material 3");
+  expect(reference).toContain("Answer from Material's sources, in this order, and cite each value.");
+  expect(reference).toContain("https://m3.material.io/_dsm/content/m3/<build>/sitemap.json");
+  expect(at(dir, `${references}/index.md`)).toContain("[foundation.md](foundation.md)");
+});
+
+test("a theme with no foundation gets no reference file", () => {
+  const dir = built();
+  expect(existsSync(join(dir, "plugins/ember", references, "foundation.md"))).toBe(false);
+  expect(at(dir, `${references}/index.md`)).not.toContain("foundation.md");
+});
+
+test("with Web switched off, the build fails: Claude Design needs the css output", () => {
+  const dir = project();
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, readFileSync(config, "utf8").replace("defineConfig({", "defineConfig({ platforms: { web: false },"));
+  const result = breacan(dir, "build");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr).toContain('output agent-plugin asks for the output "css", which this project lacks');
+  expect(existsSync(join(dir, "plugins/ember"))).toBe(false);
 });
