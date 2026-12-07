@@ -172,6 +172,12 @@ for (const key of [
   MOVES[key] += DAY;
 }
 
+// The material base carries Material's reference as its guidance, so a kit on Material 3 has a "From Material 3" section.
+for (const key of ["design-md/tokyo-material/DESIGN.md", "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md"]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += " It gains a \"From Material 3\" section: the material base's guidance, which says where each of Material's values lives.";
+}
+
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
 // the component spec, so each file below differs for the reason beside it. Removed and added paths need none.
 function agentMoves(): Record<string, string> {

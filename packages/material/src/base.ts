@@ -16,6 +16,7 @@ import table from "../mapping.json" with { type: "json" };
 import { colors, follow, tokenAt, vendored } from "./colors.ts";
 import { publishedComponents } from "./components.ts";
 import { LEVELS, shadowValue } from "./elevation.ts";
+import { guidance } from "./guidance.ts";
 
 /** A row of mapping.json: the core's mapping row, and for a judged status colour its seed and its part of the group. */
 export interface MaterialRow extends MappingRow {
@@ -151,4 +152,4 @@ export const materialTokens = (dark: boolean) => {
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };
 
-export const materialBase = defineBase({ name: "material", base: "neutral", system: true, defaultFor: ["android"], modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });
+export const materialBase = defineBase({ name: "material", base: "neutral", system: true, defaultFor: ["android"], guidance, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });

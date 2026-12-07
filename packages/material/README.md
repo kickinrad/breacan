@@ -29,7 +29,11 @@ foundation = "material"
 
 It starts from `neutral` and gives every core role Material 3's baseline value, light or dark by the mode's scheme. `mapping.json` is its mapping table: a row per core role with its source (published, derived, judged or kept), its Material token, a citation and a note. [The core's reference](../../docs/platforms.md#the-material-base) describes it.
 
-The base is a design system (`system: true`) and the default for Android, so a theme sets Material-only roles under `[system.material.roles]`. It also sets every `md.sys.color.*` role, and the component tokens Material publishes for the core's component spec. A theme sets a Material-only colour under `[platform.material.roles]`.
+The base is a design system (`system: true`) and the default for Android, so a theme sets Material-only roles under `[system.material.roles]`. It also sets every `md.sys.color.*` role, and the component tokens Material publishes for the core's component spec.
+
+### Guidance
+
+The base carries Material's reference as its `guidance`: where each value lives and how to cite it. A Material foundation's `DESIGN.md` shows it under "From Material 3".
 
 ### Component tokens
 
@@ -61,11 +65,11 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 
 | Option | Default | Files |
 | --- | --- | --- |
-| `webPath` | `ports/material` | `components.css` and `index.html` |
+| `webPath` | `ports/material` | `components.css` |
 
-Both outputs run on the web and name the `material` system. So the core resolves Material's family for them (the theme's resolutions over Material's own base), even when the theme starts from another base. When Web follows Material, they draw at Web's [setting](../../docs/look.md), set under `platforms` in `breacan.config.ts`: `platforms: { web: "branded" }` on a Material foundation, or `platforms: { web: { follows: "material", setting: "branded" } }` on another. A theme's own roles win in each part the setting keeps as the theme's. The old `sysLook` and `webLook` options fail the build and say what to write instead.
+Both outputs run on the web and write only where Web follows Material: on a Material foundation, or with `follows: "material"` under `platforms`. Elsewhere they write nothing, and no web file holds a `--md-sys-*` name. Both name the `material` system. So the core resolves Material's family for them (the theme's resolutions over Material's own base), even when the theme starts from another base. When Web follows Material, they draw at Web's [setting](../../docs/look.md), set under `platforms` in `breacan.config.ts`: `platforms: { web: "branded" }` on a Material foundation, or `platforms: { web: { follows: "material", setting: "branded" } }` on another. A theme's own roles win in each part the setting keeps as the theme's. The old `sysLook` and `webLook` options fail the build and say what to write instead.
 
-The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is the page it writes as `index.html`. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
+The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is that page, which studio draws and no build writes. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
 
 It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, and each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
 
@@ -75,7 +79,7 @@ Where Web's setting takes Material's motion, transitions take M3 Expressive's sp
 
 The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too. `components.css` sets `--md-sys-color-shadow` from the Material family in each mode, so the shadows draw beside a theme on any base.
 
-The Material outputs own the harmonized status colours, and the theme's own `tokens.css` keeps its colours. So `components.css` also sets each harmonized status colour, and every token it moves, in each mode. Load `md-sys.css` and `components.css` after `tokens.css`, so they win, and every Material file draws the same red as `index.html`.
+The Material outputs own the harmonized status colours, and the theme's own `tokens.css` keeps its colours. So `components.css` also sets each harmonized status colour, and every token it moves, in each mode. Load `md-sys.css` and `components.css` after `tokens.css`, so they win, and every Material file draws the same red.
 
 Where Web's setting takes Material's colour, each output harmonizes Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized.
 

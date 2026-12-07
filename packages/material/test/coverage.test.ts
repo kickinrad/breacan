@@ -18,6 +18,7 @@ import { neutral } from "../../core/src/neutral.ts";
 import { apply, compile, loadBases, type Theme, permutationsOf, platformsOf } from "../../core/src/theme.ts";
 import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
 import material, { derivations, materialTokens, rows } from "../src/index.ts";
+import { pageOf } from "./page.ts";
 import { vendored } from "../src/colors.ts";
 
 const core = join(import.meta.dir, "../../core");
@@ -226,7 +227,7 @@ test("with Material's colour, the Material outputs harmonize Material's status c
   const plain = built((theme) => theme);
   expect(plain.stderr).toBe("");
   const theme = pageColours(readFileSync(join(plain.dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   const sys = pageColours(readFileSync(join(dir, "ports/md-sys/md-sys.css"), "utf8"), ["light", "dark"]);
   const status = ROLES.filter((role) => /^color\.(on-)?status\./.test(role.path));
   expect(status.length).toBe(16);
@@ -266,7 +267,7 @@ test("with your colour, nothing is harmonized: each Material output draws the th
     .replace("[roles]\n", '[roles]\ncolor.status.danger.default = "plum"\n'));
   expect(exitCode, stderr).toBe(0);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   for (const mode of ["light", "dark"]) for (const kind of ["danger", "success", "warning", "info"]) {
     expect(page[mode]!.get(`color-status-${kind}-default`), `${kind} in ${mode}`).toBe(theme[mode]!.get(`color-status-${kind}-default`));
   }
@@ -282,7 +283,7 @@ test("a status whose harmonized colours would break a pair keeps Material's own 
   expect(stderr.match(/kept Material's own/g)).toHaveLength(1);
   expect(stderr).toContain("kept Material's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (");
   expect(stderr).toContain("on color.surface.sunken (#ded8e1)");
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   expect(page.light!.get("color-status-danger-default")).toBe(theme.light!.get("color-status-danger-default"));
   expect(page.light!.get("color-text-danger")).toBe(theme.light!.get("color-text-danger"));
@@ -302,7 +303,7 @@ test("two statuses that hold alone but break a [[contrast.pairs]] pair together 
   expect(stderr.match(/kept Material's own/g)).toHaveLength(1);
   expect(stderr).toContain("kept Material's own status colours in the mode light: harmonized together (danger, success, warning, info), color.status.info.default (");
   expect(stderr).toContain("on color.status.danger.muted (");
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   for (const path of ["color.status.info.default", "color.status.danger.muted", "color.status.success.default"]) {
     expect(page.light!.get(variable(path)), path).toBe(theme.light!.get(variable(path)));
@@ -322,7 +323,7 @@ export default defineConfig({ addons: [material, defineAddon({ name: "rust", par
   const { dir, stderr } = built(() => 'name = "rusty"\nfoundation = "rust"\n', config);
   expect(stderr).toBe("");
   // The default mode's colours, on :root: Material's error turned toward the theme's rust.
-  const html = readFileSync(join(dir, "ports/material/index.html"), "utf8");
+  const html = pageOf(dir);
   const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
   const danger = root("color-status-danger-default")!;
   expect(apart(hueOf(danger), hueOf("#9c3a15"))).toBeLessThan(apart(hueOf(vendored.md.ref.palette.error40.$value), hueOf("#9c3a15")));

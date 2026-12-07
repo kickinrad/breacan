@@ -64,10 +64,10 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   const plain = project(fixture.replace('web: { follows: "material", setting: "branded" }', 'web: "theme"'));
   expect(breacan(plain, "build").out).toContain("wrote");
   const tokens = readFileSync(join(plain, "styles/tokens.css"), "utf8");
-  const [components, sys, html] = ["ports/material/components.css", "ports/md-sys/md-sys.css", "ports/material/index.html"].map((path) => readFileSync(join(dir, path), "utf8"));
+  const [components, sys] = ["ports/material/components.css", "ports/md-sys/md-sys.css"].map((path) => readFileSync(join(dir, path), "utf8"));
   expect(tokens).not.toContain("--md-sys-color-shadow");
-  // The page's default mode, on :root.
-  const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
+  // The default mode of the Material files, on :root.
+  const root = (name: string) => `${components}\n${sys}`.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
   const red = root("color-status-danger-default")!;
   expect(red).toMatch(/^#[0-9a-f]{6}$/);
   expect(tokens).not.toContain(`--color-status-danger-default: ${red};`);
