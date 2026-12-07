@@ -78,6 +78,32 @@ test("Files has a card for each output in its group, with what it is for, its st
   await page.close();
 }, 90_000);
 
+// Every colour option of mealie and obsidian, each the fixture's accent.
+const COLOURS = (names: string[]) => names.map((name) => `"${name}": "sea"`).join(", ");
+const THEMES = `import { defineConfig } from "breacan";
+import mealie from "@breacan/mealie";
+import obsidian from "@breacan/obsidian";
+import studio from "@breacan/studio";
+export default defineConfig({
+  addons: [mealie, obsidian, studio],
+  options: {
+    breacan: { path: "styles/tokens.css" },
+    "@breacan/mealie": { path: "ports/harbour", ${COLOURS(["primary", "accent", "secondary", "success", "info", "warning", "error", "stars", "surface", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "on-surface", "on-surface-variant"])} },
+    "@breacan/obsidian": { path: "ports/harbour", font: "monospace", ${COLOURS(["surface-container", "surface-container-low", "surface-container-high", "surface-container-highest", "on-surface", "on-surface-variant", "on-surface-muted", "comment", "primary", "secondary", "tertiary", "error"])} },
+  },
+});
+`;
+
+test("Mealie and Obsidian list under App themes", async () => {
+  const dir = project(THEMES);
+  for (const name of ["mealie", "obsidian"]) symlinkSync(join(here, "../..", name), join(dir, `node_modules/@breacan/${name}`));
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector("#files article");
+  expect(await groups(page)).toEqual([["Your apps", ["css"]], ["App themes", ["mealie", "obsidian"]]]);
+  await page.close();
+});
+
 test("Tokyo Material's Files shows one CSS card under Your apps", async () => {
   const dir = tokyoKit();
   expect(breacan(dir, "build").exitCode).toBe(0);

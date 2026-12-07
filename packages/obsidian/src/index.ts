@@ -126,7 +126,7 @@ export default defineAddon({
   name: "@breacan/obsidian",
   parts: [defineOutput({
     name: "obsidian",
-    group: "apps",
+    group: "themes",
     summary: "A CSS snippet for each mode, for Obsidian's Minimal theme.",
     options,
     write({ theme, permutations, options }) {
