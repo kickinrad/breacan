@@ -82,4 +82,4 @@ A `[tokens]` path that a declared system's base sets is the system's to set. A t
 
 ## Who draws a platform
 
-One core function picks the renderer that draws each platform (`drawerOf` in `packages/core/src/platforms.ts`), and a command reads it as `drawer(platform)`. It is the renderer that the followed system's addon has for that platform, else the core's `web` renderer. With neither installed, it fails and says to add `breacan/web`.
+One core function picks the renderer that draws each platform (`drawerOf` in `packages/core/src/platforms.ts`), and a command reads it as `drawer(platform)`. It is the renderer of the followed system's addon whose output names that platform in `draws`, else the core's `web` renderer. Naming a platform in `draws` never makes it appear: Material's renderer draws every platform, and Apple's draws iOS. The renderer is told the platform it draws and gets that platform's setting, so the `web` renderer standing in for iOS draws iOS's values. With neither installed, it fails and says to add `breacan/web`.
