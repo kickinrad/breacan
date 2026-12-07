@@ -211,7 +211,7 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   }
   await fresh.click("#check");
   await fresh.waitForSelector("#theme:not([hidden])");
-  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the outputs are as they were:");
+  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the files are as they were:");
   expect((await fresh.evaluate(() => document.body.innerText)).split("must be a hex like #rrggbb").length - 1).toBe(1);
   // Fixed on disk: the badge counts problems again, and the note goes.
   writeFileSync(join(dir, "theme.toml"), before);
@@ -652,7 +652,7 @@ test("an edit to theme.toml on disk rebuilds and reloads; one that does not buil
   expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), `${before}\n[roles.oops\n`))).toContain("event: problem");
   expect(read(dir, "styles/tokens.css")).toBe(css);
   // The problem is held, so a page opened now shows it.
-  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the outputs are as they were: theme.toml: not valid TOML");
+  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the files are as they were: theme.toml: not valid TOML");
   const page = await open(`${url}#view=screen`);
   expect(await page.textContent("#status.problem")).toStartWith("theme.toml does not build");
   await page.close();
