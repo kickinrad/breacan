@@ -1,9 +1,0 @@
-/*
-SPDX-FileCopyrightText: 2026 William Tierney
-
-SPDX-License-Identifier: Apache-2.0
-*/
-
-/* A panel: its frame, filling the column. */
-.panels { display: grid; grid-template-rows: 1fr; }
-.panels iframe { inline-size: 100%; block-size: 100%; min-block-size: 30rem; border: 0; }

@@ -7,6 +7,7 @@
 // pending approval, recorded with no reason yet, shows as pending until one is given. Any kind shows, the core's and each
 // addon's check.
 import { kindName, make, plain, region, status } from "/client/dom.js";
+import { openRow } from "/views/values/client.js";
 
 export const order = 16;
 export const pages = () => [{ view: "review", place: "theme", label: "Review" }];
@@ -43,7 +44,7 @@ const act = (button, answer, body, done) => async (event) => {
 
 const editWay = (problem) => {
   if (problem.kind === "receipt") return make("a", { href: "#view=theme", text: "Rebuild on the Theme page" });
-  if (problem.token && !problem.kind.includes("/")) return make("a", { href: `#${new URLSearchParams({ view: "roles", ...(problem.mode && { mode: problem.mode }) })}`, text: "Edit in Roles" });
+  if (problem.token && !problem.kind.includes("/")) return make("a", { href: `#${new URLSearchParams({ view: "values", ...(problem.mode && { mode: problem.mode }) })}`, onclick: () => openRow(problem.token), text: "Edit in All values" });
   const file = problem.fix?.file ?? problem.approve?.file ?? problem.file;
   return make("span", { text: file ? `Edit ${file}` : "Edit by hand" });
 };

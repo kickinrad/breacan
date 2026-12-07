@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Studio's panels, through the real CLI and Chrome: design-md and mealie list under Panels and follow the mode
-// switch, a panel that throws or hangs shows its reason while the others draw, and a panel cannot reach the edit API.
+// Studio's panels, through the real CLI and Chrome: the project's own list under Project and an output's show nowhere,
+// a panel that throws or hangs shows its reason while the others draw, and a panel cannot reach the edit API.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -35,7 +35,7 @@ beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome
 // Every colour option of mealie, each a palette entry of the fixture's day and night modes.
 const MEALIE = `{ path: "ports/harbour", primary: "sea", accent: "sea", secondary: "sea", success: "sea", info: "sea", warning: "sea", error: "sea", stars: "sea",
   surface: "shade", "surface-container-low": "shade", "surface-container": "shade", "surface-container-high": "shade", "surface-container-highest": "ink", "on-surface": "ink", "on-surface-variant": "ink" }`;
-// Three panels of a made-up addon: one throws, one never answers, one holds a script that asks studio to write.
+// Three panels of the project's own addon: one throws, one never answers, one holds a script that asks studio to write.
 const config = (more = "") => `import { appendFileSync } from "node:fs";
 import { defineAddon, defineConfig, defineOutput } from "breacan";
 import web from "breacan/web";
@@ -43,7 +43,7 @@ import designMd from "@breacan/design-md";
 import mealie from "@breacan/mealie";
 import studio from "@breacan/studio";
 const none = () => [];
-const odd = defineAddon({ name: "odd", parts: [
+const odd = defineAddon({ name: "odd", own: true, parts: [
   defineOutput({ name: "broken", write: none, panel: { title: "Broken", page: () => { throw new Error("the sea is dry"); } } }),
   defineOutput({ name: "stuck", write: none, panel: { title: "Stuck", page: () => new Promise(() => {}) } }),
   defineOutput({ name: "probe", write: none, panel: { title: "Probe", page: () => ({ html: "<!doctype html><body><p>probe</p><script>fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'day', table: 'roles', key: 'color.border.strong', value: 'sea' }) })</script></body>" }) } }),
@@ -78,55 +78,33 @@ const studio = async (dir: string) => {
 };
 const open = async (url: string) => {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  // The panels sit under Outputs.
-  await page.goto(`${url}#view=outputs`);
+  // The project's own panels sit under Project.
+  await page.goto(`${url}#view=project-panel`);
   await page.waitForSelector("body[data-ready]");
   return page;
 };
-// The panel's page: the frame of the Panels page, once it has drawn.
-const panelFrame = async (page: Page) => {
-  const frame = (await (await page.waitForSelector("#panel-frame:not([hidden])")).contentFrame())!;
+// The panel's page: the Project place's frame, once it has drawn the panel named `name`.
+const panelFrame = async (page: Page, name: string) => {
+  await page.waitForSelector("#project-frame:not([hidden])");
+  const frame = (await (await page.waitForSelector("#project-iframe")).contentFrame())!;
   // The frame is blank until the panel's worker answers.
-  await frame.waitForURL(/\/panel\//);
+  await frame.waitForURL((url) => url.pathname === `/panel/${name}/`);
   await frame.waitForSelector("body");
   return frame;
 };
 const choose = async (page: Page, title: string) => {
   await page.click(`#navigator a:text-is("${title}")`);
-  return panelFrame(page);
+  return panelFrame(page, title.toLowerCase());
 };
-const mode = (page: Page, name: string) => page.check(`#modes input[value="${name}"]`);
 
-test("the panels list by title, and design-md and mealie draw the mode the header shows", async () => {
+test("the project's own panels list by title under Project, and an output's panel shows nowhere in studio", async () => {
   const url = await studio(project());
   const page = await open(url);
-  const titles = await page.$$eval("#navigator section:has(h2:text-is('Panels')) a", (links) => links.map((link) => link.textContent));
-  expect(titles).toEqual(["DESIGN.md", "Mealie", "Broken", "Stuck", "Probe"]);
-
-  const design = await choose(page, "DESIGN.md");
-  expect(await design.textContent("h1")).toBe("DESIGN.md");
-  // Rendered: the body's Markdown as headings, the front matter as three tables and the body's contrast pairs as one,
-  // and no raw text of the file.
-  expect(await design.textContent("h2:not(summary)")).toBe("Colour use");
-  expect(await design.$$eval("table", (tables) => tables.length)).toBe(4);
-  expect(await design.$("pre")).toBeNull();
-  expect(await design.textContent("body")).not.toContain("---");
-  const day = await design.textContent("table");
-  await mode(page, "night");
-  await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>("#panel-frame")!.src.includes("mode=night"));
-  const night = await (await panelFrame(page)).textContent("table");
-  expect(day).toContain("primary");
-  expect(night).not.toBe(day);
-
-  await mode(page, "day");
-  const mealie = await choose(page, "Mealie");
-  const background = (frame: typeof mealie) => frame.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const light = await background(mealie);
-  await mode(page, "night");
-  await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>("#panel-frame")!.src.includes("mode=night"));
-  const dark = await background(await panelFrame(page));
-  expect(await (await panelFrame(page)).textContent("h1")).toBe("Lemon ricotta pancakes");
-  expect(dark).not.toBe(light);
+  expect(await page.$$eval("#navigator section:has(h2:text-is('Panels')) a", (links) => links.map((link) => link.textContent))).toEqual(["Broken", "Stuck", "Probe"]);
+  expect(await page.$$eval("#navigator a", (links) => links.map((link) => link.textContent))).not.toContain("Mealie");
+  await page.goto(`${url}#view=project-panel&name=mealie`);
+  await page.waitForSelector("#status.problem");
+  expect(await page.textContent("#status.problem")).toBe('No panel "mealie". Showing broken.');
   await page.close();
 }, 60_000);
 
@@ -136,11 +114,11 @@ test("a panel that throws shows its reason, a panel that hangs says so, and the 
   const broken = await choose(page, "Broken");
   expect(await broken.textContent("body")).toContain("the sea is dry");
   expect(await broken.getAttribute("body", "data-error")).toBe("broken");
-  expect(await (await choose(page, "DESIGN.md")).textContent("h1")).toBe("DESIGN.md");
+  expect(await (await choose(page, "Probe")).textContent("p")).toBe("probe");
   const stuck = await choose(page, "Stuck");
   await stuck.waitForSelector("body[data-error]", { timeout: 30_000 });
   expect(await stuck.textContent("body")).toContain("the stuck panel took longer than 10 s");
-  expect(await (await choose(page, "Mealie")).textContent("h1")).toBe("Lemon ricotta pancakes");
+  expect(await (await choose(page, "Broken")).textContent("body")).toContain("the sea is dry");
   await page.close();
 }, 60_000);
 
@@ -151,9 +129,9 @@ test("a panel cannot call studio's edit API: its frame is sandboxed and a reques
   const page = await open(url);
   const probe = await choose(page, "Probe");
   expect(await probe.textContent("p")).toBe("probe");
-  expect(await page.getAttribute("#panel-frame", "sandbox")).toBe("");
+  expect(await page.getAttribute("#project-iframe", "sandbox")).toBe("");
   // No same-origin: studio cannot read the frame, so the frame has an opaque origin, and its script never ran.
-  expect(await page.evaluate(() => document.querySelector<HTMLIFrameElement>("#panel-frame")!.contentDocument)).toBeNull();
+  expect(await page.evaluate(() => document.querySelector<HTMLIFrameElement>("#project-iframe")!.contentDocument)).toBeNull();
   expect((await fetch(`${url}panel/probe/`)).headers.get("content-security-policy")).toStartWith("sandbox;");
   // A request that gets through the browser still carries Origin: null, which the edit API refuses.
   const direct = await fetch(`${url}api/edit`, { method: "POST", headers: { Origin: "null", "Content-Type": "application/json" }, body: JSON.stringify({ mode: "day", table: "roles", key: "color.border.strong", value: "sea" }) });
@@ -177,7 +155,7 @@ test("a panel file that is absolute or has a dot segment or backslash fails its 
   for (const [name, file] of [["escapes", "../escape.css"], ["absolute", "/absolute.css"], ["backslash", "a\\b.css"], ["dots", "a/../b.css"], ["current", "a/./b.css"]]) {
     const page = await (await fetch(`${url}panel/${name}/`)).text();
     expect(page).toContain(`data-error="${name}"`);
-    expect(page).toContain(`names the file ${JSON.stringify(file).replace(/"/g, "&quot;")}`);
+    expect(page).toContain(`<pre>the ${name} panel names the file ${JSON.stringify(file).replace(/"/g, "&quot;")}, which is not a relative path inside its own folder</pre>`);
     for (const asked of ["..%2Fescape.css", "%2Fabsolute.css", "escape.css", "absolute.css", "a%2F..%2Fb.css", "a/../b.css", "a%5Cb.css"]) expect((await fetch(`${url}panel/${name}/${asked}`)).status).toBe(404);
   }
   // A good panel's files are served by their relative paths, and an encoded separator or dot asks for no file.

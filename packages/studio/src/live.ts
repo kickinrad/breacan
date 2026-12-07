@@ -140,7 +140,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     if (text === known) return;
     known = text;
     try { await built(); }
-    catch (error) { report(`${file} does not build, so the outputs are as they were: ${(error as Error).message}`); }
+    catch (error) { report(`${file} does not build, so the files are as they were: ${(error as Error).message}`); }
   });
   // The folder, not the file: an editor that saves by replacing the file would end a watch on the file.
   watch(dirname(themeFile), (_, name) => {

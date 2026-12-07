@@ -75,8 +75,6 @@ The `react-native` output harmonizes nothing and has no springs: its settings mo
 
 `breacan look ios colour=apple` sets iOS's colour part to Apple's values. A change is a preset, `<part>=<system>` or `<part>=theme`, and several apply in order. The command writes the setting under `platforms` in `breacan.config.ts`, keeps the system the platform follows, and builds. A build that fails puts the config back, and a config that links outside the project is refused before any write. It edits `platforms` only as a plain object literal with plain keys in the config's default export. A spread, a computed key or a name could hold the entry, so it refuses those before writing and names the line to set by hand.
 
-Studio's [Outputs page](studio.md) changes a setting the same way. A preset or a part switch writes it and builds. A failed build puts the config back and shows the build's own message. If the config cannot be put back, the error says why the build failed and why the restore did too.
-
 ## Checks
 
 A bad value fails the build, naming the platform and what a setting can be. Three more entries fail by name: a platform that is not `web`, `ios` or `android`, a platform no installed output runs on, and a `follows` that names no design system here.

@@ -156,7 +156,7 @@ test("a link's note on what studio lacks clears on the next view; a panel link n
   await page.waitForSelector('#library-panel a[data-name="slider"][aria-current]');
   expect(await page.textContent("#status")).toBe("");
   expect(await page.$("#status.problem")).toBeNull();
-  const panel = await open(`${url}#view=panel&name=mealie`);
+  const panel = await open(`${url}#view=project-panel&name=mealie`);
   expect(await panel.textContent("#status.problem")).toBe('No panel "mealie". Showing Theme.');
   // A page that takes no name says so by its label.
   const theme = await open(`${url}#view=theme&name=button`);
@@ -164,24 +164,23 @@ test("a link's note on what studio lacks clears on the next view; a panel link n
   for (const each of [page, panel, theme]) await each.close();
 });
 
-test("the navigator lists studio's six places, and the inspector shows beside the Library only", async () => {
+test("the navigator holds exactly Theme, Preview and Files on a kit with nothing of its own, and the inspector shows beside the Library only", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Library", "Adaptations", "Outputs", "Project", "Tokens"]);
+  // The fixture adds no screen, panel or action of its own, so Project is not a place.
+  expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
   expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
+  // Theme's pages: the specimen, All values and Review.
+  await page.click('#navigator a.place[data-place="theme"]');
+  expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["All values", "Review"]);
   const visible = () => page.isVisible("#inspector");
-  expect(await visible()).toBe(true);
-  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "adaptations"], ["outputs", "outputs"], ["project-actions", "actions"], ["tokens", "tokens"]]) {
+  for (const [view, region] of [["theme", "theme"], ["values", "values"], ["files", "files"]]) {
     await page.goto(`${url}#view=${view}`);
     await page.waitForSelector(`#${region}:not([hidden])`);
     expect(await visible(), view).toBe(false);
   }
-  // Each place's first page opens: Adaptations on its first language, Outputs on the outputs.
-  await page.goto(`${url}#view=adaptations`);
-  await page.waitForSelector("#adaptations table");
-  expect(await page.textContent("#adaptations h2")).toBe("Material 3");
   await page.close();
 });
 
@@ -212,7 +211,7 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   }
   await fresh.click("#check");
   await fresh.waitForSelector("#theme:not([hidden])");
-  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the outputs are as they were:");
+  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the files are as they were:");
   expect((await fresh.evaluate(() => document.body.innerText)).split("must be a hex like #rrggbb").length - 1).toBe(1);
   // Fixed on disk: the badge counts problems again, and the note goes.
   writeFileSync(join(dir, "theme.toml"), before);
@@ -228,17 +227,17 @@ test("a mode removed from theme.toml while it is shown gives way to the first mo
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=roles&mode=night`);
+  const page = await open(`${url}#view=values&mode=night`);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.evaluate(() => { document.getElementById("editor")!.dataset.old = ""; });
+  await page.click("#edit-color-accent-default");
+  expect(await page.textContent("#values .edit .scope")).toBe("An edit here holds in night only.");
   writeFileSync(join(dir, "theme.toml"), before.replace(/\[modes\.night\][\s\S]*?(?=\[palette\])/, ""));
-  await page.waitForSelector("#editor:not([data-old]) .scope, #editor .scope:not([data-old])");
   await page.waitForFunction(() => location.hash.includes("mode=day"));
   expect(errors).toEqual([]);
   expect(await page.$$eval('input[name="mode"]', (inputs) => inputs.map((each) => [(each as HTMLInputElement).value, (each as HTMLInputElement).checked]))).toEqual([["day", true]]);
-  expect(await page.textContent("#editor .scope")).toBe("An edit here holds in day, and in each mode that does not set the role itself.");
-  expect(await page.isVisible('#editor [data-role="color.accent.default"]')).toBe(true);
+  await page.waitForFunction(() => document.querySelector("#values .edit .scope")?.textContent === "An edit here holds in day, and in each mode that does not set the role itself.");
+  expect(await page.isVisible('#values .token[data-path="color.accent.default"]')).toBe(true);
   await page.close();
 });
 
@@ -377,22 +376,11 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   await page.close();
 });
 
-test("an edit keeps the focused control and the open role groups across the redraw", async () => {
+test("a palette edit keeps the focused control across the redraw", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=roles`);
-  await page.click('details[data-group="corner"] > summary');
-  // Mark the controls drawn now, so the test knows when the redraw after the edit has replaced them.
-  await page.evaluate(() => { for (const each of document.querySelectorAll("#editor input")) each.setAttribute("data-old", ""); });
-  const field = page.locator("#role-corner-control");
-  await field.fill("8px");
-  await field.press("Enter");
-  await page.waitForSelector("#role-corner-control:not([data-old])");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe("role-corner-control");
-  expect(await page.evaluate(() => (document.querySelector('details[data-group="corner"]') as HTMLDetailsElement).open)).toBe(true);
-  // The palette's editor on the Theme page keeps its focus across the redraw too.
-  await page.goto(`${url}#view=theme`);
+  const page = await open(`${url}#view=theme`);
   await page.click("#swatch-sea");
   await page.evaluate(() => { for (const each of document.querySelectorAll("#theme input")) each.setAttribute("data-old", ""); });
   await page.fill("#palette-sea-text", "#0a4f96");
@@ -608,12 +596,12 @@ test("an output that drew and then fails under a theme that still builds keeps i
   await page.close();
 });
 
-test("a project with no output that draws a preview says how to get one", async () => {
+test("a project with nothing that draws a preview says how to get one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.textContent("#frames .none")).toBe("This project has no output that draws a preview. Add one, such as breacan/web, to see the theme here.");
+  expect(await page.textContent("#frames .none")).toBe("Nothing in this project draws a preview yet. Add breacan/web to see the theme here.");
   await page.close();
 });
 
@@ -664,7 +652,7 @@ test("an edit to theme.toml on disk rebuilds and reloads; one that does not buil
   expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), `${before}\n[roles.oops\n`))).toContain("event: problem");
   expect(read(dir, "styles/tokens.css")).toBe(css);
   // The problem is held, so a page opened now shows it.
-  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the outputs are as they were: theme.toml: not valid TOML");
+  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the files are as they were: theme.toml: not valid TOML");
   const page = await open(`${url}#view=screen`);
   expect(await page.textContent("#status.problem")).toStartWith("theme.toml does not build");
   await page.close();

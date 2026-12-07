@@ -323,7 +323,7 @@ export default defineAddon({
   name: "@breacan/mealie",
   parts: [defineOutput({
     name: "mealie",
-    group: "apps",
+    group: "themes",
     summary: "Theme colours for a Mealie server.",
     options,
     write(context) {

@@ -345,7 +345,7 @@ export const draw = (next, refresh) => {
         make("div", { class: "frames", id: "frames" })));
     drawBar();
     stacking.observe($("frames"));
-    if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "This project has no output that draws a preview. Add one, such as breacan/web, to see the theme here." }));
+    if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "Nothing in this project draws a preview yet. Add breacan/web to see the theme here." }));
   }
   section.querySelector(".kept")?.remove();
   if (kept) $("compare-bar").after(kept);

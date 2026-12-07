@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The template output: a kit's own files for apps with no output of their own (terminal and editor themes, say).
+// The template output: a kit's own files for apps Breacán writes nothing for (terminal and editor themes, say).
 // Every file under `from` is written to the same path under `to`, each {{<mode>.<colour>}} slot the palette's colour
 // in that mode (#rrggbb, so an alpha can follow it) and {{name}} the theme's name; every other byte stays as the
 // template has it. A slot's colour is the theme's mode's palette colour, or the palette entry named `<mode>-<colour>`.
@@ -28,7 +28,7 @@ export default defineAddon({
   parts: [defineOutput({
     name: "template",
     group: "tools",
-    summary: "Your own files with the theme's colours filled in, for apps with no output of their own.",
+    summary: "Your own files with the theme's colours filled in, for an app Breacán writes nothing for.",
     options,
     async write({ theme: { name, modes }, permutations, options: { from, to }, read }) {
       const values = new Map([["name", name]]);

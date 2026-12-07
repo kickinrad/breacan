@@ -18,7 +18,7 @@ import { axes, componentTokens, drawnPairs, hexOf, SPEC, STATES, TRANSPARENT } f
 import { cssValue } from "breacan/css";
 import type { Live } from "../../live.ts";
 import { json, type Studio, type View } from "../../respond.ts";
-import { EDITABLE, tableFor } from "../editor/server.ts";
+import { EDITABLE, tableFor } from "../values/server.ts";
 
 // Where each role is drawn: every component token whose value, down its aliases within the spec, is the role, as the
 // component, its variant (each axis as `axis=value`, as data-variant writes it), the part, the state key and the property.

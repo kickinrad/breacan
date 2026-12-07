@@ -15,7 +15,7 @@ import { commandContext } from "../../core/src/build.ts";
 import { loadProject } from "../../core/src/project.ts";
 import { openLive } from "../src/live.ts";
 import inspector from "../src/views/inspector/server.ts";
-import panelsView from "../src/views/panels/server.ts";
+import { frames as panelsView } from "../src/views/project/frames.ts";
 import themeView from "../src/views/theme/server.ts";
 import { breacan, project as fixture } from "./harness.ts";
 
