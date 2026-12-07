@@ -14,7 +14,7 @@ import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
-import { leaves, realLocation } from "./paths.mjs";
+import { leaves, realInside, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
@@ -200,8 +200,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
       const at = relative(project.root, resolve(project.root, path));
       if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
       // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
-      const real = await realLocation(resolve(project.root, path));
-      if (leaves(relative(realRoot, real))) throw new Error(`output ${output.name} writes ${path}, which leads outside the project through a link`);
+      const real = await realInside(realRoot, resolve(project.root, path), `output ${output.name} writes ${path}`);
       const there = await stat(real).catch(() => undefined);
       if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);

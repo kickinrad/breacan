@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 
+// The Material outputs: `md-sys`, Material's own names, and `material`, the stylesheet and studio's rendering of the
 // component spec (render.ts).
 import { join } from "node:path";
 import { defineOutput, type Look, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
@@ -10,6 +11,10 @@ import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
 import { harmonize, harmonizedPaths } from "./harmonize.ts";
 import { sysCssByMode, sysModesOf, sysTokens } from "./sys.ts";
+
+// Material's own names and stylesheet are written only where Web follows Material (platforms.web in breacan.config.ts,
+// a Material foundation by default). Where it follows another system the outputs write nothing.
+const onWeb = ({ platforms }: OutputContext<unknown>) => platforms.web?.follows === "material";
 
 // An addon's parts share one options block, so each output names its folder option apart.
 const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" } } as const;
@@ -53,6 +58,7 @@ export const mdSysOutput = defineOutput({
   options: sysOptions,
   removed: moved("sysLook"),
   write: (context: OutputContext<{ sysPath: string }>): OutputFile[] => {
+    if (!onWeb(context)) return [];
     const byMode = sysModesOf(family(context));
     const { options, theme: { name } } = context;
     const [first, ...rest] = byMode.modes;
@@ -69,32 +75,30 @@ export const mdSysOutput = defineOutput({
   },
 });
 
-// The page inlines the role variables and the md.sys ones, so it opens from disk with nothing beside it. The page studio
-// frames draws its icons in its icon set (Material Symbols, unless the theme sets another), whose face studio loads.
-// shortcut: the written page draws plain strokes, as in breacan/web.
-const html = (context: OutputContext<{ webPath: string }>, framed = true): RenderedPage => {
+// The page studio frames, never written to disk. It inlines the role variables and the md.sys ones, and draws its icons in
+// its icon set (Material Symbols, unless the theme sets another), whose face studio loads. It draws Material's family
+// even where Web follows another system, at the theme's setting.
+const html = (context: OutputContext<{ webPath: string }>): RenderedPage => {
   const permutations = family(context);
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   const styles = [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n");
-  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined, springs: lookOf(context).parts.motion }), anatomy: anatomyTable() };
+  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: iconSet(permutations[0]!.tokens), springs: lookOf(context).parts.motion }), anatomy: anatomyTable() };
 };
 
 export const materialWebOutput = defineOutput({
   name: "material",
   title: "Material web",
   group: "apps",
-  summary: "A theme for Material's web components, with a preview.",
+  summary: "A stylesheet that draws the components as Material 3, where Web follows Material.",
   platforms: ["web"],
   system: "material",
   options: webOptions,
   removed: moved("webLook"),
-  render: (context) => html(context),
+  render: html,
   write: (context: OutputContext<{ webPath: string }>): OutputFile[] => {
+    if (!onWeb(context)) return [];
     const permutations = family(context);
     const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-    return [
-      { path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes, lookOf(context).parts.motion)}` },
-      { path: join(context.options.webPath, "index.html"), content: html(context, false).html },
-    ];
+    return [{ path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes, lookOf(context).parts.motion)}` }];
   },
 });

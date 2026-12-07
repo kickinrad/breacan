@@ -16,6 +16,7 @@ import { tokenAt } from "../src/colors.ts";
 import { publishedComponents } from "../src/components.ts";
 import { shadowCss } from "../src/elevation.ts";
 import { settle, springEasing } from "../src/motion.ts";
+import { pageOf } from "./page.ts";
 
 const core = join(import.meta.dir, "../../core");
 const dir = scratch("breacan-material-render-");
@@ -24,18 +25,21 @@ mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
 symlinkSync(core, join(dir, "node_modules/breacan"));
 symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));
 const built = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: dir, stderr: "pipe" });
+// The page is studio's alone: no build writes it.
+const drawn = pageOf(dir);
 const read = (path: string) => readFileSync(join(dir, path), "utf8");
 
-test("the build writes the renderer's page and stylesheet, and the check holds them", () => {
+test("the build writes the renderer's stylesheet and no page, and the check holds it", () => {
   expect(built.stderr.toString()).toBe("");
   expect(built.exitCode).toBe(0);
-  for (const file of ["components.css", "index.html"]) expect(existsSync(join(dir, "ports/material", file))).toBe(true);
+  expect(existsSync(join(dir, "ports/material/components.css"))).toBe(true);
+  expect(existsSync(join(dir, "ports/material/index.html"))).toBe(false);
   expect(Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: dir }).exitCode).toBe(0);
 });
 
 test("the page draws every component and screen, each section carrying its coverage row and Material page as data, under no description", () => {
   const window = new Window();
-  window.document.write(read("ports/material/index.html"));
+  window.document.write(drawn);
   const { document } = window;
   expect([...document.querySelectorAll("section[data-component]")].map((each) => each.getAttribute("data-component"))).toEqual(Object.keys(SPEC.components));
   expect(document.querySelectorAll("[data-screen]").length).toBe(Object.keys(SPEC.screens).length);
@@ -53,11 +57,11 @@ test("the page draws every component and screen, each section carrying its cover
 test("the stylesheet and the page carry Material's anatomy over the web renderer's token rules", () => {
   expect(read("ports/material/components.css")).toContain("/* Material 3 anatomy */");
   expect(read("ports/material/components.css")).toContain("--comp-button-root-background");
-  expect(read("ports/material/index.html")).toContain('.bc-chip[data-selected="true"]::before');
+  expect(drawn).toContain('.bc-chip[data-selected="true"]::before');
 });
 
 test("the page keeps the renderer contract: static specimens, a data-theme pin for every mode, and a section for every component", () => {
-  const html = read("ports/material/index.html");
+  const html = drawn;
   expect(html).not.toMatch(/<script|role="tab(list|panel)?"|aria-pressed|aria-current|href="#"/);
   for (const mode of ["night", "day"]) expect(html).toContain(`[data-theme="${mode}"] {`);
   expect(html).toContain("@media (prefers-color-scheme: light) {");
@@ -78,7 +82,7 @@ test("the stylesheet raises each part on Material's two-layer shadows and moves 
   expect(sheet).toContain(`.bc-switch__track::before { --motion-easing-standard: ${springEasing(0.6, 800)}; --motion-duration-short: ${settle(0.6, 800)}ms; }`);
 });
 
-test("an output that names the platform draws Material's values for a theme that does not start from material", () => {
+test("the renderer draws Material's values for a theme that does not start from material", () => {
   const plain = scratch("breacan-material-plain-");
   cpSync(join(import.meta.dir, "fixtures/tokyo-material"), plain, { recursive: true });
   writeFileSync(join(plain, "theme.toml"), 'name = "plain"\n');
@@ -87,11 +91,11 @@ test("an output that names the platform draws Material's values for a theme that
   symlinkSync(join(import.meta.dir, ".."), join(plain, "node_modules/@breacan/material"));
   const result = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: plain, stderr: "pipe" });
   expect(result.stderr.toString()).toBe("");
-  const html = readFileSync(join(plain, "ports/material/index.html"), "utf8");
+  const html = pageOf(plain);
   // Material's primary and its published switch track, though the theme's own base is neutral.
   expect(html).toContain("--color-accent-default: #6750a4;");
   expect(html).toContain("--comp-switch-track-width: 52px;");
-  expect(readFileSync(join(plain, "ports/md-sys/md-sys.css"), "utf8")).toContain("--md-sys-shape-corner-small: var(--corner-control);");
+  expect(html).toContain("--md-sys-shape-corner-small: var(--corner-control);");
 });
 
 test("the base publishes Material's lengths for the spec's tokens: each key is a spec token, each cited token exists, and the built variables hold the values", () => {
@@ -139,16 +143,16 @@ test("the Material outputs follow Web's setting: the springs only with Material'
     symlinkSync(join(import.meta.dir, ".."), join(at, "node_modules/@breacan/material"));
     const result = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: at, stderr: "pipe" });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
-    return (path: string) => readFileSync(join(at, path), "utf8");
+    return { sheet: readFileSync(join(at, "ports/material/components.css"), "utf8"), html: pageOf(at) };
   };
   const springs = `--motion-easing-standard: ${springEasing(1, 1600)}`;
   // Theme keeps the theme's motion: no spring in the stylesheet or the page.
   const own = looked("theme");
-  expect(own("ports/material/components.css")).not.toContain(springs);
-  expect(own("ports/material/index.html")).not.toContain(springs);
+  expect(own.sheet).not.toContain(springs);
+  expect(own.html).not.toContain(springs);
   // Material's colour replaces the theme's accent (Tokyo blue ink) with Material's primary in the page.
   const material = looked("material");
-  expect(material("ports/material/index.html")).toContain(springs);
-  expect(own("ports/material/index.html")).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
-  expect(material("ports/material/index.html")).toMatch(/:root \{[^}]*--color-accent-default: #(?!7ea6fb)[0-9a-f]{6};/);
+  expect(material.html).toContain(springs);
+  expect(own.html).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
+  expect(material.html).toMatch(/:root \{[^}]*--color-accent-default: #(?!7ea6fb)[0-9a-f]{6};/);
 });

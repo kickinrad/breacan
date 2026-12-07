@@ -5,7 +5,7 @@
 // Platform sets, token provenance and the theme's own [tokens], through the real CLI on a fixture. A stand-in output
 // writes what an output is given (ctx.permutations and ctx.platforms) as JSON, so each test reads what an output sees.
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -682,6 +682,28 @@ test("a build never writes outside the project through a link: not under a folde
   symlinkSync(join(inside, "real"), join(inside, "src"));
   expect(breacan(inside, "build").exitCode).toBe(0);
   expect(readFileSync(join(inside, "real/styles/tokens.css"), "utf8")).toContain("--");
+});
+
+test("a build never cleans up outside the project through a link: a stale output under a folder that now leads out fails by name", () => {
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  const dir = factsProject();
+  writeFileSync(join(dir, "theme.toml"), 'name = "stale"\n');
+  writeFileSync(join(dir, "breacan.config.ts"), "export default {};\n");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // The folder moves outside and a link takes its place, so the file there still has the bytes the receipt holds.
+  cpSync(join(dir, "src"), join(outside, "src"), { recursive: true });
+  rmSync(join(dir, "src"), { recursive: true });
+  symlinkSync(join(outside, "src"), join(dir, "src"));
+  const kept = readFileSync(join(outside, "src/styles/tokens.css"), "utf8");
+  const held = readFileSync(join(dir, "breacan.receipt.json"), "utf8");
+  writeFileSync(join(dir, "breacan.config.ts"), "export default { options: { breacan: { css: false } } };\n");
+  const refused = breacan(dir, "build");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain("the last build wrote src/styles/tokens.css, which leads outside the project through a link");
+  expect(readFileSync(join(outside, "src/styles/tokens.css"), "utf8")).toBe(kept);
+  // Refused before any change: the receipt is as the first build left it, with no building mark.
+  expect(readFileSync(join(dir, "breacan.receipt.json"), "utf8")).toBe(held);
 });
 
 test("a build does not create a file outside the project through a link to a file that is not there yet", () => {
