@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `breacan/guidance`: guidance, the notes a foundation, a kit and a theme give, resolved once as a chain: the
-// foundation's, then each kit's (the farthest first), then the theme's own. DESIGN.md, the coding-agent skills and
-// studio read the chain from here, so a heading, a comment or a mistake in a notes file means one thing everywhere.
+// foundation's, then each kit's (the farthest first), then the theme's own. DESIGN.md and studio read the chain
+// from here, so a heading, a comment or a mistake in a notes file means one thing everywhere.
 import { dirname, join } from "node:path";
 import type { Kit } from "./addon.ts";
 
@@ -60,37 +60,44 @@ export const blocksOf = (text: string): Block[] => {
   return blocks;
 };
 
-/** Where a layer of the chain comes from: `name` is the foundation's, the kit's or the theme's own name. */
-export interface Layer { from: "foundation" | "kit" | "theme"; name: string; file: string }
+/** What studio and DESIGN.md call each design language, by its base's name; one this table does not know shows by its name. */
+// shortcut: names the built-in bases only, upgrade when a base part carries a title of its own.
+export const LANGUAGES: Record<string, string> = { breacan: "Breacán", neutral: "Breacán", material: "Material 3", apple: "Apple" };
+export const languageName = (base: string) => LANGUAGES[base] ?? base;
 
-/** A layer with its notes read. */
-export interface Resolved extends Layer { guidance: Guidance }
+/** One layer of the chain with its notes read: `name` is the foundation's base or the kit's, and `file` the notes file, which a foundation has none of. */
+export interface Layer { from: "foundation" | "kit" | "theme"; name?: string; file?: string; guidance: Guidance }
 
-/** The notes file that sits beside a theme.toml. */
-export const notesBeside = (themeFile: string) => join(dirname(themeFile), "notes.md");
+/** What a chain starts from: the foundation and its base's `guidance`, the kits (nearest first, as the build reads them) and the theme's own notes file. */
+export interface ChainSources {
+  foundation: { name: string; guidance?: string };
+  kits: Kit[];
+  /** `optional`: a file that is not there gives no layer; without it, the file must be there. */
+  own?: { file: string; optional?: boolean };
+}
 
 /**
- * The layers a theme's chain has below its own notes, in order: the kits, farthest first (`kits` lists the nearest
- * first, as the build reads them), each with the notes.md beside its theme.toml. The foundation's layer, when it has
- * notes, goes before them and the theme's own after; the caller gives both.
+ * The chain: the foundation's guidance, then each kit's notes.md beside its theme.toml, farthest first, then the
+ * theme's own notes. A kit with no notes.md gives no layer, and a file that is both a kit's and the theme's own is read
+ * once, as the theme's own. Any other failure to read, or a heading it does not know, fails naming the file.
  */
-export const kitLayers = (kits: Kit[]): Layer[] => [...kits].reverse().map((kit) => ({ from: "kit", name: kit.name, file: notesBeside(kit.file) }));
-
-/**
- * Reads each layer's file with `read`, which returns undefined for a file that is not there: a layer with no notes
- * gives none, but a file that cannot be read for another reason, or has a heading it does not know, fails.
- */
-export const resolveChain = async (layers: Layer[], read: (file: string) => Promise<string | undefined>): Promise<Resolved[]> => {
-  const resolved: Resolved[] = [];
-  for (const layer of layers) {
-    const text = await read(layer.file);
-    if (text !== undefined) resolved.push({ ...layer, guidance: parseGuidance(layer.file, text) });
+export const guidanceChain = async ({ foundation, kits, own }: ChainSources, read: (file: string) => Promise<string>): Promise<Layer[]> => {
+  const missing = (error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; };
+  const files = [
+    ...[...kits].reverse().map((kit) => ({ from: "kit" as const, name: kit.name, file: join(dirname(kit.file), "notes.md"), optional: true }))
+      .filter((kit) => own === undefined || kit.file !== join(own.file)),
+    ...(own ? [{ from: "theme" as const, name: undefined, optional: false, ...own }] : []),
+  ];
+  const chain: Layer[] = foundation.guidance === undefined ? [] : [{ from: "foundation", name: foundation.name, guidance: parseGuidance(`the ${foundation.name} base's guidance`, foundation.guidance) }];
+  for (const { from, name, file, optional } of files) {
+    const text = await (optional ? read(file).catch(missing) : read(file));
+    if (text !== undefined) chain.push({ from, ...(name !== undefined && { name }), file, guidance: parseGuidance(file, text) });
   }
-  return resolved;
+  return chain;
 };
 
 /** The chain as one: each layer's lead, then each section's text in `SECTIONS` order, the layers' text in chain order. */
-export const mergeChain = (chain: Resolved[]): Guidance => {
+export const mergeChain = (chain: Layer[]): Guidance => {
   const join = (parts: (string | undefined)[]) => parts.filter(Boolean).join("\n\n");
   return {
     lead: join(chain.map((layer) => layer.guidance.lead)),

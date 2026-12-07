@@ -109,6 +109,44 @@ test("the notes.md template builds as it is, its prompts left out, and passes de
   expect(lint(join(dir, "DESIGN.md")).summary).toMatchObject({ errors: 0, warnings: 0 });
 });
 
+// A project whose foundation is its own base with guidance, on a kit with notes, with the theme's own notes.md.
+const chained = (guidance: string) => {
+  const dir = project();
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineAddon, defineBase, defineConfig } from "breacan";
+import designMd from "@breacan/design-md";
+const material = defineAddon({ name: "own-foundation", parts: [defineBase({ name: "material", base: "neutral", platform: true, guidance: ${guidance}, tokens: () => ({ tokens: {} }) })] });
+export default defineConfig({ addons: [designMd, material], options: { "@breacan/design-md": { notes: "notes.md" } } });
+`);
+  mkdirSync(join(dir, "kit"));
+  writeFileSync(join(dir, "kit/theme.toml"), 'name = "kit"\n');
+  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "ember"', 'name = "ember"\nfoundation = "material"\ntheme = "./kit/theme.toml"'));
+  writeFileSync(join(dir, "notes.md"), "## Character\n\nOwn character.\n");
+  return dir;
+};
+
+test("DESIGN.md holds the foundation's guidance, then the kit's notes, then the theme's own, and a kit that gains notes fails the check", () => {
+  const dir = chained('"## Character\\n\\nFoundation character.\\n"');
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(bodyOf(readFileSync(join(dir, "DESIGN.md"), "utf8"))).not.toContain("Kit character.");
+  writeFileSync(join(dir, "kit/notes.md"), "## Character\n\nKit character.\n");
+  const stale = breacan(dir, "check");
+  expect(stale.exitCode).not.toBe(0);
+  expect(stale.stderr).toContain("kit/notes.md");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(bodyOf(readFileSync(join(dir, "DESIGN.md"), "utf8"))).toContain("## From Material 3\n\n### Character\n\nFoundation character.\n\n## Character\n\nKit character.\n\nOwn character.\n");
+  expect(lint(join(dir, "DESIGN.md")).summary).toMatchObject({ errors: 0, warnings: 0 });
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("a base whose guidance is not text, or has an unknown heading, fails the build, naming the base", () => {
+  const number = breacan(chained("3"), "build");
+  expect(number.exitCode).not.toBe(0);
+  expect(number.stderr).toContain('the guidance of the base "material" must be Markdown text, not 3');
+  const heading = breacan(chained('"## Mood\\n\\nx\\n"'), "build");
+  expect(heading.exitCode).not.toBe(0);
+  expect(heading.stderr).toContain('the material base\'s guidance has the section "Mood"');
+});
+
 test("a notes heading outside the sections fails the build, naming the file and the heading", () => {
   const dir = project();
   writeFileSync(join(dir, "notes.md"), "# Ember\n\n## Colour\n\nWarm.\n");

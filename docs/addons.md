@@ -18,7 +18,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
+| `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs, foundation, kits }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
 | `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `snapshot()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
@@ -33,7 +33,11 @@ A file an output writes holds text or bytes (`Uint8Array`), such as a font. Only
 
 A base declares the modes it builds, each with its scheme, as `modes` on the part (`{ light: "light", dark: "dark" }`, or a function of the base's options). It is asked for each mode of the theme by `scheme`. A base reads the scheme. Material builds its dark values for any mode whose scheme is dark.
 
+A base can carry `guidance`, its design rules as Markdown in the format of [`notes.md`](../packages/design-md/README.md#notesmd). Only the foundation's is read.
+
 `platforms` holds the resolutions of each platform the theme declares or an output needs (see [Platforms](platforms.md#platforms)), by the platform base's name. Each is `{ permutations, mapping, language }`, and each resolution is marked with its `platform`. `language` is the platform base's chain alone, resolved in the theme's modes with none of the theme's tables. `permutations` is always the theme's own, without a platform.
+
+An output's `theme.foundation` is `{ name, guidance? }`, and `theme.kits` lists the kits nearest first, each `{ file, name }`. `breacan/guidance` resolves the two, with the theme's own notes, into the chain.
 
 An output declares each [Look](look.md) it has in `looks`, from a string option of the part to a platform base, such as `{ look: "apple" }`. `looks` in the context holds each one by platform: `{ option, value, parts, permutations, changes }`, the family with the Look applied and held to the theme's contrast rules. A Look whose option is unset, or whose platform the build did not resolve, has no entry.
 

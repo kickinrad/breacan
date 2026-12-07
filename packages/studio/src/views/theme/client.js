@@ -5,7 +5,7 @@
 // The Theme page, where studio opens: a specimen of the theme. It shows the theme's name in its own display face, its
 // foundation and kits, the check, each mode's colour roles drawn in that mode, the palette (a colour opens an editor
 // that writes it in the header's mode), the type scale in its real faces, corners, spacing, live components with
-// their source badges, and the kit's guidance from notes.md. /api/theme holds the facts; the shell's state the rest.
+// their source badges, and the guidance chain. /api/theme holds the facts; the shell's state the rest.
 import { kindName, layerName, make, plain, region, sourceBadge, status } from "/client/dom.js";
 import { colourPair, edit, list, reachOf, refusal } from "/views/editor/client.js";
 

@@ -32,6 +32,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | base | A part a foundation's chain is built from. Bases chain. A theme.toml never names one but through `foundation`. | extends, include, builtin |
 | platform base | A base that a platform addon supplies, such as Material's or Apple's. | language |
 | kit | A foundation plus a theme, published for other projects to use. | |
+| guidance | The design rules a foundation, each kit and the theme give, read in that order: a base's `guidance` field, then each `notes.md`. See [DESIGN.md](../packages/design-md/README.md#notesmd). | |
 | input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
 | platform | Where an output lands, such as the web, Android or iOS. | |

@@ -294,8 +294,12 @@ export interface BaseResult {
 }
 
 export interface OutputContext<O> extends Talk {
-  /** The theme: its name, the version `paths.version` names (when set), its modes (the default first), and the exceptions its `[contrast]` makes to the role pairs' floors, and the pairs it requires. */
-  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[] };
+  /**
+   * The theme: its name, the version `paths.version` names (when set), its modes (the default first), the exceptions its
+   * `[contrast]` makes to the role pairs' floors and the pairs it requires, its foundation with that base's `guidance`,
+   * and the kits it starts from, nearest first. `breacan/guidance` resolves the last two into the chain.
+   */
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[]; foundation: { name: string; guidance?: string }; kits: Kit[] };
   /**
    * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
    * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that
@@ -641,6 +645,8 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
    * has its own base and the theme's chain over it, and leaves out every other platform base the theme starts from.
    */
   platform?: true;
+  /** The foundation's design rules, as Markdown in the format of a kit's notes.md (`breacan/guidance`). Only the foundation's is read. */
+  guidance?: string;
   /**
    * The modes this base builds, each with its scheme, the default first, such as Material's `{ light: "light", dark: "dark" }`.
    * A theme with no `[modes]` has these. A theme's own mode names its scheme, or takes one of these names.

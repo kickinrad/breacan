@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Theme page's server part. GET /api/theme gives the specimen: the foundation and the kits, each mode's colour
-// roles and palette, where each value comes from, the type scale, corners and spacing, the kit's guidance from its
-// notes.md, the frame that draws the live components, and the check's problems grouped by role. GET /fonts.css and
+// roles and palette, where each value comes from, the type scale, corners and spacing, the guidance chain (the
+// foundation's, the kits' and the theme's notes), the frame that draws the live components, and the check's problems grouped by role. GET /fonts.css and
 // /fonts/<file> load the faces the type scale names. POST /api/rebuild builds again. GET /file/<path> opens a file an
 // output wrote. Each fact is read on its own, so one that fails says so and the others still show.
 import { readFile, realpath, stat } from "node:fs/promises";
@@ -13,7 +13,7 @@ import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
-import { blocksOf, kitLayers, mergeChain, notesBeside, resolveChain } from "breacan/guidance";
+import { blocksOf, guidanceChain, mergeChain } from "breacan/guidance";
 import { languageName, themeLabel } from "../../names.ts";
 import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
@@ -100,13 +100,13 @@ export const grouped = (problems: Problem[]) => {
 export default ({ context, live }: Studio, fonts: { from?: string; also?: string } = {}): View => {
   const outputs = () => context.outputs();
 
-  // The guidance chain the build reads (`breacan/guidance`): each kit's notes.md beside its theme.toml, then the theme's own.
+  // The guidance chain DESIGN.md reads (`breacan/guidance`), with the theme's own notes.md beside theme.toml.
   const guidance = async () => {
-    const { kits } = await context.theme();
-    const own = relative(context.root, live.themeFile);
-    const chain = await resolveChain([...kitLayers(kits), { from: "theme", name: own, file: notesBeside(own) }], (file) => readFile(join(context.root, file), "utf8").catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; }));
-    const merged = mergeChain(chain);
-    return { files: chain.map((layer) => layer.file), sections: [...merged.sections].map(([heading, text]) => ({ heading, blocks: blocksOf(text) })) };
+    const { foundation, kits } = await context.theme();
+    const own = join(dirname(relative(context.root, live.themeFile)), "notes.md");
+    const standing = context.parts("base").find((base) => base.name === foundation)?.guidance;
+    const chain = await guidanceChain({ foundation: { name: foundation, guidance: standing }, kits, own: { file: own, optional: true } }, (file) => readFile(join(context.root, file), "utf8"));
+    return { files: chain.flatMap((layer) => layer.file ?? []), sections: [...mergeChain(chain).sections].map(([heading, text]) => ({ heading, blocks: blocksOf(text) })) };
   };
 
   const sources = async () => sourceWords(await context.report());
