@@ -61,7 +61,8 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
     if (!SEMVER.test(version)) throw new Error(`${versionFile} must hold a semantic version, not ${JSON.stringify(version)}`);
     inputs.push(versionFile);
   }
-  const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
+  // A file is an input once it is read: a part may look for one that is not there, such as a kit's notes.md.
+  const read = async (path: string) => { const text = await readFile(resolve(project.root, path), "utf8"); inputs.push(path); return text; };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read, say) }));
   const tokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) });
   const quietTokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) });
@@ -110,8 +111,12 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     if (!looks.has(output)) looks.set(output, looksOf(output, project.optionsFor(output), given, platforms, (each, platform) => adaptedProblems(raw, each, platform)));
     return looks.get(output)!;
   };
+  const bases = partsOf(project, "base");
+  const standing = foundationOf(raw, bases);
+  const guidance = bases.find((base) => base.name === standing)?.guidance;
+  const foundation = { name: standing, ...(guidance !== undefined && { guidance }) };
   const contextFor = (output: OutputPart) => ({
-    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [] },
+    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
     permutations,
     platforms,
     looks: looked(output),
@@ -327,14 +332,17 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   return results;
 };
 
+// The kits a theme starts from, each by its theme.toml and its name: nearest first, or, given `theme.layers`, as they lie.
+const kitsOf = (theme: Theme, files = theme.kits) => (files ?? []).map((file) => ({ file, name: theme.kitNames![file]! }));
+
 // theme.toml as the build reads it, with its layers and chains, from a read of it: it runs no base.
 const themeOf = (project: Project, theme: Theme): ThemeRead => {
   const bases = partsOf(project, "base");
   const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
   const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
-  const kits = (theme.kits ?? []).map((file) => ({ file, name: theme.kitNames![file]! }));
+  const kits = kitsOf(theme);
   const exceptions = Object.values(theme.contrast ?? {}).map(({ name, fg, bg, min }) => ({ name, fg, bg, min }));
-  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined, exceptions };
+  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, layers: kitsOf(theme, theme.layers ?? []), bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined, exceptions };
 };
 
 // A step that failed, kept as the error that stopped it, so each view of one run can say why it has none.

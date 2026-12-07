@@ -9,7 +9,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import themeView, { attempt, readGuidance } from "../src/views/theme/server.ts";
+import themeView, { attempt } from "../src/views/theme/server.ts";
 import { breacan, browser, here, open, project, read, route, setup, studio } from "./harness.ts";
 
 setup();
@@ -33,7 +33,7 @@ const plain = (line: string) => line.replace(/^breacan: /, "").replace(/[;,]?\s*
 test("the Theme page is a specimen: foundation, check, each mode's colour roles, palette, type, corners, spacing, live components with badges, and guidance", async () => {
   const dir = project(CONFIG);
   onMaterial(dir);
-  writeFileSync(join(dir, "notes.md"), "# harbour\n\n## Character\n\nA calm harbour at dawn.\n\n## Rules\n\n- Keep `sea` for actions.\n- Say a fact once.\n");
+  writeFileSync(join(dir, "notes.md"), "# harbour\n\n## Character\n\nA calm harbour at dawn.\n\n##\tDo and Don't\n\n- Keep `sea` for actions.\n- Say a fact once.\n");
   const built = breacan(dir, "build");
   expect(built.exitCode, built.out).toBe(0);
   const { url } = await studio(dir);
@@ -88,7 +88,7 @@ test("the Theme page is a specimen: foundation, check, each mode's colour roles,
   expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/material/", "/frame/material/", "/frame/material/"]);
 
   // The kit's guidance from notes.md: each section's heading, its paragraphs and lists, and code as code.
-  expect(await page.$$eval("#theme-guidance h4", (list) => list.map((each) => each.textContent))).toEqual(["Character", "Rules"]);
+  expect(await page.$$eval("#theme-guidance h4", (list) => list.map((each) => each.textContent))).toEqual(["Character", "Do and Don't"]);
   expect(await page.textContent("#theme-guidance .rule:first-of-type p")).toBe("A calm harbour at dawn.");
   expect(await page.$$eval("#theme-guidance li", (list) => list.map((each) => each.textContent))).toEqual(["Keep sea for actions.", "Say a fact once."]);
   expect(await page.textContent("#theme-guidance li code")).toBe("sea");
@@ -266,12 +266,6 @@ test("/file opens only a file inside the project: not a path the receipt names o
 test("a fact that fails with a thrown string keeps the string, so no page reads the failure as an empty answer", async () => {
   expect(await attempt(() => Promise.reject("the sea is dry"))).toEqual({ error: "the sea is dry" });
   expect(await attempt(() => Promise.reject(new Error("the sea is deep")))).toEqual({ error: "the sea is deep" });
-});
-
-test("guidance reads notes.md's sections: a paragraph across lines is one, a list keeps its items, and text before the first section is the title's", () => {
-  expect(readGuidance("# Kit\n\nAn intro.\n\n## Character\n\nCalm and\nquiet.\n\n- one\n- two\n\nAfter.\n\n## Empty\n")).toEqual([
-    { heading: "Character", blocks: [{ kind: "p", text: "Calm and quiet." }, { kind: "ul", items: ["one", "two"] }, { kind: "p", text: "After." }] },
-  ]);
 });
 
 test("the badge and the Theme page read the check afresh, so a file edited by hand shows without a build", async () => {

@@ -57,7 +57,7 @@ The palette shows each colour in every mode side by side, grouped by what its ro
 
 Type draws each text style in its own face, size, weight and tracking, with the style's job as its sample. Studio loads the faces it ships, from `/fonts.css` and `/fonts/<file>`. Corners and Spacing draw each size. Live components draws the button, switch and text field, each with its source badge. They draw in the frame of the output that draws the theme on its foundation, or else the theme as it is.
 
-Guidance shows the kit's design rules from `notes.md` beside theme.toml, or beside the nearest kit's, as headings, paragraphs and lists.
+Guidance shows the [guidance chain](glossary.md) as headings, paragraphs and lists: the foundation's, then each kit's `notes.md`, then the one beside theme.toml. A heading outside [the sections](../packages/design-md/README.md#notesmd) shows as an error.
 
 Check, under the head when there are problems, lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the ratio it needs, and each mode and platform it fails in, with that place's own ratio.
 

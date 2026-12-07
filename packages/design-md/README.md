@@ -16,14 +16,14 @@ bunx breacan add design-md
 
 ## Usage
 
-The body is the kit's guidance from its `notes.md`. Its sections are Character, Colour use, Type, Layout, Shape, Components, Motion, Writing, and Do and Don't. Breacán adds only the rules it derives from the theme. Colour use gets a table of the colours that pass contrast on each fill, and Do and Don't gets the rules about tokens. The file passes `design.md lint` with no errors or warnings.
+The body is the theme's [guidance](../../docs/glossary.md). The foundation's comes first, in a section named for its design language, such as "From Material 3". Then each section holds each kit's `notes.md` (beside its theme.toml, the farthest kit first) and then the theme's own. The sections are Character, Colour use, Type, Layout, Shape, Components, Motion, Writing, and Do and Don't. Breacán adds only the rules it derives from the theme. Colour use gets a table of the colours that pass contrast on each fill, and Do and Don't gets the rules about tokens. The file passes `design.md lint` with no errors or warnings.
 
 `breacan add design-md` installs it. Options, under `@breacan/design-md` in `breacan.config.ts`:
 
 | Option | Does |
 | --- | --- |
 | `path` | The file to write, from the project root. Default `DESIGN.md`. |
-| `notes` | The kit's guidance, a Markdown file such as `notes.md`, from the project root. With none, the body holds only the derived rules. The build reads it, so a change to it fails `breacan check` until you rebuild. |
+| `notes` | The theme's own notes, a Markdown file such as `notes.md`, from the project root. With none, and no guidance from the foundation or a kit, the body holds only the derived rules. The build reads it, so a change to it fails `breacan check` until you rebuild. |
 
 ### notes.md
 

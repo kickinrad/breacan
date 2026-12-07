@@ -12,7 +12,7 @@
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
 import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
-import { axes, children, combos, componentTokens, instanceMarks, INTERACTION, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
+import { axes, casesOf, children, componentTokens, instanceMarks, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { anatomySelector, cssFont, cssValue, cssVar, withTracking } from "./css.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
@@ -372,17 +372,10 @@ export const renderComponent = (name: string, content: Record<string, unknown>, 
 export const renderScreen = ({ layout, overlay }: { layout: ScreenNode; overlay?: ScreenNode }): string =>
   `<div class="bc-stage${overlay ? " bc-stage--overlaid" : ""}">${node(layout)}${overlay ? `<div class="bc-overlay">${backdrop(node(overlay))}</div>` : ""}</div>`;
 
-// The gallery: each component by default, in each other combination of its axes, in each of its own states and in
-// each interaction state.
+// The gallery: each component in each of its cases (`casesOf`).
 const gallery = (spec: Spec) => Object.entries(spec.components).map(([name, component]) => {
   const draw = (html: string) => (name === "dialog" ? backdrop(html) : html);
-  const cases: [string, string][] = [["default", draw(renderComponent(name, component.example))]];
-  for (const combo of combos(component).slice(1)) {
-    const label = axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" ");
-    cases.push([label, draw(renderComponent(name, { ...component.example, ...combo }))]);
-  }
-  for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
-  if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
+  const cases = casesOf(component).map(({ label, state, combo }): [string, string] => [label, draw(renderComponent(name, { ...component.example, ...combo }, state === "default" ? undefined : state))]);
   return `<section class="bc-specimen" id="component-${name}" data-component="${name}"><h2>${esc(name)}</h2>`
     + `<div class="bc-cases">${cases.map(([label, html]) => `<figure class="bc-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
 }).join("\n");
