@@ -100,6 +100,7 @@ export const claudeDesign = async ({ theme, permutations, options, read, output 
   // The page shows an HTML comment in markdown as text; a link reference is markdown's own comment.
   const markdown = (content: string) => `[//]: # (${header})\n\n${content}`;
   const namespace = pascal(title).replace(/^\d+/, "");
+  if (!namespace) throw new Error(`agent-plugin: Claude Design needs a letter in the theme name, which "${title}" has none of`);
   const notes = options.notes === undefined ? undefined : (await read(options.notes)).replace(/^# .*\n+/, "").trim();
 
   // A colour's value as a string where the modes agree, else by mode name.

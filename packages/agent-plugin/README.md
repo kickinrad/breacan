@@ -46,7 +46,7 @@ Options, under `@breacan/agent-plugin` in `breacan.config.ts`:
 | `notes` | A Markdown file of the theme's own rules, copied into the references and used as Claude Design's README. |
 | `theme` | The theme file copied into the references. Default `theme.toml`. |
 
-The theme's name must be kebab-case and at most 64 characters.
+The theme's name must be kebab-case, at most 64 characters, with at least one letter.
 
 The references also hold `breacan.rules.json`, the theme's usage rules as data for `breacan lint --rules` (see [Commands and lint](../../docs/commands.md#lint)). It has a `usage` record for each role with `contrast` data, listing the backgrounds it may sit on. It has a `variables` record naming every variable the theme and the component renderer define, and the `emoji-icon` check.
 

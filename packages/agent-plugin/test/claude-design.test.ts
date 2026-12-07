@@ -5,7 +5,7 @@
 // Claude Design, as the coding-agent output writes it, through a real build: the files of a Claude Design System artifact, with the markers its
 // page reads on line 1, a preview and README for each component of the spec, and a tokens.json in the page's shape.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HEADER_LINE } from "../../core/src/header.mjs";
@@ -110,4 +110,13 @@ test("a theme with modes shows a theme per mode: colours by mode in tokens.json,
   expect(file(dir, "tokens.css").split("\n")[1]).toContain("from ember 2.1.0, output claude-design");
   expect(file(dir, "components/bundle.css")).toContain('[data-theme="night"]');
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("a theme name with no letter fails, naming it, since the bundle's script needs one for its namespace", () => {
+  const dir = project();
+  writeFileSync(join(dir, "theme.toml"), THEME.replace('name = "ember"', 'name = "123-456"'));
+  const result = breacan(dir, "build");
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr).toContain('Claude Design needs a letter in the theme name, which "123-456" has none of');
+  expect(existsSync(join(dir, "plugins/ember"))).toBe(false);
 });
