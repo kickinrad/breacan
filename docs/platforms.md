@@ -76,7 +76,7 @@ Every family has the theme's own modes: the ones it states, or the ones its base
 
 The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](look.md) applied.
 
-The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the families of iOS and Android as `themes`, each that is on and follows a system.
+The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the family of each of iOS and Android that is on to its own file.
 
 A `[tokens]` path that a declared system's base sets is the system's to set. A theme that sets it under `[tokens]` fails, pointing to `[platform.<name>.roles]`. A kit base's own tokens stay the theme's to set.
 

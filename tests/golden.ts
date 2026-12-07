@@ -172,6 +172,11 @@ for (const key of [
   MOVES[key] += DAY;
 }
 
+// React Native writes one file for each platform that is on, in place of its one tokens.ts.
+for (const platform of ["ios", "android"]) {
+  MOVES[`react-native/boombox-design/ports/react-native/tokens.${platform}.ts`] = `tokens.ts is gone: ${platform} has its own file, with the same tokens and textStyles exports, from its platform's setting. Boombox's inputs here list no design system, so it follows the foundation at the theme setting, and both files are byte for byte what tokens.ts held.`;
+}
+
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
 // the component spec, so each file below differs for the reason beside it. Removed and added paths need none.
 function agentMoves(): Record<string, string> {

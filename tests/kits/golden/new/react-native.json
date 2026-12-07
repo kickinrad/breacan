@@ -1,5 +1,6 @@
 {
   "boombox-design": {
-    "ports/react-native/tokens.ts": "846fdebace62873c69da1ba1d61aa468d9b00c5365dece92bc9dc649ba17fda0"
+    "ports/react-native/tokens.android.ts": "846fdebace62873c69da1ba1d61aa468d9b00c5365dece92bc9dc649ba17fda0",
+    "ports/react-native/tokens.ios.ts": "846fdebace62873c69da1ba1d61aa468d9b00c5365dece92bc9dc649ba17fda0"
   }
 }
