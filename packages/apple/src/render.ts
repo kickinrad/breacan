@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple renderer: it draws the component spec (breacan/components) as iOS controls, in HTML and CSS that imitate
-// SwiftUI's, for studio and the static page. It copies the shape of the web renderer (breacan/web): read the spec, map
+// SwiftUI's, for studio. It copies the shape of the web renderer (breacan/web): read the spec, map
 // each part to the platform's own control, draw with real elements. The component x platform table in the spec says
 // what Apple has. A `published` row draws Apple's control, a `derived` one Apple's nearest control, and a `kept` or
 // `none` one draws the spec's own design. Each component's section carries its coverage row as data (`source`).
@@ -365,7 +365,7 @@ h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; mar
 .ios-stage--overlaid { min-block-size: 28rem; }
 .ios-overlay { position: absolute; inset: 0; display: grid; } .ios-overlay > .ios-scrim { align-content: center; }`;
 
-/** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
+/** A static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
 export interface Change { mode: string; path: string; from: string; to: string; symbol?: string }
 const changed = (changes: Change[]) => `<details class="ios-changes" data-look-changes="${changes.length}"><summary>Took ${changes.length} value${changes.length === 1 ? "" : "s"} from Apple</summary><ul>${changes.map((each) =>
   `<li data-changed="${esc(each.path)}" data-mode="${esc(each.mode)}"><code>${esc(each.path)}</code> (${esc(each.mode)}): ${esc(each.from)} to ${esc(each.to)}${each.symbol ? ` <code>${esc(each.symbol)}</code>` : ""}</li>`).join("")}</ul></details>`;

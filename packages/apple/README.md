@@ -28,7 +28,7 @@ export default defineConfig({
 
 ## The base
 
-Set `foundation = "apple"` in `theme.toml` to stand on Apple's values. The base starts from `neutral` and builds a light and a dark mode.
+Set `foundation = "apple"` in `theme.toml` to stand on Apple's values. The base starts from `neutral` and builds a light and a dark mode. It carries Apple's design reference as guidance, which DESIGN.md shows under "From Apple".
 
 `mapping.json` is its mapping table: one row per core role with its source, Apple's UIKit and SwiftUI symbol (`UIColor.systemFill`, `Color(.systemFill)`), a citation and a note. A row is one of:
 
@@ -47,7 +47,7 @@ It has none for the status colours of success, warning and info. It has none for
 
 ## The `apple` output
 
-The `apple` output writes `ports/apple/index.html` and renders the same page for studio. It is a page that draws every component and screen of the core's spec as iOS controls. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. It reads the spec's Apple row for each component:
+The `apple` output writes no files. It renders a page for studio that draws every component and screen of the core's spec as iOS controls. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. A theme that does not read on Apple's increased-contrast colours fails `breacan build` and `breacan check`. The output reads the spec's Apple row for each component:
 
 - `published` and `derived` components draw Apple's control. Its name is in the section's `data-source-name`, such as "Segmented control".
 - `kept` and `none` components (the chip and the banner) draw the spec's design.
