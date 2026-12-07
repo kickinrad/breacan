@@ -62,7 +62,7 @@ Four presets name the common settings.
 
 A setting is a preset, then each part that differs from it, comma-separated: `"branded, colour=apple"` is Branded with Apple's colour. `breacan look` writes the nearest preset and the fewest parts. At `theme`, the platform draws the theme as it is.
 
-The Material outputs follow Web's setting beyond the tokens:
+The Material outputs write only where Web follows Material, and follow Web's setting beyond the tokens:
 
 - Material's colour harmonizes Material's status colours toward your theme's primary, as Material does on Android ([Harmonize colors](https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors), `Blend.harmonize` in material-color-utilities). A status whose harmonized colours would break a contrast rule in a mode keeps Material's own there, and the build warns. Your colour harmonizes nothing: the status colours stay as your theme sets them.
 - Material's motion moves each component on the M3 Expressive springs: `md.sys.motion.spring.expressive.default.effects` for a colour change and `md.sys.motion.spring.expressive.fast.spatial` for the switch's thumb (androidx's `ExpressiveMotionTokens.kt`, vendored in `material/material.tokens.json`). Your motion keeps your theme's easing and durations.

@@ -3,24 +3,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple output: it draws the component spec as iOS controls (render.ts) on the theme's roles as iOS's setting adapts
-// them, and writes the page and returns it to studio (`render`). The setting (`platforms.ios` in the config,
+// them, and returns the page to studio (`render`). It writes no files. The setting (`platforms.ios` in the config,
 // docs/look.md) says, part by part, whether the page takes Apple's values or keeps the theme's; the core applies it and
 // hands the result over (`context.platforms.ios`). The core's resolver document has one modifier, the mode, and the
 // resolver spec bars a modifier from reading another's, so a setting is applied over each mode's resolved tokens rather
 // than as resolver sets.
-import { join } from "node:path";
 import { ROLES, type ContrastException, type ContrastPair, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token, type TokenValues } from "breacan";
 import { contrast } from "breacan/color";
 import { cssValue, cssVar, withTracking } from "breacan/css";
 import { increased } from "./contrast.ts";
 import { anatomyTable, page, type Change } from "./render.ts";
 
-export const OPTIONS = {
-  path: { type: "string", description: "The folder the apple renderer's files go in, from the project root.", default: "ports/apple" },
-} as const;
-
 /** The options this output no longer takes, each with what to write instead. */
 export const REMOVED = {
+  path: "the apple output writes no files, since studio draws its page; remove path",
   look: 'set iOS\'s setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded (docs/look.md)',
   dial: 'set iOS\'s setting instead, under platforms in breacan.config.ts: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/look.md)',
   keep: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as theme: platforms: { ios: "apple, type=theme" } (docs/look.md)',
@@ -85,7 +81,7 @@ const withStandIn = (tokens: Token[]): Token[] => tokens.map((token): Token => {
   return token;
 });
 
-type Context = OutputContext<{ path: string }>;
+type Context = OutputContext<{}>;
 
 // Each mode's tokens as iOS's setting gives them, with what it changed. The output runs only while iOS is on.
 const adapted = ({ systems, platforms }: Context) => {
@@ -109,6 +105,9 @@ const html = (context: Context): RenderedPage => {
 };
 const fail = (message: string): never => { throw new Error(`apple: ${message}`); };
 
-/** The apple output's files: `index.html`, the iOS rendering of every component and screen in its Look. */
-export const write = (context: Context): OutputFile[] => [{ path: join(context.options.path, "index.html"), content: html(context).html }];
+/** No files. The page is still drawn, so a theme that does not read at increased contrast fails the build and the check. */
+export const write = (context: Context): OutputFile[] => {
+  html(context);
+  return [];
+};
 export const render = html;

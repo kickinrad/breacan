@@ -5,7 +5,7 @@
 // The apple output: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
 // parsed in happy-dom, the source each section carries from the spec's Apple row, and the Look over a theme with its own look.
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
@@ -35,7 +35,19 @@ const breacan = (dir: string, verb: string) => {
   const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), verb], { cwd: dir });
   return { exitCode: done.exitCode, out: `${done.stdout}${done.stderr}` };
 };
-const page = (dir: string) => readFileSync(join(dir, "ports/apple/index.html"), "utf8");
+// The page as studio draws it: the core's own `render`, with the platforms and the renderer the core picks for iOS.
+const DRAW = `import { loadProject, partsOf } from ${JSON.stringify(join(core, "src/project.ts"))};
+import { commandContext } from ${JSON.stringify(join(core, "src/build.ts"))};
+const project = await loadProject(process.cwd());
+const { render, drawer } = commandContext(project, partsOf(project, "output")[0], []);
+await Bun.write(Bun.stdout, JSON.stringify({ html: (await render("apple")).html, drawer: await drawer("ios") }));
+`;
+const drawn = (dir: string): { html: string; drawer: string } => {
+  const done = Bun.spawnSync(["bun", "-e", DRAW], { cwd: dir });
+  if (done.exitCode !== 0) throw new Error(`${done.stderr}`);
+  return JSON.parse(done.stdout.toString());
+};
+const page = (dir: string) => drawn(dir).html;
 const document = (html: string) => {
   const window = new Window();
   window.document.write(html);
@@ -70,10 +82,31 @@ const base = (() => {
   return { dir, run, html: run.exitCode === 0 ? page(dir) : "" };
 })();
 
-test("the apple base builds, writes the page, and check passes", () => {
+test("the apple base builds with nothing under ports/apple, check passes, and the Apple renderer still draws iOS", () => {
   expect(base.run.exitCode, base.run.out).toBe(0);
-  expect(base.run.out).toContain("ports/apple/index.html");
-  expect(breacan(base.dir, "check").exitCode).toBe(0);
+  expect(base.run.out).not.toContain("ports/apple");
+  expect(existsSync(join(base.dir, "ports/apple"))).toBe(false);
+  const check = breacan(base.dir, "check");
+  expect(check.exitCode, check.out).toBe(0);
+  expect(drawn(base.dir).drawer).toBe("apple");
+});
+
+test("a theme on Apple has a \"From Apple\" section in DESIGN.md, with Apple's reference in it", () => {
+  const dir = project('name = "ios"\nfoundation = "apple"\n');
+  symlinkSync(join(import.meta.dir, "../../design-md"), join(dir, "node_modules/@breacan/design-md"));
+  writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport designMd from "@breacan/design-md";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple, designMd] });\n`);
+  const run = breacan(dir, "build");
+  expect(run.exitCode, run.out).toBe(0);
+  const written = readFileSync(join(dir, "DESIGN.md"), "utf8");
+  const from = written.slice(written.indexOf("## From Apple\n"), written.indexOf("\n## Colour use"));
+  expect(from).toContain("### Type\n\nCheck SF Pro");
+  expect(from).toContain("human-interface-guidelines/sheets");
+});
+
+test("a path option left from when the output wrote a page fails, saying it writes no files", () => {
+  const run = breacan(project(BRAND, { path: "ports/ios" }), "build");
+  expect(run.exitCode).toBe(1);
+  expect(run.out).toContain('the option "path" is gone; the apple output writes no files, since studio draws its page; remove path');
 });
 
 test("the page draws every component and screen, each from the spec's Apple row", () => {
@@ -348,4 +381,12 @@ test("with no look set, the Apple page draws the theme's: the theme's tint and c
   expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
   expect(varOf(html, "corner-control")).toBe("2px");
   expect(html).toContain('data-look-changes="0"');
+});
+
+test("a theme that reads on Apple's colours but not on their increased-contrast swatches fails the build, though no page is written", () => {
+  // Navy reads on systemBlue (#0088ff) and not on its increased-contrast swatch.
+  const run = breacan(project('name = "navy"\nfoundation = "apple"\n\n[roles]\ncolor.on-accent.default = "#001838"\n'), "build");
+  expect(run.exitCode, run.out).toBe(1);
+  expect(run.out).toContain("at increased contrast");
+  expect(run.out).toContain("Set the theme's roles to read on Apple's increased-contrast colours.");
 });

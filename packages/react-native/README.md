@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/react-native
 
-Writes the theme's values as one typed TypeScript file for React Native and Expo. It holds `tokens` and `textStyles` by mode, and `themes` by platform and mode when a resolution has a `platform` input (the core builds none yet). Dimensions are points, durations are milliseconds.
+Writes the theme's values for React Native and Expo as typed TypeScript: `tokens.ios.ts` and `tokens.android.ts`, one for each platform that is on. Both export `tokens` and `textStyles` by mode. [Metro picks the file for the phone](https://reactnative.dev/docs/platform-specific-code#platform-specific-extensions) when you import `./tokens`. For TypeScript to resolve that import, set `moduleSuffixes` (such as `[".ios", ".android", ""]`) in your app's `tsconfig.json`. Dimensions are points, durations are milliseconds.
 
 ## Install
 
@@ -20,10 +20,10 @@ bunx breacan add react-native
 import { defineConfig } from "breacan";
 import reactNative from "@breacan/react-native";
 
-export default defineConfig({ addons: [reactNative], options: { "@breacan/react-native": { path: "ports/react-native/tokens.ts" } } });
+export default defineConfig({ addons: [reactNative], options: { "@breacan/react-native": { path: "ports/react-native" } } });
 ```
 
-`path` defaults to `ports/react-native/tokens.ts` and must end in `.ts`. See [the reference](../../docs/core.md).
+`path` is the folder for the two files. It defaults to `ports/react-native`, and a path that names a `.ts` file fails. See [the reference](../../docs/core.md).
 
 ## Contributing
 

@@ -29,7 +29,7 @@ Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 
 
 ## The apple base and output
 
-The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `neutral`, is marked `system: true` and is the default for `ios`. The `apple` output runs on `ios` and names the system it needs (`system: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)).
+The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `neutral`, is marked `system: true` and is the default for `ios`. The `apple` output runs on `ios` and names the system it needs (`system: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)). The base carries Apple's design reference as its `guidance`, which a theme with `foundation = "apple"` shows in DESIGN.md under "From Apple".
 
 `packages/apple/mapping.json` is the base's mapping table, with Apple's symbols in each row's `symbols` (`uikit` and `swiftui`), and `packages/apple/src/values.ts` holds the numbers behind it. Apple's colours come from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color), whose swatch values are the alt text of its images. Its type comes from [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography)'s Large Dynamic Type table and SF Pro's tracking at each size. The 44 pt size comes from [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility).
 
@@ -41,7 +41,7 @@ Apple has no status colours of success, warning and info, and no inverse surface
 
 `color.text.subtle` is derived from `tertiaryLabel`, which reads at 1.8:1 on white, mixed toward `label` until it reads at 3:1. `color.text.muted` does the same from `secondaryLabel` (3.4:1) to 4.5:1, and `color.text.accent` and `color.text.danger` start from HIG Color's increased-contrast blue and red. The fills composite `systemFill` and `tertiarySystemFill` over the base surface, since the contrast checks read opaque colours only. `color.on-accent.default` is black, because white on `systemBlue` reads at 3.5:1.
 
-The `apple` output (option `path`, default `ports/apple`) writes `index.html` and renders the same page for studio (`render`). It draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
+The `apple` output writes no files. It renders a page for studio (`render`), and a theme that does not read on Apple's increased-contrast colours still fails the build. The page draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
 
 Each section has the spec's Apple row as data: `data-source` and, for a `published` or `derived` control, `data-source-name`, such as "Segmented control". A `kept` or `none` component draws the spec's design.
 
@@ -76,7 +76,7 @@ Every family has the theme's own modes: the ones it states, or the ones its base
 
 The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](look.md) applied.
 
-The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the families of iOS and Android as `themes`, each that is on and follows a system.
+The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the family of each of iOS and Android that is on to its own file.
 
 A `[tokens]` path that a declared system's base sets is the system's to set. A theme that sets it under `[tokens]` fails, pointing to `[platform.<name>.roles]`. A kit base's own tokens stay the theme's to set.
 

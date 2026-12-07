@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Tokyo Material, built and checked through the real CLI: every contrast floor holds in Night and Day with no
-// exceptions table, the DESIGN.md it writes carries the nine guidance sections from notes.md and no per-role list, and
+// exceptions table, the DESIGN.md it writes carries Material's guidance, the nine sections from notes.md and no per-role list, and
 // Tokyo Mono's palette is untouched.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -31,11 +31,11 @@ test("Tokyo Material builds and checks in Night and Day with no contrast excepti
   expect([check.exitCode, check.stderr.toString()]).toEqual([0, ""]);
 });
 
-test("its DESIGN.md has the nine guidance sections and no per-role list", () => {
+test("its DESIGN.md has Material's guidance, the nine guidance sections and no per-role list", () => {
   built();
   const body = readFileSync(join(dir, "DESIGN.md"), "utf8").split(/^---$/m).slice(2).join("---");
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-  expect(headings).toEqual(["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"]);
+  expect(headings).toEqual(["From Material 3", "Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"]);
   expect(body).not.toMatch(/^- `?(color|colors)[.-]/m);
 });
 
