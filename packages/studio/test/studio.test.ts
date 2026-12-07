@@ -95,7 +95,7 @@ test("the header shows the foundation and a check badge that counts what breacan
   writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   // Two outputs edited by hand: check prints a line for each.
-  for (const file of ["styles/tokens.css", "ports/apple/index.html"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
+  for (const file of ["styles/tokens.css", "ports/web/index.html"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
   const { exitCode, out } = breacan(dir, "check");
   expect(exitCode).toBe(1);
   const printed = out.trim().split("\n");
