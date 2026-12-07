@@ -2,15 +2,17 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The editor's server part: each mode's palette and editable roles for the page, and POST /api/edit, which
-// writes one value into theme.toml, keeping every other line, and rebuilds. A build that fails puts theme.toml back
-// as it was and reports why.
+// The All values page's server part. GET /api/tokens gives every token of each mode as a kind, a path, a value and one
+// source, in the page's words; a text style gives one row per field, so each value has one source. The state gives
+// each mode's palette and editable roles, and POST /api/edit writes one value into theme.toml, keeping every other
+// line, and rebuilds. A build that fails puts theme.toml back as it was and reports why.
 import { readFile } from "node:fs/promises";
-import { ROLES } from "breacan";
-import { cssValue } from "breacan/css";
+import { ROLES, type Token, type TokenValues } from "breacan";
+import { cssTypography, cssValue } from "breacan/css";
 import type { Live } from "../../live.ts";
 import { fromPage, json, type Studio, type View } from "../../respond.ts";
 import { removeValue, setValue } from "breacan/toml-edit";
+import { sourceWords } from "../theme/server.ts";
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -22,6 +24,14 @@ const isTable = (value: unknown): value is Record<string, unknown> => value !== 
 // TOML nests a dotted key into tables; a role is the path down to a value, as theme.ts reads it.
 export const flatten = (table: unknown, at: string[] = []): Record<string, unknown> => Object.fromEntries(Object.entries(isTable(table) ? table : {}).flatMap(([key, value]) =>
   isTable(value) ? Object.entries(flatten(value, [...at, key])) : [[[...at, key].join("."), value]]));
+
+/** The kinds the page filters by, in its order. */
+const KINDS = ["Colour", "Type", "Shape", "Space", "Motion", "Elevation", "Icons"] as const;
+const KIND_OF: Record<string, (typeof KINDS)[number]> = {
+  color: "Colour", palette: "Colour", type: "Type", font: "Type", corner: "Shape", space: "Space", size: "Space", density: "Space",
+  motion: "Motion", state: "Motion", elevation: "Elevation", icon: "Icons",
+};
+const FIELDS = { family: "fontFamily", size: "fontSize", weight: "fontWeight", "line-height": "lineHeight", tracking: "letterSpacing" } as const;
 
 /** One edit from the page: a palette colour or a role, in a mode, set to a value or (null) removed. */
 export interface Edit { mode: string; table: "palette" | "roles"; key: string; value: string | number | null }
@@ -37,6 +47,30 @@ export const tableFor = (live: Live, mode: string, table: Edit["table"]) => {
 
 export default ({ live }: Studio): View => {
   const { themeFile, file, serial, built, write } = live;
+
+  // The rows come from the last good build's snapshot, values and sources together: a theme that stops building
+  // keeps them, for a page that opens after it too.
+  const tokens = () => {
+    const at = live.current();
+    if (at.unbuilt !== undefined) throw new Error(at.unbuilt);
+    const sources = sourceWords(at.report, at.reportError);
+    const modes = at.permutations.map(({ mode, tokens: all }) => {
+      const map = new Map<string, Token>(all.map((token) => [token.path, token]));
+      const source = sources.identify(mode.name);
+      const row = (path: string, value: string) => ({ path, kind: KIND_OF[path.split(".")[0]!]!, value, source: source(path) });
+      const paths = [...ROLES.map((role) => role.path), ...all.filter((token) => token.segments[0] === "palette" && token.type === "color").map((token) => token.path)];
+      return {
+        name: mode.name,
+        tokens: paths.filter((path) => map.has(path)).flatMap((path) => {
+          const token = map.get(path)!;
+          if (token.type !== "typography") return [row(path, cssValue(token))];
+          const fields = cssTypography(token.value as TokenValues["typography"]);
+          return Object.entries(FIELDS).map(([field, key]) => row(`${path}.${field}`, String(fields[key])));
+        }),
+      };
+    });
+    return { kinds: KINDS, modes, stale: live.problem() !== undefined };
+  };
   const tablePath = (edit: Edit) => tableFor(live, edit.mode, edit.table);
 
   // What the editor shows for each mode: the palette and each editable role as it resolves, and what theme.toml sets.
@@ -143,6 +177,13 @@ export default ({ live }: Studio): View => {
   return {
     state,
     async route(request, url) {
+      if (url.pathname === "/api/tokens") {
+        try { return json(tokens()); }
+        catch (error) {
+          console.error(`studio: the tokens cannot be read: ${error instanceof Error ? error.message : error}`);
+          return json({ error: live.current().unbuilt !== undefined ? "The theme has not built yet, so there are no values to show." : "The values cannot be read right now." });
+        }
+      }
       if (url.pathname !== "/api/edit" || request.method !== "POST") return undefined;
       if (!fromPage(request)) return json({ error: "Edits come from a page this server serves" }, 403);
       try { return json({ saved: await apply(check(await request.json())) }); }

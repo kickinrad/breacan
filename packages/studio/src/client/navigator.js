@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The navigator: studio's six places, in order, each a link to its first page. Under a place sit its other pages: a
+// The navigator: studio's places, in order, each a link to its first page; a place with no page to show is left out, so
+// Project shows only when the project adds something of its own. Under a place sit its other pages: a
 // page that takes a name gets a group of links under its heading, and a page with a label one link; a page that is
 // not `listed` (the Library's, which its own panel lists) gets none. Each link keeps the route's choices, so a page
 // opens as the last one was shown.
@@ -12,11 +13,10 @@ import { href, moved } from "./route.js";
 /** Studio's places, in the navigator's order. Every page a view declares names one as its `place`. */
 export const PLACES = [
   { id: "theme", label: "Theme" },
-  { id: "library", label: "Library" },
-  { id: "adaptations", label: "Adaptations" },
-  { id: "outputs", label: "Outputs" },
+  // The Library, which shows as Preview.
+  { id: "library", label: "Preview" },
+  { id: "files", label: "Files" },
   { id: "project", label: "Project" },
-  { id: "tokens", label: "Tokens" },
 ];
 
 /** The pages in the places' order, each place's in the order its views declare them: the first is where studio opens. */

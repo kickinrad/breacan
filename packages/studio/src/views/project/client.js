@@ -2,18 +2,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Project place: what the project's own addon adds. Its screens and panels draw in a sandboxed frame in the mode the
-// header shows, and its actions run only after a person answers the question each asks, with its result shown after.
-// A project's checks show in Review.
+// The Project place: what the project's own addon adds, shown only when it adds a screen, a panel or an action. Its
+// screens and panels draw in a sandboxed frame in the mode the header shows, and its actions run only after a person
+// answers the question each asks, with its result shown after. A project's checks show in Review.
 import { make, region } from "/client/dom.js";
 
 export const order = 6;
 
 const own = (list = []) => list.filter((each) => each.own);
+// The screen and panel pages are declared even with none, so a link to one that is gone is told so by name.
 export const pages = (state) => [
   { view: "project-screen", place: "project", noun: "screen", heading: "Screens", names: own(state.projectScreens).map(({ name }) => name), titles: Object.fromEntries(own(state.projectScreens).map(({ name, title }) => [name, title])) },
   { view: "project-panel", place: "project", noun: "panel", heading: "Panels", names: own(state.panels).map(({ name }) => name), titles: Object.fromEntries(own(state.panels).map(({ name, title }) => [name, title])) },
-  { view: "project-actions", place: "project", label: "Actions" },
+  ...(own(state.actions).length ? [{ view: "project-actions", place: "project", label: "Actions" }] : []),
 ];
 
 let state;
@@ -78,7 +79,7 @@ const drawActions = () => {
 
 export const draw = (next) => {
   state = next;
-  // `sandbox` with no tokens: an opaque origin, no script, no form, no top navigation, as the panels' frame is.
+  // `sandbox` with no tokens: an opaque origin, no script, no form, no top navigation, so it cannot reach studio's edit API.
   if (!drawn) { drawn = true; region("project-frame", "main", { "aria-label": "Project page" }).replaceChildren(make("iframe", { id: "project-iframe", sandbox: "", title: "Project page" })); }
   // The list is redrawn only when it changed, so a dialog open over it keeps its place.
   const signature = JSON.stringify(state.actions);

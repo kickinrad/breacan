@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Panels page's server part: the panels the project's addons add (`panels()`), each drawn from theme.toml as it
-// holds it now at /panel/<output>/?mode=<mode>, with the files it names beside it under that folder. A panel never
+// The Project place's frames: each panel and screen an addon adds (`panels()`, `screens()`), drawn from theme.toml as it
+// holds it now at /panel/<output>/?mode=<mode> or /screen/<output>/?mode=<mode>, with the files it names beside it under
+// that folder. A panel never
 // shares a path with a renderer's frame (/frame/...), so their files cannot collide.
 //
 // A panel is untrusted page content, so studio sends it with a CSP that sandboxes it (an opaque origin and no script)
@@ -62,7 +63,7 @@ const notFound = () => new Response("Not found", { status: 404 });
 const decoded = (piece: string) => { try { return decodeURIComponent(piece); } catch { return undefined; } };
 const stamp = (path: string) => { try { return statSync(path).mtimeMs; } catch { return 0; } };
 
-export default ({ context, live }: Studio): View => {
+export const frames = ({ context, live }: Studio): View => {
   // Each drawn page by panel and mode, kept while nothing it reads has changed: a page and each of its files come from
   // one draw, and a burst of requests starts one worker. It holds the build it was drawn from (a build, here or on disk,
   // replaces it), and the modified times of theme.toml, its kits and the config. A failed draw is dropped, so the next

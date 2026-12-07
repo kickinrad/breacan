@@ -12,7 +12,7 @@
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
 import { columnsShown, onFrameLoad } from "/views/library/client.js";
-import { edit, keeping, list, reachOf, refusal } from "/views/editor/client.js";
+import { edit, keeping, list, reachOf, refusal } from "/views/values/client.js";
 
 export const order = 80;
 

@@ -2,18 +2,18 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Tokens page, on the fixture and on the Tokyo kit, through the real CLI and Chrome: every token shows one source,
-// and the kind filter, then the source filter, each narrow the list.
+// Theme's All values page, on the fixture and on the Tokyo kit, through the real CLI and Chrome: every value shows one
+// source, the kind filter, then the source filter, each narrow the list, and a row the editor can change takes an edit.
 import { expect, test } from "bun:test";
 import type { Page } from "playwright-core";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { breacan, browser, open, project, setup, studio, tokyo } from "./harness.ts";
+import { breacan, browser, changed, open, project, read, setup, studio, tokyo } from "./harness.ts";
 
 setup();
 
 const KINDS = ["Colour", "Type", "Shape", "Space", "Motion", "Elevation", "Icons"];
-const rows = (page: Page) => page.$$eval("#tokens .token", (list) => list.map((each) => ({
+const rows = (page: Page) => page.$$eval("#values .token", (list) => list.map((each) => ({
   path: each.getAttribute("data-path")!, badges: [...each.querySelectorAll(".badge")].map((badge) => badge.textContent!),
 })));
 const pressed = (page: Page, group: string) => page.$$eval(`#${group} button[aria-pressed="true"]`, (list) => list.map((each) => each.getAttribute("data-value")));
@@ -26,8 +26,8 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
     const report = JSON.parse(breacan(dir, "check", "--json").out);
     const { url } = await studio(dir);
     const page = await open(url);
-    await page.goto(`${url}#view=tokens`);
-    await page.waitForSelector("#tokens .token");
+    await page.goto(`${url}#view=values`);
+    await page.waitForSelector("#values .token");
 
     // The kinds, in order, and the first one on.
     expect(await page.$$eval("#token-kinds button", (list) => list.map((each) => each.getAttribute("data-value")))).toEqual(KINDS);
@@ -116,8 +116,8 @@ for (const name of ["harbour", "Colour", "a-kit-whose-name-runs-on-and-on-past-t
     const built = breacan(dir, "build");
     expect(built.exitCode, built.out).toBe(0);
     const { url } = await studio(dir);
-    const page = await open(`${url}#view=tokens&mode=day`);
-    await page.waitForSelector("#tokens .token");
+    const page = await open(`${url}#view=values&mode=day`);
+    await page.waitForSelector("#values .token");
     const own = await page.$$eval("#token-sources button", (list) => list.map((each) => [each.getAttribute("data-value")!, each.querySelector("span")!.textContent!]));
     const kit = own.find(([id]) => id.startsWith("kit:"))!;
     const own1 = own.find(([id]) => id === "theme")!;
@@ -144,7 +144,7 @@ for (const name of ["harbour", "Colour", "a-kit-whose-name-runs-on-and-on-past-t
     // At a phone's width the value keeps its line and stays inside the page, whatever the badge says.
     await page.setViewportSize({ width: 390, height: 800 });
     await page.waitForTimeout(200);
-    const boxes = await page.$$eval("#tokens .token", (list) => list.map((each) => { const code = each.querySelector("code")!.getBoundingClientRect(); const badge = each.querySelector(".badge")!.getBoundingClientRect(); return { code: [code.left, code.right, code.width], badge: [badge.left, badge.right], row: each.getBoundingClientRect().right, scroll: each.scrollWidth - each.clientWidth }; }));
+    const boxes = await page.$$eval("#values .token", (list) => list.map((each) => { const code = each.querySelector("code")!.getBoundingClientRect(); const badge = each.querySelector(".badge")!.getBoundingClientRect(); return { code: [code.left, code.right, code.width], badge: [badge.left, badge.right], row: each.getBoundingClientRect().right, scroll: each.scrollWidth - each.clientWidth }; }));
     for (const box of boxes) {
       expect(box.code[2]).toBeGreaterThan(40);
       expect(box.code[1]).toBeLessThanOrEqual(box.row);
@@ -161,18 +161,18 @@ test("a theme that stops building keeps the last good build's rows for a page op
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  // The first page never opens Tokens: the rows come from the build, not from a page that was open.
+  // The first page never opens All values: the rows come from the build, not from a page that was open.
   const first = await open(`${url}#view=theme`);
   await first.waitForSelector("#theme-colours");
   writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
   await first.waitForSelector('#check[data-count="build"]');
-  const page = await open(`${url}#view=tokens`);
-  await page.waitForSelector("#tokens .token");
-  expect(await page.textContent("#tokens .build")).toBe("The theme does not build. Showing the last good build.");
+  const page = await open(`${url}#view=values`);
+  await page.waitForSelector("#values .token");
+  expect(await page.textContent("#values .build")).toBe("The theme does not build. Showing the last good build.");
   const rowsNow = await rows(page);
   expect(rowsNow.length).toBeGreaterThan(20);
   expect(rowsNow.every((row) => row.badges.length === 1)).toBe(true);
-  expect(await page.$('#tokens [role="alert"]')).toBeNull();
+  expect(await page.$('#values [role="alert"]')).toBeNull();
   await first.close();
   await page.close();
 });
@@ -189,16 +189,16 @@ test("an older request that fails leaves the newer rows as they are", async () =
     if (++count === 1) held = () => route.abort();
     else await route.continue();
   });
-  await page.goto(`${url}#view=tokens`);
+  await page.goto(`${url}#view=values`);
   await page.waitForSelector("body[data-ready]");
   while (!held) await page.waitForTimeout(50);
   // A rebuild redraws the page, which asks again: the newer request answers.
   writeFileSync(join(dir, "theme.toml"), `${readFileSync(join(dir, "theme.toml"), "utf8")}\n# touched\n`);
-  await page.waitForSelector("#tokens .token");
+  await page.waitForSelector("#values .token");
   const before = await rows(page);
   await held();
   await page.waitForTimeout(300);
-  expect(await page.$('#tokens [role="alert"]')).toBeNull();
+  expect(await page.$('#values [role="alert"]')).toBeNull();
   expect(await rows(page)).toEqual(before);
   await page.close();
 });
@@ -207,9 +207,9 @@ test("a theme that never built says so in plain words, with no file, table or pa
   const dir = project();
   writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=tokens`);
-  await page.waitForSelector('#tokens [role="alert"]');
-  expect(await page.textContent('#tokens [role="alert"]')).toBe("The theme has not built yet, so there are no tokens to show.");
+  const page = await open(`${url}#view=values`);
+  await page.waitForSelector('#values [role="alert"]');
+  expect(await page.textContent('#values [role="alert"]')).toBe("The theme has not built yet, so there are no values to show.");
   await page.close();
 });
 
@@ -219,9 +219,53 @@ for (const [what, name, label] of [["no name", undefined, "This theme"], ["the n
     writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "harbour"\n', name ? `name = "${name}"\n` : ""));
     expect(breacan(dir, "build").exitCode).toBe(0);
     const { url } = await studio(dir);
-    const page = await open(`${url}#view=tokens&mode=day`);
-    await page.waitForSelector("#tokens .token");
+    const page = await open(`${url}#view=values&mode=day`);
+    await page.waitForSelector("#values .token");
     expect(await page.textContent('#token-sources button[data-value="theme"] span')).toBe(label);
     await page.close();
   });
 }
+
+test("editing a row in All values writes theme.toml, and the row shows the new value", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=values&mode=day`);
+  await page.waitForSelector('#values .token[data-path="color.accent.default"]');
+  // A role the editor changes has Edit; a palette colour, which the Theme page edits, has none.
+  expect(await page.$('#values .token[data-path="palette.sea"] button')).toBeNull();
+  await page.click("#edit-color-border-strong");
+  expect(await page.textContent("#values .edit .scope")).toBe("An edit here holds in day, and in each mode that does not set the role itself.");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("role-color-border-strong");
+  await page.selectOption("#role-color-border-strong", "sea");
+  await page.waitForSelector("#status:text('Saved color.border.strong and rebuilt')");
+  expect(changed(before, read(dir, "theme.toml"))).toContainEqual('color.border.strong = "sea"');
+  await page.waitForFunction(() => document.querySelector('#values .token[data-path="color.border.strong"] code')?.textContent === "#0b5cad");
+  // A length takes its value in a field, and the row shows it.
+  await page.click('#token-kinds button[data-value="Shape"]');
+  await page.click("#edit-corner-control");
+  await page.fill("#role-corner-control", "8px");
+  await page.press("#role-corner-control", "Enter");
+  await page.waitForFunction(() => document.querySelector('#values .token[data-path="corner.control"] code')?.textContent === "8px");
+  expect(read(dir, "theme.toml")).toContain('corner.control = "8px"');
+  // The field keeps the focus across the redraw.
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("role-corner-control");
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  await page.close();
+});
+
+test("an edit the build refuses says why by its row, and theme.toml is as it was", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const before = read(dir, "theme.toml");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=values&mode=day`);
+  await page.click("#edit-color-text-default");
+  await page.selectOption("#role-color-text-default", "paper");
+  await page.waitForSelector("#values-refusal");
+  expect(await page.textContent("#values-refusal")).toStartWith("Not saved: color.text.default = paper.");
+  expect(await page.textContent("#status")).toBe("Not saved: color.text.default. See its row.");
+  expect(read(dir, "theme.toml")).toBe(before);
+  await page.close();
+});

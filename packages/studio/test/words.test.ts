@@ -13,9 +13,9 @@ import { breacan, frameOf, open, project, route, setup, studio, tokyo } from "./
 setup();
 
 // Words that name plumbing: the base Breacán's foundation is built from, the old chain arrow, contrast floors, the
-// old "Built on" line, the parts behind a preview (a renderer, an addon, an anatomy table), and any
-// theme.toml table by its name.
-const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /renderer/i, /addon/i, /anatomy/i, /\[(palette|roles|modes|contrast|platform|components|tokens|fonts|derived)[\].]/];
+// old "Built on" line, the parts behind a preview (a renderer, an addon, an anatomy table), the old words for what an
+// addon writes and how far it follows a design system (adaptation, output, Look), and any theme.toml table by its name.
+const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /renderer/i, /addon/i, /anatomy/i, /adaptation/i, /\boutputs?\b/i, /\bLook\b/, /\[(palette|roles|modes|contrast|platform|system|components|tokens|fonts|derived)[\].]/];
 
 // Every view the navigator offers, each place's pages included, and the Library's, which its own panel lists: a
 // component with its inspector open, a screen in every mode and an output's preview.

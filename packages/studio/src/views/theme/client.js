@@ -7,7 +7,7 @@
 // that writes it in the header's mode), the type scale in its real faces, corners, spacing, live components with
 // their source badges, and the guidance chain. /api/theme holds the facts; the shell's state the rest.
 import { kindName, layerName, make, plain, region, sourceBadge, status } from "/client/dom.js";
-import { colourPair, edit, list, reachOf, refusal } from "/views/editor/client.js";
+import { colourPair, edit, list, openRow, reachOf, refusal } from "/views/values/client.js";
 
 export const order = 10;
 export const pages = () => [{ view: "theme", place: "theme", label: "Theme" }];
@@ -51,21 +51,8 @@ const breakable = (text) => text.split(/(?<=[./\]])|(?=\[)/).flatMap((piece, at)
 // Inline code in guidance text, between backticks.
 const inline = (text) => text.split(/`([^`]+)`/).map((piece, at) => (at % 2 ? make("code", { text: piece }) : piece.replace(/\*\*([^*]+)\*\*/g, "$1")));
 
-// A field on the Roles page takes the focus, so a link from here lands on it: a role's row by its path.
-const focusRole = (role) => {
-  const control = [...document.querySelectorAll("#editor [data-role]")].find((each) => each.dataset.role === role)?.querySelector("select, input");
-  if (!control) return;
-  // A group the Roles page keeps folded opens first, or the field is hidden and takes no focus.
-  for (let group = control.closest("details"); group; group = group.parentElement?.closest("details")) group.open = true;
-  control.focus();
-  control.scrollIntoView({ block: "center" });
-};
-const openRole = (role) => () => {
-  const wait = () => setTimeout(() => focusRole(role), 50);
-  window.addEventListener("hashchange", wait, { once: true });
-  setTimeout(() => { window.removeEventListener("hashchange", wait); focusRole(role); }, 300);
-};
-const roleLink = (role, mode, text = role) => make("a", { href: `#${new URLSearchParams({ view: "roles", mode })}`, onclick: openRole(role) }, ...breakable(text));
+// A role links to its row of All values, which opens with the role's control and the focus on it.
+const roleLink = (role, mode, text = role) => make("a", { href: `#${new URLSearchParams({ view: "values", mode })}`, onclick: () => openRow(role) }, ...breakable(text));
 const partLink = (target, text) => (target ? make("a", { href: `#${new URLSearchParams(target)}` }, ...breakable(text)) : text);
 
 // The build's own message, less the wall of pairs that the groups below hold.
@@ -91,7 +78,7 @@ const rebuild = () => {
     } catch (error) { answer.textContent = `Cannot reach studio (${error.message}).`; }
     button.disabled = false;
   } });
-  return make("p", { class: "rebuild" }, button, " Rebuilding writes the outputs again, so an edit by hand to one is lost. ", answer);
+  return make("p", { class: "rebuild" }, button, " Rebuilding writes the files again, so an edit by hand to one is lost. ", answer);
 };
 
 // What the check finds, in full, under the status: the build's message, the contrast pairs by role, the rest by kind.
@@ -265,7 +252,7 @@ const pin = (iframe) => {
   if (!liveFrames.get(iframe)) { liveFrames.set(iframe, true); new iframe.contentWindow.ResizeObserver(size).observe(doc.body); }
 };
 const components = () => {
-  if (!facts.live) return section("live", "Live components", make("p", { class: "note", text: "This project has no output that draws components. Add one, such as breacan/web, to see them here." }));
+  if (!facts.live) return section("live", "Live components", make("p", { class: "note", text: "Nothing in this project draws components yet. Add breacan/web to see them here." }));
   return section("live", "Live components",
     make("ul", { class: "live" }, ...facts.live.components.map((name) => make("li", {}, make("figure", { class: "live-frame" },
       make("figcaption", {}, make("strong", { text: name }), make("span", { class: "source" })),
