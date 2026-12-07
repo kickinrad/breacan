@@ -201,7 +201,17 @@ const show = () => {
   const here = root();
   const heading = (...rest) => make("h2", { id: "values-heading" }, "All values", ...rest);
   if (!facts) { here.replaceChildren(heading(), make("p", { text: "Reading the theme." })); return; }
-  if (facts.error) { here.replaceChildren(heading(), make("p", { class: "build", role: "alert", text: facts.error })); return; }
+  if (facts.error) {
+    // With no values to list, the row a link asked for still takes its edit, so a theme that does not build can be
+    // repaired here.
+    if (asked) { editing = asked; asked = undefined; }
+    const role = editing && state.editor.roles.find((each) => each.path === editing);
+    here.replaceChildren(heading(), make("p", { class: "build", role: "alert", text: facts.error }),
+      role ? make("ul", { class: "token-list" }, make("li", { class: "token", "data-path": role.path },
+        make("span", { class: "name" }, make("b", { text: role.path })), editor(role, route.mode), refusedUnder(role.path, route.mode))) : undefined);
+    if (role && !here.contains(document.activeElement)) $(`role-${role.path.replaceAll(".", "-")}`)?.focus();
+    return;
+  }
   const mode = facts.modes.find((each) => each.name === route.mode) ?? facts.modes[0];
   const ofKind = (name) => mode.tokens.filter((token) => token.kind === name);
   // A link asked for a row: show its kind from every source, with its control open.

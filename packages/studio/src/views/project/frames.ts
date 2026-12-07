@@ -42,8 +42,8 @@ const safe = (path: string) => {
   const plain = path.replace(/^\.\//, "");
   return plain !== "" && !plain.includes("\\") && !plain.includes("\0") && plain.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 };
-const checked = (name: string, page: Page) => {
-  for (const { path } of page.files ?? []) if (!safe(path)) throw new Error(`the panel of the output "${name}" names the file ${JSON.stringify(path)}, which is not a relative path inside its own folder`);
+const checked = (field: Field, name: string, page: Page) => {
+  for (const { path } of page.files ?? []) if (!safe(path)) throw new Error(`the ${name} ${field} names the file ${JSON.stringify(path)}, which is not a relative path inside its own folder`);
   return page;
 };
 
@@ -77,7 +77,7 @@ export const frames = ({ context, live }: Studio): View => {
     const key = `${field}\0${name}\0${mode ?? ""}`;
     const kept = drawn.get(key);
     if (kept && kept.build === live.current() && kept.stamps === stamps) return kept.page;
-    const page = draw(context.root, field, name, mode).then((each) => checked(name, each));
+    const page = draw(context.root, field, name, mode).then((each) => checked(field, name, each));
     drawn.set(key, { build: live.current(), stamps, page });
     page.catch(() => { if (drawn.get(key)?.page === page) drawn.delete(key); });
     return page;

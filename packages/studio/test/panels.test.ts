@@ -155,7 +155,7 @@ test("a panel file that is absolute or has a dot segment or backslash fails its 
   for (const [name, file] of [["escapes", "../escape.css"], ["absolute", "/absolute.css"], ["backslash", "a\\b.css"], ["dots", "a/../b.css"], ["current", "a/./b.css"]]) {
     const page = await (await fetch(`${url}panel/${name}/`)).text();
     expect(page).toContain(`data-error="${name}"`);
-    expect(page).toContain(`names the file ${JSON.stringify(file).replace(/"/g, "&quot;")}`);
+    expect(page).toContain(`<pre>the ${name} panel names the file ${JSON.stringify(file).replace(/"/g, "&quot;")}, which is not a relative path inside its own folder</pre>`);
     for (const asked of ["..%2Fescape.css", "%2Fabsolute.css", "escape.css", "absolute.css", "a%2F..%2Fb.css", "a/../b.css", "a%5Cb.css"]) expect((await fetch(`${url}panel/${name}/${asked}`)).status).toBe(404);
   }
   // A good panel's files are served by their relative paths, and an encoded separator or dot asks for no file.

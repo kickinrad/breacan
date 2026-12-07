@@ -223,3 +223,19 @@ test("a build that fails on a malformed exception shows its message in Review wi
   }
   await page.close();
 });
+
+test("on a theme that has not built, Review's Edit on a failing pair opens its role's field in All values, and a valid value saves", async () => {
+  const dir = own(true);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=review`);
+  await page.waitForSelector('#review .problem[data-kind="contrast"] [data-way="edit"] a');
+  await page.click('#review .problem[data-kind="contrast"] [data-way="edit"] a');
+  await page.waitForSelector("#values:not([hidden]) #role-color-text-inverse");
+  expect(await page.textContent('#values [role="alert"]')).toBe("The theme has not built yet, so there are no values to show.");
+  await page.selectOption("#role-color-text-inverse", "#");
+  await page.fill("#role-color-text-inverse-hex-text", "#1b2430");
+  await page.press("#role-color-text-inverse-hex-text", "Enter");
+  await page.waitForSelector("#status:text('Saved color.text.inverse and rebuilt')");
+  expect(read(dir, "theme.toml")).toContain('color.text.inverse = "#1b2430"');
+  await page.close();
+});

@@ -142,3 +142,16 @@ test("a theme.toml that stops parsing keeps the Files answer, from the last good
   const css = (await answer.json()).groups.flatMap((group: { outputs: { name: string }[] }) => group.outputs).find((each: { name: string }) => each.name === "css");
   expect(css.files).toContainEqual({ path: "styles/tokens.css", platforms: ["Web"] });
 });
+
+test("a project studio cannot read answers 500, and Files says it cannot read the files", async () => {
+  const dir = project();
+  writeFileSync(join(dir, "theme.toml"), "name = \n");
+  const { url } = await studio(dir);
+  const answer = await fetch(`${url}api/files`);
+  expect(answer.status).toBe(500);
+  expect((await answer.json()).error).toContain("theme.toml");
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector('#files [role="alert"]');
+  expect(await page.textContent('#files [role="alert"]')).toBe("The files cannot be read from studio right now.");
+  await page.close();
+});
