@@ -172,6 +172,7 @@ Lane: here. This session orchestrates.
 - 2026-12-07: task 5 merged (#296, implementation): Material writes its names only where Web follows it, writes no preview page, and gives "From Material 3" guidance. One fix round: the core's stale-file cleanup now holds each path to the project, as current files are.
 - 2026-12-07: coordinator decision: task 10 runs in two PRs. The first is the core's side (a renderer says what it draws and is told the platform; the core's preview `index.html` goes). The second is Preview and the review panel. Task 8 launched beside the first.
 - 2026-12-07: task 9 merged (#297, implementation-hard): three places, "All values" with Edit, Files cards in four groups. One fix round restored Review's Edit on a theme that has not built. The Adaptations page and `POST /api/look` are gone until the second half of task 10 puts the setting in Preview. Later: the "Not saved" note can go stale after a hand edit; an addon with no group lists under "Other"; a studio panels test times out now and then.
+- 2026-12-07: first half of task 10 merged (#299, implementation-hard): an output's optional `draws` field, `render(name, platform)`, and no preview `index.html` from the core. Two reviews passed the demo; one fix round refused an empty platform and an unresolved system by name. No contract bump.
 
 ## Verification
 
