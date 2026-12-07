@@ -6,7 +6,7 @@
 // faces its stylesheets name, served beside the page, and keeps each text style's tracking as letter-spacing. The
 // Material frame draws its icons as Material Symbols glyphs. Apple's frame stands Inter in for SF Pro off Apple devices.
 import { expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -77,13 +77,12 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
   // Web follows Material at branded, which takes Material's icons, so the web frame draws Material Symbols glyphs too.
   expect(await web.evaluate(() => { const icon = document.querySelector(".bc-icon")!; return [icon.tagName.toLowerCase(), getComputedStyle(icon).fontFamily]; })).toEqual(["span", '"Material Symbols Outlined"']);
 
-  // A font file is served beside the framed page; the written pages name none, since each is one inlined file.
+  // A font file is served beside the framed page.
   const file = await page.evaluate(async () => {
     const response = await fetch("/frame/material/fonts/material-symbols-outlined-latin-wght-normal.woff2");
     return { status: response.status, type: response.headers.get("content-type") };
   });
   expect(file).toEqual({ status: 200, type: "font/woff2" });
-  for (const written of ["ports/web/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
   await page.close();
 });
 

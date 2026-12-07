@@ -89,11 +89,15 @@ const checkAddons = (addons: Addon[]) => {
       // Contract 1's fields, renamed or gone in 2, fail by name rather than be read as nothing.
       const renamed: Record<string, string> = part.kind === "base" ? { platform: "system: true, with defaultFor naming the platforms it is the default for" } : part.kind === "output" ? { platform: "system, the design system it needs", looks: "platforms, the platforms it runs on; each platform's setting is in the config's platforms map" } : {};
       for (const [field, now] of Object.entries(renamed)) if (Object.hasOwn(part, field)) throw new Error(`${addon.name}: the ${part.kind} "${part.name}" has ${field}, which addon contract ${CONTRACT} replaced: write ${now}`);
-      // A platform list names known platforms, each once: an output's are where it runs, a system's where it is the default.
-      const listed = part.kind === "output" ? { field: "platforms", value: part.platforms } : part.kind === "base" ? { field: "defaultFor", value: part.defaultFor } : undefined;
-      if (listed?.value !== undefined && (!Array.isArray(listed.value) || listed.value.some((each) => !(PLATFORMS as readonly unknown[]).includes(each)) || new Set(listed.value).size !== listed.value.length)) {
-        throw new Error(`${addon.name}: the ${listed.field} of the ${part.kind} "${part.name}" must list platforms, each once (platforms: ${PLATFORMS.join(", ")}), not ${JSON.stringify(listed.value)}`);
+      // A platform list names known platforms, each once: an output's are where it runs and what its renderer draws, a
+      // system's where it is the default.
+      const lists = part.kind === "output" ? { platforms: part.platforms, draws: part.draws } : part.kind === "base" ? { defaultFor: part.defaultFor } : {};
+      for (const [field, value] of Object.entries(lists)) {
+        if (value !== undefined && (!Array.isArray(value) || value.some((each) => !(PLATFORMS as readonly unknown[]).includes(each)) || new Set(value).size !== value.length)) {
+          throw new Error(`${addon.name}: the ${field} of the ${part.kind} "${part.name}" must list platforms, each once (platforms: ${PLATFORMS.join(", ")}), not ${JSON.stringify(value)}`);
+        }
       }
+      if (part.kind === "output" && part.draws !== undefined && typeof part.render !== "function") throw new Error(`${addon.name}: the output "${part.name}" names draws, which only an output with a renderer has; give it render or remove draws`);
       if (part.kind === "base" && part.system !== undefined && part.system !== true) throw new Error(`${addon.name}: the system of the base "${part.name}" must be true, marking it a design system, not ${JSON.stringify(part.system)}`);
       if (part.kind === "output" && part.system !== undefined && (typeof part.system !== "string" || !part.system.trim())) throw new Error(`${addon.name}: the system of the output "${part.name}" must name the design system it needs, not ${JSON.stringify(part.system)}`);
       if (part.kind === "base" && part.defaultFor !== undefined && part.system !== true) throw new Error(`${addon.name}: the base "${part.name}" names defaultFor, which only a design system has; set system: true`);

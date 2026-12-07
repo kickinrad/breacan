@@ -339,6 +339,15 @@ export interface OutputContext<O> extends Talk {
   output(name: string, when?: { ifOn?: boolean }): Promise<OutputFile[]>;
 }
 
+/**
+ * What a renderer gets: the output's own context, and the `platform` it draws, one its output's `draws` names, with that
+ * platform's setting applied in `platforms`, so a renderer standing in for another platform draws that platform's values.
+ * A renderer whose output names no `draws` draws no platform, and `platform` is absent.
+ */
+export interface RenderContext<O> extends OutputContext<O> {
+  platform?: Platform;
+}
+
 /** What a panel gets: the output's own context, and the `mode` it draws, one of `theme.modes`, with its `scheme`. */
 export interface PanelContext<O> extends OutputContext<O> {
   mode: ThemeMode;
@@ -477,8 +486,13 @@ export interface CommandContext<O> {
    * unknown action, naming the ones there are, and for one that throws, naming it.
    */
   act(name: string, confirm: (summary: string) => boolean | Promise<boolean>): Promise<ActionRun>;
-  /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
-  render(name: string): Promise<RenderedPage>;
+  /**
+   * The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It
+   * draws `platform`, which must be on and named in the output's `draws`; with none, the first platform it draws that is
+   * on. Given a platform, it draws an installed output whose own platforms are all off, as `drawer()` may name one. It
+   * fails for an output with no renderer, naming the ones that have.
+   */
+  render(name: string, platform?: Platform): Promise<RenderedPage>;
   /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
   panels(): PanelEntry[];
   /** The output parts that have a screen, each with the screen's title. It runs no screen. */
@@ -697,6 +711,12 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * platforms and none of them on does not run.
    */
   platforms?: Platform[];
+  /**
+   * The platforms its renderer draws in studio, such as `["ios"]`, apart from `platforms`: naming one never makes it
+   * appear. Where a platform follows this output's design system, `drawerOf` picks this renderer to draw it, and the
+   * renderer is told which platform it draws (`RenderContext.platform`).
+   */
+  draws?: Platform[];
   write(context: OutputContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
   /**
    * The design system this output needs, such as `apple`. The core resolves that system's family for the output
@@ -721,7 +741,7 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * section and its instances both carry `data-component`; an instance is the one with `data-variant`, so a section is
    * `[data-component]:not([data-variant])`. `render()` fails a page with a component no instance marks.
    */
-  render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
+  render?(context: RenderContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
   /**
    * A page of its own in studio, under Panels: `{ title, page(context) }`. `title` names its entry in the navigator, so
    * studio lists panels without running them, and a panel that throws still has its entry. `page` returns

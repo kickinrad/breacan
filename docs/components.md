@@ -96,7 +96,7 @@ The component tokens join the theme's resolution as the set `comp`, first, so a 
 
 #### The web renderer
 
-`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet. It shows every component in its default, each other combination of its axes, its own states and each interaction state. Then it shows the 4 screens, and the page opens from disk.
+`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css`. Its renderer draws the page studio frames, and no build writes it. The page inlines the platform's variables, as the css output writes them, and the stylesheet. It shows every component in its default, each other combination of its axes, its own states and each interaction state. Then it shows the 4 screens, and the page opens by itself.
 
 The stylesheet has four layers. The first sets each component token as a variable, such as `--comp-button-root-background`. A token that aliases another reads that token's variable (`var(--color-accent-default)`). It follows each mode the css output writes and each edit to the token it names. Any other token holds its value.
 
@@ -104,7 +104,7 @@ Each other mode gets a `@media` block and every mode a `[data-theme]` pin. Each 
 
 `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
 
-The web output is a renderer: its `render` is the page it writes as `index.html`. Its controls are static specimens. The tabs have no `tablist`, `tab` or `tabpanel` roles, no tab stops and no buttons. The chips and list items mark a selection with `data-selected` instead of `aria-pressed` and `aria-current`, and a list item is a `div`, not a link to `#`. The page has no script to give them the WAI-ARIA tabs keyboard pattern (arrow keys between tabs, one tab stop).
+The web output is a renderer, which draws any platform (`draws`): Web by default, and a phone that follows a system with no renderer of its own, in that platform's values. Its controls are static specimens. The tabs have no `tablist`, `tab` or `tabpanel` roles, no tab stops and no buttons. The chips and list items mark a selection with `data-selected` instead of `aria-pressed` and `aria-current`, and a list item is a `div`, not a link to `#`. The page has no script to give them the WAI-ARIA tabs keyboard pattern (arrow keys between tabs, one tab stop).
 
 Native controls (`button`, `input`, `select`) stay, as the browser makes them work. A project that makes real tabs from the tokens adds the pattern.
 

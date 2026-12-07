@@ -45,6 +45,6 @@ export default defineAddon({
   name: "@breacan/apple",
   parts: [
     defineBase({ name: "apple", base: "neutral", system: true, defaultFor: ["ios"], guidance: GUIDANCE, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
-    defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme as iOS controls, drawn in studio. It writes no files.", platforms: ["ios"], system: "apple", removed: REMOVED, write, render }),
+    defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme as iOS controls, drawn in studio. It writes no files.", platforms: ["ios"], draws: ["ios"], system: "apple", removed: REMOVED, write, render }),
   ],
 });

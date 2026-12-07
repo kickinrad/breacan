@@ -73,14 +73,13 @@ export const platformStates = (config: Config, outputs: OutputPart[], bases: Bas
   }));
 
 /**
- * The output that draws `platform` in studio, following `follows`: the renderer that the system's own addon has for that
- * platform, else the core's web renderer (`breacan/web`'s `web` output). It fails when neither
- * is installed.
+ * The output that draws `platform` in studio, following `follows`: the renderer of the system's own addon that names the
+ * platform in `draws`, else the core's web renderer (`breacan/web`'s `web` output). It fails when neither is installed.
  */
 export const drawerOf = (addons: Addon[], platform: Platform, follows: string): string => {
   const draws = (part: Addon["parts"][number]): part is OutputPart => part.kind === "output" && typeof part.render === "function";
   const owner = addons.find((addon) => addon.parts.some((part) => part.kind === "base" && part.name === follows && part.system));
-  const own = owner?.parts.find((part) => draws(part) && part.platforms?.includes(platform));
+  const own = owner?.parts.find((part) => draws(part) && part.draws?.includes(platform));
   if (own) return own.name;
   if (addons.some((addon) => addon.parts.some((part) => draws(part) && part.name === "web"))) return "web";
   throw new Error(`nothing draws ${platform}: ${follows} has no renderer for it, and the web renderer is not installed; add breacan/web to addons in ${CONFIG}`);
