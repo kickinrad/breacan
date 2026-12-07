@@ -7,13 +7,14 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CONTRACT, OUTPUT_GROUPS, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
+import { CONTRACT, OUTPUT_GROUPS, PLATFORMS, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
 import { builtins } from "./builtins.ts";
+import { checkPlatforms } from "./platforms.ts";
 import { THEME } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
 export { CONFIG };
-const CONFIG_KEYS = ["addons", "paths", "options"];
+const CONFIG_KEYS = ["addons", "paths", "options", "platforms"];
 const PATH_KEYS = ["theme", "version"];
 const KINDS = ["input", "base", "output", "command"];
 // The core's verbs, and the one addon each may come from.
@@ -85,15 +86,17 @@ const checkAddons = (addons: Addon[]) => {
       if (held?.kinds.has(part.kind)) throw new Error(`${addon.name} has two ${part.kind} parts named "${part.name}"`);
       if (held) held.kinds.add(part.kind); else owners.set(part.name, { addon: addon.name, kinds: new Set([part.kind]) });
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
-      if (part.kind === "output" && part.looks !== undefined) {
-        // The core gives an output its Looks by platform, so two for one platform would leave one unread.
-        const platforms = new Map<string, string>();
-        for (const [key, platform] of Object.entries<unknown>(part.looks ?? {})) {
-          if (part.options?.[key]?.type !== "string" || typeof platform !== "string" || !platform) throw new Error(`${addon.name}: the Look "${key}" of the output "${part.name}" must name a string option of the part and the platform base it adapts to, such as { look: "apple" }`);
-          if (platforms.has(platform)) throw new Error(`${addon.name}: the output "${part.name}" has two Looks for the platform ${platform}, "${platforms.get(platform)}" and "${key}"; give it one`);
-          platforms.set(platform, key);
-        }
+      // Contract 1's fields, renamed or gone in 2, fail by name rather than be read as nothing.
+      const renamed: Record<string, string> = part.kind === "base" ? { platform: "system: true, with defaultFor naming the platforms it is the default for" } : part.kind === "output" ? { platform: "system, the design system it needs", looks: "platforms, the platforms it runs on; each platform's setting is in the config's platforms map" } : {};
+      for (const [field, now] of Object.entries(renamed)) if (Object.hasOwn(part, field)) throw new Error(`${addon.name}: the ${part.kind} "${part.name}" has ${field}, which addon contract ${CONTRACT} replaced: write ${now}`);
+      // A platform list names known platforms, each once: an output's are where it runs, a system's where it is the default.
+      const listed = part.kind === "output" ? { field: "platforms", value: part.platforms } : part.kind === "base" ? { field: "defaultFor", value: part.defaultFor } : undefined;
+      if (listed?.value !== undefined && (!Array.isArray(listed.value) || listed.value.some((each) => !(PLATFORMS as readonly unknown[]).includes(each)) || new Set(listed.value).size !== listed.value.length)) {
+        throw new Error(`${addon.name}: the ${listed.field} of the ${part.kind} "${part.name}" must list platforms, each once (platforms: ${PLATFORMS.join(", ")}), not ${JSON.stringify(listed.value)}`);
       }
+      if (part.kind === "base" && part.system !== undefined && part.system !== true) throw new Error(`${addon.name}: the system of the base "${part.name}" must be true, marking it a design system, not ${JSON.stringify(part.system)}`);
+      if (part.kind === "output" && part.system !== undefined && (typeof part.system !== "string" || !part.system.trim())) throw new Error(`${addon.name}: the system of the output "${part.name}" must name the design system it needs, not ${JSON.stringify(part.system)}`);
+      if (part.kind === "base" && part.defaultFor !== undefined && part.system !== true) throw new Error(`${addon.name}: the base "${part.name}" names defaultFor, which only a design system has; set system: true`);
       for (const field of ["title", "summary"] as const) {
         const text = part.kind === "output" ? part[field] : undefined;
         if (text !== undefined && (typeof text !== "string" || !text.trim() || /[\r\n]/.test(text))) throw new Error(`${addon.name}: the ${field} of the output "${part.name}" must be one line of text${field === "summary" ? " saying what it is for" : ""}, with no line break`);
@@ -169,6 +172,7 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
   const addons = options.get(builtins.name)!.css === false
     ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && part.name === "css")) }, ...listed.slice(1)]
     : listed;
+  checkPlatforms(config, partsOf({ addons }, "output"), partsOf({ addons }, "base"));
   const owner = new Map(addons.flatMap((addon) => addon.parts.map((part) => [part, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (part) => options.get(owner.get(part)!)! };
 };

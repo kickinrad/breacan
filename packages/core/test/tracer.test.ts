@@ -37,7 +37,7 @@ const breacan = (dir: string, ...args: string[]) => {
   return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
 };
 // A config with one addon, named "extra", holding the given parts' source.
-const withAddon = (parts: string) => `export default { addons: [{ name: "extra", contract: 1, parts: [${parts}] }] };\n`;
+const withAddon = (parts: string) => `export default { addons: [{ name: "extra", contract: 2, parts: [${parts}] }] };\n`;
 const writes = (path: string) => `{ kind: "output", name: "out", write: () => [{ path: ${JSON.stringify(path)}, content: "x" }] }`;
 
 const bases = builtins.parts.filter((part): part is BasePart => part.kind === "base");
@@ -81,7 +81,7 @@ test("options are keyed by addon name, checked by type, and a part name belongs 
 });
 
 test("one addon may give a base and an output one name; the same name across addons, or twice in one kind, is refused", async () => {
-  const addon = (...parts: string[]) => `export default { addons: [{ name: "pair", contract: 1, parts: [${parts.join(", ")}] }] };\n`;
+  const addon = (...parts: string[]) => `export default { addons: [{ name: "pair", contract: 2, parts: [${parts.join(", ")}] }] };\n`;
   const base = '{ kind: "base", name: "apple", base: "neutral", tokens: () => ({ tokens: {} }) }';
   const output = '{ kind: "output", name: "apple", write: () => [] }';
   const project_ = await loadProject(project(addon(base, output)));
@@ -90,13 +90,13 @@ test("one addon may give a base and an output one name; the same name across add
   await expect(loadProject(project(addon(base, base)))).rejects.toThrow('pair has two base parts named "apple"');
   await expect(loadProject(project(addon(output, output)))).rejects.toThrow('pair has two output parts named "apple"');
   // Another addon's part of the same name is refused whatever its kind.
-  const other = `export default { addons: [{ name: "pair", contract: 1, parts: [${base}] }, { name: "second", contract: 1, parts: [${output}] }] };\n`;
+  const other = `export default { addons: [{ name: "pair", contract: 2, parts: [${base}] }, { name: "second", contract: 2, parts: [${output}] }] };\n`;
   await expect(loadProject(project(other))).rejects.toThrow('second and pair both provide a part named "apple"');
 });
 
 test("an addon for another contract fails by name, and only the owning addon provides a core verb", async () => {
-  await expect(loadProject(project('export default { addons: [{ name: "future", contract: 2, parts: [] }] };\n'))).rejects.toThrow("future is written for addon contract 2; this core reads contract 1");
-  expect(defineAddon({ name: "x", parts: [] }).contract).toBe(1);
+  await expect(loadProject(project('export default { addons: [{ name: "old", contract: 1, parts: [] }] };\n'))).rejects.toThrow("old is written for addon contract 1; this core reads contract 2");
+  expect(defineAddon({ name: "x", parts: [] }).contract).toBe(2);
   await expect(loadProject(project(withAddon('{ kind: "command", name: "init", summary: "s", run() {} }')))).rejects.toThrow('extra and breacan both provide a part named "init"');
   await expect(loadProject(project(withAddon('{ kind: "command", name: "studio", summary: "s", run() {} }')))).rejects.toThrow("only @breacan/studio provides");
 });

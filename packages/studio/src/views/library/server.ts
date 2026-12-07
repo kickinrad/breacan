@@ -35,8 +35,8 @@ const previewsIn = (page: string) => [...page.matchAll(SECTION)]
 export default async ({ context, live, dev }: Studio): Promise<View> => {
   // Every output of the project with a renderer, in the config's order. A project without one gets none.
   const renderers = context.renderers();
-  // The platform each renderer's output serves, or null for one that draws the theme with no platform applied.
-  const platformOf = Object.fromEntries(context.parts("output").filter((output) => renderers.includes(output.name)).map((output) => [output.name, output.platform ?? null]));
+  // The design system each renderer's output draws, or null for one that draws the theme with no system applied.
+  const platformOf = Object.fromEntries(context.parts("output").filter((output) => renderers.includes(output.name)).map((output) => [output.name, output.system ?? null]));
   const lastGood = new Map<string, RenderedPage>();
   // The outputs whose last draw failed, while theme.toml builds: the panel keeps each one's group and says so, and
   // studio's log gives the cause.

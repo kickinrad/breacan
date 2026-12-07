@@ -28,7 +28,7 @@ export default defineAddon({ name: "brand", parts: [defineOutput({
   snippet: (options) => \`import { brand } from "./\${options.path.replace(/\\.ts$/, "")}";\`,
   checks: [{ name: "brand", run: () => [] }],
   actions: [{ name: "push", summary: "Send the brand colour to the design tool.", run() {} }],
-}), defineOutput({ name: "ios-plain", title: "iOS plain", group: "apps", platform: "apple", write: () => [{ path: "src/ios-plain.txt", content: "plain\\n" }] })] });
+}), defineOutput({ name: "ios-plain", title: "iOS plain", group: "apps", system: "apple", platforms: ["ios"], write: () => [{ path: "src/ios-plain.txt", content: "plain\\n" }] })] });
 `;
 const CONFIG = `import { defineConfig } from "breacan";
 import web from "breacan/web";
@@ -41,7 +41,8 @@ import brand from "./design/brand.ts";
 
 export default defineConfig({
   addons: [web, dtcg, material, apple, designMd, brand, studio],
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/material": { webLook: "branded" } },
+  options: { breacan: { path: "styles/tokens.css" } },
+  platforms: { web: { follows: "material", setting: "branded" } },
 });
 `;
 // The fixture with a tool, an agent output and a made-up output of the project's own.
@@ -135,7 +136,7 @@ for (const [label, make] of [["the fixture", () => project()], ["Tokyo Material"
     await page.waitForFunction(() => document.querySelector<HTMLInputElement>('#outputs article[data-output="apple"] input[data-key$=":part:colour"]')?.checked === true && !document.querySelector("#outputs input:disabled"));
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-key"))).toMatch(/:part:colour$/);
     expect(await card(page, "apple").locator(".setting code").textContent()).toBe("theme, colour=apple");
-    expect(read(dir, "breacan.config.ts")).toMatch(/"?look"?:\s*"theme, colour=apple"/);
+    expect(read(dir, "breacan.config.ts")).toMatch(/ios:\s*"theme, colour=apple"/);
     // The Library's Apple column draws Apple's accent now.
     await page.click('#navigator a.place[data-place="library"]');
     await page.waitForFunction(() => document.querySelector('#frames iframe[data-renderer="apple"]'));
@@ -157,7 +158,7 @@ test("studio answers while a Look change builds", async () => {
   const { url } = await studio(dir);
   // Hold the build the edit starts, until the test lets it go.
   writeFileSync(join(dir, "hold"), "");
-  const edit = fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ output: "apple", option: "look", settings: ["tinted"] }) });
+  const edit = fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ platform: "ios", settings: ["tinted"] }) });
   let finished = false;
   void edit.then(() => { finished = true; });
   while (!existsSync(join(dir, "building.flag"))) await Bun.sleep(20);
@@ -173,7 +174,7 @@ test("a build that hangs fails the Look change after the timeout, and the next c
   const dir = full();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studioWith({ BREACAN_BUILD_TIMEOUT: "4" }, dir);
-  const edit = (settings: string[]) => fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ output: "apple", option: "look", settings }) });
+  const edit = (settings: string[]) => fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: JSON.stringify({ platform: "ios", settings }) });
   // The build starts a helper that shares its output and would outlive it: the whole group is stopped, or the edit hangs.
   writeFileSync(join(dir, "hold"), "");
   writeFileSync(join(dir, "helper"), "");
@@ -192,21 +193,22 @@ test("a build that hangs fails the Look change after the timeout, and the next c
   expect(read(dir, "breacan.config.ts")).not.toBe(before);
 }, 60_000);
 
-test("a Look change comes only from a page studio serves, and names a real output and option", async () => {
+test("a setting change comes only from a page studio serves, and names a platform that is on", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const body = JSON.stringify({ output: "apple", option: "look", settings: ["apple"] });
+  const body = JSON.stringify({ platform: "ios", settings: ["apple"] });
   expect((await fetch(`${url}api/look`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "application/json" }, body: "null" })).status).toBe(400);
   const send = (headers: Record<string, string>, text = body) => fetch(`${url}api/look`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: text });
   const before = read(dir, "breacan.config.ts");
   expect((await send({ Origin: "http://evil.example" })).status).toBe(403);
   expect((await send({})).status).toBe(403);
   const own = { Origin: url.slice(0, -1) };
-  expect(await (await send(own, JSON.stringify({ output: "apple", option: "look" }))).json()).toEqual({ error: "A Look change names an output, an option and a list of settings" });
-  expect(await (await send(own, JSON.stringify({ output: "nope", option: "look", settings: ["apple"] }))).json()).toEqual({ error: 'there is no output "nope"' });
-  expect((await (await send(own, JSON.stringify({ output: "apple", option: "path", settings: ["apple"] }))).json()).error).toContain('the output "apple" has no Look in the option path');
-  expect((await (await send(own, JSON.stringify({ output: "apple", option: "look", settings: ["colour=material"] }))).json()).error).toContain('output apple, option look: "colour=material" is not a preset');
+  expect(await (await send(own, JSON.stringify({ platform: "ios" }))).json()).toEqual({ error: "A setting change names a platform and a list of settings" });
+  expect(await (await send(own, JSON.stringify({ platform: "nope", settings: ["apple"] }))).json()).toEqual({ error: 'there is no platform "nope" here' });
+  // No output here runs on Android, so it is not on.
+  expect(await (await send(own, JSON.stringify({ platform: "android", settings: ["material"] }))).json()).toEqual({ error: 'there is no platform "android" here' });
+  expect((await (await send(own, JSON.stringify({ platform: "ios", settings: ["colour=material"] }))).json()).error).toContain('breacan.config.ts: platforms.ios: "colour=material" is not a preset');
   expect(read(dir, "breacan.config.ts")).toBe(before);
 });
 
@@ -226,7 +228,7 @@ test("a preset sets every part, and a Look that breaks the theme's contrast rule
   const tinted = read(dir, "breacan.config.ts");
   await card(page, "apple").getByRole("button", { name: "Apple", exact: true }).click();
   await page.waitForSelector('#outputs article[data-output="apple"] pre.problem');
-  expect(await card(page, "apple").locator("pre.problem").textContent()).toContain("output apple, option look: the Look \"apple\" does not hold");
+  expect(await card(page, "apple").locator("pre.problem").textContent()).toContain('breacan.config.ts: platforms.ios: the setting "apple" does not hold');
   expect(read(dir, "breacan.config.ts")).toBe(tinted);
   expect(tinted).not.toBe(before);
   expect(breacan(dir, "check").exitCode).toBe(0);
@@ -241,40 +243,40 @@ test("an adaptation shows its translation table, Native when the theme stands on
   await page.waitForSelector("#adaptations table");
   expect(await page.textContent("#adaptations h2")).toBe("Material 3Native");
   expect(await page.$$eval("#navigator [data-place=adaptations] a:not(.place)", (list) => list.map((each) => each.textContent))).toEqual(["Material 3", "Apple"]);
-  expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Material tokens", "Material web"]);
+  expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Web CSS", "Web preview", "Material tokens", "Material web"]);
   const sources = await page.$$eval("#adaptations td .from", (list) => [...new Set(list.map((each) => each.textContent))]);
   expect(sources).toEqual(expect.arrayContaining(["From Material 3", "Computed"]));
   expect(await page.$$eval("#adaptations .part h3", (list) => list.map((each) => each.textContent))).toEqual(["Colour", "Type", "Shape", "Spacing", "Motion", "Elevation", "Icons"]);
-  // The columns: role, theme, language, then what each output takes.
-  expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Material 3 value", "Material tokens takes", "Material web takes"]);
+  // The columns: role, theme, language, then what each output takes. Web follows Material here, so every web output does too.
+  expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Material 3 value", "Web CSS takes", "Web preview takes", "Material tokens takes", "Material web takes"]);
   // A role the theme sets reads the theme's name; one it leaves to the foundation names it.
   const accentCells = await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents();
   expect(accentCells[0]).toMatch(/tokyo-material$/);
-  expect(accentCells.slice(2)).toEqual(["tokyo-material", "tokyo-material"]);
+  expect(accentCells.slice(2)).toEqual(["tokyo-material", "tokyo-material", "tokyo-material", "tokyo-material"]);
   // The page for a language the theme is not on is not Native.
   await page.goto(`${url}#view=adaptations&name=apple`);
   await page.waitForFunction(() => document.querySelector("#adaptations h2")?.textContent === "Apple");
   await page.close();
 }, 90_000);
 
-test("the translation table has a column for every output that uses the adaptation, and one with no Look keeps the theme's", async () => {
+test("the translation table has a column for every output that uses the adaptation, each at its platform's setting", async () => {
   const dir = full();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=adaptations&name=apple`);
   await page.waitForSelector("#adaptations table");
   expect(await page.$$eval("#adaptations .part:first-of-type thead th", (list) => list.map((each) => each.textContent))).toEqual(["Role", "Theme", "Apple value", "Apple preview takes", "iOS plain takes"]);
-  expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "harbour", "harbour (no Look)"]);
+  expect(await page.locator('#adaptations tr[data-role="color.accent.default"] td').allTextContents()).toEqual([expect.any(String), expect.any(String), "harbour", "harbour"]);
   expect(await page.$$eval("#adaptations .users li > a", (list) => list.map((each) => each.textContent))).toEqual(["Apple preview", "iOS plain"]);
   await page.close();
 });
 
 test("an adaptation whose sources cannot be read still gives its table, with the reason beside it", async () => {
   const view = adaptationsView({
-    context: { outputs: async () => [], parts: () => [] },
+    context: { outputs: async () => [], parts: () => [], platforms: async () => ({}) },
     live: {
       fresh: async () => [],
-      current: () => ({ unbuilt: undefined, platformBases: {}, mappings: {}, platforms: { apple: { language: [] } }, permutations: [], bases: [], foundation: "breacan", report: undefined, reportError: "the sea is dry" }),
+      current: () => ({ unbuilt: undefined, systemBases: {}, mappings: {}, systems: { apple: { language: [] } }, permutations: [], bases: [], foundation: "breacan", report: undefined, reportError: "the sea is dry" }),
     },
   } as never);
   const answer = await (await view.route!(new Request("http://127.0.0.1/api/adaptations"), new URL("http://127.0.0.1/api/adaptations")))!.json();
@@ -329,3 +331,15 @@ for (const width of [1440, 390]) {
     await page.close();
   }, 90_000);
 }
+
+test("a theme.toml that stops parsing keeps the Outputs and Adaptations answers, from the last good build", async () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n[[[ not toml\n`);
+  const outputs = await fetch(`${url}api/outputs`);
+  expect(outputs.status).toBe(200);
+  const apple = (await outputs.json()).groups.flatMap((group: { outputs: { name: string; looks: { platform: string }[] }[] }) => group.outputs).find((each: { name: string }) => each.name === "apple");
+  expect(apple.looks.map((look: { platform: string }) => look.platform)).toEqual(["ios"]);
+  expect((await fetch(`${url}api/adaptations`)).status).toBe(200);
+});

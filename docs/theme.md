@@ -17,7 +17,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
-| `foundation` | The full set the theme stands on: `"breacan"`, or a platform base the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the platform base its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
+| `foundation` | The full set the theme stands on: `"breacan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the platform base its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
 | `theme` | The theme or themes this one brings in: a kit's theme.toml by its path, or an installed package that exports one (see [Kits](theme.md#kits)). A list layers several, later over earlier. A kit is a foundation plus a theme, and `theme` names the theme part: Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. |
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
@@ -26,8 +26,8 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `[derived]` | Colours computed from the palette or the theme's roles, by name (see [Derived colours](theme.md#derived-colours)). |
 | `[contrast]` | Named exceptions to a role pair's contrast floor, each `[contrast.exceptions.<name>]`, and the pairs the theme requires, `[[contrast.pairs]]` (see [Contrast](theme.md#contrast)). |
 | `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared platform's base sets (`[platform.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
-| `[platform.<name>.roles]` | Role paths that platform base `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[platform.<name>]` table, even an empty one, declares the platform: see [Platforms](platforms.md#platforms). |
-| `[components]` and `[platform.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see [Components](components.md)). |
+| `[system.<name>.roles]` | Role paths that design system `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[system.<name>]` table, even an empty one, declares the system: see [Design systems](platforms.md#design-systems). `[platform.<name>.*]`, the older name, reads the same; a path set under both fails. |
+| `[components]` and `[system.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see [Components](components.md)). |
 
 An old `base` key fails and says to write `foundation` and `theme`.
 
@@ -39,7 +39,7 @@ A theme with no `[modes]` has the chain's modes, each with the query of its sche
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
-A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a platform base the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
+A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a design system the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
 
 ### Kits
 
@@ -55,7 +55,7 @@ The kit's tables lie under the theme's own, table by table. Each of the theme's 
 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
 
-A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A [Look](look.md) treats them as the theme's.
+A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A platform's [setting](look.md) treats them as the theme's.
 
 ### Fonts
 
@@ -130,7 +130,7 @@ min = 4.5
 
 The build holds it in every mode and family that has both tokens, as it holds the roles' pairs. A pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely.
 
-Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a family with a [Look](look.md) applied holds them too.
+Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a platform's family with its [setting](look.md) applied holds them too.
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 

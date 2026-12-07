@@ -281,7 +281,7 @@ test("a bad components or [platform.<name>.components] entry fails, naming it", 
   fails('[roles.comp.chip.root]\nheight = "4px"', "roles comp.chip.root.height is a component token; set it under components");
   fails('[platform.plat.components]\n"comp.chip.root.height" = "4px"', "platform.plat.components comp.chip.root.height is in the component spec; set it under components");
   fails('[platform.plat.components]\n"comp.fab.root.size.big" = "56px"', "platform.plat.components comp.fab.root.size.big is not a component token base plat has");
-  fails('[platform.neutral.components]\n"comp.fab.root.size" = "56px"', "the platform neutral names a base that is not a platform base (platform bases: plat)");
+  fails('[platform.neutral.components]\n"comp.fab.root.size" = "56px"', "the platform neutral names a base that is not a design system (systems: plat)");
 });
 
 test("the page shows every component in every combination and state, and every screen", () => {

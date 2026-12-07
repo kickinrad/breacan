@@ -156,7 +156,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     const renderers = context.renderers();
     const foundation = live.current().foundation;
     const outputs = context.parts("output").filter((output) => renderers.includes(output.name));
-    const chosen = outputs.find((output) => output.platform && output.platform === foundation) ?? outputs.find((output) => !output.platform) ?? outputs[0];
+    const chosen = outputs.find((output) => output.system && output.system === foundation) ?? outputs.find((output) => !output.system) ?? outputs[0];
     return chosen && { renderer: chosen.name, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
   };
 

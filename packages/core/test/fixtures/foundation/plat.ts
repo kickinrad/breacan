@@ -17,7 +17,7 @@ export default defineAddon({
     defineBase({
       name: "plat",
       base: "neutral",
-      platform: true,
+      system: true,
       modes: { light: "light", dark: "dark" },
       tokens: () => ({
         tokens: {

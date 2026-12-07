@@ -54,13 +54,13 @@ const files = (output) => {
 };
 
 const change = async (output, look, settings) => {
-  const key = `${output.name}:${look.option}`;
+  const key = `${output.name}:${look.platform}`;
   keep = document.activeElement?.closest?.(`#${ID} [data-key]`)?.dataset.key;
   saving = key;
   failed.delete(key);
   show();
   try {
-    const response = await fetch("/api/look", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ output: output.name, option: look.option, settings }) });
+    const response = await fetch("/api/look", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: look.platform, settings }) });
     const answer = await response.json();
     if (!response.ok) throw new Error(answer.error);
   } catch (error) {
@@ -72,7 +72,7 @@ const change = async (output, look, settings) => {
 };
 
 const lookControls = (output, look) => {
-  const key = `${output.name}:${look.option}`;
+  const key = `${output.name}:${look.platform}`;
   const busy = saving !== undefined;
   const heading = make("h5", { text: `Look in ${look.name}` });
   if (look.error) return make("div", { class: "look" }, heading, make("p", { class: "problem", role: "alert", text: look.error }));

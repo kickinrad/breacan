@@ -8,7 +8,7 @@ Install the reference skill from the Breacán market with `/plugin install breac
 
 ## Usage
 
-In `breacan.config.ts`, set `options: { "@breacan/apple": { look: "tinted" } }`. [The Look](../../docs/look.md) has the parts and presets.
+In `breacan.config.ts`, set `platforms: { ios: "tinted" }`. [Settings](../../docs/look.md) has the parts and presets.
 
 The language gives colour (Apple's default light and dark swatches), type, the 44 pt `touch-min`, SF Symbols and system chrome. It gives no corner, motion, elevation or component values, because Apple publishes no fixed scale for them; the theme's stay. It provides no native component code.
 

@@ -15,8 +15,8 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 
 const ADDON = `import { defineAddon, defineBase, defineOutput } from "breacan";
 export default defineAddon({ name: "stand-ins", parts: [
-  defineBase({ name: "fruit", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: () => ({ tokens: { fruit: { $type: "fontFamily", face: { $value: "{font.body}" } } } }) }),
-  defineOutput({ name: "dump", platform: "fruit", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, platforms, theme, options }) => [{
+  defineBase({ name: "fruit", base: "neutral", system: true, modes: { light: "light", dark: "dark" }, tokens: () => ({ tokens: { fruit: { $type: "fontFamily", face: { $value: "{font.body}" } } } }) }),
+  defineOutput({ name: "dump", system: "fruit", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, systems: platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
       contrast: theme.contrast,
       own: Object.fromEntries(permutations.map((each) => [each.mode.name, Object.fromEntries(each.tokens.map((token) => [token.path, token.value?.hex ?? token.value]))])),

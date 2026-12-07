@@ -89,16 +89,16 @@ export default ({ context, live }: Studio): View => {
   const inspect = async (path: string, modeName: string, renderer: string) => {
     const { name, component, combo, part, states } = readPart(path);
     if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
-    // A platform's frame draws from that platform's resolution, over its own base chain; any other from the theme's.
-    const platform = context.parts("output").find((each) => each.name === renderer)?.platform;
+    // A system's frame draws from that system's resolution, over its own base chain; any other from the theme's.
+    const platform = context.parts("output").find((each) => each.name === renderer)?.system;
     // Everything comes from one build: the one the frames show, kept while theme.toml does not build.
     const build = live.current();
-    const { platforms, mappings } = build;
+    const { systems: platforms, mappings } = build;
     // The theme's [contrast.exceptions] as the kits and theme.toml merge them, from the same read.
     const { exceptions } = build;
     const permutations = platform ? platforms[platform]?.permutations : build.permutations;
     if (!permutations) throw new Error(`the ${renderer} frame's platform ${platform} has no resolution (platforms: ${Object.keys(platforms).join(", ") || "none"})`);
-    const chain = platform ? build.platformBases[platform] ?? [] : build.bases;
+    const chain = platform ? build.systemBases[platform] ?? [] : build.bases;
     // A role's source: the first base down the chain whose mapping table fills it, rather than keeping the value of
     // the base below; a role every table keeps is the nearest table's `kept`.
     const sourceOf = (role: string) => {

@@ -66,4 +66,4 @@ const write = async ({ theme: { name }, permutations: [{ tokens }], options, out
 };
 
 /** The tailwind addon: `addons: [tailwind]` in breacan.config.ts. */
-export default defineAddon({ name: "@breacan/tailwind", parts: [defineOutput({ name: "tailwind", group: "apps", summary: "Tailwind theme variables that follow the theme's roles.", options, write })] });
+export default defineAddon({ name: "@breacan/tailwind", parts: [defineOutput({ name: "tailwind", group: "apps", summary: "Tailwind theme variables that follow the theme's roles.", platforms: ["web"], options, write })] });

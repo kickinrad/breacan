@@ -24,7 +24,7 @@ const project = () => {
   writeFileSync(join(root, "theme.toml"), 'name = "disk"\n');
   return root;
 };
-const theme = { file: "theme.toml", statesModes: false, bases: [], platformBases: {}, kits: [], foundation: "breacan", exceptions: [] };
+const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "breacan", exceptions: [] };
 // A stand-in core whose snapshot read `text`, and whose check gives `report`.
 const context = (root: string, report: () => Promise<unknown>, text: Snapshot["text"] = 'name = "read"\n') => ({
   root,
@@ -59,7 +59,8 @@ const local = defineAddon({ name: "local", parts: [
 
 export default defineConfig({
   addons: [web, material, apple, studio, local],
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/material": { webLook: "branded" } },
+  options: { breacan: { path: "styles/tokens.css" } },
+  platforms: { web: { follows: "material", setting: "branded" } },
 });
 `;
 

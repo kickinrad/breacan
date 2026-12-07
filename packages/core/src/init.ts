@@ -11,6 +11,7 @@ import { addonModule, buildFresh, install, installable } from "./add.ts";
 import type { Addon, BasePart } from "./addon.ts";
 import { builtins } from "./builtins.ts";
 import dtcg from "./dtcg.ts";
+import web from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
 import { foundationOf, readTheme, THEME } from "./theme.ts";
@@ -24,6 +25,9 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const NOTES = "notes.md";
 const SNAPSHOT = "design/site.json";
 const DESIGN_MD = "@breacan/design-md";
+const STUDIO = "@breacan/studio";
+// The core's web renderer, which draws a platform in studio when its system has no renderer of its own.
+const WEB = "breacan/web";
 
 export const INIT_FLAGS = {
   name: { type: "string", value: "name", description: "The theme's name. Default: the folder's name." },
@@ -38,11 +42,12 @@ Sets up the current folder: installs breacan and the addons, writes ${THEME} and
 
 ${describeFlags(INIT_FLAGS)}`;
 
-// The files a first build writes with no addon beyond the ones init always wires: the receipt, the css output and the
-// dtcg output, at the paths their options default to. Another addon's files are not known until it is installed.
+// The files a first build writes with no addon beyond the ones init always wires: the receipt, the css output, the
+// dtcg output and the web renderer's, at the paths their options default to. Another addon's files are not known until
+// it is installed.
 const planned = (name: string) => {
   const folder = (addon: Addon, part: string) => addon.parts.find((each) => each.name === part)!.options!.path.default as string;
-  return [RECEIPT, folder(builtins, "css"), join(folder(dtcg, "dtcg"), `${name}.tokens.json`), join(folder(dtcg, "dtcg"), `${name}.resolver.json`)];
+  return [RECEIPT, folder(builtins, "css"), join(folder(dtcg, "dtcg"), `${name}.tokens.json`), join(folder(dtcg, "dtcg"), `${name}.resolver.json`), join(folder(web, "web"), "components.css"), join(folder(web, "web"), "index.html")];
 };
 
 type Source =
@@ -68,11 +73,11 @@ export const sourceOf = (root: string, from: string): Source => {
 };
 
 // The bases a project of init's has, to read a kit's chain with the core's own reader. `material` and `apple` are the
-// platform ones, which is what makes a kit's foundation.
-const known = (name: string): BasePart => ({ kind: "base", name, ...(name === "neutral" ? {} : { base: "neutral" }), ...(FOUNDATIONS.includes(name) && { platform: true }) } as BasePart);
+// design systems, which is what makes a kit's foundation.
+const known = (name: string): BasePart => ({ kind: "base", name, ...(name === "neutral" ? {} : { base: "neutral" }), ...(FOUNDATIONS.includes(name) && { system: true }) } as BasePart);
 const KNOWN = ["neutral", ...FOUNDATIONS.filter((each) => each !== "breacan")];
 
-// The foundation a kit stands on, read as the build reads it: its own `foundation`, else the platform base its chain
+// The foundation a kit stands on, read as the build reads it: its own `foundation`, else the design system its chain
 // holds, through the kits it starts from. `file` is the kit's theme.toml from `root`.
 const kitFoundation = async (root: string, file: string) => {
   try { return foundationOf(await readTheme(root, file, KNOWN), KNOWN.map(known)); }
@@ -92,7 +97,7 @@ const kitFile = (root: string, ref: string) => {
 // A kit brings its foundation, so any `--foundation` that is not the kit's is refused, one of breacan included.
 const foundationFor = (ref: string, kit: string, given: string | undefined) => {
   if (given === undefined || given === kit) return kit;
-  const why = kit === "breacan" ? "a kit on breacan takes no platform base" : `${given} would give the theme two platform bases (${kit} and ${given}), and a theme has one foundation`;
+  const why = kit === "breacan" ? "a kit on breacan takes no design system" : `${given} would give the theme two design systems (${kit} and ${given}), and a theme has one foundation`;
   throw new Error(`init: the kit ${ref} stands on ${kit}, so --foundation ${given} does not fit it: ${why}; drop --foundation, or use --foundation ${kit}`);
 };
 
@@ -174,6 +179,7 @@ export const init = async (root: string, args: string[]) => {
   }
   console.log(`
 Next:
+${addons.includes(STUDIO) ? "  breacan studio   see your theme on a web page, and edit it" : "  breacan add studio   then breacan studio, to see your theme on a web page and edit it"}
   breacan check    holds the files to the receipt and runs each addon's checks; build does not run them, so run check before you commit${guidance ? `\n  ${NOTES}         fill in its sections so an app's agent gets the kit's rules in DESIGN.md` : ""}
   breacan add      lists the outputs you can add`);
 };
@@ -208,7 +214,7 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
     if (seed) config = wire(config, { from: "breacan/scheme", name: "scheme", options: { seed } });
     if (source.kind === "image") config = wire(config, { from: input[0], name: input[0], options: { file: source.file } });
     if (source.kind === "website") config = wire(config, { from: input[0], name: input[0], options: { url: source.url } });
-    for (const from of ["breacan/dtcg", ...platform, ...addons]) config = wire(config, { from });
+    for (const from of ["breacan/dtcg", WEB, ...platform, ...addons]) config = wire(config, { from });
     return guidance ? wire(config, { from: DESIGN_MD, name: DESIGN_MD, options: { notes: NOTES } }) : config;
   };
   const themeOf = (kit?: string) => [

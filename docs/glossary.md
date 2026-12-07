@@ -30,13 +30,13 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | adaptation | The theme expressed in another design language, such as Apple iOS for an app on that device. It is native when its language is in the theme's foundation. See [Studio](studio.md). | |
 | source | Who supplied a value, following aliases to the table that writes it: the theme (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
 | base | A part a foundation's chain is built from. Bases chain. A theme.toml never names one but through `foundation`. | extends, include, builtin |
-| platform base | A base that a platform addon supplies, such as Material's or Apple's. | language |
+| design system | A base marked `system: true` that an addon supplies, such as Material 3's or Apple's. A platform follows one. See [Design systems](platforms.md#design-systems). | platform base, language |
 | kit | A foundation plus a theme, published for other projects to use. | |
 | guidance | The design rules a foundation, each kit and the theme give, read in that order: a base's `guidance` field, then each `notes.md`. See [DESIGN.md](../packages/design-md/README.md#notesmd). | |
 | input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
-| platform | Where an output lands, such as the web, Android or iOS. | |
-| Look | For one output, which of its seven parts (colour, type, shape, spacing, motion, elevation, icons) take the design language's values and which keep the theme's. See [The Look](look.md). | |
+| platform | Where an output's files run: `web`, `ios` or `android`. A platform appears when an installed output runs on it. See [Settings](look.md#platforms). | |
+| setting | For one platform, which of its seven parts (colour, type, shape, spacing, motion, elevation, icons) take its design system's values and which keep the theme's. See [Settings](look.md). | Look |
 
 ## Components and screens
 
@@ -71,4 +71,4 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 ## theme.toml sections
 
-`foundation`, `theme`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[platform.<name>]`. The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.
+`foundation`, `theme`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[system.<name>]` (was `[platform.<name>]`, which still reads). The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.

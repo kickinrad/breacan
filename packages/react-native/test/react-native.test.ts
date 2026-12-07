@@ -143,14 +143,14 @@ test("a value with no native form fails, naming the token", () => {
   expect(em(style({ value: 1.5, unit: "em" }, 1.4))).toThrow("Invalid typography fontSize dimension");
 });
 
-// A theme that declares the platforms apple and material. Material is the real addon; `apple` is a stand-in base, since
-// the apple addon is not built yet, with a token of its own for the theme to set.
+// A theme on the systems apple and material, the defaults for iOS and Android. Material is the real addon; `apple` is a
+// stand-in base with a token of its own for the theme to set, and `fluent` a system no platform follows.
 const APPLE = `import { defineAddon, defineBase } from "breacan";
-const platform = (name) => defineBase({
-  name, base: "neutral", platform: true,
+const platform = (name, defaultFor) => defineBase({
+  name, base: "neutral", system: true, defaultFor,
   tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: scheme === "dark" ? "#0a84ff" : "#007aff" } } } }),
 });
-export default defineAddon({ name: "apple-stand-in", parts: [platform("apple"), platform("fluent")] });
+export default defineAddon({ name: "apple-stand-in", parts: [platform("apple", ["ios"]), platform("fluent", [])] });
 `;
 const platformProject = (theme: string) => {
   const dir = project("{}", theme);
@@ -184,13 +184,20 @@ test("a theme that declares apple and material gets ios and android themes, each
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 
-test("a declared platform with no React Native name is skipped with a warning, not a failure", async () => {
+test("a theme is written for each platform that follows a system: one switched off or on the foundation has none", async () => {
+  // A system the theme declares that no platform follows adds no theme.
   const dir = platformProject(`${TWO_PLATFORMS}\n[platform.fluent]\n`);
-  const built = breacan(dir, "build");
-  expect(built.exitCode).toBe(0);
-  expect(built.stderr).toContain('warning: react-native: the platform "fluent" has no React Native name (apple is ios, material is android), so it is left out of themes');
-  const module = await import(join(dir, "ports/react-native/tokens.ts"));
-  expect(Object.keys(module.themes)).toEqual(["ios", "android"]);
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(Object.keys((await import(join(dir, "ports/react-native/tokens.ts"))).themes)).toEqual(["ios", "android"]);
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, readFileSync(config, "utf8").replace("options: { breacan:", "platforms: { android: false }, options: { breacan:"));
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(readFileSync(join(dir, "ports/react-native/tokens.ts"), "utf8")).toContain('export const themes = {\n  "ios": {');
+  expect(readFileSync(join(dir, "ports/react-native/tokens.ts"), "utf8")).not.toContain('"android"');
+  // With no system installed, both platforms follow the foundation, and the file has the theme's tokens alone.
+  const plain = project();
+  expect(breacan(plain, "build").stderr).toBe("");
+  expect(readFileSync(join(plain, "ports/react-native/tokens.ts"), "utf8")).not.toContain("themes");
 });
 
 
@@ -203,19 +210,19 @@ test("a theme's [tokens] reach the file: the kit's own spacing, durations and ea
   expect(module.tokens.default.kit.easing.land).toEqual([0.25, 1, 0.5, 1]);
 });
 
-test("each platform's theme takes its own Look: androidLook colour takes Material's accent, and the default keeps the theme's", async () => {
+test("each platform's theme takes its own setting: Android's colour takes Material's accent, and the default keeps the theme's", async () => {
   const theme = `${TWO_PLATFORMS}\n[roles]\ncolor.accent.default = "#1d4ed8"\ncolor.on-accent.default = "#ffffff"\n\n[modes.dark.roles]\ncolor.accent.default = "#93c5fd"\ncolor.on-accent.default = "#000000"\n`;
-  const built = async (options: string) => {
+  const built = async (platforms: string) => {
     const dir = platformProject(theme);
     const config = join(dir, "breacan.config.ts");
-    writeFileSync(config, readFileSync(config, "utf8").replace(`options: { breacan:`, `options: { "@breacan/react-native": ${options}, breacan:`));
+    writeFileSync(config, readFileSync(config, "utf8").replace(`options: { breacan:`, `platforms: ${platforms}, options: { breacan:`));
     const run = breacan(dir, "build");
     expect(run.exitCode, run.stderr).toBe(0);
     return import(join(dir, "ports/react-native/tokens.ts"));
   };
   const branded = await built("{}");
   expect(branded.themes.android.light.tokens.color.accent.default).toBe("#1d4ed8");
-  const material = await built('{ androidLook: "theme, colour=material" }');
+  const material = await built('{ android: "theme, colour=material" }');
   const accent = material.themes.android.light.tokens.color.accent.default;
   expect(accent).not.toBe("#1d4ed8");
   // A token that aliases the accent follows it, and the theme's own tokens and the other platform keep the theme's.
@@ -224,13 +231,9 @@ test("each platform's theme takes its own Look: androidLook colour takes Materia
   expect(material.themes.ios.light.tokens.color.accent.default).toBe("#1d4ed8");
 });
 
-test("a misspelled Look fails naming its option, and one set for a platform the theme does not declare fails saying so", () => {
-  const bad = breacan(project('{ iosLook: "tinted, colur=apple" }'), "build");
-  expect(bad.exitCode).toBe(1);
-  expect(bad.stderr).toContain('output react-native, option iosLook: "colur=apple" is not a preset');
-  const undeclared = breacan(project('{ iosLook: "apple" }'), "build");
-  expect(undeclared.exitCode).toBe(1);
-  expect(undeclared.stderr).toContain("output react-native, option iosLook: it sets a Look in apple, which this theme does not declare; add the platform apple to the theme, or remove the option");
-  // Left at its default, the same Look is no error.
-  expect(breacan(project(), "build").exitCode).toBe(0);
+test("an old iosLook or androidLook fails, saying to set the platform's setting instead", () => {
+  const ios = breacan(project('{ iosLook: "tinted" }'), "build");
+  expect(ios.exitCode).toBe(1);
+  expect(ios.stderr).toContain(`the option "iosLook" is gone; set ios's setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded`);
+  expect(breacan(project('{ androidLook: "theme" }'), "build").stderr).toContain('the option "androidLook" is gone; set android\'s setting instead');
 });

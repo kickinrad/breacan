@@ -43,7 +43,7 @@ export const appleTokens = (dark: boolean) => {
 export default defineAddon({
   name: "@breacan/apple",
   parts: [
-    defineBase({ name: "apple", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
-    defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme in Apple's design language for an iOS app, with a preview.", platform: "apple", options: OPTIONS, removed: REMOVED, looks: { look: "apple" }, write, render }),
+    defineBase({ name: "apple", base: "neutral", system: true, defaultFor: ["ios"], modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
+    defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme in Apple's design language for an iOS app, with a preview.", platforms: ["ios"], system: "apple", options: OPTIONS, removed: REMOVED, write, render }),
   ],
 });

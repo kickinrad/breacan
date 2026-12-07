@@ -40,6 +40,7 @@ export const builtins = defineAddon({
       title: "Web CSS",
       group: "apps",
       summary: "A stylesheet of custom properties for every role, for any web page.",
+      platforms: ["web"],
       options: {
         path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
         css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
@@ -51,10 +52,12 @@ export const builtins = defineAddon({
       // A block holds every token that differs between modes, as that mode resolves it, so when two queries match at once
       // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
       // Each text style's tracking is a variable of its own beside it (`withTracking`).
-      // After the stylesheet, which comes first, it writes the files of each served face the theme names (./fonts.ts).
+      // It writes Web's family, with Web's setting applied. After the stylesheet, which comes first, it writes the files of
+      // each served face the theme names (./fonts.ts).
       // Only when a build wrote fonts.css: the theme may name no served face, and then there is nothing to import.
       snippet: ({ fonts, fontsFrom }) => existsSync(join(process.cwd(), fonts, "fonts.css")) ? importLine({ path: fonts, from: fontsFrom }) : "",
-      write: ({ permutations: resolved, options, warn }) => {
+      write: ({ platforms, options, warn }) => {
+        const resolved = platforms.web!.permutations;
         const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);
         const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
         const [first, ...rest] = permutations;
@@ -144,7 +147,7 @@ export const builtins = defineAddon({
     }),
     defineCommand({
       name: "look",
-      summary: "Show each output's Look, or set which parts take the design language's values.",
+      summary: "Show each platform's setting, or set how far it follows its design system.",
       help: LOOK_HELP,
       run: look,
     }),
