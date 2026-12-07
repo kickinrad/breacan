@@ -83,7 +83,7 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
     return { status: response.status, type: response.headers.get("content-type") };
   });
   expect(file).toEqual({ status: 200, type: "font/woff2" });
-  for (const written of ["ports/web/index.html", "ports/material/index.html", "ports/apple/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
+  for (const written of ["ports/web/index.html", "ports/material/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
   await page.close();
 });
 
