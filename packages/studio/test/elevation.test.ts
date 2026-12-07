@@ -53,13 +53,18 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
 });
 
 test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
-  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow and its own red. Both Material
-  // outputs take Material's colour, so their red is Material's, harmonized toward the theme's primary (docs/look.md).
-  const config = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8").replace('"@breacan/material": { webLook: "branded" }', '"@breacan/material": { sysLook: "material", webLook: "material" }');
-  expect(config).toContain("sysLook");
+  // The fixture starts from neutral, so its tokens.css with Web on the theme has no --md-sys-color-shadow and its own red.
+  // With Web at Material's colour, the Material outputs' red is Material's, harmonized toward the theme's primary
+  // (docs/look.md). Web's one setting reaches tokens.css too, so the theme's comes from a build with Web on the theme.
+  const fixture = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8");
+  const config = fixture.replace('setting: "branded"', 'setting: "material"');
+  expect(config).toContain('setting: "material"');
   const dir = project(config);
   expect(breacan(dir, "build").out).toContain("wrote");
-  const [tokens, components, sys, html] = ["styles/tokens.css", "ports/material/components.css", "ports/md-sys/md-sys.css", "ports/material/index.html"].map((path) => readFileSync(join(dir, path), "utf8"));
+  const plain = project(fixture.replace('web: { follows: "material", setting: "branded" }', 'web: "theme"'));
+  expect(breacan(plain, "build").out).toContain("wrote");
+  const tokens = readFileSync(join(plain, "styles/tokens.css"), "utf8");
+  const [components, sys, html] = ["ports/material/components.css", "ports/md-sys/md-sys.css", "ports/material/index.html"].map((path) => readFileSync(join(dir, path), "utf8"));
   expect(tokens).not.toContain("--md-sys-color-shadow");
   // The page's default mode, on :root.
   const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];

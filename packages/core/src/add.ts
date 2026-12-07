@@ -7,13 +7,17 @@
 import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Addon, OptionSpec } from "./addon.ts";
+import type { Addon, OptionSpec, OutputPart } from "./addon.ts";
 import index from "./addon-index.json" with { type: "json" };
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { appearing, OWN_SYSTEM } from "./platforms.ts";
 import { CONFIG, STARTER, wire } from "./wire.ts";
 
 export const ADD_FLAGS = {
   option: { type: "string", multiple: true, value: "name=value", description: "Set an option of the addon in breacan.config.ts. Repeat it for each option." },
+  systems: { type: "boolean", description: "For an output on several platforms: install each platform's own design system, such as Apple for iOS and Material for Android, so each platform follows it." },
+  "no-systems": { type: "boolean", description: "For an output on several platforms: install no design system, so each platform follows the foundation." },
+  yes: { type: "boolean", description: "Take yes for each question, as --systems does." },
 } satisfies Record<string, FlagSpec>;
 export const ADD_HELP = `usage: breacan add [<addon>] [options]
 
@@ -101,6 +105,16 @@ export const listIndex = () => {
   return index.map((entry) => `${entry.name.padEnd(width("name"))}  ${entry.type.padEnd(width("type"))}  ${entry.description}`).join("\n");
 };
 
+/** The answer to add's one question: a flag's, --yes's, or the person's on the terminal (`asker`); with no terminal, yes. */
+export const ownSystems = (platforms: string[], flags: { systems?: boolean; "no-systems"?: boolean; yes?: boolean }, asker = ask) => {
+  if (flags.systems && flags["no-systems"]) throw new Error("add: give --systems or --no-systems, not both");
+  if (flags.systems || flags["no-systems"]) return flags.systems === true;
+  const answer = asker(`It runs on ${platforms.join(" and ")}. Use each platform's own design system, such as Apple's look on iOS and Material's on Android? (yes or no)`, "yes", flags.yes ?? false);
+  if (/^y(es)?$/i.test(answer)) return true;
+  if (/^no?$/i.test(answer)) return false;
+  throw new Error(`add: answer yes or no, not ${JSON.stringify(answer)}; or give --systems or --no-systems`);
+};
+
 export const add = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("add", args, ADD_FLAGS);
   if (positionals.length === 0 && !flags.option?.length) return console.log(listIndex());
@@ -127,9 +141,18 @@ export const add = async (root: string, args: string[]) => {
     options[key] = typed(key, spec.type, answer);
   }
 
+  // One question for an output on several platforms: whether each follows its own design system, installed here.
+  const runsOn = appearing(addon.parts.filter((part): part is OutputPart => part.kind === "output"));
+  const offered = runsOn.length > 1 ? runsOn.flatMap((platform) => (OWN_SYSTEM[platform] ? [OWN_SYSTEM[platform]] : [])).filter((each) => each !== from) : [];
+  const systems = offered.length && ownSystems(runsOn, flags) ? offered : [];
+  // A system the project already depends on is wired, not installed again.
+  const manifest = existsSync(join(root, "package.json")) ? JSON.parse(await readFile(join(root, "package.json"), "utf8")) : {};
+  const missing = systems.filter((system) => !manifest.dependencies?.[system] && !manifest.devDependencies?.[system]);
+  if (missing.length) install(root, missing);
+
   const file = join(root, CONFIG);
   const before = existsSync(file) ? await readFile(file, "utf8") : undefined;
-  await writeFile(file, wire(before ?? STARTER, { from, name: addon.name, options }));
+  await writeFile(file, systems.reduce((code, system) => wire(code, { from: system }), wire(before ?? STARTER, { from, name: addon.name, options })));
   let built: string;
   try { built = buildFresh(root); }
   catch (error) {
@@ -137,6 +160,6 @@ export const add = async (root: string, args: string[]) => {
     else await writeFile(file, before);
     throw error;
   }
-  console.log(`added ${from} to ${CONFIG}`);
+  console.log(`added ${[from, ...systems].join(", ")} to ${CONFIG}`);
   process.stdout.write(built);
 };

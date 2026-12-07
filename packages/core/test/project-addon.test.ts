@@ -140,7 +140,7 @@ test("an output's summary and group must be a line of text and one of apps, tool
   writeFileSync(addon, original.replace(output, `${output} group: "apps", summary: "A stylesheet.",`));
   expect(report(dir).problems.filter((each) => each.kind === "build")).toEqual([]);
   writeFileSync(addon, original.replace(output, `${output} group: "plugins",`));
-  expect(report(dir).problems[0]!.message).toContain('the group of the output "app-brand" must be one of apps, tools, agents, not "plugins"');
+  expect(report(dir).problems[0]!.message).toContain('the group of the output "app-brand" must be one of apps, themes, tools, agents, not "plugins"');
   writeFileSync(addon, original.replace(output, `${output} summary: " ",`));
   expect(report(dir).problems[0]!.message).toContain('the summary of the output "app-brand" must be one line of text');
   writeFileSync(addon, original.replace(output, `${output} summary: "One.\\nTwo.",`));

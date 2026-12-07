@@ -62,18 +62,18 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     if ("error" in read.resolved) { fail(read.resolved.error); permutations = modesOf(toml); } else permutations = read.resolved.permutations;
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
     // A theme that does not read has no foundation to name.
-    let chains: Pick<ThemeRead, "statesModes" | "bases" | "platformBases" | "kits" | "exceptions"> & { foundation?: string } = { statesModes: false, bases: [], platformBases: {}, kits: [], exceptions: [] };
+    let chains: Pick<ThemeRead, "statesModes" | "bases" | "systemBases" | "kits" | "exceptions"> & { foundation?: string } = { statesModes: false, bases: [], systemBases: {}, kits: [], exceptions: [] };
     if ("error" in read.theme) fail(read.theme.error); else chains = read.theme;
-    const { statesModes, bases, platformBases, kits, foundation, exceptions } = chains;
+    const { statesModes, bases, systemBases, kits, foundation, exceptions } = chains;
     const problems: Problem[] = read.problems;
     // Who supplied each value, from this build, so a page that opens after a later edit fails shows both together.
     const reportError = unbuilt === undefined && "error" in read.report ? read.report.error : undefined;
     const report = unbuilt === undefined && !("error" in read.report) ? read.report : undefined;
-    // Each platform's resolution and every base's mapping table, kept with this build, so the inspector explains a
+    // Each system's resolution and every base's mapping table, kept with this build, so the inspector explains a
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
-    const { platforms, mappings }: Pick<Exclude<Snapshot["resolved"], Unread>, "platforms" | "mappings"> = unbuilt === undefined && !("error" in read.resolved) ? read.resolved : { platforms: {}, mappings: {} };
+    const { systems, mappings }: Pick<Exclude<Snapshot["resolved"], Unread>, "systems" | "mappings"> = unbuilt === undefined && !("error" in read.resolved) ? read.resolved : { systems: {}, mappings: {} };
     return {
-      file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, platformBases, kits, foundation, exceptions, platforms, mappings, problems, report, reportError, unbuilt,
+      file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, systemBases, kits, foundation, exceptions, systems, mappings, problems, report, reportError, unbuilt,
       name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }),
     };
   };

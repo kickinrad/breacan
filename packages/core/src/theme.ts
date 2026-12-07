@@ -17,7 +17,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { leaves } from "./paths.mjs";
 import { LENGTH } from "./css.ts";
-import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, OptionsOf, OptionsSchema, Permutation, PlatformResolution, Problem, Scheme, Source, ThemeMode, Token, TokenTree } from "./addon.ts";
+import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, OptionsOf, OptionsSchema, Permutation, Problem, Scheme, SystemResolution, Source, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
 import { Hct, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
 import { componentTokens, componentTree, contrastProblems, type FoundProblem, hexOf, isComponentToken, type Measured, PROPERTIES } from "./components.ts";
@@ -30,8 +30,8 @@ export const DEFAULT_BASE = "neutral";
 const SEEDED_BASE = "scheme";
 /** The foundation of a theme whose chain holds no platform base: Breacán's own. */
 export const BREACAN = "breacan";
-const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "platform"];
-const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "platform"];
+const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "platform", "system"];
+const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "platform", "system"];
 // [fonts]: each face and the role it sets. A face is a family or a list of them, the fallbacks after it.
 const FONTS: Record<string, string> = { body: "font.body", display: "font.display", mono: "font.mono", icon: "icon.set" };
 const CONTRAST_KEYS = ["fg", "bg", "min", "why"];
@@ -330,7 +330,7 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   const entries = [...parts.map((name) => ({ name, kit: undefined as { path: string; scope: string[] } | undefined })), ...(stated as string[]).map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }))];
   const read = readModes(toml.modes, entries.some((entry) => entry.kit));
   const modes = read?.modes;
-  const platforms = readPlatforms("platform", toml.platform);
+  const platforms = readSystems("", toml);
   const theme: Theme = {
     file, name: name as string, ...(toml.name !== undefined && { named: true }), base, ...(foundation !== undefined && { foundation }), palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: platforms.roles,
     components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: platforms.components,
@@ -522,8 +522,24 @@ const readTokens = (table: string, value: unknown) => {
   return tokens;
 };
 
+// A system's tables, read from [system.<name>] and the older [platform.<name>] beside it (`at` is "" or `modes.<mode>.`).
+// One name may hold values in both, and a value given in both fails, naming the system table to keep.
+const readSystems = (at: string, t: Record<string, unknown>) => {
+  const [old, own] = [readPlatforms(`${at}platform`, t.platform), readPlatforms(`${at}system`, t.system)];
+  const merged = (group: "roles" | "components") => {
+    const result: Record<string, Record<string, string | number>> = { ...old[group] };
+    for (const [name, values] of Object.entries(own[group])) {
+      const twice = Object.keys(values).find((path) => Object.hasOwn(result[name] ?? {}, path));
+      if (twice) fail(`${at}platform.${name}.${group} and ${at}system.${name}.${group} both set ${twice}; keep the one under system`);
+      result[name] = { ...result[name], ...values };
+    }
+    return result;
+  };
+  return { roles: merged("roles"), components: merged("components") };
+};
+
 // A mode's platform roles, its own components and its platform components, as the fields of its tables.
-const tablesOf = (platforms: ReturnType<typeof readPlatforms>, table: string, t: Record<string, unknown>) =>
+const tablesOf = (platforms: ReturnType<typeof readSystems>, table: string, t: Record<string, unknown>) =>
   ({
     platform: platforms.roles, components: readRoles(`${table}.components`, t.components), tokens: readTokens(`${table}.tokens`, t.tokens),
     platformComponents: platforms.components, derived: readDerived(`${table}.derived`, t.derived),
@@ -592,7 +608,7 @@ const readModes = (value: unknown, partial = false): { first?: string; modes: Re
     if (t.media !== undefined && !isMediaQueryList(t.media as string)) fail(`the mode ${mode} media ${JSON.stringify(t.media)} is not a media query list, such as "(prefers-color-scheme: light)" or "screen and (min-width: 40rem)"`);
     modes[mode] = {
       ...(t.media !== undefined && { media: t.media as string }), ...(t.scheme !== undefined && { scheme: readScheme(`modes.${mode}`, t.scheme) }),
-      palette: readPalette(`modes.${mode}.palette`, t.palette), roles: readRoles(`modes.${mode}.roles`, t.roles), ...tablesOf(readPlatforms(`modes.${mode}.platform`, t.platform), `modes.${mode}`, t),
+      palette: readPalette(`modes.${mode}.palette`, t.palette), roles: readRoles(`modes.${mode}.roles`, t.roles), ...tablesOf(readSystems(`modes.${mode}.`, t), `modes.${mode}`, t),
     };
   }
   return { ...(first !== undefined && { first: first as string }), modes };
@@ -638,15 +654,15 @@ export const chainFor = (name: string | string[], bases: BasePart[], platform?: 
   const own = chain(name, bases);
   if (platform === undefined) return own;
   const under = chain(platform, bases);
-  return [...under, ...own.filter((base) => !under.includes(base) && !base.platform)];
+  return [...under, ...own.filter((base) => !under.includes(base) && !base.system)];
 };
 
 /**
  * The theme's foundation: the platform base in its chain, kits' chains included, else the `foundation` it names, or
- * "breacan" when there is none. A chain with two platform bases fails, as does a `foundation` the chain does not have.
+ * "breacan" when there is none. A chain with two design systems fails, as does a `foundation` the chain does not have.
  */
 export const foundationOf = (theme: Theme, bases: BasePart[]): string => {
-  const platforms = chain(theme.base, bases).filter((base) => base.platform).map((base) => base.name);
+  const platforms = chain(theme.base, bases).filter((base) => base.system).map((base) => base.name);
   const through = theme.kits?.length ? ` (the themes it starts from included: ${theme.kits.join(", ")})` : "";
   if (platforms.length > 1) fail(`the theme starts from the platform bases ${platforms.join(" and ")}${through}, but a theme has one foundation; keep one`);
   const found = platforms[0] ?? theme.foundation ?? theme.inherited ?? BREACAN;
@@ -740,19 +756,22 @@ export const sourcesFor = async (
   return sourcesOf(theme, compile(theme, own, inputs, true), own.modes);
 };
 
-// A platform base the project has: a base marked `platform`.
+// A design system the project has: a base marked `system`.
 const platformBase = (name: string, bases: BasePart[], where: string) => {
   const found = bases.find((base) => base.name === name);
   if (!found) fail(`${where} names no base this project has (bases: ${bases.map((base) => base.name).join(", ")})`);
-  if (!found!.platform) fail(`${where} names a base that is not a platform base (platform bases: ${bases.filter((base) => base.platform).map((base) => base.name).join(", ") || "none"})`);
+  if (!found!.system) fail(`${where} names a base that is not a design system (systems: ${bases.filter((base) => base.system).map((base) => base.name).join(", ") || "none"})`);
 };
 
-/** The platforms a build resolves: the theme's own, then each one an output needs (`needed`) that the theme does not declare. */
-export const platformsFor = (theme: Theme, bases: BasePart[], needed: { output: string; platform: string }[] = []): string[] => {
+/** A system the build must resolve, and who needs it, such as "the output apple" or "the platform ios". */
+export interface Needed { by: string; system: string }
+
+/** The systems a build resolves: the theme's own, then each one an output or a platform needs (`needed`) that the theme does not declare. */
+export const platformsFor = (theme: Theme, bases: BasePart[], needed: Needed[] = []): string[] => {
   const platforms = platformsOf(theme, bases);
-  for (const { output, platform } of needed) {
-    platformBase(platform, bases, `the output ${output} needs the platform ${platform}, which`);
-    if (!platforms.includes(platform)) platforms.push(platform);
+  for (const { by, system } of needed) {
+    platformBase(system, bases, `${by} needs the system ${system}, which`);
+    if (!platforms.includes(system)) platforms.push(system);
   }
   return platforms;
 };
@@ -1621,7 +1640,9 @@ export const adaptedProblems = (theme: Theme, permutations: Permutation[], platf
 export interface Resolved {
   modes: ThemeMode[];
   permutations: Permutation[];
-  platforms: Record<string, PlatformResolution>;
+  platforms: Record<string, SystemResolution>;
+  /** The foundation's base chain alone in the theme's modes, when a platform follows a foundation that is no design system (`foundationLanguage`). */
+  language?: Permutation[];
   /** The mapping table of every base in any chain the build loaded, the theme's own and each platform's, by base name, for the default mode. */
   mappings: Record<string, Mapping>;
   /** Each [contrast] exception, with the floor it lowers and the lowest ratio its pair reads, where. */
@@ -1654,7 +1675,7 @@ const tokenPaths = (theme: Theme): [string, string][] => [
  */
 export const resolveAll = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,
-  optionsOf: (base: BasePart) => Record<string, unknown>, inputs: { name: string; result: InputResult }[], needed: { output: string; platform: string }[] = [],
+  optionsOf: (base: BasePart) => Record<string, unknown>, inputs: { name: string; result: InputResult }[], needed: Needed[] = [], foundationLanguage = false,
 ): Promise<Resolved> => {
   checkExceptions(theme);
   foundationOf(theme, bases);
@@ -1667,6 +1688,13 @@ export const resolveAll = async (
     catch (error) { if (!(error instanceof Unheld)) throw error; failing.push(error); return []; }
   };
   const resolved: Resolved = { modes: own.modes, permutations: holding(() => permutationsOf(theme, own, inputs)), platforms: {}, mappings: { ...own.mappings }, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
+  // A platform that follows a foundation that is no design system takes that foundation's values alone: its base's chain,
+  // or the default base's for Breacán's own.
+  if (foundationLanguage) {
+    const standing = foundationOf(theme, bases);
+    const alone = new Set(chain(standing === BREACAN ? DEFAULT_BASE : standing, bases).map((base) => base.name));
+    resolved.language = permutationsOf(bare(theme), { ...own, byMode: Object.fromEntries(Object.entries(own.byMode).map(([mode, list]) => [mode, list.filter((each) => alone.has(each.name))])) });
+  }
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.

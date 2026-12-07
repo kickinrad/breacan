@@ -20,7 +20,8 @@ setup();
 // normal), Material's body-large 0.5px (TypeScaleTokens.kt, material/material.tokens.json) and Apple's Body -0.43pt
 // (HIG Typography, tracking values).
 const TRACKING: Record<string, string> = { display: "-1px", title: "-0.5px", label: "1px", caption: "0.75px" };
-const BODY: Record<string, string> = { web: "normal", material: "0.5px", apple: "-0.43px" };
+// Web follows Material at branded in the fixture, so its body style is Material's, as the Material frame's is.
+const BODY: Record<string, string> = { web: "0.5px", material: "0.5px", apple: "-0.43px" };
 const DRAWN: Record<string, Record<string, string>> = {
   web: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },
   material: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },

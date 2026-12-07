@@ -11,7 +11,7 @@ import { lookPartOf, ROLES, type Mapping, type MappingRow, type Token } from "br
 import { cssValue } from "breacan/css";
 import { languageName } from "../../names.ts";
 import { json, type Studio, type View } from "../../respond.ts";
-import { LOOK_PART_NAMES, lookOf, platformsOf } from "../outputs/server.ts";
+import { LOOK_PART_NAMES, looksOf, systemNames, systemsOf } from "../outputs/server.ts";
 import { sourceWords } from "../theme/server.ts";
 
 /** What the language's value is, in the page's words: the language's own, computed from its values, or our own pick. */
@@ -29,7 +29,7 @@ export default ({ context, live }: Studio): View => {
     const build = live.current();
     if (build.unbuilt !== undefined) throw new Error(build.unbuilt);
     const language = languageName(platform);
-    const chain = build.platformBases[platform] ?? [platform];
+    const chain = build.systemBases[platform] ?? [platform];
     const mappings: Record<string, Mapping> = build.mappings;
     // The words for where the theme's own value comes from. A theme whose sources cannot be read still gets its table,
     // with the reason beside it.
@@ -37,7 +37,7 @@ export default ({ context, live }: Studio): View => {
     const sources = (() => { try { return sourceWords(build.report, build.reportError); } catch (error) { sourcesError = failure(error); return undefined; } })();
     const byPath = (tokens: Token[]) => new Map<string, Token>(tokens.map((token) => [token.path, token]));
     // The language alone, by mode: the platform base's own values, with none of the theme's.
-    const alone = new Map((build.platforms[platform]?.language ?? []).map(({ mode, tokens }) => [mode.name, byPath(tokens)]));
+    const alone = new Map((build.systems[platform]?.language ?? []).map(({ mode, tokens }) => [mode.name, byPath(tokens)]));
     const byMode = build.permutations.map(({ mode, tokens }) => ({ mode, tokens: byPath(tokens) }));
     const rows = ROLES.flatMap((role) => {
       const part = lookPartOf(role.path);
@@ -58,21 +58,23 @@ export default ({ context, live }: Studio): View => {
   const read = async () => {
     await live.fresh();
     const build = live.current();
-    const listed = await context.outputs();
+    // Each platform's state from the last good build, read with the rest of it, so a theme.toml that stops parsing
+    // keeps the page; before any build has a report, the platforms as they read now.
+    const states = live.current().report?.platforms ?? await context.platforms();
     const parts = context.parts("output");
-    const names = [...new Set([...Object.keys(build.platforms), ...parts.flatMap(platformsOf)])];
+    const systems = systemNames(context.parts("base"));
+    const names = [...new Set([...Object.keys(build.systems), ...parts.flatMap((part) => systemsOf(part, states, systems))])];
     return {
       modes: build.permutations.map(({ mode }) => mode.name),
       adaptations: await Promise.all(names.map(async (name) => {
-        const users = parts.filter((part) => platformsOf(part).includes(name));
+        const users = parts.filter((part) => systemsOf(part, states, systems).includes(name));
         return {
           name,
           title: languageName(name),
           // The theme stands on the language: it is in the foundation's chain, kits included.
           native: build.foundation === name || build.bases.includes(name),
           outputs: users.map((part) => {
-            const summary = listed.find((each) => each.name === part.name);
-            return { name: part.name, title: part.title ?? part.name, looks: summary ? Object.entries(summary.looks ?? {}).filter(([, language]) => language === name).map(([option]) => lookOf(summary, option, name)) : [] };
+            return { name: part.name, title: part.title ?? part.name, looks: looksOf(part, states, systems).filter((look) => look.language === name) };
           }),
           table: await table(name).catch((error) => ({ error: failure(error) })),
         };
@@ -81,7 +83,7 @@ export default ({ context, live }: Studio): View => {
   };
 
   return {
-    state: () => ({ adaptations: [...new Set([...Object.keys(live.current().platforms), ...context.parts("output").flatMap(platformsOf)])].map((name) => ({ name, title: languageName(name) })) }),
+    state: () => ({ adaptations: [...new Set([...Object.keys(live.current().systems), ...context.parts("output").flatMap((part) => (part.system ? [part.system] : []))])].map((name) => ({ name, title: languageName(name) })) }),
     async route(request, url) {
       if (url.pathname !== "/api/adaptations" || request.method !== "GET") return undefined;
       try { return json(await read()); } catch (error) { return json({ error: failure(error) }, 500); }

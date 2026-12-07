@@ -50,8 +50,8 @@ const probe = defineAddon({ name: "probe", parts: [
     console.log(JSON.stringify(pages));
   } }),
   defineCommand({ name: "facts", summary: "s", run: async ({ theme, problems }) => {
-    const { bases, platformBases } = await theme();
-    console.log(JSON.stringify({ bases, platformBases, problems: await problems() }));
+    const { bases, systemBases } = await theme();
+    console.log(JSON.stringify({ bases, systemBases, problems: await problems() }));
   } }),
   // A problems() asked right after a build waits for it and sees its tree; one asked after a hand edit sees the edit.
   defineCommand({ name: "kept", summary: "s", run: async ({ build, problems }) => {
@@ -213,7 +213,7 @@ test("the facts call gives the base chains, and every problem breacan check prin
   const facts = breacan(dir, "facts");
   expect(facts.stderr).toBe("");
   expect(facts.stdout.trim().split("\n")).toHaveLength(1);
-  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "neutral"], platformBases: { material: ["material", "neutral"], apple: ["apple", "neutral"] }, problems: [] });
+  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "neutral"], systemBases: { material: ["material", "neutral"], apple: ["apple", "neutral"] }, problems: [] });
 
   // A pair the theme requires reads below its floor in every mode of the theme's family and Material's: the check lists
   // each one. Apple's label on its background reads 21:1, so Apple's family holds.

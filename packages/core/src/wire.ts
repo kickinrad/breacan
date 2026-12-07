@@ -64,9 +64,20 @@ export const wire = (code: string, { from, name, options }: Wiring) => {
   return `${generateCode(mod).code.trimEnd()}\n`;
 };
 
-/** The config's code with options of an addon it already lists set, such as a Look: `setOptions(code, "@breacan/apple", { look: "tinted" })`. */
-export const setOptions = (code: string, name: string, options: Record<string, unknown>) => {
-  const { mod, config } = configOf(code, `set ${Object.keys(options).join(", ")} under options["${name}"]`);
-  setIn(config, name, options);
+/**
+ * The config's code with `platform`'s setting set under `platforms`: as the setting of an entry that names the system
+ * the platform follows (`{ follows, setting }`), else as the entry itself.
+ */
+export const setPlatform = (code: string, platform: string, setting: string) => {
+  const { mod, config } = configOf(code, `set platforms.${platform} to ${JSON.stringify(setting)}`);
+  config.platforms ??= {};
+  // Only a map written out key by key can be edited without losing what a spread or a name holds, such as `follows`.
+  const byHand = `${CONFIG}: platforms.${platform} is not written out in the config, so breacan cannot set it; write ${JSON.stringify(setting)} there by hand`;
+  const ast = config.platforms.$ast as { type?: string; properties?: { type: string }[] } | undefined;
+  if (ast?.type !== "ObjectExpression" || ast.properties!.some((each) => each.type !== "ObjectProperty")) throw new Error(byHand);
+  const entry = config.platforms[platform];
+  if (entry?.$type === "object") entry.setting = setting;
+  else if (entry === undefined || typeof entry === "string") config.platforms[platform] = setting;
+  else throw new Error(byHand);
   return `${generateCode(mod).code.trimEnd()}\n`;
 };

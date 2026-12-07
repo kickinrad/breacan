@@ -10,6 +10,7 @@ import studio from "@breacan/studio";
 
 export default defineConfig({
   addons: [web, material, apple, studio],
-  // The Material frame takes Material's motion and spacing, so its springs and elevation show (docs/look.md).
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/material": { webLook: "branded" } },
+  // Web follows Material at branded, so the Material frame takes Material's motion and spacing, so its springs and elevation show (docs/look.md).
+  options: { breacan: { path: "styles/tokens.css" } },
+  platforms: { web: { follows: "material", setting: "branded" } },
 });

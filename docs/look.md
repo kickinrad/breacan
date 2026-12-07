@@ -4,13 +4,36 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# The Look
+# Settings
 
-A Look says, part by part, whether an output draws the theme in its design language's values or in the theme's own. This page is reference for a project that sets one and for an addon that declares one. Every output that draws the theme in a design language, such as Apple or Material 3, has its own Look.
+Each platform a project builds for has one setting. The setting says, part by part, whether the platform draws the theme in its design system's values or in the theme's own. This page is reference for a project that sets one and for an addon that reads one.
+
+## Platforms
+
+The platforms are `web`, `ios` and `android`. A platform appears when an installed output runs on it: the `css` output runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`.
+
+A platform follows a design system (see [Design systems](platforms.md#design-systems)). It follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
+
+`breacan.config.ts` sets the platforms in one map, `platforms`. Each value is one of these:
+
+| Value | Means |
+| --- | --- |
+| a setting, such as `"branded"` | The platform follows its system at that setting. |
+| `false` | The platform is off. Its outputs leave it out, and an output with no platform on does not run. |
+| `{ follows, setting }` | The platform follows the system `follows`, by its name, such as `"material"`, at `setting`. |
+
+```ts
+export default defineConfig({
+  addons: [web, apple, material, reactNative],
+  platforms: { web: { follows: "material", setting: "branded" }, ios: "tinted", android: false },
+});
+```
+
+A platform the map leaves out is on, at `theme`. `breacan check --json` reports each platform that is on and the system it follows (see [check --json](commands.md#check---json)).
 
 ## Parts
 
-A Look has seven parts. Each part is a switch: it takes the language's values or keeps the theme's.
+A setting has seven parts. Each part is a switch: it takes the system's values or keeps the theme's.
 
 | Part | Token groups |
 | --- | --- |
@@ -22,56 +45,46 @@ A Look has seven parts. Each part is a switch: it takes the language's values or
 | elevation | `elevation` |
 | icons | `icon` |
 
-The theme is the output's platform family: your theme's tables, kits and inputs over the language's base (see [Bases and platforms](platforms.md#platforms)). A part set to the language takes the language's own value, even where your theme set its own. The language's value comes from its platform base's own chain, resolved in your theme's modes. None of your tables, kits or other bases reach it.
+The theme is the platform's family: your theme's tables, kits and inputs over the system's base. A part set to the system takes the system's own value, even where your theme set its own. The system's value comes from its base's own chain, resolved in your theme's modes. None of your tables, kits or other bases reach it. On a foundation that is no design system, such as Breacán's, it comes from the foundation's own chain.
 
-A part moves whole values. A text style is one value, so the type part takes the language's size, weight, line height, tracking and face together. Your theme can set one field of a style, such as `type.body.tracking`, and the type part still takes the whole style. A token outside every part, such as `md.sys.color.primary` or a component token, follows the token it aliases.
+A part moves whole values. A text style is one value, so the type part takes the system's size, weight, line height, tracking and face together. Your theme can set one field of a style, such as `type.body.tracking`, and the type part still takes the whole style. A token outside every part, such as `md.sys.color.primary` or a component token, follows the token it aliases.
 
 ## Presets
 
 Four presets name the common settings.
 
-| Preset | Takes from the language | Keeps the theme's |
+| Preset | Takes from the system | Keeps the theme's |
 | --- | --- | --- |
-| The language's name (`apple`, `material`) | every part | nothing |
+| The system's name (`apple`, `material`) | every part | nothing |
 | `tinted` | type, shape, spacing, motion, elevation, icons | colour |
 | `branded` | spacing, motion, elevation, icons | colour, type, shape |
 | `theme` | nothing | every part |
 
-A Look option holds a preset, then each part that differs from it, comma-separated: `"branded, colour=apple"` is Branded with Apple's colour. `breacan look` writes the nearest preset and the fewest parts.
+A setting is a preset, then each part that differs from it, comma-separated: `"branded, colour=apple"` is Branded with Apple's colour. `breacan look` writes the nearest preset and the fewest parts. At `theme`, the platform draws the theme as it is.
 
-An output with no Look set draws the theme: every part keeps your theme's values.
-
-## The Look options
-
-| Addon | Option | Language | Output |
-| --- | --- | --- | --- |
-| `@breacan/apple` | `look` | `apple` | `apple` |
-| `@breacan/material` | `sysLook` | `material` | `md-sys` |
-| `@breacan/material` | `webLook` | `material` | `material` |
-| `@breacan/react-native` | `iosLook` | `apple` | `react-native`, its `ios` theme |
-| `@breacan/react-native` | `androidLook` | `material` | `react-native`, its `android` theme |
-
-Options sit in one block per addon, so each Look of an addon has its own key. The Material outputs follow their Looks beyond the tokens:
+The Material outputs follow Web's setting beyond the tokens:
 
 - Material's colour harmonizes Material's status colours toward your theme's primary, as Material does on Android ([Harmonize colors](https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors), `Blend.harmonize` in material-color-utilities). A status whose harmonized colours would break a contrast rule in a mode keeps Material's own there, and the build warns. Your colour harmonizes nothing: the status colours stay as your theme sets them.
 - Material's motion moves each component on the M3 Expressive springs: `md.sys.motion.spring.expressive.default.effects` for a colour change and `md.sys.motion.spring.expressive.fast.spatial` for the switch's thumb (androidx's `ExpressiveMotionTokens.kt`, vendored in `material/material.tokens.json`). Your motion keeps your theme's easing and durations.
 
-The `react-native` output harmonizes nothing and has no springs: its Looks move the tokens only.
+The `react-native` output harmonizes nothing and has no springs: its settings move the tokens only.
 
-## Set a Look
+## Set a setting
 
-`breacan look` shows each output's Look. `breacan look apple` shows the `apple` output's, part by part.
+`breacan look` shows each platform that is on, the system it follows and its setting. `breacan look ios` shows iOS's, part by part.
 
-`breacan look apple colour=apple` sets the colour part to Apple's values. A setting is a preset, `<part>=<language>` or `<part>=theme`, and several apply in order. The command writes the option to `breacan.config.ts` and builds. A build that fails puts the config back. A config that links outside the project is refused before any write. Studio's [Outputs page](studio.md) sets a Look the same way: a preset or a part switch writes the option and builds, and a failed build puts the config back and shows the build's own message. If the config cannot be put back, the error says why the build failed and why the restore did too.
+`breacan look ios colour=apple` sets iOS's colour part to Apple's values. A change is a preset, `<part>=<system>` or `<part>=theme`, and several apply in order. The command writes the setting under `platforms` in `breacan.config.ts`, keeps the system the platform follows, and builds. A build that fails puts the config back, and a config that links outside the project is refused before any write.
 
-An output with two Looks, such as `react-native`, takes the one whose language a setting names. Give `--language <name>` with a preset such as `tinted`.
+Studio's [Outputs page](studio.md) changes a setting the same way. A preset or a part switch writes it and builds. A failed build puts the config back and shows the build's own message. If the config cannot be put back, the error says why the build failed and why the restore did too.
 
 ## Checks
 
-A bad value fails the build. The error names the output, the option and what a Look can be. A Look the project sets for a platform the theme does not declare also fails; a Look left at its default is skipped there.
+A bad value fails the build, naming the platform and what a setting can be. Three more entries fail by name: a platform that is not `web`, `ios` or `android`, a platform no installed output runs on, and a `follows` that names no design system here.
 
-The core holds the family with the Look applied to your theme's contrast rules in every mode, with your approved exceptions and required pairs. A Look that breaks one fails the build, naming the pair, the mode and the option. Set the part that breaks to theme, or set your colours to read on the language's.
+The core holds each platform's family, with its setting applied, to your theme's contrast rules in every mode. Your approved exceptions and required pairs count. A setting that breaks one fails the build, naming the pair, the mode and the platform. Set the part that breaks to theme, or set your colours to read on the system's.
+
+An older release set these per output, as `look` on `@breacan/apple`, `webLook` and `sysLook` on `@breacan/material`, and `iosLook` and `androidLook` on `@breacan/react-native`. Each fails the build now and says what to write under `platforms`.
 
 ## For an addon
 
-An output declares each Look it has in `looks`, from a string option to the platform base it adapts to, such as `looks: { look: "apple" }`. The core reads the option, applies the Look to that platform's family and gives the result in `context.looks[platform]` (see [Addons](addons.md#addons-and-parts)). The result holds the option, its value, each part's switch, the family with the Look applied and each value the Look changed. An output with two Looks for one platform fails when the project loads, since `context.looks` holds one per platform.
+An output lists the platforms it runs on as `platforms`. The core applies each platform's setting once per build and gives the result in `context.platforms`, by platform (see [Addons](addons.md#addons-and-parts)). An entry has the system the platform follows and its setting. It also has each part's switch, the family with the setting applied, and each value the setting changed.

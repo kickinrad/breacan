@@ -252,7 +252,7 @@ test("a mode named for an Object property builds, since no lookup reads the prot
 });
 
 test("a part name with a dot is refused, so a set made for a mode cannot meet a part's", () => {
-  const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 1, parts: [{ kind: "input", name: "neutral.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
+  const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 2, parts: [{ kind: "input", name: "neutral.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
   expect(says(THEME, config)).toContain('extra: a part\'s name cannot hold a "." ("neutral.night")');
 });
 

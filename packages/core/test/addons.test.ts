@@ -135,7 +135,7 @@ test("an option no part declares fails naming the addon and listing the known op
   expect(typo.exitCode).toBe(1);
   expect(typo.stderr).toBe('breacan: scheme: unknown option "sed"; the known options are seed, file, dark\n');
   expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; the known options are path, css, fonts, fontsFrom\n');
-  const bare = `export default { addons: [{ name: "extra", contract: 1, parts: [] }], options: { extra: { x: 1 } } };\n`;
+  const bare = `export default { addons: [{ name: "extra", contract: 2, parts: [] }], options: { extra: { x: 1 } } };\n`;
   expect(breacan(project(bare), "build").stderr).toContain('extra: unknown option "x"; this addon takes no options');
 });
 
@@ -146,7 +146,7 @@ test("a misspelled addon name in options fails naming the addons the project has
 });
 
 // A config with one addon, "extra", whose outputs and base are the given source.
-const extra = (parts: string, options = "{}") => `import { contrast, mix } from "breacan/color";\nexport default { addons: [{ name: "extra", contract: 1, parts: [${parts}] }], options: { extra: ${options} } };\n`;
+const extra = (parts: string, options = "{}") => `import { contrast, mix } from "breacan/color";\nexport default { addons: [{ name: "extra", contract: 2, parts: [${parts}] }], options: { extra: ${options} } };\n`;
 const plain = `name = "plain"\n`;
 
 test("an output reads another output's files through ctx.output, and each output runs once", () => {

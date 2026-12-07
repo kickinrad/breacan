@@ -23,7 +23,8 @@ import studio from "@breacan/studio";
 
 export default defineConfig({
   addons: [web, material, apple, studio],
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { look: "tinted" } },
+  options: { breacan: { path: "styles/tokens.css" } },
+  platforms: { ios: "tinted" },
 });
 `;
 const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));

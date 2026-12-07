@@ -9,15 +9,16 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, LookResult, OutputFile, OutputPart, OutputSummary, Part, Permutation, PlatformResolution, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformLook, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
+import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
+import { drawerOf, outputsOn, platformStates } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -36,8 +37,29 @@ const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
   warn: (message) => say.warn(`warning: ${part.name}: ${message}`),
 });
 
-// The platforms the project's outputs need, each with the output that needs it.
-const neededPlatforms = (project: Project) => partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : []));
+// The outputs that run: an output whose platforms are all switched off does not.
+const running = (project: Project) => outputsOn(project.config, partsOf(project, "output"));
+
+// Each platform that is on, with the system it follows and its setting, on the theme's foundation.
+const statesOf = (project: Project, foundation: string) => platformStates(project.config, running(project), partsOf(project, "base"), foundation);
+
+// The systems the build resolves beyond the theme's own tables: each an output needs, and each a platform follows. A
+// platform that follows a foundation that is no design system takes the theme's own family, and needs the foundation's
+// values alone (`language`) to apply its setting.
+const neededSystems = (project: Project, theme: Theme): { needed: Needed[]; language: boolean } => {
+  const bases = partsOf(project, "base");
+  const isSystem = (name: string) => bases.some((base) => base.name === name && base.system);
+  const states = Object.entries(statesOf(project, foundationOf(theme, bases)));
+  return {
+    needed: [
+      ...running(project).flatMap((output) => (output.system ? [{ by: `the output ${output.name}`, system: output.system }] : [])),
+      ...states.flatMap(([platform, { follows }]) => (isSystem(follows) ? [{ by: `the platform ${platform}`, system: follows }] : [])),
+    ],
+    language: states.some(([, { follows }]) => !isSystem(follows)),
+  };
+};
+// The same, as resolveAll's last two arguments.
+const need = (project: Project, theme: Theme) => { const { needed, language } = neededSystems(project, theme); return [needed, language] as const; };
 
 // theme.toml's path from the root, as the config sets it.
 const themeFile = (project: Project) => project.config.paths?.theme ?? THEME;
@@ -68,7 +90,7 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
   const quietTokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) });
   const optionsOf = (base: BasePart) => project.optionsFor(base);
   let resolution: ReturnType<typeof resolveAll> | undefined;
-  const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project)));
+  const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, ...need(project, theme)));
   return { theme, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved };
 };
 
@@ -79,15 +101,15 @@ type Prepared = Awaited<ReturnType<typeof prepare>>;
 const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
   const { theme, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say);
   const resolved = await resolve();
-  return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
+  return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, systems: resolved.platforms, language: resolved.language, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
 const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { raw, theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say, prepared);
-  const parts = partsOf(project, "output");
+  const { raw, theme, inputs, read, permutations, systems, language, contrast } = await resolveTheme(project, say, prepared);
+  const parts = running(project);
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
   // chain, instead of hanging.
@@ -103,23 +125,23 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return undefined;
   };
-  // Each output's Looks, applied once however often its context is asked for.
-  const looks = new Map<OutputPart, Record<string, LookResult>>();
-  const looked = (output: OutputPart) => {
-    const addon = project.addons.find((each) => each.parts.includes(output))!.name;
-    const given = (project.config.options?.[addon] ?? {}) as Record<string, unknown>;
-    if (!looks.has(output)) looks.set(output, looksOf(output, project.optionsFor(output), given, platforms, (each, platform) => adaptedProblems(raw, each, platform)));
-    return looks.get(output)!;
-  };
   const bases = partsOf(project, "base");
   const standing = foundationOf(raw, bases);
+  // Each platform's setting, applied once however many outputs run on it.
+  const states = statesOf(project, standing);
+  const applied = new Map<Platform, PlatformLook>();
+  const platformOf = (platform: Platform) => {
+    const { follows } = states[platform]!;
+    if (!applied.has(platform)) applied.set(platform, applySetting(platform, states[platform]!, systems[follows] ? { ...systems[follows]!, system: follows } : { permutations, language: language! }, (each, system) => adaptedProblems(raw, each, system)));
+    return applied.get(platform)!;
+  };
   const guidance = bases.find((base) => base.name === standing)?.guidance;
   const foundation = { name: standing, ...(guidance !== undefined && { guidance }) };
   const contextFor = (output: OutputPart) => ({
     theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
     permutations,
-    platforms,
-    looks: looked(output),
+    systems,
+    platforms: Object.fromEntries((output.platforms ?? []).filter((platform) => states[platform]).map((platform) => [platform, platformOf(platform)])),
     options: project.optionsFor(output),
     ...talk(output, read, say),
     output: async (name: string) => {
@@ -144,28 +166,23 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
   return { theme, inputs, permutations, parts, files, contextFor, contrast };
 };
 
-// Each Look the output declares, by platform: its option read (a bad value fails, naming the output and the option),
-// applied to the platform's family, and the result held to the theme's contrast rules, which the build refuses to break.
-// A Look the project sets for a platform the build did not resolve fails, saying so; a default one is left out.
-const looksOf = (
-  output: OutputPart, options: Record<string, unknown>, given: Record<string, unknown>, platforms: Record<string, PlatformResolution>,
-  problems: (looked: Permutation[], platform: string) => { message: string; mode?: string }[],
-): Record<string, LookResult> => Object.fromEntries(Object.entries(output.looks ?? {}).flatMap(([option, platform]) => {
-  const value = options[option];
-  if (value === undefined) return [];
-  const parts = readLook(value as string, platform, `output ${output.name}, option ${option}`);
-  const family = platforms[platform];
-  if (!family) {
-    if (given[option] === undefined) return [];
-    throw new Error(`output ${output.name}, option ${option}: it sets a Look in ${platform}, which this theme does not declare; add the platform ${platform} to the theme, or remove the option`);
-  }
+// A platform's setting read (a bad one fails, naming the platform), applied to the family of the system it follows, and
+// the result held to the theme's contrast rules, which the build refuses to break. A setting that takes no part from
+// the system is the family itself.
+const applySetting = (
+  platform: Platform, { follows, setting }: { follows: string; setting: string }, family: { permutations: Permutation[]; language: Permutation[]; system?: string },
+  problems: (looked: Permutation[], system: string | undefined) => { message: string; mode?: string }[],
+): PlatformLook => {
+  const where = `${CONFIG}: platforms.${platform}`;
+  const parts = readLook(setting, follows, where);
+  if (!Object.values(parts).some(Boolean)) return { follows, setting, parts, permutations: family.permutations, changes: [] };
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
-  const broken = problems(permutations, platform);
+  const broken = problems(permutations, family.system);
   if (broken.length) {
-    throw new Error(`output ${output.name}, option ${option}: the Look ${JSON.stringify(value)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on the language's.`);
+    throw new Error(`${where}: the setting ${JSON.stringify(setting)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on ${follows}'s.`);
   }
-  return [[platform, { option, value: value as string, parts, permutations, changes }]];
-}));
+  return { follows, setting, parts, permutations, changes };
+};
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
   const { theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
@@ -289,12 +306,12 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
     : held === undefined ? `${RECEIPT} is missing; run breacan build`
       : marked ? undefined
         : !isTable(held) || !isTable(held.outputs) || !isTable(held.inputs) || !Object.values(held.outputs).every((entry) => isTable(entry) && typeof entry.sha256 === "string") ? `${RECEIPT} is not a receipt this engine reads; run breacan build` : undefined;
-  const parts = partsOf(project, "output");
+  const parts = running(project);
   const summary = (output: OutputPart) => ({
     name: output.name,
     addon: project.addons.find((addon) => addon.parts.includes(output))!.name,
-    ...(output.platform && { platform: output.platform }),
-    ...(output.looks && { looks: output.looks }),
+    ...(output.system && { system: output.system }),
+    ...(output.platforms && { platforms: output.platforms }),
     options: Object.fromEntries(Object.keys(output.options ?? {}).map((key) => [key, project.optionsFor(output)[key]])),
   });
   const entries = read === undefined && isTable(held?.outputs) ? Object.entries(held.outputs as Record<string, { output?: string }>) : [];
@@ -339,10 +356,10 @@ const kitsOf = (theme: Theme, files = theme.kits) => (files ?? []).map((file) =>
 const themeOf = (project: Project, theme: Theme): ThemeRead => {
   const bases = partsOf(project, "base");
   const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
-  const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
+  const systemBases = Object.fromEntries(platformsFor(theme, bases, neededSystems(project, theme).needed).map((system) => [system, names(chainFor(theme.base, bases, system))]));
   const kits = kitsOf(theme);
   const exceptions = Object.values(theme.contrast ?? {}).map(({ name, fg, bg, min }) => ({ name, fg, bg, min }));
-  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, layers: kitsOf(theme, theme.layers ?? []), bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined, exceptions };
+  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, layers: kitsOf(theme, theme.layers ?? []), bases: names(chain(theme.base, bases)), systemBases, statesModes: theme.modes !== undefined, exceptions };
 };
 
 // A step that failed, kept as the error that stopped it, so each view of one run can say why it has none.
@@ -374,7 +391,7 @@ const reportOf = async (project: Project, { prepared, problems, theme: layers }:
   const theme = failed(layers) ? await settle(() => Promise.reject(layers.error)) : layers;
   const sources = theme && !failed(prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.quietTokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
   const fixed = failed(prepared) ? problems : await withFixes(project, prepared, problems);
-  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { ...(theme.name !== undefined && { name: theme.name }), foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
+  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { ...(theme.name !== undefined && { name: theme.name }), foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) }, platforms: statesOf(project, theme.foundation) }) };
 };
 
 // `snapshot()`: theme.toml's text and tables, the theme, its resolutions, the problems and the report, all from one
@@ -386,7 +403,7 @@ const snapshotOf = async (project: Project): Promise<Snapshot> => {
   const parsed = failed(text) ? text : await got(() => ({ tables: Bun.TOML.parse(text) as Record<string, unknown> }));
   const resolved = failed(prepared) ? prepared : await got(async () => {
     const { permutations, platforms, mappings } = await prepared.resolved();
-    return { permutations, platforms: Object.fromEntries(Object.entries(platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])), mappings };
+    return { permutations, systems: Object.fromEntries(Object.entries(platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])), mappings };
   });
   const report = await got(() => reportOf(project, run));
   const said = <T>(each: Got<T>): T | Unread => (failed(each) ? { error: reason(each.error) } : each);
@@ -401,7 +418,7 @@ const withFixes = async (project: Project, prepared: Prepared, problems: Problem
   const after = new Map<string, Promise<Set<string> | undefined>>();
   const idsWith = (key: string, value: string) => {
     if (!after.has(`${key}=${value}`)) {
-      const work = resolveAll(withValue(prepared.theme, key, value), partsOf(project, "base"), prepared.quietTokensOf, prepared.optionsOf, prepared.inputsLoaded, neededPlatforms(project))
+      const work = resolveAll(withValue(prepared.theme, key, value), partsOf(project, "base"), prepared.quietTokensOf, prepared.optionsOf, prepared.inputsLoaded, ...need(project, prepared.theme))
         .then(() => new Set<string>(), (error) => (error instanceof Unheld ? new Set(error.problems.map((problem) => problem.id)) : undefined));
       after.set(`${key}=${value}`, work);
     }
@@ -444,12 +461,18 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     tokens: async () => (await resolveTheme(project)).permutations,
     report: () => serial(async () => reportOf(project, await runOf(project, QUIET))),
     theme: async () => themeOf(project, await readOf(project)),
-    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])),
+    systems: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).systems).map(([name, { permutations, language }]) => [name, { permutations, language }])),
+    platforms: async () => statesOf(project, foundationOf(await readOf(project), partsOf(project, "base"))),
+    drawer: async (platform) => {
+      const state = statesOf(project, foundationOf(await readOf(project), partsOf(project, "base")))[platform];
+      if (!state) throw new Error(`${platform} is not on here: no output runs on it, or ${CONFIG} switches it off`);
+      return drawerOf(project.addons, platform, state.follows);
+    },
     mappings: async () => (await resolveTheme(project, QUIET)).mappings,
     snapshot: () => serial(() => snapshotOf(project)),
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
-    renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
+    renderers: () => running(project).filter((output) => typeof output.render === "function").map((output) => output.name),
     render: async (name) => {
       const { parts, contextFor } = await machine(project);
       const found = parts.find((each) => each.name === name);
