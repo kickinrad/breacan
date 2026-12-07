@@ -171,3 +171,24 @@ test("web: false leaves out every web output, the web renderer with the styleshe
   expect(built.stdout).not.toContain("ports/web");
   expect(Object.keys(report(dir).platforms)).toEqual(["ios", "android"]);
 });
+
+test("look edits platforms only in a plain object literal, refusing a spread, a computed key or a name before it writes, and naming the line", () => {
+  const dir = project();
+  const top = 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\n';
+  for (const [config, line] of [
+    [`${top}const shared = { platforms: { android: false } };\nexport default defineConfig({\n  addons: [standIns],\n  ...shared,\n});\n`, 4],
+    [`${top}const shared = { android: false };\nexport default defineConfig({\n  addons: [standIns],\n  platforms: { ...shared },\n});\n`, 6],
+    [`${top}const name = "android";\nexport default defineConfig({\n  addons: [standIns],\n  platforms: { [name]: false },\n});\n`, 6],
+    [`${top}const mine = { android: false };\nexport default defineConfig({\n  addons: [standIns],\n  platforms: mine,\n});\n`, 6],
+  ] as const) {
+    writeFileSync(join(dir, "breacan.config.ts"), config);
+    const set = breacan(dir, "look", "ios", "branded");
+    expect(set.exitCode).toBe(1);
+    expect(set.stderr).toContain(`breacan.config.ts:${line}: breacan sets platforms only in a plain object literal with plain keys; set platforms.ios to "branded" on this line by hand`);
+    expect(read(dir, "breacan.config.ts")).toBe(config);
+  }
+});
+
+test("a platforms map that is a Map, not a plain record, fails by name", () => {
+  expect(breacan(project("new Map([[\"ios\", \"branded\"]])"), "build").stderr).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
+});

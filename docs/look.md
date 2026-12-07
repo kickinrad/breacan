@@ -14,7 +14,7 @@ The platforms are `web`, `ios` and `android`. A platform appears when an install
 
 A platform follows a design system (see [Design systems](platforms.md#design-systems)). It follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
 
-`breacan.config.ts` sets the platforms in one map, `platforms`. Each value is one of these:
+`breacan.config.ts` sets the platforms in one map, `platforms`, a plain object. Each value is one of these:
 
 | Value | Means |
 | --- | --- |
@@ -73,7 +73,7 @@ The `react-native` output harmonizes nothing and has no springs: its settings mo
 
 `breacan look` shows each platform that is on, the system it follows and its setting. `breacan look ios` shows iOS's, part by part.
 
-`breacan look ios colour=apple` sets iOS's colour part to Apple's values. A change is a preset, `<part>=<system>` or `<part>=theme`, and several apply in order. The command writes the setting under `platforms` in `breacan.config.ts`, keeps the system the platform follows, and builds. A build that fails puts the config back, and a config that links outside the project is refused before any write.
+`breacan look ios colour=apple` sets iOS's colour part to Apple's values. A change is a preset, `<part>=<system>` or `<part>=theme`, and several apply in order. The command writes the setting under `platforms` in `breacan.config.ts`, keeps the system the platform follows, and builds. A build that fails puts the config back, and a config that links outside the project is refused before any write. It edits `platforms` only as a plain object literal with plain keys in the config's default export. A spread, a computed key or a name could hold the entry, so it refuses those before writing and names the line to set by hand.
 
 Studio's [Outputs page](studio.md) changes a setting the same way. A preset or a part switch writes it and builds. A failed build puts the config back and shows the build's own message. If the config cannot be put back, the error says why the build failed and why the restore did too.
 

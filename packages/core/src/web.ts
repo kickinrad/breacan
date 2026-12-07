@@ -449,7 +449,12 @@ export const iconSet = (tokens: Token[]): string | undefined => {
 // studio frames, from the same context as `write`, drawing its icons in the theme's icon set, whose face studio loads.
 // shortcut: the page `write` writes draws plain strokes, since it is one inlined file with nothing beside it, so no
 // font file loads with it; upgrade when the written page ships files beside it, such as the fonts output's.
-const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
+// The renderer runs on the web, so it draws Web's family with Web's setting applied, as the css output writes it.
+const webOf = ({ platforms }: OutputContext<{ path: string }>) => platforms.web!.permutations;
+
+const html = async (context: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
+  const { theme: { name }, output } = context;
+  const permutations = webOf(context);
   // The css output's stylesheet is its first file; the font files after it are not inlined.
   const [stylesheet] = await output("css");
   if (typeof stylesheet!.content !== "string") throw new Error(`the css output writes ${stylesheet!.path} as bytes, and the web page inlines its stylesheet as text`);
@@ -460,7 +465,8 @@ const html = async ({ theme: { name }, permutations, output }: OutputContext<{ p
 };
 
 const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
-  const { permutations, options } = context;
+  const { options } = context;
+  const permutations = webOf(context);
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return [

@@ -94,7 +94,7 @@ test("writeLook refuses a platforms map it cannot edit without losing what it ho
   const spread = 'const mine = { ios: { follows: "material", setting: "theme" } };\nexport default defineConfig({ platforms: { ...mine } });\n';
   for (const config of [spread, "export default defineConfig({ platforms: MINE });\n", "export default defineConfig({ platforms: { ios: MINE } });\n"]) {
     writeFileSync(join(dir, "breacan.config.ts"), config);
-    await expect(writeLook(dir, "ios", { follows: "material", setting: "theme" }, ["branded"], () => "")).rejects.toThrow('breacan.config.ts: platforms.ios is not written out in the config, so breacan cannot set it; write "branded" there by hand');
+    await expect(writeLook(dir, "ios", { follows: "material", setting: "theme" }, ["branded"], () => "")).rejects.toThrow('breacan sets platforms only in a plain object literal with plain keys; set platforms.ios to "branded" on this line by hand');
     expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(config);
   }
 });

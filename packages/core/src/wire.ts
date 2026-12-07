@@ -39,6 +39,13 @@ const configOf = (code: string, byHand: string) => {
   } catch (error) { throw new Error(`breacan.config.ts: cannot edit it (${(error as Error).message}); ${byHand} by hand`, { cause: error }); }
 };
 
+// A node of the config's syntax tree, as far as setPlatform reads it.
+interface Node { type: string; computed?: boolean; key?: Node & { name?: string; value?: unknown }; value?: Node; properties?: Node[]; loc?: { start: { line: number } } }
+// An object literal of plain `key: value` pairs: no spread, no computed key, no method.
+const plain = (node: Node | undefined) => node?.type === "ObjectExpression" && node.properties!.every((each) => each.type === "ObjectProperty" && !each.computed);
+// The pair named `name` in a plain object literal.
+const propertyOf = (node: Node, name: string) => node.properties!.find((each) => (each.key?.name ?? each.key?.value) === name);
+
 // The addon's block of options, each one given set.
 const setIn = (config: ReturnType<typeof configOf>["config"], name: string, options: Record<string, unknown>) => {
   config.options ??= {};
@@ -70,14 +77,18 @@ export const wire = (code: string, { from, name, options }: Wiring) => {
  */
 export const setPlatform = (code: string, platform: string, setting: string) => {
   const { mod, config } = configOf(code, `set platforms.${platform} to ${JSON.stringify(setting)}`);
+  // One rule: the config and its platforms map are plain object literals with plain keys, so the edit is the whole
+  // truth. A spread, a computed key or a name could hold or override the entry, so anything else is set by hand.
+  const refuse = (node: Node) => { throw new Error(`${CONFIG}:${node.loc?.start.line ?? 1}: breacan sets platforms only in a plain object literal with plain keys; set platforms.${platform} to ${JSON.stringify(setting)} on this line by hand`); };
+  const root = config.$ast as Node;
+  if (!plain(root)) refuse(root);
+  const map = propertyOf(root, "platforms");
+  if (map && !plain(map.value)) refuse(map);
+  const entry = map && propertyOf(map.value!, platform);
   config.platforms ??= {};
-  // Only a map written out key by key can be edited without losing what a spread or a name holds, such as `follows`.
-  const byHand = `${CONFIG}: platforms.${platform} is not written out in the config, so breacan cannot set it; write ${JSON.stringify(setting)} there by hand`;
-  const ast = config.platforms.$ast as { type?: string; properties?: { type: string }[] } | undefined;
-  if (ast?.type !== "ObjectExpression" || ast.properties!.some((each) => each.type !== "ObjectProperty")) throw new Error(byHand);
-  const entry = config.platforms[platform];
-  if (entry?.$type === "object") entry.setting = setting;
-  else if (entry === undefined || typeof entry === "string") config.platforms[platform] = setting;
-  else throw new Error(byHand);
+  if (!entry) config.platforms[platform] = setting;
+  else if (entry.value?.type === "StringLiteral") config.platforms[platform] = setting;
+  else if (plain(entry.value) && propertyOf(entry.value!, "follows")) config.platforms[platform].setting = setting;
+  else refuse(entry);
   return `${generateCode(mod).code.trimEnd()}\n`;
 };

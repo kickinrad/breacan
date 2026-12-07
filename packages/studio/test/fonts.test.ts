@@ -74,8 +74,8 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
     expect(icon.family).toBe('"Material Symbols Outlined"');
     expect(icon.wide, icon.name!).toBeLessThanOrEqual(icon.size);
   }
-  // The theme's own frame draws its icon set, the base's Lucide, as strokes.
-  expect(await web.evaluate(() => document.querySelector(".bc-icon")!.tagName.toLowerCase())).toBe("svg");
+  // Web follows Material at branded, which takes Material's icons, so the web frame draws Material Symbols glyphs too.
+  expect(await web.evaluate(() => { const icon = document.querySelector(".bc-icon")!; return [icon.tagName.toLowerCase(), getComputedStyle(icon).fontFamily]; })).toEqual(["span", '"Material Symbols Outlined"']);
 
   // A font file is served beside the framed page; the written pages name none, since each is one inlined file.
   const file = await page.evaluate(async () => {

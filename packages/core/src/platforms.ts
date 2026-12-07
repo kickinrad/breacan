@@ -13,12 +13,13 @@ import { CONFIG } from "./wire.ts";
 
 /**
  * The addon of each platform's own design system, which `breacan add` offers to install for an output that runs on
- * several platforms, before either addon is installed to read. Once installed, its base's `defaultFor` is what the build
+ * several platforms, before either addon is installed to read, with the name of its base. Once installed, the base's `defaultFor` is what the build
  * reads; tests/own-systems.test.ts holds the two to each other.
  */
-export const OWN_SYSTEM: Partial<Record<Platform, string>> = { ios: "@breacan/apple", android: "@breacan/material" };
+export const OWN_SYSTEM: Partial<Record<Platform, { addon: string; base: string }>> = { ios: { addon: "@breacan/apple", base: "apple" }, android: { addon: "@breacan/material", base: "material" } };
 
-const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+// A plain record, as an object literal makes: not a list, a Map or another class.
+const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 /** Each platform an output runs on, in the order of PLATFORMS. */
 export const appearing = (outputs: Pick<OutputPart, "platforms">[]): Platform[] => PLATFORMS.filter((platform) => outputs.some((output) => output.platforms?.includes(platform)));

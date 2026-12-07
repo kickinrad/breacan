@@ -143,12 +143,13 @@ export const add = async (root: string, args: string[]) => {
 
   // One question for an output on several platforms: whether each follows its own design system, installed here.
   const runsOn = appearing(addon.parts.filter((part): part is OutputPart => part.kind === "output"));
-  const offered = runsOn.length > 1 ? runsOn.flatMap((platform) => (OWN_SYSTEM[platform] ? [OWN_SYSTEM[platform]] : [])).filter((each) => each !== from) : [];
+  // A system whose base the project already has, however it is wired, such as a kit's foundation, is not offered again.
+  // project.ts loads the built-ins, which import this file, so it is loaded when add runs, not when add loads.
+  const { loadProject, partsOf } = await import("./project.ts");
+  const bases = runsOn.length > 1 && existsSync(join(root, CONFIG)) ? partsOf(await loadProject(root), "base").map((base) => base.name) : [];
+  const offered = runsOn.length > 1 ? runsOn.flatMap((platform) => { const own = OWN_SYSTEM[platform]; return own && own.addon !== from && !bases.includes(own.base) ? [own.addon] : []; }) : [];
   const systems = offered.length && ownSystems(runsOn, flags) ? offered : [];
-  // A system the project already depends on is wired, not installed again.
-  const manifest = existsSync(join(root, "package.json")) ? JSON.parse(await readFile(join(root, "package.json"), "utf8")) : {};
-  const missing = systems.filter((system) => !manifest.dependencies?.[system] && !manifest.devDependencies?.[system]);
-  if (missing.length) install(root, missing);
+  if (systems.length) install(root, systems);
 
   const file = join(root, CONFIG);
   const before = existsSync(file) ? await readFile(file, "utf8") : undefined;

@@ -107,6 +107,21 @@ test("add react-native asks one question: --yes installs Apple and Material, and
   }
 }, 240_000);
 
+test("add react-native --yes skips a system whose base the project already has, however it is wired", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none", "--foundation", "material").exitCode).toBe(0);
+  // A kit that carries Material's parts under its own addon, as a published kit can.
+  writeFileSync(join(dir, "kit.ts"), 'import material from "@breacan/material";\nexport default { name: "kit", parts: material.parts };\n');
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace('import material from "@breacan/material";', 'import material from "./kit.ts";'));
+  const added = breacan(dir, "add", "react-native", "--yes");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  expect(added.stdout).toContain("added @breacan/react-native, @breacan/apple to breacan.config.ts");
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).not.toContain('from "@breacan/material"');
+  expect(JSON.parse(breacan(dir, "check", "--json").stdout).platforms.android).toEqual({ follows: "material", setting: "theme" });
+}, 240_000);
+
 test("init --from an image on the apple foundation builds and checks, and leaves the guidance template", () => {
   const dir = project();
   copyFileSync(join(packages, "image/test/bands.png"), join(dir, "bands.png"));
