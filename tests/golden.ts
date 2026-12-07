@@ -172,6 +172,11 @@ for (const key of [
   MOVES[key] += DAY;
 }
 
+// React Native writes one file for each platform that is on, in place of its one tokens.ts.
+for (const platform of ["ios", "android"]) {
+  MOVES[`react-native/boombox-design/ports/react-native/tokens.${platform}.ts`] = `tokens.ts is gone: ${platform} has its own file, with the same tokens and textStyles exports, from its platform's setting. Boombox's inputs here list no design system, so it follows the foundation at the theme setting, and both files are byte for byte what tokens.ts held.`;
+}
+
 // The material base carries Material's reference as its guidance, so a kit on Material 3 has a "From Material 3" section.
 for (const key of ["design-md/tokyo-material/DESIGN.md", "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md"]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
