@@ -111,9 +111,9 @@ const body = (chain: Layer[], colors: Record<string, string>) => {
 };
 
 // The DESIGN.md of one resolution: its front matter's groups, and the text with its header.
-const designMdOf = async ({ theme: { name, version, foundation, kits }, options, read }: OutputContext<Options>, tokens: Token[]) => {
+const designMdOf = async ({ theme: { name, version, foundation, layers }, options, read }: OutputContext<Options>, tokens: Token[]) => {
   const front = groups(tokens);
-  const chain = await guidanceChain({ foundation, kits, writes: options.path, ...(options.notes !== undefined && { own: { file: options.notes } }) }, read);
+  const chain = await guidanceChain({ foundation, layers, writes: options.path, ...(options.notes !== undefined && { own: { file: options.notes } }) }, read);
   const text = body(chain, front.colors);
   const yaml = Bun.YAML.stringify({ name, colors: front.colors, typography: front.typography, rounded: front.rounded, spacing: front.spacing, components: components(front.colors) }, null, 2);
   // The header sits inside the front matter, which a DESIGN.md reader needs on line 1, as a YAML comment.

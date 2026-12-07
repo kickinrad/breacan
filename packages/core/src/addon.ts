@@ -297,9 +297,10 @@ export interface OutputContext<O> extends Talk {
   /**
    * The theme: its name, the version `paths.version` names (when set), its modes (the default first), the exceptions its
    * `[contrast]` makes to the role pairs' floors and the pairs it requires, its foundation with that base's `guidance`,
-   * and the kits it starts from, nearest first. `breacan/guidance` resolves the last two into the chain.
+   * the kits it starts from, nearest first, and the same kits as `layers`, in the order their tables lie, each over the
+   * ones before. `breacan/guidance` resolves `foundation` and `layers` into the chain.
    */
-  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[]; foundation: { name: string; guidance?: string }; kits: Kit[] };
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[]; foundation: { name: string; guidance?: string }; kits: Kit[]; layers: Kit[] };
   /**
    * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
    * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that
@@ -354,7 +355,7 @@ export interface OutputSummary {
  * them: each kit's from the farthest, then theme.toml's own, a later one replacing one of its name and `drop = true`
  * removing it. A pending exception, with no `why`, is listed too.
  */
-export type ThemeRead = ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean; exceptions: { name: string; fg: string; bg: string; min: number }[] };
+export type ThemeRead = ThemeLayers & { file: string; layers: Kit[]; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean; exceptions: { name: string; fg: string; bg: string; min: number }[] };
 
 /** A part of a snapshot that cannot be had: the reason, as the error that stopped it says it. */
 export interface Unread { error: string }

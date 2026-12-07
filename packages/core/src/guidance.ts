@@ -5,10 +5,9 @@
 // `breacan/guidance`: guidance, the notes a foundation, a kit and a theme give, resolved once as a chain: the
 // foundation's, then each kit's (the farthest first), then the theme's own. DESIGN.md and studio read the chain
 // from here, so a heading, a comment or a mistake in a notes file means one thing everywhere.
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Kit } from "./addon.ts";
 import { realLocation } from "./paths.mjs";
-import { readTheme } from "./theme.ts";
 
 /** The sections of a notes file, in the order a reader gets them. */
 export const SECTIONS = ["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"] as const;
@@ -70,10 +69,10 @@ export const languageName = (base: string) => LANGUAGES[base] ?? base;
 /** One layer of the chain with its notes read: `name` is the foundation's base or the kit's, and `file` the notes file, which a foundation has none of. */
 export interface Layer { from: "foundation" | "kit" | "theme"; name?: string; file?: string; guidance: Guidance }
 
-/** What a chain starts from: the foundation and its base's `guidance`, the kits (nearest first, as the build reads them) and the theme's own notes file. */
+/** What a chain starts from: the foundation and its base's `guidance`, the kits as `layers` (in the order their tables lie, as the build reads them) and the theme's own notes file. */
 export interface ChainSources {
   foundation: { name: string; guidance?: string };
-  kits: Kit[];
+  layers: Kit[];
   /** `optional`: a file that is not there gives no layer; without it, the file must be there. */
   own?: { file: string; optional?: boolean };
   /** The file the caller writes: never read as a kit's notes, though it sits where they would. */
@@ -83,37 +82,17 @@ export interface ChainSources {
 }
 
 /**
- * The kits farthest first: each after the kits it starts from, and otherwise in theme.toml's order, so a later one's
- * notes follow an earlier one's. `kits` is one flat list, which alone cannot tell a kit's own kit from the next one
- * listed, so each kit's theme.toml is read again for what it starts from. The build has already held every kit to the
- * folders it may lie in, so this read allows any.
- * shortcut: a kit listed again after one that starts from it keeps the earlier place, upgrade when the theme reports its layers in order.
- */
-const farthestFirst = async (root: string, kits: Kit[]): Promise<Kit[]> => {
-  if (kits.length < 2) return kits;
-  const under = new Map(await Promise.all(kits.map(async (kit) => [kit.file, (await readTheme(root, kit.file, undefined, [], [sep])).kits ?? []] as const)));
-  const ordered = new Set<string>();
-  const place = (file: string) => {
-    if (ordered.has(file)) return;
-    for (const each of under.get(file)!) place(each);
-    ordered.add(file);
-  };
-  for (const kit of kits) place(kit.file);
-  return [...ordered].map((file) => kits.find((kit) => kit.file === file)!);
-};
-
-/**
- * The chain: the foundation's guidance, then each kit's notes.md beside its theme.toml, farthest first, then the
+ * The chain: the foundation's guidance, then each kit's notes.md beside its theme.toml, in the layers' order, then the
  * theme's own notes. A kit with no notes.md gives no layer, and a file that is both a kit's and the theme's own is read
  * once, as the theme's own. Any other failure to read, or a heading it does not know, fails naming the file.
  */
-export const guidanceChain = async ({ foundation, kits, own, writes, root = process.cwd() }: ChainSources, read: (file: string) => Promise<string>): Promise<Layer[]> => {
+export const guidanceChain = async ({ foundation, layers, own, writes, root = process.cwd() }: ChainSources, read: (file: string) => Promise<string>): Promise<Layer[]> => {
   const missing = (error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; };
   // Compared by where each really is, so an absolute path or a link names the same file.
   const location = (file: string) => realLocation(resolve(root, file));
   const taken = await Promise.all([own?.file, writes].filter((file) => file !== undefined).map(location));
   const files: { from: "kit" | "theme"; name?: string; file: string; optional?: boolean }[] = [];
-  for (const kit of await farthestFirst(root, kits)) {
+  for (const kit of layers) {
     const file = join(dirname(kit.file), "notes.md");
     if (!taken.includes(await location(file))) files.push({ from: "kit", name: kit.name, file, optional: true });
   }

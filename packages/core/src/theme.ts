@@ -91,6 +91,8 @@ export interface Theme {
   lowered?: LoweredPair[];
   /** The kits the theme starts from, nearest first: each one's theme.toml, from the root. */
   kits?: string[];
+  /** The same kits in the order their tables lie, each over the ones before: each after the kits it starts from, and a later entry after an earlier one. */
+  layers?: string[];
   /** Each kit's `name`, by its theme.toml's path from the root. */
   kitNames?: Record<string, string>;
   /** Each token path the theme's tables set, to the theme.toml that set it: the plain tables under "", each mode's under its name. */
@@ -155,6 +157,7 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
   // and lays its tables over the kits before it.
   const parts: string[] = [];
   const files: string[] = [];
+  const layers: string[] = [];
   const names: Record<string, string> = {};
   let under: Theme | undefined;
   let last = "";
@@ -166,6 +169,7 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     catch (error) { throw new Error(`the kit ${kit.path}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
     parts.push(...[read.base].flat());
     files.push(kit.path, ...(read.kits ?? []));
+    layers.push(...(read.layers ?? []), kit.path);
     Object.assign(names, { [kit.path]: read.name }, read.kitNames);
     const [before, now] = [under?.modes && Object.keys(under.modes)[0], read.modes && Object.keys(read.modes)[0]];
     if (before && now && before !== now) fail(`the kit ${kit.path} describes the default mode "${now}", but the kit ${last} before it describes "${before}"; a later kit keeps the default mode`);
@@ -173,7 +177,7 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     last = kit.path;
   }
   const unique = [...new Set(parts)];
-  return { ...overKit(under!, own, first, last), kits: [...new Set(files)], kitNames: names, base: unique.length === 1 ? unique[0]! : unique };
+  return { ...overKit(under!, own, first, last), kits: [...new Set(files)], layers: [...new Set(layers)], kitNames: names, base: unique.length === 1 ? unique[0]! : unique };
 };
 
 // Whether `path` is `dir` or inside it.
