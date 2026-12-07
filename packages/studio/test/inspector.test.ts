@@ -71,7 +71,7 @@ test("a click on the button's root in the Material frame opens the inspector wit
 
 test("each frame's part shows that frame's own value and its base's source", async () => {
   // The Apple frame draws the theme through iOS's setting, so it can draw another value than its resolution gives.
-  const config = read(project(), "breacan.config.ts").replace('platforms: { web:', 'platforms: { ios: "apple", web:');
+  const config = read(project(), "breacan.config.ts").replace('platforms: { android:', 'platforms: { ios: "apple", android:');
   expect(config).toContain('ios: "apple"');
   const dir = project(config);
   expect(breacan(dir, "build").exitCode).toBe(0);

@@ -21,7 +21,8 @@ setup();
 // (HIG Typography, tracking values).
 const TRACKING: Record<string, string> = { display: "-1px", title: "-0.5px", label: "1px", caption: "0.75px" };
 // Web follows Material at branded in the fixture, so its body style is Material's, as the Material frame's is.
-const BODY: Record<string, string> = { web: "0.5px", material: "0.5px", apple: "-0.43px" };
+// Web follows the foundation, whose body style keeps its tracking; Android follows Material, and iOS Apple.
+const BODY: Record<string, string> = { web: "normal", material: "0.5px", apple: "-0.43px" };
 const DRAWN: Record<string, Record<string, string>> = {
   web: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },
   material: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },
@@ -74,15 +75,15 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
     expect(icon.family).toBe('"Material Symbols Outlined"');
     expect(icon.wide, icon.name!).toBeLessThanOrEqual(icon.size);
   }
-  // Web follows Material at branded, which takes Material's icons, so the web frame draws Material Symbols glyphs too.
-  expect(await web.evaluate(() => { const icon = document.querySelector(".bc-icon")!; return [icon.tagName.toLowerCase(), getComputedStyle(icon).fontFamily]; })).toEqual(["span", '"Material Symbols Outlined"']);
+  // Web follows the foundation, which is no system, so its frame keeps the theme's own icons, not Material's.
+  expect(await web.evaluate(() => getComputedStyle(document.querySelector(".bc-icon")!).fontFamily)).not.toContain("Material Symbols");
 
-  // A font file is served beside the framed page.
-  const file = await page.evaluate(async () => {
-    const response = await fetch("/frame/material/fonts/material-symbols-outlined-latin-wght-normal.woff2");
+  // A font file is served beside the framed page: a column's, and an output's that the Theme page draws.
+  const files = await page.evaluate(async () => Promise.all(["/platform/android/", "/frame/material/"].map(async (folder) => {
+    const response = await fetch(`${folder}fonts/material-symbols-outlined-latin-wght-normal.woff2`);
     return { status: response.status, type: response.headers.get("content-type") };
-  });
-  expect(file).toEqual({ status: 200, type: "font/woff2" });
+  })));
+  expect(files).toEqual([{ status: 200, type: "font/woff2" }, { status: 200, type: "font/woff2" }]);
   await page.close();
 });
 

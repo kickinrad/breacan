@@ -11,7 +11,7 @@
 // outlines the other parts that use the role being edited. The part sits in the hash as `part`.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
-import { columnsShown, onFrameLoad } from "/views/library/client.js";
+import { columnsShown, drawerOf, onFrameLoad } from "/views/library/client.js";
 import { edit, keeping, list, reachOf, refusal } from "/views/values/client.js";
 
 export const order = 80;
@@ -149,11 +149,12 @@ const NOTHING = "Nothing to inspect: Project live shows your app as it is. Tick 
 // The frame the inspector reads its values from: the one last clicked while its column shows, else the first column's.
 let clicked;
 const frameShown = () => {
-  const columns = columnsShown(route).filter((each) => state.renderers.includes(each));
+  // Each column shown, by the output whose renderer draws it.
+  const columns = columnsShown(route).map(drawerOf).filter((each) => state.renderers.includes(each));
   return columns.includes(clicked) ? clicked : columns[0];
 };
 // A frame as the Library names it: by its platform, or as the frame that draws the theme with no platform.
-const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name], state.languages)}` : `your theme's ${name}`);
+const frameName = (name) => (state.systemOf[name] ? `the ${layerName(state.systemOf[name], state.languages)}` : `your theme's ${name}`);
 
 // Opens a part in a mode, the route's unless a frame of another mode was clicked; the same part from another frame
 // reads that frame's values.

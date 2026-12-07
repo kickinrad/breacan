@@ -2,9 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Library: a panel that lists the components, the screens and each output's own previews, filtered by source, and
-// a compare bar over the frames. The bar picks the columns (the theme, each adaptation and Project live), whether every mode
-// shows (the header picks the one mode otherwise), the size each frame draws at (phone, tablet or desktop), and, for a
+// Preview: a panel that lists the components, the screens and each column's own previews, filtered by source, and a
+// compare bar over the columns. A column is a platform that is on (Web, iOS, Android), drawn in its device: a browser
+// for Web, a phone for iOS and Android. Above each sit the system it follows and its setting, folded while the setting
+// is at theme: four stops, Fine-tune for its seven parts, and See the values for the side-by-side table. A change
+// writes breacan.config.ts and rebuilds (POST /api/setting), and every frame draws again.
+//
+// The bar picks the columns (each platform and Project live), whether every mode shows (the header picks the one mode
+// otherwise), the size the browser draws at (phone, tablet or desktop; a phone is always a phone's), and, for a
 // component, the states and variants to show. The address holds every choice (route.js), so a reload or a copied link
 // opens the same view. Below 48rem the panel is a select and the chips fold away.
 //
@@ -12,7 +17,7 @@
 // (data-theme on its root) and hides the rest of its page, and they scroll together. A frame draws at its size's width,
 // scaled to fit its column down to half; past that the columns stack. Project live is the project's own pages from its
 // dev server (--dev), another origin, so it shows its page as it is.
-import { $, layerName, make, region, sourceBadge } from "/client/dom.js";
+import { $, layerName, make, region, sourceBadge, status } from "/client/dom.js";
 import { go, href, moved } from "/client/route.js";
 
 export const order = 0;
@@ -27,21 +32,23 @@ const VIEWS = ["component", "screen", "preview"];
 let route;
 let state;
 
-// The columns a project offers, in the bar's order: each renderer's, then Project live's.
-const columnsOf = (current) => [...current.renderers, ...(current.dev ? ["project"] : [])];
-// What a column is called: its design language, the theme's name for one that draws the theme with no platform applied (with its
-// output's name when there are several), or Project live.
-const labelOf = (column) => {
-  if (column === "project") return "Project live";
-  if (state.platformOf[column]) return layerName(state.platformOf[column], state.languages);
-  return state.renderers.filter((each) => !state.platformOf[each]).length > 1 ? `${state.theme} (${column})` : state.theme;
-};
+// Each platform's column, in the bar's order.
+const platformsOf = (current) => current.columns.map((each) => each.platform);
+// The columns a project offers, in the bar's order: each platform's, then Project live's.
+const columnsOf = (current) => [...platformsOf(current), ...(current.dev ? ["project"] : [])];
+const columnOf = (column) => state.columns.find((each) => each.platform === column);
+// What a column is called: its platform, or Project live.
+const labelOf = (column) => (column === "project" ? "Project live" : columnOf(column)?.title ?? column);
 const previewOf = (name) => state.previews.find((each) => each.name === name);
-/** The columns the route shows: an output's own preview in that output's alone, else those the route names, else every renderer's. */
+/** The columns the route shows: a column's own preview in that column alone, else those the route names, else every platform's. */
 export const columnsShown = (shown = route) => {
-  if (shown?.view === "preview") return [previewOf(shown.name)?.output].filter(Boolean);
-  return shown?.cols ? shown.cols.split(",") : state.renderers;
+  if (shown?.view === "preview") return [previewOf(shown.name)?.column].filter(Boolean);
+  return shown?.cols ? shown.cols.split(",") : platformsOf(state);
 };
+/** The output whose renderer draws a column, which the inspector reads a frame's parts by; none for Project live or a column nothing draws. */
+export const drawerOf = (column) => columnOf(column)?.drawer;
+// The width a column's frame draws at: the browser's size, or a phone's.
+const widthOf = (column) => SIZES[column === "web" ? route?.size ?? "phone" : "phone"];
 const modesShown = () => (route.modes === "all" ? state.modes.map((each) => each.name) : [route.mode]);
 const casesOf = (name) => state.cases[name] ?? { axes: [], states: [], cases: [] };
 // Each chip a component offers: its axes' values, then its states.
@@ -49,11 +56,11 @@ const chipsOf = (cases) => [...cases.axes.flatMap((axis) => axis.values), ...cas
 // The project's own screens and previews, which the Project place adds (`state.projectItems`); until it does, the
 // Project source lists none.
 const projectItems = (current) => current.projectItems ?? [];
-// The sources the panel filters by: Shared (the spec's own), each output that adds previews or failed to draw, then
+// The sources the panel filters by: Shared (the spec's own), each column that adds previews or failed to draw, then
 // Project.
-const sourcesOf = (current) => ["shared", ...current.renderers.filter((output) => current.undrawn.includes(output) || current.previews.some((each) => each.output === output)), "project"];
+const sourcesOf = (current) => ["shared", ...platformsOf(current).filter((column) => current.undrawn.includes(column) || current.previews.some((each) => each.column === column)), "project"];
 
-// The Library's own choices from an asked route: those it can show, with defaults left out, and what it could not.
+// Preview's own choices from an asked route: those it can show, with defaults left out, and what it could not.
 const settleOwn = (current) => (asked) => {
   const missed = [];
   const columns = columnsOf(current);
@@ -62,7 +69,7 @@ const settleOwn = (current) => (asked) => {
     const named = asked.cols.split(",").filter(Boolean);
     for (const each of named) if (!columns.includes(each)) missed.push(["column", each]);
     const kept = columns.filter((each) => named.includes(each));
-    if (kept.length && kept.join() !== current.renderers.join()) own.cols = kept.join(",");
+    if (kept.length && kept.join() !== platformsOf(current).join()) own.cols = kept.join(",");
   }
   if (asked.modes !== undefined) {
     if (asked.modes !== "all") missed.push(["mode choice", asked.modes]);
@@ -96,9 +103,9 @@ export const pages = (current) => {
 
 const listeners = new Set();
 /**
- * Calls `listener(iframe, document, renderer)` each time a renderer's frame loads (after a build too), and once now
- * for each frame already loaded, so a view can read or mark the frames' pages. The iframe's `data-mode` names the mode
- * it shows. It returns a function that stops it.
+ * Calls `listener(iframe, document, renderer)` each time a column's frame loads (after a build too), and once now
+ * for each frame already loaded, so a view can read or mark the frames' pages. `renderer` names the output that drew it;
+ * the iframe's `data-mode` names the mode it shows and `data-platform` its column. It returns a function that stops it.
  */
 export const onFrameLoad = (listener) => {
   listeners.add(listener);
@@ -106,17 +113,17 @@ export const onFrameLoad = (listener) => {
   return () => listeners.delete(listener);
 };
 
-const renderFrames = () => [...document.querySelectorAll("#frames iframe[data-renderer]")];
+const renderFrames = () => [...document.querySelectorAll("#frames iframe[data-platform]")];
 const visibleFrames = () => renderFrames().filter((each) => !each.closest("[hidden]"));
 const documentOf = (iframe) => { try { return iframe.contentDocument?.readyState === "complete" && iframe.contentDocument.body ? iframe.contentDocument : undefined; } catch { return undefined; } };
 
-// The section a renderer drew for the choice: a screen's, a component's own section (an instance carries
-// data-variant; a section does not), or an output's preview, which only that output's frame has.
-const sectionIn = (doc, renderer) => {
+// The section a frame drew for the choice: a screen's, a component's own section (an instance carries
+// data-variant; a section does not), or a column's preview, which only that column's frame has.
+const sectionIn = (doc, column) => {
   if (route.view === "screen") return doc.querySelector(`[data-screen="${CSS.escape(route.name)}"]`);
   if (route.view === "component") return doc.querySelector(`[data-component="${CSS.escape(route.name)}"]:not([data-variant])`);
   const preview = previewOf(route.name);
-  return preview && preview.output === renderer ? doc.getElementById(preview.id) : null;
+  return preview && preview.column === column ? doc.getElementById(preview.id) : null;
 };
 
 // Whether a case passes the chosen chips: for each axis with a value chosen, its value is one of them, and with a state
@@ -134,12 +141,11 @@ const show = (iframe) => {
   if (state.modes.length > 1) doc.documentElement.dataset.theme = iframe.dataset.mode;
   if (!doc.getElementById("studio-view")) doc.head.append(Object.assign(doc.createElement("style"), { id: "studio-view", textContent: `[${HIDDEN}] { display: none !important; }` }));
   for (const each of doc.querySelectorAll(`[${HIDDEN}]`)) each.removeAttribute(HIDDEN);
-  const renderer = iframe.dataset.renderer;
-  const section = sectionIn(doc, renderer);
+  const section = sectionIn(doc, iframe.dataset.platform);
   const figure = iframe.closest("figure");
   // The first frame of a column speaks for it: a component's source shows as a badge from the section's own data.
   if (iframe === figure.querySelector("iframe")) {
-    const badge = route.view === "component" && section ? sourceBadge(section, layerName(state.platformOf[renderer], state.languages)) : undefined;
+    const badge = route.view === "component" && section ? sourceBadge(section, layerName(state.systemOf[iframe.dataset.renderer], state.languages)) : undefined;
     figure.querySelector(".source").replaceChildren(...(badge ? [badge] : []));
     const note = figure.querySelector(".missing");
     note.hidden = Boolean(section) || doc.body.hasAttribute("data-error");
@@ -186,7 +192,7 @@ const loaded = (iframe) => {
   const doc = documentOf(iframe);
   if (!doc) return;
   // A frame that drew, or failed to, unlike the state last saw it: read the state again, so the panel says so.
-  if (doc.body.hasAttribute("data-error") !== state.undrawn.includes(iframe.dataset.renderer)) refreshState?.();
+  if (doc.body.hasAttribute("data-error") !== state.undrawn.includes(iframe.dataset.platform)) refreshState?.();
   show(iframe);
   iframe.contentWindow.addEventListener("scroll", () => follow(iframe), { passive: true });
   for (const listener of listeners) listener(iframe, doc, iframe.dataset.renderer);
@@ -199,18 +205,18 @@ const fit = (iframe) => {
   const pane = iframe.parentElement;
   // A hidden pane has no room to fit; it fits when it shows.
   if (!pane.clientWidth || !pane.clientHeight) return;
-  const width = SIZES[route?.size ?? "phone"];
+  const width = widthOf(iframe.dataset.platform);
   const scale = Math.max(FLOOR, Math.min(1, pane.clientWidth / width));
   iframe.style.inlineSize = `${width}px`;
   iframe.style.blockSize = `${pane.clientHeight / scale}px`;
   iframe.style.transform = scale < 1 ? `scale(${scale})` : "";
 };
-const fitting = new ResizeObserver((entries) => { for (const entry of entries) { const iframe = entry.target.querySelector("iframe[data-renderer]"); if (iframe) fit(iframe); } });
+const fitting = new ResizeObserver((entries) => { for (const entry of entries) { const iframe = entry.target.querySelector("iframe[data-platform]"); if (iframe) fit(iframe); } });
 // The columns stack as rows when side by side they would scale a frame below FLOOR.
 const stack = () => {
   const frames = $("frames");
   const columns = Number(frames.style.getPropertyValue("--columns")) || 1;
-  const width = SIZES[route?.size ?? "phone"];
+  const width = Math.max(SIZES.phone, ...columnsShown().map(widthOf));
   frames.toggleAttribute("data-stacked", columns > 1 && frames.clientWidth / columns < width * FLOOR);
 };
 const stacking = new ResizeObserver(() => stack());
@@ -220,7 +226,7 @@ const columnFigure = (column) => {
   const found = $("frames").querySelector(`figure[data-frame="${CSS.escape(column)}"]`);
   if (found) return found;
   const caption = make("figcaption", {}, make("strong", { text: labelOf(column) }),
-    ...(column === "project" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true })]));
+    ...(column === "project" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true }), make("div", { class: "setting-slot" })]));
   const figure = make("figure", { class: `frame${column === "project" ? " frame--project" : ""}`, "data-frame": column }, caption);
   if (column === "project") figure.append(make("div", { class: "pane" }, make("iframe", { src: state.dev, title: "Project live" })));
   $("frames").append(figure);
@@ -231,22 +237,27 @@ const paneOf = (figure, index) => {
   const panes = figure.querySelectorAll(".pane");
   if (panes[index]) return panes[index];
   const column = figure.dataset.frame;
-  const iframe = make("iframe", { src: `/frame/${encodeURIComponent(column)}/`, "data-renderer": column, onload: (event) => loaded(event.target) });
-  const pane = make("div", { class: "pane" }, make("p", { class: "mode" }), make("div", { class: "viewport" }, iframe));
+  const iframe = make("iframe", { src: `/platform/${encodeURIComponent(column)}/`, "data-platform": column, "data-renderer": drawerOf(column), onload: (event) => loaded(event.target) });
+  // The device the column's platform runs on, drawn in CSS: a browser's bar for Web, a phone's body for iOS and Android.
+  const browser = column === "web";
+  const device = make("div", { class: "device", "data-device": browser ? "browser" : "phone", "data-platform": column },
+    make("div", { class: "chrome", "aria-hidden": "true" }, ...(browser ? [make("span", { class: "dots" }), make("span", { class: "url" })] : [])),
+    make("div", { class: "viewport" }, iframe));
+  const pane = make("div", { class: "pane" }, make("p", { class: "mode" }), device);
   figure.append(pane);
   fitting.observe(pane.querySelector(".viewport"));
   return pane;
 };
 
-// The panel's lists: Components and Screens, from the spec, each output's previews under its column's name, and the
+// The panel's lists: Components and Screens, from the spec, each column's previews under its name, and the
 // project's own. Below 48rem a select stands in for them, listing the same pages.
 const groupsOf = () => {
-  const outputs = sourcesOf(state).slice(1, -1);
+  const columns = sourcesOf(state).slice(1, -1);
   return [
     { source: "shared", heading: "Components", items: state.components.map((name) => ({ view: "component", name, text: name })) },
     { source: "shared", heading: "Screens", items: state.screens.map((name) => ({ view: "screen", name, text: name })) },
-    ...outputs.map((output) => ({ source: output, heading: labelOf(output), items: state.previews.filter((each) => each.output === output).map((each) => ({ view: "preview", name: each.name, text: each.title })),
-      note: state.undrawn.includes(output) ? "Not drawn. Its column says why." : undefined, empty: "" })),
+    ...columns.map((column) => ({ source: column, heading: labelOf(column), items: state.previews.filter((each) => each.column === column).map((each) => ({ view: "preview", name: each.name, text: each.title })),
+      note: state.undrawn.includes(column) ? "Not drawn. Its column says why." : undefined, empty: "" })),
     { source: "project", heading: "Project", items: projectItems(state), empty: "Your project adds no screens yet." },
   ];
 };
@@ -256,12 +267,12 @@ const drawPanel = () => {
   const signature = JSON.stringify(groups);
   if (signature === drawnPanel) return;
   drawnPanel = signature;
-  const sources = [["", "All"], ["shared", "Shared"], ...sourcesOf(state).slice(1, -1).map((output) => [output, labelOf(output)]), ["project", "Project"]];
+  const sources = [["", "All"], ["shared", "Shared"], ...sourcesOf(state).slice(1, -1).map((column) => [column, labelOf(column)]), ["project", "Project"]];
   $("library-panel").replaceChildren(
     make("fieldset", { class: "segmented sources" }, make("legend", { text: "Source" }),
       ...sources.map(([value, text]) => make("label", {},
         make("input", { type: "radio", name: "library-from", value, onchange: () => go(route, { from: value || undefined }) }), make("span", { text })))),
-    // An output whose last draw failed says so above its list, which keeps the previews it drew before.
+    // A column whose last draw failed says so above its list, which keeps the previews it drew before.
     ...groups.map(({ source, heading, items, note, empty }) => make("section", { class: "group", "data-source": source, "data-empty": items.length ? undefined : "" }, make("h2", { text: heading }),
       note && make("p", { class: "group-note", text: note }),
       items.length
@@ -303,11 +314,12 @@ const drawBar = () => {
     make("fieldset", { class: "segmented", id: "bar-size" }, make("legend", { text: "Size" }),
       ...Object.entries(SIZE_NAMES).map(([size, text]) => choice("radio", "library-size", size, text, () => go(route, { size: size === "phone" ? undefined : size })))),
     make("details", { class: "cases", id: "bar-fold", open: true }, make("summary", { text: "States and variants" }), make("div", { class: "chip-groups", id: "bar-cases" }))].filter(Boolean));
-  // Below 48rem the chips fold away, and above it they always show.
-  const fold = () => { $("bar-fold").open = !matchMedia(NARROW).matches; };
-  matchMedia(NARROW).addEventListener("change", fold);
+  drawnCases = undefined;
   fold();
 };
+// Below 48rem the chips fold away, and above it they always show.
+const fold = () => { if ($("bar-fold")) $("bar-fold").open = !matchMedia(NARROW).matches; };
+matchMedia(NARROW).addEventListener("change", fold);
 let drawnCases;
 // A component's variants, a group per axis, and its states, as filter chips: none pressed shows every case, and each
 // one pressed narrows to the cases with that value.
@@ -333,20 +345,121 @@ const drawCases = () => {
   ] : []));
 };
 
+// A platform's setting, above its column: the system it follows, then, for a system, the four stops, Fine-tune and
+// See the values, folded while the setting is at theme. A platform on a foundation that is no system shows Default and
+// has no setting. A change writes breacan.config.ts and rebuilds; a refused one says why under the stops.
+const STOP_NAMES = { theme: "Theme", branded: "Branded", tinted: "Tinted" };
+const PART_NAMES = { colour: "Colour", type: "Type", shape: "Shape", spacing: "Spacing", motion: "Motion", elevation: "Elevation", icons: "Icons" };
+let saving;
+const change = async (column, settings, answer) => {
+  if (saving) return;
+  saving = column.platform;
+  for (const each of document.querySelectorAll(".setting button, .setting input")) each.disabled = true;
+  answer.textContent = "";
+  try {
+    const response = await fetch("/api/setting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: column.platform, settings }) });
+    const said = await response.json();
+    if (!response.ok) throw new Error(said.error);
+    status(`Saved ${column.title}'s setting.`);
+  } catch (error) {
+    answer.textContent = error.message;
+  } finally {
+    saving = undefined;
+    for (const each of document.querySelectorAll(".setting button, .setting input")) each.disabled = false;
+    await refreshState?.();
+  }
+};
+const settingOf = (column) => {
+  const follows = make("span", { class: "follows", text: `Follows ${column.system ?? "Default"}` });
+  if (!column.setting) return make("div", { class: "setting", "data-platform": column.platform }, follows);
+  const { setting } = column;
+  if (setting.error) return make("div", { class: "setting", "data-platform": column.platform }, follows, make("div", { class: "problem", role: "alert", text: setting.error }));
+  const nameOf = (stop) => STOP_NAMES[stop] ?? column.system;
+  const answer = make("div", { class: "answer", role: "alert" });
+  const parts = make("ul", { class: "parts", id: `parts-${column.platform}`, hidden: true }, ...Object.entries(setting.parts).map(([part, taken]) => make("li", {},
+    make("label", {}, make("input", { type: "checkbox", role: "switch", checked: taken, "data-part": part, onchange: (event) => change(column, [`${part}=${event.currentTarget.checked ? column.follows : "theme"}`], answer) }),
+      make("span", { text: PART_NAMES[part] ?? part }), make("span", { class: "to", text: taken ? column.system : "Theme" })))));
+  const tune = make("button", { type: "button", class: "link", "aria-expanded": "false", "aria-controls": parts.id, text: "Fine-tune", onclick: () => {
+    parts.hidden = !parts.hidden;
+    tune.setAttribute("aria-expanded", String(!parts.hidden));
+  } });
+  return make("details", { class: "setting", "data-platform": column.platform, open: setting.stop !== "theme" || setting.tuned },
+    make("summary", {}, follows, make("span", { class: "stop", text: `${nameOf(setting.stop)}${setting.tuned ? ", fine-tuned" : ""}` })),
+    make("div", { class: "stops", role: "group", "aria-label": `${column.title} setting` },
+      ...setting.stops.map((stop) => make("button", { type: "button", "data-stop": stop, "aria-pressed": String(stop === setting.stop && !setting.tuned), text: nameOf(stop), onclick: () => change(column, [stop], answer) }))),
+    answer,
+    make("div", { class: "more" }, tune, make("button", { type: "button", class: "link", text: "See the values", onclick: () => openValues(column) })),
+    parts);
+};
+// Redraws a column's setting only when it changed, so a redraw never takes the focus from a stop.
+const drawSetting = (figure, column) => {
+  const slot = figure.querySelector(".setting-slot");
+  const found = columnOf(column);
+  if (!slot || !found) return;
+  const signature = JSON.stringify([found.system, found.setting]);
+  if (slot.dataset.signature === signature) return;
+  slot.dataset.signature = signature;
+  slot.replaceChildren(settingOf(found));
+};
+
+// See the values: the side-by-side table of the system a column follows, in the header's mode. For each role the
+// system sets, the theme's value, the system's value, where the system's value comes from, and which one the platform
+// takes, by the part its setting moves.
+const valueOf = (kind, text) => (text === undefined ? make("span", { class: "none", text: "None" })
+  : make("span", { class: "value" }, kind === "color" ? make("span", { class: "swatch", style: `background: ${text}`, "aria-hidden": "true" }) : undefined, make("code", { text })));
+const valuesDialog = () => $("setting-values") ?? document.body.appendChild(make("dialog", { id: "setting-values", class: "setting-values", "aria-labelledby": "setting-values-heading" }));
+const openValues = async (column) => {
+  const dialog = valuesDialog();
+  const close = make("button", { type: "button", class: "close", text: "Close", onclick: () => dialog.close() });
+  const heading = make("h2", { id: "setting-values-heading", text: `${column.title}: the theme beside ${column.system}` });
+  dialog.replaceChildren(make("div", { class: "head" }, heading, close), make("p", { text: "Reading the values." }));
+  if (!dialog.open) dialog.showModal();
+  let table;
+  try {
+    const response = await fetch(`/api/setting?platform=${encodeURIComponent(column.platform)}`);
+    table = await response.json();
+    if (!response.ok) throw new Error(table.error);
+  } catch (error) {
+    dialog.replaceChildren(make("div", { class: "head" }, heading, close), make("p", { class: "problem", role: "alert", text: error.message }));
+    return;
+  }
+  const mode = table.modes.includes(route.mode) ? route.mode : table.modes[0];
+  const parts = columnOf(column.platform)?.setting?.parts ?? {};
+  dialog.replaceChildren(make("div", { class: "head" }, heading, close),
+    make("p", { class: "lede", text: `In the ${mode} mode.` }),
+    ...(table.sourcesError ? [make("p", { class: "problem", role: "status", text: `Where the theme's values come from cannot be read: ${table.sourcesError}` })] : []),
+    ...table.parts.map((group) => make("section", { class: "part", "aria-labelledby": `values-${group.part}` },
+      make("h3", { id: `values-${group.part}`, text: PART_NAMES[group.part] ?? group.part }),
+      make("table", {},
+        make("thead", {}, make("tr", {}, make("th", { scope: "col", text: "Role" }), make("th", { scope: "col", text: "Theme" }), make("th", { scope: "col", text: column.system }), make("th", { scope: "col", text: `${column.title} takes` }))),
+        make("tbody", {}, ...group.rows.map((row) => {
+          const shown = row.values[mode] ?? {};
+          return make("tr", { "data-role": row.path },
+            make("th", { scope: "row" }, make("code", { text: row.path })),
+            make("td", {}, valueOf(row.kind, shown.theme), shown.themeFrom && make("span", { class: "from", text: shown.themeFrom })),
+            make("td", {}, valueOf(row.kind, shown.system), make("span", { class: "from", text: row.source })),
+            make("td", { class: "takes", text: parts[row.part] ? column.system : "Theme" }));
+        }))))));
+};
+
+let drawnColumns;
 export const draw = (next, refresh) => {
   state = next;
   refreshState = refresh;
-  const section = region("library", "main", { "aria-label": "Library" });
+  const section = region("library", "main", { "aria-label": "Preview" });
   // While theme.toml does not build, a frame that drew before keeps that page.
   const kept = state.kept.length ? make("p", { class: "kept", role: "note", text: "theme.toml does not build. The frames show the last build that worked." }) : undefined;
   if (!section.childElementCount) {
-    section.append(make("nav", { class: "library-panel", id: "library-panel", "aria-label": "Library pages" }),
+    section.append(make("nav", { class: "library-panel", id: "library-panel", "aria-label": "Preview pages" }),
       make("div", { class: "work" }, make("form", { class: "compare-bar", id: "compare-bar", "aria-label": "Compare", onsubmit: (event) => event.preventDefault() }),
         make("div", { class: "frames", id: "frames" })));
-    drawBar();
     stacking.observe($("frames"));
-    if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "Nothing in this project draws a preview yet. Add breacan/web to see the theme here." }));
   }
+  // The bar's columns follow the platforms that are on, which the config can change while studio runs.
+  if (columnsOf(state).join() !== drawnColumns) { drawnColumns = columnsOf(state).join(); drawBar(); }
+  section.querySelector(".none")?.remove();
+  if (state.columnsError) $("frames").append(make("p", { class: "none problem", role: "alert", text: `The platforms cannot be read: ${state.columnsError}` }));
+  else if (!columnsOf(state).length) $("frames").append(make("p", { class: "none", text: "No platform is on yet. Add what you build with, such as breacan/web for a web page, to see the theme here." }));
   section.querySelector(".kept")?.remove();
   if (kept) $("compare-bar").after(kept);
   drawPanel();
@@ -370,14 +483,14 @@ export const update = (next, page) => {
   $("library-pick").value = `${route.view} ${route.name}`;
   // The bar.
   const columns = columnsShown();
-  // An output's own preview shows in its column alone, and the bar says why in place of the columns.
+  // A column's own preview shows in that column alone, and the bar says why in place of the columns.
   const preview = route.view === "preview" && previewOf(route.name);
   $("bar-cols")?.toggleAttribute("hidden", Boolean(preview));
   $("bar-only").hidden = !preview;
-  $("bar-only").textContent = preview ? `Only ${labelOf(preview.output)} has ${preview.title}.` : "";
+  $("bar-only").textContent = preview ? `Only ${labelOf(preview.column)} has ${preview.title}.` : "";
   for (const input of document.querySelectorAll('input[name="library-cols"]')) {
     input.checked = columns.includes(input.value);
-    // The last column ticked stays: the Library always shows one.
+    // The last column ticked stays: Preview always shows one.
     input.disabled = input.checked && columns.length === 1;
   }
   for (const input of document.querySelectorAll('input[name="library-modes"]')) input.checked = route.modes === "all";
@@ -391,12 +504,15 @@ export const update = (next, page) => {
   for (const figure of $("frames").querySelectorAll("figure")) figure.hidden = !columns.includes(figure.dataset.frame);
   for (const column of columns) {
     const figure = columnFigure(column);
+    drawSetting(figure, column);
     figure.hidden = false;
     figure.style.order = String(order.indexOf(column));
     if (column === "project") continue;
     modes.forEach((mode, index) => {
       const pane = paneOf(figure, index);
       const iframe = pane.querySelector("iframe");
+      // A setting can change which output draws the column; the next load draws with it.
+      if (drawerOf(column)) iframe.dataset.renderer = drawerOf(column); else delete iframe.dataset.renderer;
       pane.querySelector(".mode").textContent = modes.length > 1 ? mode : "";
       iframe.dataset.mode = mode;
       iframe.title = `${labelOf(column)}, ${mode}`;
@@ -410,5 +526,5 @@ export const update = (next, page) => {
   for (const iframe of renderFrames()) { fit(iframe); show(iframe); }
 };
 
-/** Reloads every renderer's frame, after a build; each shows the route again once it loads. */
+/** Reloads every column's frame, after a build; each shows the route again once it loads. */
 export const reload = () => { for (const iframe of renderFrames()) iframe.contentWindow.location.reload(); };

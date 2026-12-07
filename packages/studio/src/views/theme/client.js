@@ -115,7 +115,7 @@ const head = () => {
       make("div", { class: `verdict${passes ? "" : " problem"}`, id: "theme-verdict" },
         make("strong", { text: verdict }),
         make("span", { text: passes ? `Every colour reads clearly in ${list(modes)}.` : state.problem ? "The theme does not build, so studio shows the last build that did." : "Each problem shows here with what it reaches." }),
-        ...(passes ? [] : [make("a", { id: "theme-review", href: "#view=review", text: "Review" })]))),
+        ...(passes ? [] : [make("a", { id: "theme-review", href: "#view=theme&review=open", text: "Review" })]))),
     ...(problems.length ? [section("check", "Check", ...problems)] : []),
   ];
 };
@@ -245,7 +245,7 @@ const pin = (iframe) => {
   target.setAttribute("data-studio-live", "");
   for (let at = target; at !== doc.body && at.parentElement; at = at.parentElement) for (const sibling of at.parentElement.children) if (sibling !== at) sibling.setAttribute(HIDDEN, "");
   const figure = iframe.closest("figure");
-  const badge = sourceBadge(target, layerName(state.platformOf[facts.live.renderer], state.languages));
+  const badge = sourceBadge(target, layerName(state.systemOf[facts.live.renderer], state.languages));
   figure.querySelector(".source").replaceChildren(...(badge ? [badge] : []));
   const size = () => { iframe.style.blockSize = `${Math.min(doc.documentElement.scrollHeight, 480)}px`; };
   size();
