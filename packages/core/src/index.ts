@@ -14,5 +14,5 @@ export { applyReview } from "./review.ts";
 export type {
   Action, ActionEntry, ActionRun, Addon, AnatomySelector, Approval, AnatomyTable, BaseContext, BasePart, BaseResult, Check, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, Finding, Fix, Kit, LintFinding, LintRule,
   Mapping, MappingRow, OptionSpec, OptionsOf,
-  OptionsSchema, OutputContext, OutputFile, OutputGroup, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, Platform, PlatformLook, PlatformSetting, PlatformState, Problem, RenderedPage, Scheme, Snapshot, Source, Sources, SystemResolution, Talk, ThemeLayers, ThemeMode, ThemeRead, Token, TokenTree, TokenValues, Unread,
+  OptionsSchema, OutputContext, OutputFile, OutputGroup, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, Platform, PlatformLook, PlatformSetting, PlatformState, Problem, RenderContext, RenderedPage, Scheme, Snapshot, Source, Sources, SystemResolution, Talk, ThemeLayers, ThemeMode, ThemeRead, Token, TokenTree, TokenValues, Unread,
 } from "./addon.ts";

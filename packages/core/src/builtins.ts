@@ -6,9 +6,9 @@
 // commands. Every project has it, first, and its options block in the config is `breacan`.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { defineAddon, defineBase, defineCommand, defineOutput, type Token } from "./addon.ts";
+import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
-import { cssValue, cssVar, withTracking } from "./css.ts";
+import { stylesheet } from "./css.ts";
 import { fontFiles, importLine } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
@@ -47,43 +47,14 @@ export const builtins = defineAddon({
         fonts: { type: "string", description: "The folder the css output's fonts.css, font files and licences go in, from the project root.", default: "src/styles/fonts" },
         fontsFrom: { type: "string", description: "The folder of the stylesheet that imports fonts.css, from the project root, for the usage snippet.", default: "src/styles" },
       },
-      // The default mode is the :root block, with its color-scheme. Each other mode is a @media block of its query, on
-      // `:root:not([data-theme])`, and each mode is a [data-theme="<mode>"] block that pins it on the root or any element.
-      // A block holds every token that differs between modes, as that mode resolves it, so when two queries match at once
-      // the later mode wins entirely, and none is a mix. Without a second mode there is only :root.
-      // Each text style's tracking is a variable of its own beside it (`withTracking`).
-      // It writes Web's family, with Web's setting applied. After the stylesheet, which comes first, it writes the files of
+      // It writes the stylesheet of Web's family (`stylesheet`), with Web's setting applied. After the stylesheet, which comes first, it writes the files of
       // each served face the theme names (./fonts.ts).
       // Only when a build wrote fonts.css: the theme may name no served face, and then there is nothing to import.
       snippet: ({ fonts, fontsFrom }) => existsSync(join(process.cwd(), fonts, "fonts.css")) ? importLine({ path: fonts, from: fontsFrom }) : "",
       write: ({ platforms, options, warn }) => {
         const resolved = platforms.web!.permutations;
         const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);
-        const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
-        const [first, ...rest] = permutations;
-        // A token the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
-        const every = new Map(permutations.flatMap((each) => each.tokens).map((token) => [token.path, token]));
-        const block = (selector: string, permutation: { mode: { scheme: string }; tokens: Token[] }, only?: Set<string>, indent = "") => {
-          const own = new Map(permutation.tokens.map((token) => [token.path, token]));
-          const lines = [...(only ?? every.keys())].filter((path) => own.has(path) || only).map((path) => {
-            const token = own.get(path);
-            return `${indent}  ${cssVar(every.get(path)!)}: ${token ? cssValue(token) : "initial"};`;
-          });
-          return `${indent}${selector} {\n${indent}  color-scheme: ${permutation.mode.scheme};\n${lines.join("\n")}\n${indent}}\n`;
-        };
-        if (!rest.length) return [{ path: options.path, content: block(":root", first) }, ...faces];
-        const base = new Map(first.tokens.map((token) => [token.path, cssValue(token)]));
-        // What varies: a token whose value differs from the default's, or that a mode has and the default lacks, or the reverse.
-        const varying = new Set(rest.flatMap(({ tokens }) => {
-          const own = new Set(tokens.map((token) => token.path));
-          return [...tokens.filter((token) => cssValue(token) !== base.get(token.path)).map((token) => token.path), ...[...base.keys()].filter((path) => !own.has(path))];
-        }));
-        const media = rest.map((each) => {
-          if (!each.mode.media) throw new Error(`css: the mode ${each.mode.name} has no media query`);
-          return `@media ${each.mode.media} {\n${block(":root:not([data-theme])", each, varying, "  ")}}\n`;
-        });
-        const pins = permutations.map((each) => block(`[data-theme="${each.mode.name}"]`, each, varying));
-        return [{ path: options.path, content: [block(":root", first), ...media, ...pins].join("") }, ...faces];
+        return [{ path: options.path, content: stylesheet(resolved) }, ...faces];
       },
     }),
     defineCommand({

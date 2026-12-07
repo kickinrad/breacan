@@ -6,7 +6,7 @@
 // The Material outputs: `md-sys`, Material's own names, and `material`, the stylesheet and studio's rendering of the
 // component spec (render.ts).
 import { join } from "node:path";
-import { defineOutput, type Look, type OutputContext, type OutputFile, type Permutation, type RenderedPage } from "breacan";
+import { defineOutput, type Look, type OutputContext, type OutputFile, type Permutation, type Platform, type RenderContext, type RenderedPage } from "breacan";
 import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
 import { harmonize, harmonizedPaths } from "./harmonize.ts";
@@ -21,17 +21,18 @@ const sysOptions = { sysPath: { type: "string", description: "The folder the md.
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" } } as const;
 const moved = (option: string) => ({ [option]: `set Web's setting instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", setting: "branded" } }, or platforms: { web: "branded" } on a Material foundation (docs/look.md)` });
 
-// Web's setting, where Web follows Material; else Material's family with every part the theme's.
+// A platform's setting, Web's unless another is named, where that platform follows Material; else Material's family
+// with every part the theme's.
 const NONE: Look = { colour: false, type: false, shape: false, spacing: false, motion: false, elevation: false, icons: false };
-const lookOf = ({ platforms, systems }: OutputContext<unknown>): { parts: Look; permutations: Permutation[] } =>
-  platforms.web?.follows === "material" ? platforms.web : { parts: NONE, permutations: systems.material!.permutations };
+const lookOf = ({ platforms, systems }: OutputContext<unknown>, platform: Platform = "web"): { parts: Look; permutations: Permutation[] } =>
+  platforms[platform]?.follows === "material" ? platforms[platform]! : { parts: NONE, permutations: systems.material!.permutations };
 
-// The Material family of the project in Web's setting: the theme's resolutions over Material's own base, which the core
+// The Material family of the project in a platform's setting, Web's unless another is named: the theme's resolutions over Material's own base, which the core
 // builds for an output that names the system, with each part's values Material's or the theme's as the setting says.
 // Where the setting takes Material's colour, Material's status colours are harmonized to the theme's primary, as
 // Material does on Android, wherever the theme's contrast rules still hold.
-const family = (context: OutputContext<unknown>): Permutation[] => {
-  const { parts, permutations } = lookOf(context);
+const family = (context: OutputContext<unknown>, platform?: Platform): Permutation[] => {
+  const { parts, permutations } = lookOf(context, platform);
   return parts.colour ? harmonize(permutations, context.systems.material!.permutations, context.theme, context.warn) : permutations;
 };
 
@@ -76,13 +77,13 @@ export const mdSysOutput = defineOutput({
 });
 
 // The page studio frames, never written to disk. It inlines the role variables and the md.sys ones, and draws its icons in
-// its icon set (Material Symbols, unless the theme sets another), whose face studio loads. It draws Material's family
-// even where Web follows another system, at the theme's setting.
-const html = (context: OutputContext<{ webPath: string }>): RenderedPage => {
-  const permutations = family(context);
+// its icon set (Material Symbols, unless the theme sets another), whose face studio loads. It draws the platform it is
+// told, in that platform's setting where it follows Material, and else Material's family at the theme's setting.
+const html = (context: RenderContext<{ webPath: string }>): RenderedPage => {
+  const permutations = family(context, context.platform);
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   const styles = [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n");
-  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: iconSet(permutations[0]!.tokens), springs: lookOf(context).parts.motion }), anatomy: anatomyTable() };
+  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: iconSet(permutations[0]!.tokens), springs: lookOf(context, context.platform).parts.motion }), anatomy: anatomyTable() };
 };
 
 export const materialWebOutput = defineOutput({
@@ -91,6 +92,7 @@ export const materialWebOutput = defineOutput({
   group: "apps",
   summary: "A stylesheet that draws the components as Material 3, where Web follows Material.",
   platforms: ["web"],
+  draws: ["web", "ios", "android"],
   system: "material",
   options: webOptions,
   removed: moved("webLook"),

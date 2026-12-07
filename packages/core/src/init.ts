@@ -47,7 +47,7 @@ ${describeFlags(INIT_FLAGS)}`;
 // it is installed.
 const planned = (name: string) => {
   const folder = (addon: Addon, part: string) => addon.parts.find((each) => each.name === part)!.options!.path.default as string;
-  return [RECEIPT, folder(builtins, "css"), join(folder(dtcg, "dtcg"), `${name}.tokens.json`), join(folder(dtcg, "dtcg"), `${name}.resolver.json`), join(folder(web, "web"), "components.css"), join(folder(web, "web"), "index.html")];
+  return [RECEIPT, folder(builtins, "css"), join(folder(dtcg, "dtcg"), `${name}.tokens.json`), join(folder(dtcg, "dtcg"), `${name}.resolver.json`), join(folder(web, "web"), "components.css")];
 };
 
 type Source =

@@ -233,11 +233,11 @@ test("the css output can be left out, and an output that needs it then fails nam
   const dir = project({ "app/theme.toml": "", "app/breacan.config.ts": CONFIG("{ breacan: { css: false } }") });
   expect(breacan(dir, "build").stderr).toBe("");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
-  const web = project({
+  const needs = project({
     "app/theme.toml": "",
-    "app/breacan.config.ts": 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nexport default defineConfig({ addons: [web], options: { breacan: { css: false } } });\n',
+    "app/breacan.config.ts": 'import { defineAddon, defineConfig, defineOutput } from "breacan";\nconst needs = defineAddon({ name: "needs", parts: [defineOutput({ name: "needs", write: async ({ output }) => (await output("css"), []) })] });\nexport default defineConfig({ addons: [needs], options: { breacan: { css: false } } });\n',
   });
-  expect(breacan(web, "build").stderr).toContain('output web asks for the output "css", which this project lacks');
+  expect(breacan(needs, "build").stderr).toContain('output needs asks for the output "css", which this project lacks');
 });
 
 test("derived computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {

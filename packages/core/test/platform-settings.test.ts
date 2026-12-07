@@ -115,10 +115,13 @@ test("a contract 1 field fails by name, saying what replaced it", () => {
   expect(breacan(dir, "build").stderr).toContain('fruit and mint are each the default system for ios; say which one it follows with platforms: { ios: { follows: "fruit" } }');
 });
 
-test("one function picks who draws a platform: its system's renderer for it, else the core's web renderer", () => {
-  const renderer = (name: string, platforms: Platform[]) => ({ kind: "output" as const, name, platforms, write: () => [], render: () => ({ html: "", anatomy: {} }) });
+test("one function picks who draws a platform: its system's renderer that draws it, else the core's web renderer", () => {
+  const renderer = (name: string, draws: Platform[]) => ({ kind: "output" as const, name, draws, write: () => [], render: () => ({ html: "", anatomy: {} }) });
   const fruit: Addon = { name: "fruit", parts: [{ kind: "base", name: "fruit", system: true, tokens: () => ({ tokens: {} }) }, renderer("fruit-ios", ["ios"])] };
   expect(drawerOf([fruit], "ios", "fruit")).toBe("fruit-ios");
+  // Running on a platform is not drawing it: only draws counts.
+  const runs: Addon = { name: "fruit", parts: [fruit.parts[0]!, { kind: "output", name: "fruit-ios", platforms: ["ios"], write: () => [], render: () => ({ html: "", anatomy: {} }) }] };
+  expect(drawerOf([runs, web], "ios", "fruit")).toBe("web");
   expect(() => drawerOf([fruit], "android", "fruit")).toThrow("nothing draws android: fruit has no renderer for it, and the web renderer is not installed; add breacan/web to addons in breacan.config.ts");
   expect(drawerOf([fruit, web], "android", "fruit")).toBe("web");
   expect(drawerOf([fruit, web], "web", "breacan")).toBe("web");
@@ -191,4 +194,48 @@ test("look edits platforms only in a plain object literal, refusing a spread, a 
 
 test("a platforms map that is a Map, not a plain record, fails by name", () => {
   expect(breacan(project("new Map([[\"ios\", \"branded\"]])"), "build").stderr).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
+});
+
+// The web renderer and a command that renders a platform, beside the stand-ins.
+const PROBE = `import { defineAddon, defineCommand } from "breacan";
+export default defineAddon({ name: "probe", parts: [defineCommand({ name: "probe", summary: "s", run: async ({ args, render }) => {
+  const [name, platform] = args;
+  console.log(JSON.stringify(await render(name, platform).then((page) => ({ html: page.html }), (error) => ({ error: error.message }))));
+} })] });
+`;
+const drawing = (platforms: string) => {
+  const dir = project(platforms);
+  writeFileSync(join(dir, "probe.ts"), PROBE);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [web, standIns, probe], platforms: ${platforms} });\n`);
+  expect(breacan(dir, "build").stderr).toBe("");
+  return (...args: string[]) => JSON.parse(breacan(dir, "probe", ...args).stdout) as { html?: string; error?: string };
+};
+
+test("the web renderer standing in for iOS draws iOS's values, and Web's by default", () => {
+  const probe = drawing('{ ios: "branded" }');
+  // Web is at theme, so it keeps the theme's spacing; iOS follows fruit at branded, so it takes fruit's.
+  const ownPage = probe("web").html!;
+  expect(probe("web", "web").html).toBe(ownPage);
+  expect(ownPage).toContain("--space-md: 99px;");
+  const ios = probe("web", "ios").html!;
+  expect(ios).toContain("--space-md: 11px;");
+  expect(ios).not.toContain("--space-md: 99px;");
+});
+
+test("render refuses a platform that is off or that the renderer does not draw, naming it", () => {
+  const probe = drawing("{ android: false }");
+  expect(probe("web", "android").error).toBe("android is not on here: no output runs on it, or breacan.config.ts switches it off");
+  const dir = project();
+  writeFileSync(join(dir, "probe.ts"), PROBE);
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('defineOutput({ name: "app",', 'defineOutput({ name: "pane", platforms: ["ios"], draws: ["ios"], write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "app",'));
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [standIns, probe] });\n');
+  expect(JSON.parse(breacan(dir, "probe", "pane", "android").stdout).error).toBe('the renderer of the output "pane" does not draw android (it draws: ios)');
+});
+
+test("an output's draws must list platforms, and only an output with a renderer names it", () => {
+  const dir = project();
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["ios", "android"], draws: ["tv"]'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the draws of the output "app" must list platforms, each once (platforms: web, ios, android), not ["tv"]');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["ios", "android"], draws: ["ios"]'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the output "app" names draws, which only an output with a renderer has; give it render or remove draws');
 });
