@@ -333,12 +333,14 @@ const probe = defineAddon({ name: "probe", parts: [
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build, reload, parts }) => {
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, tokens, platforms, mappings, snapshot, outputs, problems, build, reload, parts }) => {
     const out = {};
     for (const call of args) {
       if (call === "theme") out.theme = await theme();
       if (call === "mappings") out.mappings = await mappings().catch((error) => ({ error: error.message }));
       if (call === "platforms") out.platforms = await platforms();
+      if (call === "tokens") out.tokens = await tokens();
+      if (call === "snapshot") out.snapshot = await snapshot();
       if (call === "outputs") out.outputs = await outputs();
       if (call === "problems") out.problems = await problems();
       if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
@@ -459,6 +461,23 @@ test("mappings() holds every base of every chain by name, and platforms() leaves
   expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
   expect(Object.keys(out.platforms.mint)).toEqual(["permutations", "language"]);
   expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
+});
+
+test("a project's own command still has tokens(), platforms() and mappings(), and each gives what the snapshot's resolutions hold", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, {}, "tokens", "platforms", "mappings", "snapshot");
+  expect(out.tokens.map((each: any) => each.mode.name)).toEqual(["light", "dark"]);
+  expect(out.tokens).toEqual(out.snapshot.resolved.permutations);
+  expect(out.platforms).toEqual(out.snapshot.resolved.platforms);
+  expect(out.mappings).toEqual(out.snapshot.resolved.mappings);
+});
+
+test("a snapshot of a theme whose base fails keeps its theme and says why it has no resolutions", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, { BOMB: "1" }, "theme", "snapshot");
+  expect(out.snapshot.theme).toEqual(out.theme);
+  expect(out.snapshot.resolved).toEqual({ error: expect.stringContaining("bomb") });
+  expect(out.snapshot.problems).toEqual([expect.objectContaining({ kind: "build", message: expect.stringContaining("bomb") })]);
 });
 
 test("mappings() and platforms() resolve the theme on each call, so they follow an edit to any input", () => {

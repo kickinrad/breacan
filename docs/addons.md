@@ -19,7 +19,7 @@ Each part has a `kind` and a `name`. A part's name is unique across the project'
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
 | `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
 | `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs }`, `permutations`, `platforms`, `looks`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `platforms()`, `mappings()`, `snapshot()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -41,13 +41,17 @@ Each token also says where its value came from, as `setBy`. Its value is `"theme
 
 An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. An output's Look can still take the language's value over one the theme set ([The Look](look.md)). A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
-A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`. It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`.
+A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`. It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `platformBases` gives each platform family's chain by platform, so `platformBases.apple` is `["apple", "neutral"]` for that theme. Every list runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`. `exceptions` lists the theme's `[contrast.exceptions]` as the kits and theme.toml merge them, each `{ name, fg, bg, min }`.
 
 A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
 
 A command's `platforms()` gives what an output's `platforms` holds, less the mapping table: each platform's permutations and its language alone (`language`: the platform base's own values, with none of the theme's), by the platform base's name. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each platform's, a platform base's parents included. A base that returns no table has no entry.
 
 To find the table that gives a role its source, walk `bases` or `platformBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
+
+A command's `snapshot()` reads theme.toml and its kits once and gives everything shown from that read, so no part comes from another edit. It gives theme.toml's `file`, its `text`, and the tables it parses to (`parsed.tables`). It also gives `theme`, as `theme()` gives it; `problems`, as `problems()` gives them; `report`, as `report()` gives it; and `resolved`, the theme resolved. Its check hashes the bytes the theme was parsed from, so neither file is read twice; every other check reads the tree. A part that cannot be had holds `{ error }`, the reason, instead. The inputs and bases tell their lines once, as in a build, and it runs on the same queue as `build()`.
+
+`resolved` holds each mode's `permutations`, and `platforms` and `mappings` as `platforms()` and `mappings()` give them, from the same read. It is `{ error }` when the theme does not hold.
 
 A command's `outputs()` lists each output part in order. Each entry has its `name`, its `addon`, the `platform` it needs, its `looks` and its own `options` (the keys of its schema, not the rest of its addon's block). It also has the `files` the last build's receipt says it wrote. It reads the receipt and the tree, runs no output, and runs on the same queue as `build()`.
 
