@@ -51,7 +51,7 @@ The owner settled these on 2026-12-04 and 2026-12-05.
 - **Web** is one card. The core writes HTML and CSS. The platform's design language draws the components. When the foundation is Material 3, the Material addon also writes Material's own variable names, and they appear nowhere else.
 - **React Native** writes one file for each phone, `tokens.ios.ts` and `tokens.android.ts`, with the same export shape. The platform-free values go.
 - **Preview pages** are no longer written to disk. Studio draws them. `components.css` is still written.
-- **Coding agents** are one output: a shared skill folder and a manifest for each agent named in the config. Claude is the default and covers Claude Code and Claude Design. Codex and AGY are optional. `init` and `add` may look for installed agents; a build never does.
+- **Coding agents** are one output: a shared skill folder and a manifest for each agent named in the config. Claude is the default and covers Claude Code and Claude Design. Codex and AGY are optional, each named by hand in the config. Nothing looks for installed agents.
 - **Guidance** resolves once as a chain: the foundation's, then each kit's, then the theme's own. DESIGN.md, the coding-agent skills and studio all read that chain. A foundation's reference skill moves into its addon and is copied into the kit's skill folder.
 
 **The theme file**
@@ -96,7 +96,7 @@ Wide changes go as expand, migrate, contract. The build reads `[language.*]` bes
 
 ## Out of scope
 
-- SwiftUI and other native files (#97). This plan leaves the Apple addon a framework slot for it.
+- SwiftUI and other native files (#97).
 - Mac, iPad and Windows PC platforms, and the Fluent design language (#96).
 - Tailwind beyond keeping it working under Web.
 - The other review findings. Task 1 files them as Issues. They are the two golden test sets, the addon index's duplicate part lists, the shared mode CSS writer, the uncalled reader, studio's folder scan and the stale plan states.
@@ -124,13 +124,13 @@ Each check fails at today's main (75370b8).
 Fewer, larger tasks than the last plan, with one owner for each shared file. Shared files are marked, and `Blocked by` orders them.
 
 - [x] 1. Amend ADR-027 through Curator for the five words, the setting and what is written. File the out-of-scope findings as Issues. Route: here. Demo: Curator cites the amendment, and the Issues exist. Blocked by: none.
-- [ ] 2. Prefactor: give the core one `snapshot()` beside the command methods (`build.ts:385-404`), and move studio's `live.ts` and its view servers onto it. Shared: `build.ts`. Route: implementation-hard. Demo: the Acceptance read-count test. Blocked by: none.
+- [x] 2. Prefactor: give the core one `snapshot()` beside the command methods (`build.ts:385-404`), and move studio's `live.ts` and its view servers onto it. Shared: `build.ts`. Route: implementation-hard. Demo: the Acceptance read-count test. Blocked by: none.
 - [ ] 3. Prefactor: resolve guidance once, in a new `guidance.ts`, as the chain with one parser. List each component's cases once in `components.ts`. Move DESIGN.md, studio's Theme page, both renderers and the Library onto them. Shared: `components.ts`, `design-md/src/index.ts`. Route: implementation. Demo: a kit's DESIGN.md holds its foundation's, its kit's and its own notes. Blocked by: none.
-- [ ] 4. The tracer for the model. Make the contract change, read `[language.*]` beside `[platform.*]`, apply the setting once for each platform, and resolve each platform an output names. `breacan look` takes a platform. `init` asks where the app runs, wires the web renderer and prints `breacan studio` first. Shared: `addon.ts`, `build.ts`, `look.ts`, `project.ts`, `wire.ts`, `theme.ts`, `components.ts`, `init.ts`, `tests/golden.ts`. Route: implementation-hard. Demo: `breacan look web branded` rewrites the config and the CSS, and `check --json` reports the platforms. Blocked by: 2, 3.
+- [ ] 4. The tracer for the model. Make the contract change, read `[language.*]` beside `[platform.*]`, apply the setting once for each platform, and resolve each platform an output names. `breacan look` takes a platform. `init` wires the web renderer and prints `breacan studio` first; it asks nothing new, and a phone is added later with `breacan add`. Shared: `addon.ts`, `build.ts`, `look.ts`, `project.ts`, `wire.ts`, `theme.ts`, `components.ts`, `init.ts`, `tests/golden.ts`. Route: implementation-hard. Demo: `breacan look web branded` rewrites the config and the CSS, and `check --json` reports the platforms. Blocked by: 2, 3.
 - [ ] 5. Material: draw Web and Android, write Material's names only on a Material foundation, write no preview page, and take in the reference skill's text. Shared: `tests/golden.ts`. Route: implementation. Demo: the Tokyo Material and Breacán-foundation Acceptance checks, from the CLI. Blocked by: 4.
-- [ ] 6. Apple: draw iPhone, write no files, leave an empty slot for SwiftUI, and take in the reference skill's text. Shared: `tests/golden.ts`. Route: implementation. Demo: a build writes nothing under `ports/apple`, and studio still draws iPhone. Blocked by: 4.
+- [ ] 6. Apple: draw iPhone, write no files, and take in the reference skill's text. Shared: `tests/golden.ts`. Route: implementation. Demo: a build writes nothing under `ports/apple`, and studio still draws iPhone. Blocked by: 4.
 - [ ] 7. React Native: write `tokens.ios.ts` and `tokens.android.ts` into a folder, with one export shape. Shared: `tests/golden.ts`. Route: implementation. Demo: a fixture that imports both files passes `tsc`. Blocked by: 4.
-- [ ] 8. Rebuild the coding-agent output: one skill folder, a manifest for each agent, Claude Design under Claude, the foundation's reference copied in, and agent detection in `init` and `add`. Shared: `design-md/src/index.ts`, `init.ts`. Route: implementation. Demo: the agents Acceptance check. Blocked by: 3, 5, 6.
+- [ ] 8. Rebuild the coding-agent output: one skill folder, a manifest for each agent, Claude Design under Claude, and the foundation's reference copied in. Shared: `design-md/src/index.ts`. Route: implementation. Demo: the agents Acceptance check. Blocked by: 3, 5, 6.
 - [ ] 9. Studio's shell, Theme and Files: three places, "All values" with Edit, one mode, platform cards with each framework's files, and Project hidden when empty. Shared: `client/navigator.js`, `studio.test.ts`. Route: implementation-hard. Demo: the Acceptance nav, edit, Files and Project checks. Blocked by: 4.
 - [ ] 10. Studio's Preview and Review: platform columns in device mockups for Web, iPhone and Android, the setting above each column, Fine-tune, See the values, and the check badge's panel. Shared: `client/navigator.js`, `studio.test.ts`. Route: implementation-hard. Demo: the Boombox setting and the badge Acceptance checks. Blocked by: 5, 6, 7, 9.
 - [ ] 11. Migrate the kits: Tokyo Mono and Tokyo Material here, and Boombox as a PR for the owner, with a note to Dex on the React Native import. Then make `[platform.*]` fail by name. Shared: `theme.ts`, `tests/golden.ts`. Route: implementation. Demo: each kit builds on the new names, and an old table fails with the new name in the message. Blocked by: 5, 6, 7, 8.
@@ -149,6 +149,8 @@ Lane: here. This session orchestrates.
 
 - 2026-12-05: build started. Task 1 done here, Demo passed first try: Curator amended ADR-027 in place, and the out-of-scope findings are Issues #284 to #289. Tasks 2 (implementation-hard) and 3 (implementation) run as children in their own worktrees.
 - 2026-12-05: coordinator decisions. Task 3 adds an optional `guidance` field to a foundation's base and the kit list to what an output receives, with no version bump; task 4 still makes the one bump. Task 2's review (two FAIL reads on #290) found draws through `render()` still resolve the kit per request: task 10 moves the Library and the panels onto the snapshot when it rebuilds them as Preview.
+- 2026-12-05: owner cuts, after an AGY read of the plan for over-reach: no agent detection in `init` or `add`, no new question in `init`, and no SwiftUI slot in the Apple addon. PR #290 narrowed by the owner's call: page loads check the kit on each request, as on main, and the watcher work from review rounds 2 and 3 is reverted.
+- 2026-12-07: task 2 merged (#290, implementation-hard). Demo did not pass first try: five review rounds. Round 1 found a real race; rounds 2 to 4 chased scope the coordinator had widened (page loads never rereading the kit), which the owner cut. Page loads check the kit per request, as on main.
 
 ## Verification
 
