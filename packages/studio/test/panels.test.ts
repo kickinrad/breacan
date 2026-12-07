@@ -83,18 +83,18 @@ const open = async (url: string) => {
   await page.waitForSelector("body[data-ready]");
   return page;
 };
-// The panel's page: the Project place's frame, once it has drawn.
-const panelFrame = async (page: Page) => {
+// The panel's page: the Project place's frame, once it has drawn the panel named `name`.
+const panelFrame = async (page: Page, name: string) => {
   await page.waitForSelector("#project-frame:not([hidden])");
   const frame = (await (await page.waitForSelector("#project-iframe")).contentFrame())!;
   // The frame is blank until the panel's worker answers.
-  await frame.waitForURL(/\/panel\//);
+  await frame.waitForURL((url) => url.pathname === `/panel/${name}/`);
   await frame.waitForSelector("body");
   return frame;
 };
 const choose = async (page: Page, title: string) => {
   await page.click(`#navigator a:text-is("${title}")`);
-  return panelFrame(page);
+  return panelFrame(page, title.toLowerCase());
 };
 
 test("the project's own panels list by title under Project, and an output's panel shows nowhere in studio", async () => {

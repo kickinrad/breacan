@@ -267,5 +267,9 @@ test("an edit the build refuses says why by its row, and theme.toml is as it was
   expect(await page.textContent("#values-refusal")).toStartWith("Not saved: color.text.default = paper.");
   expect(await page.textContent("#status")).toBe("Not saved: color.text.default. See its row.");
   expect(read(dir, "theme.toml")).toBe(before);
+  // With another row open and this one closed, the reason stays under the row it was for.
+  await page.click("#edit-color-border-strong");
+  expect(await page.isVisible("#role-color-text-default")).toBe(false);
+  expect(await page.isVisible('#values .token[data-path="color.text.default"] #values-refusal')).toBe(true);
   await page.close();
 });

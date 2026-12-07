@@ -23,8 +23,8 @@ let kind = "Colour";
 let source = "";
 // Reads the state again after a refused or unanswered edit, so the page shows theme.toml as studio has it.
 let refresh;
-// The row whose control is open, by its path; a row a link asked to open once the rows are read; and the open row's last
-// edit that did not save, { path, mode, value, outcome }, shown by its control while its mode shows, until the next edit.
+// The row whose control is open, by its path; a row a link asked to open once the rows are read; and the last edit that
+// did not save, { path, mode, value, outcome }, shown under its row while its mode shows, until the next edit.
 let editing;
 let asked;
 let refused;
@@ -172,9 +172,11 @@ const editor = (role, mode) => {
     : current === state.editor.modes[0] ? `An edit here holds in ${mode}, and in each mode that does not set the role itself.` : `An edit here holds in ${mode} only.`;
   return make("div", { class: "edit" },
     make("p", { class: "scope", text: scope }),
-    make("div", { class: "controls" }, ...control(role, current)),
-    refused?.path === role.path && refused.mode === mode ? refusal(`${ID}-refusal`, refused.value, refused.outcome) : undefined);
+    make("div", { class: "controls" }, ...control(role, current)));
 };
+
+// The last refused edit's reason, under the row it was for while its mode shows, whether or not the row is open.
+const refusedUnder = (path, mode) => (refused?.path === path && refused.mode === mode ? make("div", { class: "edit" }, refusal(`${ID}-refusal`, refused.value, refused.outcome)) : undefined);
 
 /** Opens the row of `role` once the page shows: its kind, every source, and its control with the focus. */
 export const openRow = (role) => { asked = role; };
@@ -191,8 +193,8 @@ const row = (mode) => (token) => {
     make("span", { class: "name" }, token.kind === "Colour" ? make("span", { class: "swatch", style: `background: ${token.value}`, "aria-hidden": "true" }) : undefined, make("b", { text: token.path })),
     make("code", { text: token.value }), make("span", { class: "badge", text: token.source.label }),
     role ? make("button", { type: "button", class: "button", id: `edit-${token.path.replaceAll(".", "-")}`, "aria-expanded": String(Boolean(open)), "aria-label": `Edit ${token.path}`, text: open ? "Close" : "Edit",
-      onclick: () => { editing = open ? undefined : token.path; refused = undefined; keeping(show); if (!open) $(`role-${token.path.replaceAll(".", "-")}`)?.focus(); } }) : make("span"),
-    open ? editor(role, mode) : undefined);
+      onclick: () => { editing = open ? undefined : token.path; keeping(show); if (!open) $(`role-${token.path.replaceAll(".", "-")}`)?.focus(); } }) : make("span"),
+    open ? editor(role, mode) : undefined, refusedUnder(token.path, mode));
 };
 
 const show = () => {
@@ -204,7 +206,7 @@ const show = () => {
   const ofKind = (name) => mode.tokens.filter((token) => token.kind === name);
   // A link asked for a row: show its kind from every source, with its control open.
   const opening = asked && mode.tokens.find((token) => token.path === asked);
-  if (opening) { kind = opening.kind; source = ""; editing = opening.path; refused = undefined; }
+  if (opening) { kind = opening.kind; source = ""; editing = opening.path; }
   asked = undefined;
   const inKind = ofKind(kind);
   // The sources the kind holds, the theme first, then the rest in the order they appear.

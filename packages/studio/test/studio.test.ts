@@ -596,12 +596,12 @@ test("an output that drew and then fails under a theme that still builds keeps i
   await page.close();
 });
 
-test("a project with no output that draws a preview says how to get one", async () => {
+test("a project with nothing that draws a preview says how to get one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.textContent("#frames .none")).toBe("This project has no output that draws a preview. Add one, such as breacan/web, to see the theme here.");
+  expect(await page.textContent("#frames .none")).toBe("Nothing in this project draws a preview yet. Add breacan/web to see the theme here.");
   await page.close();
 });
 
