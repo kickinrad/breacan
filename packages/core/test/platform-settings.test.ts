@@ -225,6 +225,9 @@ test("the web renderer standing in for iOS draws iOS's values, and Web's by defa
 test("render refuses a platform that is off or that the renderer does not draw, naming it", () => {
   const probe = drawing("{ android: false }");
   expect(probe("web", "android").error).toBe("android is not on here: no output runs on it, or breacan.config.ts switches it off");
+  // Only no platform at all draws the default: an empty one, or one that is no platform, fails by name.
+  expect(probe("web", "").error).toBe('render: "" is not a platform (platforms: web, ios, android)');
+  expect(probe("web", "tv").error).toBe('render: "tv" is not a platform (platforms: web, ios, android)');
   const dir = project();
   writeFileSync(join(dir, "probe.ts"), PROBE);
   writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('defineOutput({ name: "app",', 'defineOutput({ name: "pane", platforms: ["ios"], draws: ["ios"], write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "app",'));

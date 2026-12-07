@@ -53,6 +53,12 @@ const probe = defineAddon({ name: "probe", parts: [defineCommand({ name: "draws"
 } })] });
 `;
 
+const PROBE = `import { defineAddon, defineCommand } from "breacan";
+const probe = defineAddon({ name: "probe", parts: [defineCommand({ name: "drawn", summary: "s", run: async ({ args, render }) => {
+  console.log(JSON.stringify(await render(args[0], args[1]).then((page) => ({ html: page.html }), (error) => ({ error: error.message }))));
+} })] });
+`;
+
 test("an output that runs on Android makes it appear, and Material's renderer draws it", () => {
   const { dir } = built('name = "phones"\n\n[roles]\ncolor.accent.default = "#0a4d52"\n', '{ android: "material" }', true);
   expect(Object.keys(JSON.parse(breacan(dir, "check", "--json").stdout).platforms)).toEqual(["web", "ios", "android"]);
@@ -68,6 +74,17 @@ test("an output that runs on Android makes it appear, and Material's renderer dr
   const primary = (html: string) => html.match(/--md-sys-color-primary: ([^;]+);/)?.[1];
   expect(primary(android)).toBeDefined();
   expect(primary(android)).not.toBe(primary(pageOf(dir)));
+});
+
+test("Material's renderer refuses, by name, a platform it draws when the build resolves no Material values", () => {
+  // Web and Android off, and iOS following the foundation: no output of Material runs, and no platform follows it.
+  const { dir } = built('name = "phones"\n', "{ web: false, android: false }", true);
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  writeFileSync(join(dir, "breacan.config.ts"), `${PROBE}${config.replace("addons: [", "addons: [probe, ")}`);
+  const said = breacan(dir, "drawn", "material", "ios");
+  writeFileSync(join(dir, "breacan.config.ts"), config);
+  expect(said.stderr).toBe("");
+  expect(JSON.parse(said.stdout).error).toBe('the renderer of the output "material" cannot draw ios: it needs the material system, which nothing here resolves, since none of its own platforms (web) is on and no platform follows material');
 });
 
 test("where Web follows Material the build writes its names and stylesheet, and no preview page", () => {

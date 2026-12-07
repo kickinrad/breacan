@@ -10,6 +10,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
 import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformLook, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
@@ -165,7 +166,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return result;
   };
-  return { theme, inputs, permutations, parts, files, contextFor, contrast, states };
+  return { theme, inputs, permutations, systems, parts, files, contextFor, contrast, states };
 };
 
 const notOn = (platform: Platform) => `${platform} is not on here: no output runs on it, or ${CONFIG} switches it off`;
@@ -477,13 +478,17 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     parts: (kind) => partsOf(project, kind),
     renderers: () => running(project).filter((output) => typeof output.render === "function").map((output) => output.name),
     render: async (name, platform) => {
-      const { parts, contextFor, states } = await machine(project);
+      // Only no platform at all means the default; any other value must be a platform.
+      if (platform !== undefined && !(PLATFORMS as readonly unknown[]).includes(platform)) throw new Error(`render: ${JSON.stringify(platform)} is not a platform (platforms: ${PLATFORMS.join(", ")})`);
+      const { parts, contextFor, states, systems } = await machine(project);
       // Drawing a platform, an installed output draws even when its own platforms are off, as drawer() may pick it.
-      const found = (platform ? partsOf(project, "output") : parts).find((each) => each.name === name);
+      const found = (platform !== undefined ? partsOf(project, "output") : parts).find((each) => each.name === name);
       if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
       if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
-      if (platform && !states[platform]) throw new Error(notOn(platform));
-      if (platform && !found.draws?.includes(platform)) throw new Error(`the renderer of the output "${name}" does not draw ${platform} (it draws: ${found.draws?.join(", ") || "no platform"})`);
+      if (platform !== undefined && !states[platform]) throw new Error(notOn(platform));
+      if (platform !== undefined && !found.draws?.includes(platform)) throw new Error(`the renderer of the output "${name}" does not draw ${platform} (it draws: ${found.draws?.join(", ") || "no platform"})`);
+      // The build resolves a system only for an output that runs or a platform that follows it.
+      if (found.system !== undefined && !systems[found.system]) throw new Error(`the renderer of the output "${name}" cannot draw ${platform}: it needs the ${found.system} system, which nothing here resolves, since none of its own platforms (${found.platforms?.join(", ") || "none"}) is on and no platform follows ${found.system}`);
       const page = await found.render(contextFor(found, platform ?? found.draws?.find((each) => states[each])));
       checkPage(`the renderer of the output "${name}"`, "{ html, files?, anatomy }", page);
       checkAnatomy(name, page.anatomy);
