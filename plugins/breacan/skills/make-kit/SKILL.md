@@ -11,7 +11,7 @@ A kit is one look that Breacán builds into every platform's files. The core's [
 2. **Change the look in one place.** Palette, roles, faces and tokens live in `theme.toml`; `breacan studio` edits them with a live preview. Write only what differs from the base, with a comment wherever a value departs from Material saying why. Never edit a generated file.
 3. **Choose outputs.** `init` installs `studio` and `design-md`. Add the rest with `breacan add <addon>` (`agent-plugin`, `tailwind`, `react-native`, `template`, and more; a bare `breacan add` lists them).
 4. **Write the guidance** in `notes.md`. DESIGN.md's body is its text.
-   - Copy the [template](https://github.com/kickinrad/breacan/blob/main/packages/design-md/template/notes.md) to `notes.md`, and set it as the `notes` option of `@breacan/design-md`. Set the same file as `notes` for `agent-plugin` and `claude-design` when the kit has them, so every output reuses one text.
+   - Copy the [template](https://github.com/kickinrad/breacan/blob/main/packages/design-md/template/notes.md) to `notes.md`, and set it as the `notes` option of `@breacan/design-md`. Set the same file as `notes` for `agent-plugin` when the kit has it, so every output reuses one text.
    - Keep the nine headings: Character, Colour use, Type, Layout, Shape, Components, Motion, Writing, and Do and Don't. The build fails on any other heading.
    - Draft from the theme and from what the person says about the kit. Write to the Prose rules: the rule first, short plain sentences, one name for one thing.
    - Leave out what Breacán derives: token values, the list of roles and the pairs that pass contrast.
@@ -19,7 +19,7 @@ A kit is one look that Breacán builds into every platform's files. The core's [
 
    Done when `breacan build` passes with `notes` set, and either the person has read the draft or it still starts with that line.
 5. **Build and check.** Run `breacan build`, commit every output and `breacan.receipt.json`, then `breacan check`. CI runs `breacan check`.
-6. **Hand the kit to apps** with the `agent-plugin` addon, so each app's agent gets the kit's skill, DESIGN.md and lint rules.
+6. **Hand the kit to apps** with the `agent-plugin` addon, so each app's agent gets the kit's skill, DESIGN.md and lint rules. It writes Claude's manifest; set `codex` or `agy` for those agents.
 
 If check names a contrast pair, change the colour in the source, not the floor; an exception in `[contrast]` needs a `why`. If check says an output was edited by hand, move the edit into the source and rebuild.
 

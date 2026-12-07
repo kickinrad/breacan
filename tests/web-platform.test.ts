@@ -15,7 +15,7 @@ const project = (config: string) => {
   cpSync(join(root, "packages/material/test/fixtures/tokyo-material"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
-  for (const addon of ["material", "tailwind", "claude-design"]) symlinkSync(join(root, "packages", addon), join(dir, `node_modules/@breacan/${addon}`));
+  for (const addon of ["material", "tailwind"]) symlinkSync(join(root, "packages", addon), join(dir, `node_modules/@breacan/${addon}`));
   writeFileSync(join(dir, "breacan.config.ts"), config);
   return dir;
 };
@@ -27,9 +27,8 @@ const CONFIG = (platforms: string) => `import { defineConfig } from "breacan";
 import web from "breacan/web";
 import material from "@breacan/material";
 import tailwind from "@breacan/tailwind";
-import claudeDesign from "@breacan/claude-design";
 
-export default defineConfig({ addons: [web, material, tailwind, claudeDesign], platforms: ${platforms} });
+export default defineConfig({ addons: [web, material, tailwind], platforms: ${platforms} });
 `;
 
 test("web: false on Tokyo Material leaves out every output that needs the web files, and the build and check hold", () => {

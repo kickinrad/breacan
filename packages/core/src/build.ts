@@ -147,8 +147,9 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     ...(drawn && { platform: drawn }),
     options: project.optionsFor(output),
     ...talk(output, read, say),
-    output: async (name: string) => {
+    output: async (name: string, { ifPresent }: { ifPresent?: boolean } = {}) => {
       const found = parts.find((each) => each.name === name);
+      if (!found && ifPresent) return [];
       if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
       const back = reach(name, output.name);
       if (back) throw new Error(`outputs ask for each other: ${[output.name, ...back].join(" → ")}`);
@@ -529,7 +530,7 @@ const draw = async (project: Project, field: "panel" | "screen", name: string, m
   if (!drawn) throw new Error(`the ${field} of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
   // A page calls its own writer code; output() would make it wait on itself.
   const base = contextFor(found);
-  const context = { ...base, mode: drawn, output: (asked: string) => asked === name ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked) };
+  const context = { ...base, mode: drawn, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
   const page = await Promise.resolve().then(() => own.page(context)).catch((error) => {
     throw new Error(`the ${field} of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   });
