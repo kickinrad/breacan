@@ -33,7 +33,7 @@ const plain = (line: string) => line.replace(/^breacan: /, "").replace(/[;,]?\s*
 test("the Theme page is a specimen: foundation, check, each mode's colour roles, palette, type, corners, spacing, live components with badges, and guidance", async () => {
   const dir = project(CONFIG);
   onMaterial(dir);
-  writeFileSync(join(dir, "notes.md"), "# harbour\n\n## Character\n\nA calm harbour at dawn.\n\n## Do and Don't\n\n- Keep `sea` for actions.\n- Say a fact once.\n");
+  writeFileSync(join(dir, "notes.md"), "# harbour\n\n## Character\n\nA calm harbour at dawn.\n\n##\tDo and Don't\n\n- Keep `sea` for actions.\n- Say a fact once.\n");
   const built = breacan(dir, "build");
   expect(built.exitCode, built.out).toBe(0);
   const { url } = await studio(dir);

@@ -165,7 +165,8 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     try { read = await readTheme(root, kit.path, bases, [...seen, file], kit.scope, reads); }
     catch (error) { throw new Error(`the kit ${kit.path}: ${(error as Error).message.replace(/^theme\.toml: /, "")}`, { cause: error }); }
     parts.push(...[read.base].flat());
-    files.push(kit.path, ...(read.kits ?? []));
+    // Nearest first: a later entry lies over an earlier one, so it goes ahead of it.
+    files.unshift(kit.path, ...(read.kits ?? []));
     Object.assign(names, { [kit.path]: read.name }, read.kitNames);
     const [before, now] = [under?.modes && Object.keys(under.modes)[0], read.modes && Object.keys(read.modes)[0]];
     if (before && now && before !== now) fail(`the kit ${kit.path} describes the default mode "${now}", but the kit ${last} before it describes "${before}"; a later kit keeps the default mode`);
@@ -173,7 +174,7 @@ export const readTheme = async (root: string, file: string, bases?: string[], se
     last = kit.path;
   }
   const unique = [...new Set(parts)];
-  return { ...overKit(under!, own, first, last), kits: [...new Set(files)], kitNames: names, base: unique.length === 1 ? unique[0]! : unique };
+  return { ...overKit(under!, own, first, last), kits: files.filter((each, index) => files.lastIndexOf(each) === index), kitNames: names, base: unique.length === 1 ? unique[0]! : unique };
 };
 
 // Whether `path` is `dir` or inside it.

@@ -23,7 +23,7 @@ export type Block = { kind: "p"; text: string } | { kind: "ul"; items: string[] 
  * out. A heading outside `SECTIONS`, or one twice, fails naming the file, so a typo never drops the author's text.
  */
 export const parseGuidance = (file: string, text: string): Guidance => {
-  const [lead = "", ...parts] = text.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*# .*\n/, "").split(/^## +(.+?) *$/m);
+  const [lead = "", ...parts] = text.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*# .*\n/, "").split(/^##[^\S\n]+(.+?)[^\S\n]*$/m);
   const sections = new Map<Section, string>();
   for (let index = 0; index < parts.length; index += 2) {
     const heading = parts[index]!;
@@ -74,6 +74,8 @@ export interface ChainSources {
   kits: Kit[];
   /** `optional`: a file that is not there gives no layer; without it, the file must be there. */
   own?: { file: string; optional?: boolean };
+  /** The file the caller writes: never read as a kit's notes, though it sits where they would. */
+  writes?: string;
 }
 
 /**
@@ -81,11 +83,11 @@ export interface ChainSources {
  * theme's own notes. A kit with no notes.md gives no layer, and a file that is both a kit's and the theme's own is read
  * once, as the theme's own. Any other failure to read, or a heading it does not know, fails naming the file.
  */
-export const guidanceChain = async ({ foundation, kits, own }: ChainSources, read: (file: string) => Promise<string>): Promise<Layer[]> => {
+export const guidanceChain = async ({ foundation, kits, own, writes }: ChainSources, read: (file: string) => Promise<string>): Promise<Layer[]> => {
   const missing = (error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; };
   const files = [
     ...[...kits].reverse().map((kit) => ({ from: "kit" as const, name: kit.name, file: join(dirname(kit.file), "notes.md"), optional: true }))
-      .filter((kit) => own === undefined || kit.file !== join(own.file)),
+      .filter((kit) => [own?.file, writes].every((taken) => taken === undefined || kit.file !== join(taken))),
     ...(own ? [{ from: "theme" as const, name: undefined, optional: false, ...own }] : []),
   ];
   const chain: Layer[] = foundation.guidance === undefined ? [] : [{ from: "foundation", name: foundation.name, guidance: parseGuidance(`the ${foundation.name} base's guidance`, foundation.guidance) }];

@@ -138,6 +138,37 @@ test("DESIGN.md holds the foundation's guidance, then the kit's notes, then the 
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 
+test("an output written where a kit's notes would sit builds twice: the build never reads its own file as notes", () => {
+  const dir = project('{ path: "kit/notes.md" }');
+  mkdirSync(join(dir, "kit"));
+  writeFileSync(join(dir, "kit/theme.toml"), 'name = "kit"\n');
+  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "ember"', 'name = "ember"\ntheme = "./kit/theme.toml"'));
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("a read that finds no file records no input, so an output may write where it looked", () => {
+  const dir = project();
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineAddon, defineConfig, defineOutput } from "breacan";
+const probe = defineAddon({ name: "probe", parts: [defineOutput({ name: "probe", write: async ({ read }) => { await read("probe.txt").catch((error) => { if (error.code !== "ENOENT") throw error; }); return [{ path: "probe.txt", content: "ok" }]; } })] });
+export default defineConfig({ addons: [probe] });
+`);
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("sibling kits' notes come in the order theme.toml lists them, each after the kits it starts from", () => {
+  const dir = project("{}");
+  for (const [kit, theme] of [["shared", ""], ["first", 'theme = "../shared/theme.toml"\n'], ["second", 'theme = "../shared/theme.toml"\n']] as const) {
+    mkdirSync(join(dir, kit));
+    writeFileSync(join(dir, kit, "theme.toml"), `name = "${kit}"\n${theme}`);
+    writeFileSync(join(dir, kit, "notes.md"), `## Character\n\nFrom ${kit}.\n`);
+  }
+  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('name = "ember"', 'name = "ember"\ntheme = ["./first/theme.toml", "./second/theme.toml"]'));
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(bodyOf(readFileSync(join(dir, "DESIGN.md"), "utf8"))).toContain("## Character\n\nFrom shared.\n\nFrom first.\n\nFrom second.\n");
+});
+
 test("a base whose guidance is not text, or has an unknown heading, fails the build, naming the base", () => {
   const number = breacan(chained("3"), "build");
   expect(number.exitCode).not.toBe(0);

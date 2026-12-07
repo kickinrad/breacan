@@ -17,6 +17,11 @@ test("a heading outside the sections, and a heading twice, fail naming the file 
   expect(() => parseGuidance("kit/notes.md", "## Type\n\na\n\n## Type\n\nb\n")).toThrow('kit/notes.md has the section "Type" twice');
 });
 
+test("a heading may follow its ## with a tab, and an unknown one still fails", () => {
+  expect([...parseGuidance("notes.md", "##\tCharacter\t\n\nCalm.\n").sections]).toEqual([["Character", "Calm."]]);
+  expect(() => parseGuidance("notes.md", "##\tMood\n\nx\n")).toThrow('notes.md has the section "Mood"');
+});
+
 test("a section's blocks: a paragraph across lines is one, and a list keeps its items", () => {
   expect(blocksOf("Calm and\nquiet.\n\n- one\n- two\n\nAfter.")).toEqual([{ kind: "p", text: "Calm and quiet." }, { kind: "ul", items: ["one", "two"] }, { kind: "p", text: "After." }]);
 });

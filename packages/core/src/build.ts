@@ -61,7 +61,8 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
     if (!SEMVER.test(version)) throw new Error(`${versionFile} must hold a semantic version, not ${JSON.stringify(version)}`);
     inputs.push(versionFile);
   }
-  const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
+  // A file is an input once it is read: a part may look for one that is not there, such as a kit's notes.md.
+  const read = async (path: string) => { const text = await readFile(resolve(project.root, path), "utf8"); inputs.push(path); return text; };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read, say) }));
   const tokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) });
   const quietTokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) });
