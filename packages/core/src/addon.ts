@@ -334,9 +334,9 @@ export interface OutputContext<O> extends Talk {
   /**
    * The files another output of the project writes, as it wrote them: before the generated header, and before the
    * build checks their paths. It fails for an output the project lacks, one whose platforms are all switched off
-   * included, and for two outputs that ask for each other. With `ifOn`, a switched-off output gives no files instead.
+   * included, and for two outputs that ask for each other. With `ifPresent`, an output the project lacks gives no files instead.
    */
-  output(name: string, when?: { ifOn?: boolean }): Promise<OutputFile[]>;
+  output(name: string, when?: { ifPresent?: boolean }): Promise<OutputFile[]>;
 }
 
 /**

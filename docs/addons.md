@@ -215,7 +215,7 @@ A base and an output both get three helpers:
 - `log(message)` prints a line to stdout, prefixed with the part's name.
 - `warn(message)` prints a line to stderr, prefixed with `warning:` and the part's name. The build goes on.
 
-An output's `output(name)` returns the files another output writes, as it wrote them: before the generated header and before the build checks their paths. Each output runs once however many ask for it. It fails for an output the project lacks, and for two outputs that ask for each other. An output whose platforms are all switched off counts as lacking. `output(name, { ifOn: true })` gives no files for it instead.
+An output's `output(name)` returns the files another output writes, as it wrote them: before the generated header and before the build checks their paths. Each output runs once however many ask for it. It fails for an output the project lacks, and for two outputs that ask for each other. An output whose platforms are all switched off counts as lacking. `output(name, { ifPresent: true })` gives no files for a lacking output instead.
 
 ### Options
 

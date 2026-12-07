@@ -182,8 +182,8 @@ for (const key of ["design-md/tokyo-material/DESIGN.md", "agent-plugin/tokyo-mat
   MOVES[key] += " It gains a \"From Material 3\" section: the material base's guidance, which says where each of Material's values lives.";
 }
 
-// The coding agents are one output: it lists the foundation's reference, and holds Claude Design's files, byte for byte,
-// under plugins/<theme>/claude-design/ where they were under ports/claude-design/.
+// The coding agents are one output: it lists the foundation's reference and holds Claude Design's files.
+MOVES["agent-plugin/tokyo-material/plugins/tokyo-material/claude-design/"] = "Claude Design's files, byte for byte, where they were under ports/claude-design/";
 for (const key of ["agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/index.md"]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += " It lists foundation.md, the foundation's reference text.";

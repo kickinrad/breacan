@@ -197,24 +197,19 @@ test("a theme with no foundation gets no reference file", () => {
   expect(at(dir, `${references}/index.md`)).not.toContain("foundation.md");
 });
 
-test("with Web switched off, the skill folder and every manifest are written, and no Claude Design file is", () => {
-  const dir = project('{ path: "plugins/ember", codex: true, agy: true }');
-  const config = join(dir, "breacan.config.ts");
-  writeFileSync(config, readFileSync(config, "utf8").replace("defineConfig({", "defineConfig({ platforms: { web: false },"));
-  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
-  expect(manifestsOf(dir)).toEqual([".claude-plugin", ".codex-plugin", ".antigravity-plugin"]);
-  expect(existsSync(join(dir, "plugins/ember/skills/ember/SKILL.md"))).toBe(true);
-  expect(existsSync(join(dir, "plugins/ember", references, "DESIGN.md"))).toBe(true);
-  expect(existsSync(join(dir, "plugins/ember/claude-design"))).toBe(false);
-  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
-});
-
-test("with the css output left out of the project, the build still fails, naming it", () => {
-  const dir = project();
-  const config = join(dir, "breacan.config.ts");
-  writeFileSync(config, readFileSync(config, "utf8").replace('options: {', 'options: { breacan: { css: false },'));
-  const result = breacan(dir, "build");
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr).toContain('output agent-plugin asks for the output "css", which this project lacks');
-  expect(existsSync(join(dir, "plugins/ember"))).toBe(false);
-});
+for (const [label, from, to] of [
+  ["Web switched off", "defineConfig({", "defineConfig({ platforms: { web: false },"],
+  ["the css output left out", "options: {", "options: { breacan: { css: false },"],
+] as const) {
+  test(`with ${label}, the skill folder and every manifest are written, and no Claude Design file is`, () => {
+    const dir = project('{ path: "plugins/ember", codex: true, agy: true }');
+    const config = join(dir, "breacan.config.ts");
+    writeFileSync(config, readFileSync(config, "utf8").replace(from, to));
+    expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(manifestsOf(dir)).toEqual([".claude-plugin", ".codex-plugin", ".antigravity-plugin"]);
+    expect(existsSync(join(dir, "plugins/ember/skills/ember/SKILL.md"))).toBe(true);
+    expect(existsSync(join(dir, "plugins/ember", references, "DESIGN.md"))).toBe(true);
+    expect(existsSync(join(dir, "plugins/ember/claude-design"))).toBe(false);
+    expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+  });
+}
