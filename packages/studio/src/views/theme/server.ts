@@ -105,7 +105,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     const { foundation, kits } = await context.theme();
     const own = join(dirname(relative(context.root, live.themeFile)), "notes.md");
     const standing = context.parts("base").find((base) => base.name === foundation)?.guidance;
-    const chain = await guidanceChain({ foundation: { name: foundation, guidance: standing }, kits, own: { file: own, optional: true } }, (file) => readFile(join(context.root, file), "utf8"));
+    const chain = await guidanceChain({ root: context.root, foundation: { name: foundation, guidance: standing }, kits, own: { file: own, optional: true } }, (file) => readFile(join(context.root, file), "utf8"));
     return { files: chain.flatMap((layer) => layer.file ?? []), sections: [...mergeChain(chain).sections].map(([heading, text]) => ({ heading, blocks: blocksOf(text) })) };
   };
 
