@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
-import { dirname, isAbsolute, normalize, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformBlend, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
@@ -72,8 +72,10 @@ const neededSystems = (project: Project, theme: Theme, extra: Needed[] = []): { 
 // The same, as resolveAll's last two arguments.
 const need = (project: Project, theme: Theme, extra: Needed[] = []) => { const { needed, language } = neededSystems(project, theme, extra); return [needed, language] as const; };
 
-// theme.toml's path from the root, as the config sets it.
-const themeFile = (project: Project) => project.config.paths?.theme ?? THEME;
+// theme.toml's path from the root, as the config sets it and the reader opens it: the reader joins it to the root, so a
+// leading slash (`/design/theme.toml`) names a file in the project. The inputs, the protection of each and the receipt
+// all take this one path, so none of them can name a different file from the one read.
+const themeFile = (project: Project) => relative(project.root, join(project.root, project.config.paths?.theme ?? THEME));
 
 // theme.toml and its kits, read: the one read every view of a run starts from. `reads` keeps the bytes of each file,
 // and a file it already holds is not read again.
