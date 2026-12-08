@@ -90,18 +90,19 @@ const read = async (finding: unknown, where: string, modes: ThemeMode[], root: s
 };
 
 /**
- * Every addon check's problems, in addon and part order, and a line for each approved one, which the check names and
- * clears. A check that throws fails the check, naming it. Findings of one check that share a store (file and key) share
- * one approval, which lists every problem it clears.
+ * Every addon check's problems, or those of each part `only` keeps, in addon and part order, and a line for each
+ * approved one, which the check names and clears. A check that throws fails the check, naming it. Findings of one check
+ * that share a store (file and key) share one approval, which lists every problem it clears.
  */
 export const addonProblems = async (
   project: Project, contextFor: (holder: Holder) => OutputContext<OptionsOf<OptionsSchema>>, modes: ThemeMode[], written: Set<string>,
+  only: (holder: Holder) => boolean = () => true,
 ): Promise<{ problems: Problem[]; approved: string[] }> => {
   const problems: Problem[] = [];
   const approved: string[] = [];
   for (const addon of project.addons) {
     // Each part's checks, then an own addon's own (`holders` in project.ts, which this module cannot import).
-    for (const part of [...addon.parts, addon]) {
+    for (const part of [...addon.parts, addon].filter(only)) {
       for (const check of part.checks ?? []) {
         const kind = `${addon.name}/${check.name}`;
         const where = `the check ${kind}`;

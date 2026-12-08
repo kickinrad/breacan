@@ -91,7 +91,7 @@ test("false switches a platform off: it leaves the report and the outputs' platf
 test("a setting for an unknown platform, an unknown follows and a bad setting each fail by name", () => {
   const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
   expect(fails('{ tv: "branded" }')).toContain('breacan.config.ts: platforms names "tv", which is not a platform (platforms: web, ios, android)');
-  expect(fails('{ ios: { follows: "pear" } }')).toContain('breacan.config.ts: platforms.ios follows "pear", which is not a design system here (systems: fruit, mint)');
+  expect(fails('{ ios: { follows: "pear" } }')).toContain('breacan.config.ts: platforms.ios follows "pear", which is not a design system here (systems: tartan, fruit, mint)');
   expect(fails('{ ios: { follow: "mint" } }')).toContain("breacan.config.ts: platforms.ios must be a setting such as \"branded\", false to switch ios off, or { follows: \"<system>\", setting: \"<setting>\" }");
   expect(fails('{ ios: "tinted, colur=fruit" }')).toContain('breacan.config.ts: platforms.ios: "colur=fruit" is not a preset (fruit, tinted, branded, theme)');
   expect(fails('{ ios: "mint" }')).toContain('breacan.config.ts: platforms.ios: "mint" starts with "mint", which is not a preset');

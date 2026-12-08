@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
-import { dirname, normalize, relative, resolve } from "node:path";
+import { dirname, isAbsolute, normalize, relative, resolve } from "node:path";
 import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformLook, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
@@ -50,25 +50,27 @@ const rendererNames = (project: Project) => [...systemRenderers(project), ...run
 // Each platform that is on, with the system it follows and its setting, on the theme's foundation.
 const statesOf = (project: Project, foundation: string) => platformStates(project.config, running(project), partsOf(project, "base"), foundation);
 
-// The systems the build resolves beyond the theme's own tables: each an output needs, and each a platform follows. A
-// platform that follows a foundation that is no design system takes the theme's own family, and needs the foundation's
-// values alone (`language`) to apply its setting.
-const neededSystems = (project: Project, theme: Theme): { needed: Needed[]; language: boolean } => {
+// The systems the build resolves beyond the theme's own tables: each an output that runs needs, each a platform that is
+// on follows, and `extra`, such as a system whose renderer is asked to draw. A system nothing here needs is not resolved,
+// so one whose platforms are all off adds nothing to the build. A platform that follows Tartan on a theme founded on
+// another system takes Tartan's family; one that follows a foundation that is no design system takes the theme's own
+// family, and needs the foundation's values alone (`language`) to apply its setting.
+const neededSystems = (project: Project, theme: Theme, extra: Needed[] = []): { needed: Needed[]; language: boolean } => {
   const bases = partsOf(project, "base");
-  const isSystem = (name: string) => bases.some((base) => base.name === name && base.system);
-  const states = Object.entries(statesOf(project, foundationOf(theme, bases)));
+  const standing = foundationOf(theme, bases);
+  const hasFamily = (name: string) => bases.some((base) => base.name === name && base.system) || (name === TARTAN && standing !== TARTAN);
+  const states = Object.entries(statesOf(project, standing));
   return {
     needed: [
       ...running(project).flatMap((output) => (output.system ? [{ by: `the output ${output.name}`, system: output.system }] : [])),
-      // A system's renderer draws in its own family, so a system with one is always resolved, as one an output needs is.
-      ...systemRenderers(project).flatMap((base) => (base.system ? [{ by: `the renderer ${base.name}`, system: base.name }] : [])),
-      ...states.flatMap(([platform, { follows }]) => (isSystem(follows) ? [{ by: `the platform ${platform}`, system: follows }] : [])),
+      ...states.flatMap(([platform, { follows }]) => (hasFamily(follows) ? [{ by: `the platform ${platform}`, system: follows }] : [])),
+      ...extra,
     ],
-    language: states.some(([, { follows }]) => !isSystem(follows)),
+    language: states.some(([, { follows }]) => !hasFamily(follows)),
   };
 };
 // The same, as resolveAll's last two arguments.
-const need = (project: Project, theme: Theme) => { const { needed, language } = neededSystems(project, theme); return [needed, language] as const; };
+const need = (project: Project, theme: Theme, extra: Needed[] = []) => { const { needed, language } = neededSystems(project, theme, extra); return [needed, language] as const; };
 
 // theme.toml's path from the root, as the config sets it.
 const themeFile = (project: Project) => project.config.paths?.theme ?? THEME;
@@ -80,7 +82,7 @@ const readOf = (project: Project, reads: ThemeReads = new Map()) => readTheme(pr
 // What resolving the theme starts from: theme.toml and its kits read (or the read given, with the bytes `reads` holds),
 // the version, and every input run, with the files each part read on the way. `resolved()` resolves the theme once
 // however many ask; `quietTokensOf` runs a base as `tokensOf` does, telling no one, for a resolve run only for what it finds.
-const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map(), given?: Theme) => {
+const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map(), given?: Theme, extra: Needed[] = []) => {
   const theme = given ?? await readOf(project, reads);
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
@@ -99,7 +101,7 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
   const quietTokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) });
   const optionsOf = (base: BasePart) => project.optionsFor(base);
   let resolution: ReturnType<typeof resolveAll> | undefined;
-  const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, ...need(project, theme)));
+  const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, ...need(project, theme, extra)));
   return { theme, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved };
 };
 
@@ -107,8 +109,8 @@ const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map()
 // A caller that also needs the sources or the resolution gives what `prepare` returned, so the inputs run, and the
 // theme resolves, once for all.
 type Prepared = Awaited<ReturnType<typeof prepare>>;
-const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { theme, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say);
+const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared, extra: Needed[] = []) => {
+  const { theme, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say, undefined, undefined, extra);
   const resolved = await resolve();
   return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, systems: resolved.platforms, language: resolved.language, mappings: resolved.mappings, contrast: resolved.contrast };
 };
@@ -116,8 +118,9 @@ const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepar
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
-const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { raw, theme, inputs, read, permutations, systems, language, contrast } = await resolveTheme(project, say, prepared);
+// `extra`: systems to resolve beside those the build needs, as `neededSystems` takes them.
+const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, extra: Needed[] = []) => {
+  const { raw, theme, inputs, read, permutations, systems, language, contrast } = await resolveTheme(project, say, prepared, extra);
   const parts = running(project);
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
@@ -146,8 +149,11 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
   };
   const guidance = bases.find((base) => base.name === standing)?.guidance;
   const foundation = { name: standing, ...(guidance !== undefined && { guidance }) };
-  // The platforms a holder gets: an output's own, an own addon's every one that is on, and none for another part.
-  const ownPlatforms = (holder: Holder): Platform[] => ("kind" in holder ? (holder.kind === "output" ? holder.platforms ?? [] : []) : PLATFORMS.filter((platform) => states[platform]));
+  // The platforms a holder gets: an output's own, a design system's each it draws, an own addon's every one that is on,
+  // and none for another part.
+  const ownPlatforms = (holder: Holder): Platform[] => ("kind" in holder
+    ? (holder.kind === "output" ? holder.platforms ?? [] : holder.kind === "base" && isDesignSystem(holder) ? holder.draws ?? [] : [])
+    : PLATFORMS.filter((platform) => states[platform]));
   // A renderer drawing `drawn` gets that platform's setting beside its own platforms'.
   const contextFor = (output: Holder, drawn?: Platform) => ({
     theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
@@ -178,12 +184,13 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return result;
   };
-  // What a system's renderer and layer hooks get: the base's own context, drawing `platform`, with no output(), since an
-  // output asks for the hook and would wait on itself.
+  // What a system's renderer and layer hooks get: the base's own context, drawing `platform`, with no output() and no
+  // layer(), since an output asks for the hook, and a layer is the hook itself: either would wait on itself.
   const systemContext = (base: BasePart, platform: Platform): SystemContext<Record<string, any>> => ({
     ...contextFor(base, platform),
     platform,
     output: (name: string) => Promise.reject(new Error(`the system ${base.name} asks for the output "${name}": a design system's renderer and layers cannot ask for an output`)),
+    layer: (asked: Platform) => { throw new Error(`the system ${base.name} asks for layer(${JSON.stringify(asked)}): a design system's renderer and layers cannot ask for a layer`); },
   });
   // A platform's system layer: each hook from the nearest design system in the chain of the system the platform follows.
   const layerOf = (platform: Platform): SystemLayer => {
@@ -206,8 +213,10 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
       const where = `the ${hook} of the system ${got.base.name}`;
       if (!Array.isArray(got.result) || !got.result.every((file) => isTable(file) && typeof file.path === "string" && (typeof file.content === "string" || file.content instanceof Uint8Array))) throw new Error(`${where} must return a list of { path, content }: path is a string, and content is a string or bytes`);
       for (const { path } of got.result as OutputFile[]) {
-        const at = relative(".", normalize(path));
-        if (at === "" || /[\\/]$/.test(path) || leaves(at)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which is not inside the output's folder; give a path from it, such as "md-sys.css"`);
+        // An absolute path names no place in the output's folder, wherever it lies: refused before it is normalised,
+        // since relative() would strip the root of one inside the working folder.
+        const at = isAbsolute(path) ? path : relative(".", normalize(path));
+        if (isAbsolute(path) || at === "" || /[\\/]$/.test(path) || leaves(at)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which is not inside the output's folder; give a path from it, such as "md-sys.css"`);
       }
       return got.result as OutputFile[];
     };
@@ -255,7 +264,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   const owners = new Map<OutputFile, string>();
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
-  const writers = new Map<string, { name: string; path: string }>();
+  const writers = new Map<string, { name: string; path: string; real: string }>();
   const realRoot = await realpath(project.root);
   for (const output of parts) {
     const own = await files(output);
@@ -268,13 +277,20 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
       const there = await stat(real).catch(() => undefined);
       if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
-      writers.set(at, { name: output.name, path });
+      writers.set(at, { name: output.name, path, real: relative(realRoot, real) });
     }
     for (const file of stamp(own, { name: theme.name, version: theme.version }, output.name)) { outputs.push(file); owners.set(file, output.name); }
   }
-  const reserved = new Set([...inputs, RECEIPT].map((path) => relative(project.root, resolve(project.root, path))));
-  for (const [at, { name, path }] of writers) {
-    if (reserved.has(at)) throw new Error(`output ${name} writes ${path}, which is ${at === RECEIPT ? "the receipt" : "an input of the build"}`);
+  // Each input and the receipt, by its name and by where it really is: a link inside the project that leads onto one
+  // would have the write replace it.
+  const protectedFiles = await Promise.all([...inputs, RECEIPT].map(async (path) => ({
+    named: relative(project.root, resolve(project.root, path)), real: relative(realRoot, await realLocation(resolve(project.root, path))), receipt: path === RECEIPT,
+  })));
+  for (const [at, { name, path, real }] of writers) {
+    const named = protectedFiles.find((each) => each.named === at);
+    if (named) throw new Error(`output ${name} writes ${path}, which is ${named.receipt ? "the receipt" : "an input of the build"}`);
+    const reached = protectedFiles.find((each) => each.real === real);
+    if (reached) throw new Error(`output ${name} writes ${path}, which leads to ${reached.receipt ? "the receipt" : "an input of the build"}`);
   }
   for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
@@ -286,8 +302,16 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
 const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }: ContrastRead) =>
   `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the system ${platform}` : ""}). Why: ${why}`;
 
+// A design system's own part: a base marked `system`, or Tartan.
+const isSystemPart = (holder: Holder) => "kind" in holder && holder.kind === "base" && isDesignSystem(holder);
+
 export const build = async (project: Project) => {
-  const { inputs, outputs, owners, writers, contrast, lowered } = await run(project, LOUD);
+  const { inputs, outputs, owners, writers, contrast, lowered, contextFor, modes, written } = await run(project, LOUD);
+  // A design system's own checks hold the build as they hold the check: one that finds a problem stops it before it
+  // writes anything. Every other addon check is breacan check's alone.
+  const held = await addonProblems(project, contextFor, modes, written, isSystemPart);
+  for (const line of held.approved) console.log(line);
+  if (held.problems.length) throw new Unheld(held.problems.map((each) => each.message).join("\n"), held.problems);
   // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
@@ -554,6 +578,8 @@ export const commandContext = (loaded: Project, part: Holder, args: string[]): C
       const { parts, contextFor, states, systems } = await machine(project);
       // Drawing a platform, an installed output draws even when its own platforms are off, as drawer() may pick it.
       const found = (platform !== undefined ? partsOf(project, "output") : parts).find((each) => each.name === name);
+      // Web's renderer was the web output's, and is Tartan's now: the old name says which to write.
+      if (name === "web" && typeof found?.render !== "function") throw new Error(`there is no renderer "web": Tartan draws Web now, so write render("${TARTAN}") (renderers: ${rendererNames(project).join(", ")})`);
       if (!found) throw new Error(`there is no renderer "${name}" (renderers: ${rendererNames(project).join(", ")})`);
       if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${rendererNames(project).join(", ")})`);
       if (platform !== undefined && !states[platform]) throw new Error(notOn(platform));
@@ -613,8 +639,9 @@ const draw = async (project: Project, field: "panel" | "screen", name: string, m
 };
 
 // A system's renderer's page, drawing `platform`, which must be on and in its draws; with none, the first it draws that is on.
+// The system's own family is resolved for it, as one a platform follows is, whether or not the build needs it.
 const renderSystem = async (project: Project, base: BasePart, platform: Platform | undefined): Promise<RenderedPage> => {
-  const { states, systemContext } = await machine(project);
+  const { states, systemContext } = await machine(project, LOUD, undefined, base.system ? [{ by: `the renderer ${base.name}`, system: base.name }] : []);
   const where = `the renderer of the system "${base.name}"`;
   if (platform !== undefined && !states[platform]) throw new Error(notOn(platform));
   if (platform !== undefined && !base.draws!.includes(platform)) throw new Error(`${where} does not draw ${platform} (it draws: ${base.draws!.join(", ")})`);

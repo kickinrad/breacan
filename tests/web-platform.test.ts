@@ -59,3 +59,20 @@ export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", ba
   expect(built.stderr).toBe("");
   expect(read(dir, "ports/web/components.css")).toContain("73px");
 });
+
+test("Web follows Tartan by name on Tokyo Material, a theme founded on Material, and takes Tartan's family", () => {
+  const material = project(CONFIG("{}"));
+  expect(breacan(material, "build").stderr).toBe("");
+  // Following Material, Web's stylesheet carries Material's own values: its type and its md-sys roles.
+  expect(read(material, "src/styles/tokens.css")).toContain("--font-body: Roboto, sans-serif;");
+  expect(read(material, "src/styles/tokens.css")).toContain("--md-sys-color-primary:");
+  const tartan = project(CONFIG('{ web: { follows: "tartan" } }'));
+  expect(breacan(tartan, "build").stderr).toBe("");
+  expect(breacan(tartan, "check").exitCode).toBe(0);
+  const css = read(tartan, "src/styles/tokens.css");
+  // Tartan's family with the theme over it: the theme's surface stays, and none of Material's own values comes in.
+  expect(css).not.toContain("Roboto");
+  expect(css).not.toContain("--md-sys-");
+  expect(css).toContain("--color-surface-default: #ebebeb");
+  expect(JSON.parse(breacan(tartan, "check", "--json").stdout).platforms.web).toEqual({ follows: "tartan", setting: "theme" });
+});

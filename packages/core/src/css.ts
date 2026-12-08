@@ -56,12 +56,16 @@ export interface SheetOptions {
  * between modes, as that mode has it, so when two queries match at once the later mode wins entirely, and none is a
  * mix. Without a second mode there is only :root. `stylesheet` writes a family's tokens through it.
  */
-export const modeStylesheet = (modes: ModeDeclarations[], { colorScheme = true, whole = false }: SheetOptions = {}): string => {
+export const modeStylesheet = (modes: ModeDeclarations[], options: SheetOptions = {}): string => blocks(modes, (name) => name, options);
+
+// The blocks, each declaration kept by its key and written under `nameOf(key)`: two keys may share a name, as two token
+// paths share a custom property, and each keeps its own line.
+const blocks = <K>(modes: { mode: Permutation["mode"]; declarations: ReadonlyMap<K, string> }[], nameOf: (key: K) => string, { colorScheme = true, whole = false }: SheetOptions): string => {
   const [first, ...rest] = modes;
   const every = [...new Set(modes.flatMap((each) => [...each.declarations.keys()]))];
   // A property the mode lacks but another has is reset (`initial`), so a later block clears an earlier mode's value.
-  const block = (selector: string, { mode, declarations }: ModeDeclarations, only?: Iterable<string>, indent = "") => {
-    const lines = [...(only ?? every.filter((name) => declarations.has(name)))].map((name) => `${indent}  ${name}: ${declarations.get(name) ?? "initial"};`);
+  const block = (selector: string, { mode, declarations }: (typeof modes)[number], only?: Iterable<K>, indent = "") => {
+    const lines = [...(only ?? every.filter((key) => declarations.has(key)))].map((key) => `${indent}  ${nameOf(key)}: ${declarations.get(key) ?? "initial"};`);
     return `${indent}${selector} {\n${colorScheme ? `${indent}  color-scheme: ${mode.scheme};\n` : ""}${lines.join("\n")}\n${indent}}\n`;
   };
   const root = block(":root", first!);
@@ -69,8 +73,8 @@ export const modeStylesheet = (modes: ModeDeclarations[], { colorScheme = true, 
   const base = first!.declarations;
   // What varies: a property whose value differs from the default's, or that a mode has and the default lacks, or the reverse.
   const varying = new Set(whole ? every : rest.flatMap(({ declarations }) => [
-    ...[...declarations].filter(([name, value]) => value !== base.get(name)).map(([name]) => name),
-    ...[...base.keys()].filter((name) => !declarations.has(name)),
+    ...[...declarations].filter(([key, value]) => value !== base.get(key)).map(([key]) => key),
+    ...[...base.keys()].filter((key) => !declarations.has(key)),
   ]));
   if (!colorScheme && !varying.size) return root;
   const media = rest.map((each) => {
@@ -83,10 +87,18 @@ export const modeStylesheet = (modes: ModeDeclarations[], { colorScheme = true, 
 
 /**
  * The css output's stylesheet of a family's resolutions, one per mode, the default first: every token as a custom
- * property, in `modeStylesheet`'s blocks. Each text style's tracking is a variable of its own beside it (`withTracking`).
+ * property, in `modeStylesheet`'s blocks. Each token path keeps its own declaration, in token order, even where two
+ * paths give one property name (`probe.one-two` and `probe.one.two`). Each text style's tracking is a variable of its
+ * own beside it (`withTracking`).
  */
-export const stylesheet = (resolved: Permutation[], options?: SheetOptions): string =>
-  modeStylesheet(resolved.map(({ mode, tokens }) => ({ mode, declarations: new Map(withTracking(tokens).map((token) => [cssVar(token), cssValue(token)])) })), options);
+export const stylesheet = (resolved: Permutation[], options: SheetOptions = {}): string => {
+  const names = new Map<string, string>();
+  const modes = resolved.map(({ mode, tokens }) => ({ mode, declarations: new Map(withTracking(tokens).map((token) => {
+    names.set(token.path, cssVar(token));
+    return [token.path, cssValue(token)] as const;
+  })) }));
+  return blocks(modes, (path) => names.get(path)!, options);
+};
 
 /** The declarations that set a text style on an element, from its token path: `font` and `letter-spacing`. */
 export const cssFont = (path: string): string => {

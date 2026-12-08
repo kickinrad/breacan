@@ -9,7 +9,7 @@
 // that is not its default (docs/settings.md).
 import { PLATFORMS, type Addon, type BasePart, type Config, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
 import { LOOK_DEFAULT } from "./look.ts";
-import { TARTAN } from "./theme.ts";
+import { chain, TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
 /**
@@ -38,7 +38,8 @@ export const checkPlatforms = (config: Config, bases: BasePart[]) => {
   const given = config.platforms;
   if (given === undefined) return;
   if (!isTable(given)) throw new Error(`${CONFIG}: platforms must map each platform (${PLATFORMS.join(", ")}) to its setting, such as { web: "branded" }`);
-  const systems = bases.filter((base) => base.system).map((base) => base.name);
+  // Tartan is a design system too, the core's own, so any platform may follow it by name.
+  const systems = bases.filter(isDesignSystem).map((base) => base.name);
   for (const [platform, value] of Object.entries(given)) {
     const at = `${CONFIG}: platforms.${platform}`;
     if (!(PLATFORMS as readonly string[]).includes(platform)) throw new Error(`${CONFIG}: platforms names "${platform}", which is not a platform (platforms: ${PLATFORMS.join(", ")})`);
@@ -77,19 +78,10 @@ export const isDesignSystem = (base: BasePart): boolean => base.system === true 
 
 /**
  * The bases of a system's chain, nearest first: the system's own base, then the one each names in `base`, down to the
- * root. A name no base has ends the walk; a chain that comes back to a base fails, naming it.
+ * root. It is the theme's own chain walk (`chain` in theme.ts), so a name no base has, or a chain that comes back to a
+ * base, fails, naming the base.
  */
-export const systemChain = (bases: BasePart[], system: string): BasePart[] => {
-  const found: BasePart[] = [];
-  for (let name: string | undefined = system; name !== undefined;) {
-    const base = bases.find((each) => each.name === name);
-    if (!base) break;
-    if (found.includes(base)) throw new Error(`the base ${base.name} starts from itself through ${found.map((each) => each.name).join(" → ")}`);
-    found.push(base);
-    name = base.base;
-  }
-  return found;
-};
+export const systemChain = (bases: BasePart[], system: string): BasePart[] => chain(system, bases).reverse();
 
 /**
  * The renderer that draws `platform` in studio, following the system `follows`: walking the system's chain from the

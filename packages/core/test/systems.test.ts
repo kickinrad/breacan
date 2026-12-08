@@ -196,18 +196,18 @@ test("a design system's own check gets the settings of the platforms it draws th
 });
 
 test("a system whose platforms are all off adds nothing to the build, and its family resolves when its renderer is asked", () => {
-  // fruit's values do not hold: a build that resolves its family fails.
-  const broken = FRUIT().replace(/tokens: \(\) => .*\n/, 'tokens: () => ({ tokens: { space: { $type: "dimension", md: { $value: "wide" } } } }),\n');
+  // fruit's family does not hold: its black surface puts the theme's text below its contrast floor.
+  const broken = FRUIT().replace(/tokens: \(\) => .*\n/, 'tokens: () => ({ tokens: { color: { $type: "color", surface: { default: { $value: "#000000" } } } } }),\n');
   const off = project({ fruit: broken, config: "addons: [fruit, app], platforms: { ios: false }" });
   expect(breacan(off, "build").stderr).toBe("");
   expect(breacan(off, "check").exitCode).toBe(0);
   // iOS is on and follows Tartan, so nothing needs fruit's family until its renderer is asked to draw.
   const elsewhere = project({ fruit: broken, config: 'addons: [fruit, app], platforms: { ios: { follows: "tartan" } }' });
   expect(breacan(elsewhere, "build").stderr).toBe("");
-  expect(probe(elsewhere, "render", "fruit", "ios").error).toContain("fruit");
+  expect(probe(elsewhere, "render", "fruit", "ios").error).toContain(`the mode "default" of the system fruit does not hold`);
   const drawn = FRUIT(undefined, "render: (context) => { const page = renderTartan(context); return { ...page, html: page.html.replace(\"<body\", `<body data-systems=\"${Object.keys(context.systems).join(\",\")}\"`) }; },");
   const lazy = project({ fruit: drawn, config: 'addons: [fruit, app], platforms: { ios: { follows: "tartan" } }' });
-  expect(probe(lazy, "render", "fruit", "ios").html).toContain('data-systems="tartan,fruit"');
+  expect(probe(lazy, "render", "fruit", "ios").html).toContain('data-systems="fruit"');
 });
 
 // A project's own addon with no part at all: a screen, a panel, a check, a lint rule and an action, on the addon itself.
