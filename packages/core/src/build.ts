@@ -15,7 +15,7 @@ import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, type Holder, holders, isTable, loadProject, partsOf, type Project } from "./project.ts";
-import { leaves, realInside, realLocation } from "./paths.mjs";
+import { climbs, leaves, realDestination, realInside } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, TARTAN, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyBlend, readBlend } from "./blend.ts";
@@ -274,9 +274,10 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
       if (typeof content !== "string" && !(content instanceof Uint8Array)) throw new Error(`output ${output.name} writes ${path} with content that is neither text nor bytes`);
       const at = relative(project.root, resolve(project.root, path));
       if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
+      if (climbs(path)) throw new Error(`output ${output.name} writes ${path}, which holds ".."; give the path without it`);
       // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
-      // Read as the filesystem reads it (a link, then `..` from where it leads), and the write goes to the place read.
-      const real = await realInside(realRoot, path, `output ${output.name} writes ${path}`, project.root);
+      // The write goes to the real destination checked here.
+      const real = await realInside(realRoot, resolve(project.root, path), `output ${output.name} writes ${path}`);
       const there = await stat(real).catch(() => undefined);
       if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
@@ -288,9 +289,9 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
     for (const file of stamp(own, { name: theme.name, version: theme.version }, output.name)) { outputs.push(file); owners.set(file, output.name); }
   }
   // Each input and the receipt, by its name and by where it really is: a link inside the project that leads onto one
-  // would have the write replace it.
+  // would have the write replace it. The real path is taken of the path the reader opened, `resolve(root, path)`.
   const protectedFiles = await Promise.all([...inputs, RECEIPT].map(async (path) => ({
-    named: relative(project.root, resolve(project.root, path)), real: relative(realRoot, await realLocation(path, project.root)), receipt: path === RECEIPT,
+    named: relative(project.root, resolve(project.root, path)), real: relative(realRoot, await realDestination(resolve(project.root, path))), receipt: path === RECEIPT,
   })));
   for (const [at, { name, path, real }] of writers) {
     const named = protectedFiles.find((each) => each.named === at);
@@ -320,7 +321,7 @@ export const build = async (project: Project) => {
   if (held.problems.length) throw new Unheld(held.problems.map((each) => each.message).join("\n"), held.problems);
   // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
-  const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path));
+  const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path), new Set(destinations.values()));
   const edited = stale.filter((each) => each.edited).map((each) => each.path);
   if (edited.length) throw new Error(`the last build wrote ${edited.join(", ")}, which this build no longer writes, and ${edited.length === 1 ? "it was" : "they were"} edited since; move or delete ${edited.length === 1 ? "it" : "them"}, then build`);
   // The mark tells a reader that the tree may be half written, and stays if the build stops partway.
@@ -417,7 +418,7 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   const root = await realpath(project.root);
   const reasonFor = async (path: string): Promise<string | undefined> => {
     if (leaves(relative(project.root, resolve(project.root, path)))) return "is outside the project";
-    const real = await realLocation(path, project.root).catch(() => undefined);
+    const real = await realDestination(resolve(project.root, path)).catch(() => undefined);
     if (real === undefined) return undefined;
     if (leaves(relative(root, real))) return "leads outside the project";
     const there = await stat(real).catch(() => undefined);

@@ -12,17 +12,17 @@ What a build does, and the limits the core holds on purpose.
 
 `breacan build` compiles the theme over its base chain into a [DTCG 2025.10 resolver document](https://www.designtokens.org/tr/2025.10/resolver/). Each base is one set, root first, then each input's tokens, and the theme's palette and roles are the last set, named `theme`. The core resolves that document and runs every output part.
 
-Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`.
+Before it writes anything, the build checks every output path. It fails, naming the outputs, on a path outside the project root, an input of the build, the receipt, or a path two outputs write. It fails on a path that holds a `..` segment, and says to give the path without it. Past a link, `..` goes up from where the link leads, not from where the name reads. Each output's text files get the generated header, and the build writes the files and `breacan.receipt.json`.
 
 The receipt's `contrast` lists the theme's approved contrast exceptions, when it has any. The receipt's `writers` lists every output that ran, and each file in its `outputs` names the output that wrote it. A receipt from an older engine has neither, and `breacan check` still reads it.
 
 Before it writes any output the build marks the receipt `building`, keeping the rest of it, and its last write is the receipt without the mark. `breacan check` fails on a marked receipt, saying a build is running or the last one stopped partway. It does not call a half-written file a hand edit. The next build goes on and clears the mark. The receipt is written to a file of its own and renamed, so a reader never sees half of it.
 
-The same check follows links. A build fails on a path that leads outside the root through a link. That covers a folder on the way and the file itself, even a link to a file that is not there yet. It fails on a path that is not a regular file too. So a build never writes outside the project and never waits on a pipe.
+The same check follows links, with the platform's own `realpath`. A build fails on a path that leads outside the root through a link, or onto an input or the receipt. That covers a folder on the way and the file itself, even a link to a file that is not there yet. It fails on a path that is not a regular file too. So a build never writes outside the project and never waits on a pipe.
 
 `shortcut: two builds at once in one project can leave a tree check calls hand-edited; run breacan build again. Upgrade when studio and a terminal build need to run together.`
 
-The build removes a file inside the project that the last receipt lists as an output but this build no longer writes. It does so once it has written the rest, and prints `removed <path>`. So a stylesheet that `css: false` drops does not stay behind for the check to pass. A file edited since the last build stops the build before it writes anything, naming the file.
+The build removes a file inside the project that the last receipt lists as an output but this build no longer writes. It does so once it has written the rest, and prints `removed <path>`. A listed file that is a link onto a file this build writes stays. So a stylesheet that `css: false` drops does not stay behind for the check to pass. A file edited since the last build stops the build before it writes anything, naming the file.
 
 `breacan check` builds in memory and holds the tree to the receipt. It uses the receipt code in `packages/core/src/receipt.mjs`, so an output edited by hand fails, naming the file.
 

@@ -7,7 +7,7 @@
 // from here, so a heading, a comment or a mistake in a notes file means one thing everywhere.
 import { dirname, join, resolve } from "node:path";
 import type { Kit } from "./addon.ts";
-import { realLocation } from "./paths.mjs";
+import { realDestination } from "./paths.mjs";
 
 /** The sections of a notes file, in the order a reader gets them. */
 export const SECTIONS = ["Character", "Colour use", "Type", "Layout", "Shape", "Components", "Motion", "Writing", "Do and Don't"] as const;
@@ -89,7 +89,7 @@ export interface ChainSources {
 export const guidanceChain = async ({ foundation, layers, own, writes, root = process.cwd() }: ChainSources, read: (file: string) => Promise<string>): Promise<Layer[]> => {
   const missing = (error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; };
   // Compared by where each really is, so an absolute path or a link names the same file.
-  const location = (file: string) => realLocation(file, root);
+  const location = (file: string) => realDestination(resolve(root, file));
   const taken = await Promise.all([own?.file, writes].filter((file) => file !== undefined).map(location));
   const files: { from: "kit" | "theme"; name?: string; file: string; optional?: boolean }[] = [];
   for (const kit of layers) {

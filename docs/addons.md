@@ -151,7 +151,7 @@ A design system's base (`system: true`) may carry `checks` of its own, such as a
 
 A finding with a field outside that list fails the check as a `build` problem, naming the check and the field. So does a field of the wrong type, and a `mode` the theme lacks.
 
-A `fix` or `approve` file fails the same way unless it is a TOML file in the project. It cannot be the receipt or a file an output writes, by its name or through a link. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
+A `fix` or `approve` file fails the same way unless it is a TOML file in the project, named with no `..` segment. It cannot be the receipt or a file an output writes, by its name or through a link. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
 
 ### Actions
 

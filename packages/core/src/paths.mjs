@@ -4,51 +4,44 @@
 
 // One test for "leaves the project", on a path as `path.relative(root, file)` gives it: the folder above, anything under
 // it (`../x`), or an absolute path. A name that only starts with two dots (`..x.txt`) is inside.
-import { lstat, readlink } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { realpath, readlink } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 export const leaves = (at) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
 
 /**
- * Where `target` really is, read in the order the filesystem reads it: each name from `from` (the cwd unless given) or
- * from the top for an absolute path, every link followed where it stands and `..` taken from the real folder reached,
- * so `link/../x` is beside the link's target, not beside the link. A link is read where it stands and its target taken
- * from the link's own folder, so a link to a file that is not there yet (a dangling one) still shows where a write would
- * create it. A path that loops fails.
+ * Whether a written path holds a `..` segment. One that does not reaches, through the filesystem, the place its name
+ * reads as, links aside; one that does may not (`link/..` is beside the link's target), so a build refuses it.
  */
-// shortcut: the link walk handles POSIX paths; Breacán runs on Linux and macOS. Upgrade when Windows is supported.
-export const realLocation = async (target, from = process.cwd()) => {
-  const names = (path) => path.split(sep).filter((name) => name !== "" && name !== ".");
-  const parts = isAbsolute(target) ? names(target) : [...names(resolve(from)), ...names(target)];
-  let current = sep;
-  let hops = 0;
-  while (parts.length) {
-    const name = parts.shift();
-    if (name === "..") { current = dirname(current); continue; }
-    const next = join(current, name);
-    let found;
-    try { found = await lstat(next); }
+export const climbs = (path) => path.split(/[\\/]/).includes("..");
+
+/**
+ * Where `target`, an absolute path, really is: the platform's real path of the deepest part of it that exists, then the
+ * rest of the name as written. A link that leads to nothing yet is followed, so a write that would create its target is
+ * held to that place. A path that loops through links fails, naming it.
+ */
+export const realDestination = async (target) => {
+  const rest = [];
+  for (let at = target; ; at = dirname(at)) {
+    try { return join(await realpath(at), ...rest); }
     catch (error) {
-      // Nothing is there, so nothing below it is a link: the rest of the name is as written.
-      if (["ENOENT", "ENOTDIR"].includes(error.code)) return join(next, ...parts);
-      throw error;
+      if (error.code === "ELOOP") throw new Error(`${target} loops through links`, { cause: error });
+      if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
     }
-    if (!found.isSymbolicLink()) { current = next; continue; }
-    if (++hops > 40) throw Object.assign(new Error(`${target} loops through links`), { code: "ELOOP" });
-    const link = await readlink(next);
-    parts.unshift(...(isAbsolute(link) ? names(link) : [...names(current), ...names(link)]));
-    current = sep;
+    // shortcut: a dangling link's own text is taken from its real folder, `..` in it by name; upgrade if a link's text
+    // runs through another link and back up.
+    const link = await readlink(at).catch(() => undefined);
+    if (link !== undefined) return realDestination(join(resolve(await realpath(dirname(at)), link), ...rest));
+    rest.unshift(basename(at));
   }
-  return current;
 };
 
 /**
- * `target`'s real location (read from `from`, as `realLocation` reads it), refused when a link on the way (a folder, or
- * the file itself) leads out of `realRoot`, the project's own real path. `what` starts the message, naming the path. A build holds every path to it before it writes
- * or removes anything.
+ * `target`'s real destination, refused when it lies outside `realRoot`, the project's own real path. `what` starts the
+ * message, naming the path. A build holds every path to it before it writes or removes anything.
  */
-export const realInside = async (realRoot, target, what, from) => {
-  const real = await realLocation(target, from);
+export const realInside = async (realRoot, target, what) => {
+  const real = await realDestination(target);
   if (leaves(relative(realRoot, real))) throw new Error(`${what}, which leads outside the project through a link`);
   return real;
 };

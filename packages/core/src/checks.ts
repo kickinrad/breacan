@@ -8,7 +8,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import type { Finding, OptionsOf, OptionsSchema, OutputContext, Problem, ThemeMode } from "./addon.ts";
-import { leaves, realLocation } from "./paths.mjs";
+import { climbs, leaves, realDestination } from "./paths.mjs";
 import type { Holder, Project } from "./project.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { problemId } from "./theme.ts";
@@ -29,12 +29,15 @@ export const writable = async (root: string, written: Set<string>, where: string
 };
 
 /**
- * `path`, once it and where it really is (every link on the way followed) are both inside the project, and neither is
- * the receipt or a file the build writes (`written`). It fails naming `where` otherwise.
+ * `path`, once it holds no `..` and it and where it really is (every link on the way followed) are both inside the
+ * project, and neither is the receipt or a file the build writes (`written`). It fails naming `where` otherwise. The real
+ * path is taken of the path the readers and writers open, `resolve(root, path)`.
  */
 export const inProject = async (root: string, written: Set<string>, where: string, path: string): Promise<string> => {
   const named = relative(root, resolve(root, path));
-  const real = relative(await realpath(root), await realLocation(path, root));
+  if (named === "" || leaves(named)) throw new Error(`${where} file ${path} is outside the project`);
+  if (climbs(path)) throw new Error(`${where} file ${path} holds ".."; give the path without it`);
+  const real = relative(await realpath(root), await realDestination(resolve(root, path)));
   for (const at of [named, real]) {
     if (at === "" || leaves(at)) throw new Error(`${where} file ${path} ${at === named ? "is" : "leads"} outside the project`);
     if (at === RECEIPT || written.has(at)) throw new Error(`${where} file ${path} ${at === named ? "is" : "leads to"} ${at === RECEIPT ? "the receipt" : "a file the build writes"}`);

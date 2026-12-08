@@ -330,7 +330,7 @@ const probe = defineAddon({ name: "probe", parts: [
   defineBase({ name: "counted", base: "tartan", tokens: () => { if (process.env.BOMB) throw new Error("bomb"); globalThis.__calls++; return { tokens: {} }; } }),
   defineOutput({ name: "tint", system: "mint", options: { tone: { type: "string", description: "x", default: "cool" } }, write: () => {
     writeFileSync("side-effect.txt", "ran");
-    return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
+    return [{ path: "./tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
   defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, tokens, systems, mappings, snapshot, outputs, problems, build, reload, parts, platforms, drawer }) => {
@@ -550,7 +550,7 @@ test("a folder that is a link out of the project is reported as the output's err
 
 test("an output may write a file whose name starts with two dots: it is inside the project", () => {
   const dir = factsProject();
-  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('"./out/../tint.txt"', '"..x.txt"'));
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('"./tint.txt"', '"..x.txt"'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(readFileSync(join(dir, "..x.txt"), "utf8")).toBe("x");
   expect(facts(dir, {}, "outputs").out.outputs.find((each: any) => each.name === "tint").files).toEqual(["..x.txt", "out/tint.json"]);

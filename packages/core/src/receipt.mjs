@@ -76,8 +76,9 @@ export const readReceipt = async () => {
 
 // The outputs the last build wrote that this one does not (`written`), which are still on disk: each with whether it
 // was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one, and
-// one that a link now leads out of the project fails before it is read.
-export const staleOutputs = async (held, written) => {
+// one that a link now leads out of the project fails before it is read. One that really is a file this build writes
+// (`destinations`, real paths), such as a link onto it, is not stale.
+export const staleOutputs = async (held, written, destinations = new Set()) => {
   if (!isMap(held) || !isMap(held.outputs)) return [];
   const now = new Set(written.map(rel));
   const stale = [];
@@ -86,7 +87,8 @@ export const staleOutputs = async (held, written) => {
     // Only a file inside the project, as the path resolves: `src/../../x` is outside it.
     const at = rel(path);
     if (now.has(at) || at === "" || leaves(at)) continue;
-    const real = await realInside(root, path, `the last build wrote ${at}`);
+    const real = await realInside(root, resolve(path), `the last build wrote ${at}`);
+    if (destinations.has(real)) continue;
     const text = await readOrUndefined(real);
     if (text !== undefined) stale.push({ path: at, real, edited: !isMap(entry) || sha(text) !== entry.sha256 });
   }
