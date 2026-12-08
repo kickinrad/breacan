@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformLook, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformLook, PlatformState, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
@@ -410,7 +410,16 @@ const snapshotOf = async (project: Project): Promise<Snapshot> => {
     const { permutations, platforms, mappings } = await prepared.resolved();
     return { permutations, systems: Object.fromEntries(Object.entries(platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])), mappings };
   });
-  const report = await got(() => reportOf(project, run));
+  // Each platform's drawer, as drawer() picks it, from the states this read gives: studio needs no second read for it.
+  const report = await got(async () => {
+    const { platforms, ...rest } = await reportOf(project, run);
+    if (!platforms) return rest;
+    const drawn = (platform: Platform, state: PlatformState): PlatformDrawn => {
+      try { return { ...state, drawer: drawerOf(project.addons, platform, state.follows) }; }
+      catch (error) { return { ...state, undrawn: reason(error) }; }
+    };
+    return { ...rest, platforms: Object.fromEntries(Object.entries(platforms).map(([platform, state]) => [platform, drawn(platform as Platform, state)])) };
+  });
   const said = <T>(each: Got<T>): T | Unread => (failed(each) ? { error: reason(each.error) } : each);
   return { file: themeFile(project), text: said(text), parsed: said(parsed), theme: said(theme), resolved: said(resolved), problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report) };
 };

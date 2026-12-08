@@ -333,7 +333,7 @@ const probe = defineAddon({ name: "probe", parts: [
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, tokens, systems, mappings, snapshot, outputs, problems, build, reload, parts }) => {
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, tokens, systems, mappings, snapshot, outputs, problems, build, reload, parts, platforms, drawer }) => {
     const out = {};
     for (const call of args) {
       if (call === "theme") out.theme = await theme();
@@ -341,6 +341,7 @@ const probe = defineAddon({ name: "probe", parts: [
       if (call === "systems") out.systems = await systems();
       if (call === "tokens") out.tokens = await tokens();
       if (call === "snapshot") out.snapshot = await snapshot();
+      if (call === "drawers") out.drawers = Object.fromEntries(await Promise.all(Object.keys(await platforms()).map(async (each) => [each, await drawer(each).catch((error) => ({ error: error.message }))])));
       if (call === "outputs") out.outputs = await outputs();
       if (call === "problems") out.problems = await problems();
       if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
@@ -470,6 +471,19 @@ test("a project's own command still has tokens(), systems() and mappings(), and 
   expect(out.tokens).toEqual(out.snapshot.resolved.permutations);
   expect(out.systems).toEqual(out.snapshot.resolved.systems);
   expect(out.mappings).toEqual(out.snapshot.resolved.mappings);
+});
+
+test("the snapshot's report names each platform's drawer as drawer() does, and why nothing draws one", () => {
+  const dir = factsProject();
+  // Nothing draws web here: the snapshot says why, in drawer()'s words, beside the platform's state.
+  const none = facts(dir, {}, "snapshot", "drawers").out;
+  expect(none.drawers.web.error).toContain("nothing draws web");
+  expect(none.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", undrawn: none.drawers.web.error } });
+  // With a web renderer installed, it names the one drawer() names.
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('defineOutput({ name: "other"', 'defineOutput({ name: "web", write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "other"'));
+  const drawn = facts(dir, {}, "snapshot", "drawers").out;
+  expect(drawn.drawers.web).toBe("web");
+  expect(drawn.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", drawer: "web" } });
 });
 
 test("a snapshot of a theme whose base fails keeps its theme and says why it has no resolutions", () => {
