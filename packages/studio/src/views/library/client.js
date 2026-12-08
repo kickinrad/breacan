@@ -351,7 +351,8 @@ const drawCases = () => {
 const STOP_NAMES = { theme: "Theme", branded: "Branded", tinted: "Tinted" };
 const PART_NAMES = { colour: "Colour", type: "Type", shape: "Shape", spacing: "Spacing", motion: "Motion", elevation: "Elevation", icons: "Icons" };
 let saving;
-const change = async (column, settings, answer) => {
+// A refused change puts back what the control showed with `undo`: a switch flips before its save is answered.
+const change = async (column, settings, answer, undo) => {
   if (saving) return;
   saving = column.platform;
   for (const each of document.querySelectorAll(".setting button, .setting input")) each.disabled = true;
@@ -363,6 +364,7 @@ const change = async (column, settings, answer) => {
     status(`Saved ${column.title}'s setting.`);
   } catch (error) {
     answer.textContent = error.message;
+    undo?.();
   } finally {
     saving = undefined;
     for (const each of document.querySelectorAll(".setting button, .setting input")) each.disabled = false;
@@ -377,7 +379,7 @@ const settingOf = (column) => {
   const nameOf = (stop) => STOP_NAMES[stop] ?? column.system;
   const answer = make("div", { class: "answer", role: "alert" });
   const parts = make("ul", { class: "parts", id: `parts-${column.platform}`, hidden: true }, ...Object.entries(setting.parts).map(([part, taken]) => make("li", {},
-    make("label", {}, make("input", { type: "checkbox", role: "switch", checked: taken, "data-part": part, onchange: (event) => change(column, [`${part}=${event.currentTarget.checked ? column.follows : "theme"}`], answer) }),
+    make("label", {}, make("input", { type: "checkbox", role: "switch", checked: taken, "data-part": part, onchange: ({ currentTarget: box }) => change(column, [`${part}=${box.checked ? column.follows : "theme"}`], answer, () => { box.checked = !box.checked; }) }),
       make("span", { text: PART_NAMES[part] ?? part }), make("span", { class: "to", text: taken ? column.system : "Theme" })))));
   const tune = make("button", { type: "button", class: "link", "aria-expanded": "false", "aria-controls": parts.id, text: "Fine-tune", onclick: () => {
     parts.hidden = !parts.hidden;

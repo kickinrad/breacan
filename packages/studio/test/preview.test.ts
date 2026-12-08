@@ -7,7 +7,7 @@
 // breacan.config.ts and draws again; the config alone says which system a platform follows and which are off. A project
 // that `breacan init --yes` made, from a local registry, shows a button in a browser.
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
@@ -81,6 +81,28 @@ test("a refused setting says why under its stops, and the config is as it was", 
     return (await response.json()).error;
   })));
   expect(refusals).toEqual(['"watch" is not a platform that is on here', "A setting change names a platform and a list of settings"]);
+  await page.close();
+});
+
+test("a Fine-tune switch whose build fails says why, flips back, and leaves the config as it was", async () => {
+  const dir = withPlatforms('{ ios: "branded" }');
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  const before = read(dir, "breacan.config.ts");
+  // A pair that misses its floor: every build fails from here, so the save is refused.
+  const theme = read(dir, "theme.toml");
+  writeFileSync(join(dir, "theme.toml"), theme
+    .replace('corner.control = "6px"', 'corner.control = "6px"\ncolor.surface.inverse = "clay"\ncolor.text.inverse = "sand"')
+    .replace('sea = "#0b5cad" # the accent', 'sea = "#0b5cad" # the accent\nsand = "#f4cfae"\nclay = "#c9a68a"'));
+  await page.waitForSelector("#check:not([hidden])");
+  await page.click('.setting[data-platform="ios"] button:text("Fine-tune")');
+  const colour = '.setting[data-platform="ios"] input[data-part="colour"]';
+  expect(await page.isChecked(colour)).toBe(false);
+  await page.click(colour);
+  await page.waitForFunction(() => document.querySelector('.setting[data-platform="ios"] .answer')?.textContent);
+  expect(await page.textContent('.setting[data-platform="ios"] .answer')).toContain("reads 1.55:1");
+  expect(await page.isChecked(colour)).toBe(false);
+  expect(read(dir, "breacan.config.ts")).toBe(before);
   await page.close();
 });
 
