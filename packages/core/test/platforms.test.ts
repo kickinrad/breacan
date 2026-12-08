@@ -67,7 +67,7 @@ ground = "#ffffff"
 [roles]
 color.surface.default = "ground"
 
-[platform.fruit.roles]
+[system.fruit.roles]
 "fruit.tint" = "#112233"
 
 [modes]
@@ -81,7 +81,7 @@ scheme = "dark"
 [modes.dark.palette]
 ground = "#0d1117"
 
-[modes.dark.platform.mint.roles]
+[modes.dark.system.mint.roles]
 "mint.tint" = "#445566"
 `;
 
@@ -125,7 +125,7 @@ test("each platform family carries its base's mapping, resolved rows and symbols
   expect(out.platforms.fruit.mapping["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
   expect(out.platforms.mint.mapping["color.surface.raised"].note).toBe("mint resolves its raised surface at runtime");
   // A platform whose base returns no mapping has an empty one.
-  expect(dump(project('name = "b"\n\n[platform.late]\n')).platforms.late.mapping).toEqual({});
+  expect(dump(project('name = "b"\n\n[system.late]\n')).platforms.late.mapping).toEqual({});
 });
 
 test("an error inside a platform's family names the platform, whatever the error", () => {
@@ -137,10 +137,10 @@ test("an error inside a platform's family names the platform, whatever the error
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("the platform pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
+  expect(says(BOTH.replace("[system.fruit.roles]", "[system.pear.roles]"))).toContain("the platform pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
-  expect(Object.keys(dump(project('name = "bare"\n\n[platform.mint]\n')).platforms)).toEqual(["mint"]);
+  expect(Object.keys(dump(project('name = "bare"\n\n[system.mint]\n')).platforms)).toEqual(["mint"]);
 });
 
 test("each token says what set it: the theme's tables, the base chain, an input, a mode's tables", () => {
@@ -205,7 +205,7 @@ test("a theme's tokens reach every permutation of every output: the css, the dtc
   // The dark mode differs in one token, so its block carries that one among what varies.
   expect(css).toMatch(/\[data-theme="dark"\] \{[^}]*--kit-spacing-1: 0\.5rem;/);
   // Every platform family has them too.
-  const platformed = dump(project(`${TOKENS}\n[platform.mint]\n`));
+  const platformed = dump(project(`${TOKENS}\n[system.mint]\n`));
   expect(platformed.platforms.mint.permutations[0].tokens["kit.spacing.1"][0]).toBe("theme");
   expect(platformed.platforms.mint.permutations[1].tokens["kit.spacing.1"][1]).toEqual({ value: 0.5, unit: "rem" });
 });
@@ -232,12 +232,12 @@ test("a bad tokens entry fails, naming the table and the path", () => {
 
 test("every family has the theme's own modes, the platform base asked by scheme only", () => {
   // A one-mode light theme with a platform: the platform base declares light and dark, and the family has the one mode.
-  const one = dump(project('name = "one"\n\n[platform.fruit]\n'));
+  const one = dump(project('name = "one"\n\n[system.fruit]\n'));
   expect(one.own.map((each: any) => each.mode)).toEqual(["default"]);
   expect(one.platforms.fruit.modes).toEqual(["default"]);
   expect(one.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#aa0000");
   // A kit base that declares night and day, and a platform: both families have night and day, dark for night.
-  const kit = dump(project('name = "kit"\nfoundation = "kitmodes"\n\n[platform.fruit]\n'));
+  const kit = dump(project('name = "kit"\nfoundation = "kitmodes"\n\n[system.fruit]\n'));
   expect(kit.own.map((each: any) => each.mode)).toEqual(["night", "day"]);
   expect(kit.platforms.fruit.modes).toEqual(["night", "day"]);
   expect(kit.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#ff5555");
@@ -248,7 +248,7 @@ test("every family has the theme's own modes, the platform base asked by scheme 
 });
 
 test("a theme that starts from one platform base gets none of its values in another platform's family", () => {
-  const out = dump(project('name = "m"\nfoundation = "fruit"\n\n[platform.mint]\n'));
+  const out = dump(project('name = "m"\nfoundation = "fruit"\n\n[system.mint]\n'));
   // The theme's own resolutions are fruit's, since the theme starts from it.
   expect(out.own[0].tokens["fruit.tint"][1]).toBe("#aa0000");
   // Mint's family has mint's and leaves fruit's out; the mode follows the theme's.
@@ -274,10 +274,10 @@ test("each token's setBy names where its value came from, an alias's included, a
 });
 
 test("a tokens path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
-  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the platform base fruit; set it under platform.fruit.roles');
-  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the platform base mint; set it under modes.dark.platform.mint.roles');
+  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the platform base fruit; set it under system.fruit.roles');
+  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the platform base mint; set it under modes.dark.system.mint.roles');
   // A platform token the base sets in one mode only is still the platform's, whichever mode comes first.
-  expect(says(`${BOTH}\n[platform.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the platform base late; set it under platform.late.roles");
+  expect(says(`${BOTH}\n[system.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the platform base late; set it under system.late.roles");
   // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
   expect(says('name = "t"\nfoundation = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
 });
@@ -303,7 +303,7 @@ test("an output that needs a platform gets its family with no table, and one tha
 });
 
 test("a contrast failure in a platform's family names the platform and keeps the cause", () => {
-  const said = says('name = "p"\n\n[platform.badplat]\n');
+  const said = says('name = "p"\n\n[system.badplat]\n');
   expect(said).toContain('the mode "default" of the platform badplat does not hold:');
   expect(said).toMatch(/color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.raised \(#303030\), below the 4\.5:1 it needs/);
   // The theme's own resolutions, which do not have that base, are fine.

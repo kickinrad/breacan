@@ -17,7 +17,7 @@ The same 309 `--md-sys-*` names come out of both. The css output writes the colo
 The old dtcg output's `md.sys` type scale, shape, motion, state and elevation tokens also match name for name and value for value. The faces are the exception. `md-sys-differences.json` lists the 54 that differ, each with one of three reasons:
 
 - `faces` (30 names, every `--md-sys-typescale-*-font`): the kit's faces (`Google Sans Flex, Roboto, sans-serif`) have no theme.toml section yet, so the fixture's type scale takes the font roles' `Roboto, sans-serif`.
-- `kit-derived` (20 colours): the 0.x CLI derived the kit's containers, fixed colours and their on-colours from its palette (`[derived]`). The fixture states none, so they hold Material's baseline. A theme sets one under `[platform.material.roles]`, or its core role under `[roles]`.
+- `kit-derived` (20 colours): the 0.x CLI derived the kit's containers, fixed colours and their on-colours from its palette (`[derived]`). The fixture states none, so they hold Material's baseline. A theme sets one under `[system.material.roles]`, or its core role under `[roles]`.
 - `contrast` (4 colours: Day's `secondary`, `tertiary`, `on-secondary` and `surface-dim`): the kit passed Day's teal and purple at 4.3:1 under a contrast exception. It held a `#d1d1d1` sunken surface. The core has no contrast exceptions. It holds every accent to 4.5:1 under its on-colour and 3:1 on each surface. So the fixture darkens Day's teal and purple and leaves Day's sunken surface at Material's value.
 
 ## Limits

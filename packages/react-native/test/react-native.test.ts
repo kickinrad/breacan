@@ -172,7 +172,7 @@ const platformProject = (theme: string) => {
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport material from "@breacan/material";\nimport reactNative from "@breacan/react-native";\nimport apple from "./apple.ts";\nexport default defineConfig({ addons: [material, apple, reactNative], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   return dir;
 };
-const TWO_PLATFORMS = 'name = "multi"\n\n[modes]\ndefault = "light"\nscheme = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[platform.apple.roles]\n"apple.tint" = "#112233"\n\n[platform.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
+const TWO_PLATFORMS = 'name = "multi"\n\n[modes]\ndefault = "light"\nscheme = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[system.apple.roles]\n"apple.tint" = "#112233"\n\n[system.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
 
 const withPlatforms = (dir: string, platforms: string) => {
   const config = join(dir, "breacan.config.ts");

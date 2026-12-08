@@ -10,7 +10,7 @@
 //
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
 // so it follows the theme, the mode and the Look. It reads no component tokens: Apple's controls take their look from
-// the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
+// the roles, and `[system.apple.components]` is not wired yet (docs/build.md, Limits).
 import type { AnatomyTable } from "breacan";
 import { axes, casesOf, children, instanceMarks, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
 import { anatomySelector, cssFont } from "breacan/css";

@@ -147,7 +147,7 @@ test("an output's old platform, a base's defaultFor without system, and a malfor
   expect(breacan(dir, "build").stderr).toContain('stand-ins: the system of the output "app" must name the design system it needs, not ""');
 });
 
-test("[system.<name>] tables read as [platform.<name>] ones do, and a path set in both fails", () => {
+test("a [system.<name>] table reaches that system's family and no other", () => {
   const dir = project();
   writeFileSync(join(dir, "theme.toml"), `${THEME}\n[system.fruit.roles]\n"fruit.gap" = "7px"\n`);
   expect(breacan(dir, "build").stderr).toBe("");
@@ -155,8 +155,33 @@ test("[system.<name>] tables read as [platform.<name>] ones do, and a path set i
   const app = JSON.parse(read(dir, "app.json"));
   expect(app.ios.gap).toEqual({ value: 7, unit: "px" });
   expect(app.android.gap).toEqual({ value: 22, unit: "px" });
-  writeFileSync(join(dir, "theme.toml"), `${THEME}\n[system.fruit.roles]\n"fruit.gap" = "7px"\n\n[platform.fruit.roles]\n"fruit.gap" = "8px"\n`);
-  expect(breacan(dir, "build").stderr).toContain("platform.fruit.roles and system.fruit.roles both set fruit.gap; keep the one under system");
+  writeFileSync(join(dir, "theme.toml"), `system = 1\n${THEME}`);
+  expect(breacan(dir, "build").stderr).toContain("theme.toml: system must be a table of design systems, such as system.material.roles");
+});
+
+test("an old [platform.<name>] table fails, naming the [system.<name>] one to write", () => {
+  const dir = project();
+  const fails = (tables: string) => {
+    writeFileSync(join(dir, "theme.toml"), `${THEME}\n${tables}`);
+    const done = breacan(dir, "build");
+    expect(done.exitCode).not.toBe(0);
+    return done.stderr;
+  };
+  expect(fails('[platform.material.roles]\n"md.sys.color.shadow" = "#000000"\n')).toContain("theme.toml: [platform.material.roles] is now [system.material.roles]; rename every platform table to system");
+  expect(fails('[platform.fruit.components]\n')).toContain("[platform.fruit.components] is now [system.fruit.components]");
+  expect(fails("[platform.fruit]\n")).toContain("[platform.fruit] is now [system.fruit]");
+  expect(fails("[platform]\n")).toContain("[platform] is now [system]");
+  expect(fails('[modes]\ndefault = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\n\n[modes.dark.platform.fruit.roles]\n"fruit.gap" = "7px"\n')).toContain("[modes.dark.platform.fruit.roles] is now [modes.dark.system.fruit.roles]");
+});
+
+test("a kit with an old [platform.<name>] table fails the theme that starts from it, naming the kit and the new table", () => {
+  const dir = project();
+  mkdirSync(join(dir, "kit"));
+  writeFileSync(join(dir, "kit/theme.toml"), 'name = "kit"\n\n[platform.material.roles]\n"md.sys.color.shadow" = "#000000"\n');
+  writeFileSync(join(dir, "theme.toml"), `theme = "kit/theme.toml"\n${THEME}`);
+  const done = breacan(dir, "build");
+  expect(done.exitCode).not.toBe(0);
+  expect(done.stderr).toContain("the kit kit/theme.toml: [platform.material.roles] is now [system.material.roles]");
 });
 
 test("look with no platform on says so", () => {

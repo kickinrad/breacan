@@ -97,18 +97,10 @@ const linesOf = (text: string) => {
 
 /** `text` with `path` set to `value`: the key's own line changed when it is set, else one line added. `name` is the
  * file's, for its errors: theme.toml, or the store an addon's approval names. */
-// A system's table has two names, [system.<name>] and the older [platform.<name>]. A key under the older name goes where
-// the file already keeps that table under system, so the build never reads one path from both.
-const homeOf = (scanned: ReturnType<typeof scan>, given: string) => {
-  const system = given.match(/^((?:modes\.[^.]+\.)?)platform\.([^.]+\.(?:roles|components))\.(.+)$/);
-  return system && scanned.some((line) => line.path?.startsWith(`${system[1]}system.${system[2]}.`)) ? `${system[1]}system.${system[2]}.${system[3]}` : given;
-};
-
-export const setValue = (text: string, given: string, value: Value, name = "theme.toml"): string => {
+export const setValue = (text: string, path: string, value: Value, name = "theme.toml"): string => {
   const file = linesOf(text);
   const { lines } = file;
   const scanned = scan(lines);
-  const path = homeOf(scanned, given);
   const found = scanned.findIndex((line) => line.path === path);
   if (found !== -1) {
     const { pair } = scanned[found]!;
@@ -147,10 +139,9 @@ export const setValue = (text: string, given: string, value: Value, name = "them
 };
 
 /** `text` without `path`: the key's line removed, its table left in place. It fails when theme.toml does not set the key on a line of its own. */
-export const removeValue = (text: string, given: string): string => {
+export const removeValue = (text: string, path: string): string => {
   const file = linesOf(text);
   const scanned = scan(file.lines);
-  const path = homeOf(scanned, given);
   const found = scanned.findIndex((line) => line.path === path);
   if (found === -1) throw new Error(`theme.toml does not set ${path} on a line of its own`);
   file.remove(found);

@@ -86,13 +86,13 @@ Every row cites the platform's page: the component's, or the component list for 
 | banner | kept | kept |
 | progress | published (Progress indicators) | published (ProgressView) |
 
-Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one platform has, such as Material's floating action button or iOS's large title, is a component token. Its platform base sets it under its own `comp.*` path. A theme sets it under `[platform.<name>.components]`.
+Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one platform has, such as Material's floating action button or iOS's large title, is a component token. Its platform base sets it under its own `comp.*` path. A theme sets it under `[system.<name>.components]`.
 
 #### Theme overrides
 
 The component tokens join the theme's resolution as the set `comp`, first, so a base, an input and the theme each override them in turn. `theme.toml`'s `[components]` sets one by its path. The value is a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number). It must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`.
 
-`[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.platform.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
+`[system.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.system.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
 
 #### The web renderer
 

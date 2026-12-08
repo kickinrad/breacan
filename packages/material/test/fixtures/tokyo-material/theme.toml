@@ -75,7 +75,7 @@ color.on-accent-3.default = "crust"
 color.on-status.danger.default = "crust"
 
 # The roles only Material has.
-[platform.material.roles]
+[system.material.roles]
 md.sys.color.surface-bright = "surface1"
 md.sys.color.surface-container-lowest = "crust"
 md.sys.color.surface-variant = "surface1"
@@ -96,6 +96,6 @@ color.surface.inverse = "night.crust"
 color.text.inverse = "night.text"
 color.border.default = "overlay"
 
-[modes.day.platform.material.roles]
+[modes.day.system.material.roles]
 md.sys.color.surface-bright = "base"
 md.sys.color.inverse-primary = "night.blue"

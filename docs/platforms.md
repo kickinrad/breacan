@@ -21,7 +21,7 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 
 The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
 
-The base sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[platform.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
+The base sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[system.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[system.material.roles]`.
 
 Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged. It also derives a shadow for each of its 6 elevation levels, from Material's heights and material-web's layers.
 
@@ -62,7 +62,7 @@ The page follows iOS's accessibility settings through their media queries:
 
 A design system is a base marked `system: true`, such as `material` and `apple`. Its `defaultFor` names the platforms it is the default for: Apple names `ios`, and Material names `android`. Each platform follows one system, which [Settings](look.md#platforms) describes.
 
-A theme.toml with `[system.<name>.roles]` or `[system.<name>.components]` (in a mode's tables too) declares the system `<name>`, which must be a design system the project has. The older `[platform.<name>.*]` tables read the same, and a path set in both fails, saying to keep the one under `system`.
+A theme.toml with `[system.<name>.roles]` or `[system.<name>.components]` (in a mode's tables too) declares the system `<name>`, which must be a design system the project has.
 
 An output part may also name the system it needs (`system: "apple"` on the part), and a platform names the system it follows. The core resolves that family even when theme.toml has no table for it. A project that adds the output gets the system's own values with no setup of its own. The theme can declare several at once, since they are not links of one chain.
 
@@ -78,7 +78,7 @@ The resolutions reach an output as `ctx.systems`, by system name, each `{ permut
 
 The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the family of each of iOS and Android that is on to its own file.
 
-A `[tokens]` path that a declared system's base sets is the system's to set. A theme that sets it under `[tokens]` fails, pointing to `[platform.<name>.roles]`. A kit base's own tokens stay the theme's to set.
+A `[tokens]` path that a declared system's base sets is the system's to set. A theme that sets it under `[tokens]` fails, pointing to `[system.<name>.roles]`. A kit base's own tokens stay the theme's to set.
 
 ## Who draws a platform
 

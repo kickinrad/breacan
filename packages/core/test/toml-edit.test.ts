@@ -79,12 +79,3 @@ test("a CRLF file keeps CRLF on every line, the new ones included", () => {
   expect(setValue("name = \"acme\"\r\n", "palette.ink", "#000000")).toBe('name = "acme"\r\n\r\n[palette]\r\nink = "#000000"\r\n');
   expect(removeValue(crlf, "palette.ink")).toBe(crlf.replace('ink = "#101418" # the ground\r\n', ""));
 });
-
-test("a key under [platform.<name>] goes to the file's [system.<name>] table when it keeps one, so no path is set in both", () => {
-  const text = '[system.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
-  const set = setValue(text, "platform.material.roles.md.sys.color.surface-bright", "#eeeeee");
-  expect(set).toBe('[system.material.roles]\n"md.sys.color.surface-bright" = "#eeeeee"\n');
-  expect(removeValue(set, "platform.material.roles.md.sys.color.surface-bright")).toBe("[system.material.roles]\n");
-  // A file with no [system.<name>] table keeps the older name.
-  expect(setValue("", "platform.material.roles.md.sys.color.surface-bright", "#eeeeee")).toContain("[platform.material.roles]");
-});

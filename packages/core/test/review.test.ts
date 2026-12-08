@@ -170,7 +170,7 @@ test("a required pair on a role's own pair is a problem of its own, and ids hold
 });
 
 test("in a platform's family the pair is a problem of its own, the approval covers both families, and the fix holds in both", () => {
-  const dir = project(`\n[platform.plat.roles]\nplat.radius = "10px"\n`);
+  const dir = project(`\n[system.plat.roles]\nplat.radius = "10px"\n`);
   cpSync(join(import.meta.dir, "fixtures/foundation/plat.ts"), join(dir, "plat.ts"));
   writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport plat from "./plat.ts";\n\nexport default defineConfig({ addons: [plat], options: { breacan: { path: "styles/tokens.css" } } });\n');
   const PLAT = "contrast:role:plat/default:color.text.inverse:color.surface.inverse";
@@ -180,6 +180,18 @@ test("in a platform's family the pair is a problem of its own, the approval cove
   expect(problems[1]!.fix).toEqual(problems[0]!.fix!);
   expect(breacan(dir, "review", "--fix", PLAT).exitCode).toBe(0);
   expect(breacan(dir, "check").exitCode).toBe(0);
+});
+
+test("a fix for a system's own colour is written under its [system.<name>.roles] table", () => {
+  const dir = project(`\n[system.mint.roles]\nmint.ink = "#f4f4f4"\n\n[[contrast.pairs]]\nfg = "mint.ink"\nbg = "color.surface.default"\nmin = 4.5\n`);
+  writeFileSync(join(dir, "mint.ts"), `import { defineAddon, defineBase } from "breacan";
+export default defineAddon({ name: "mint", parts: [defineBase({ name: "mint", base: "neutral", system: true, tokens: () => ({ tokens: { mint: { $type: "color", ink: { $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000000" } } } } }) })] });
+`);
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport mint from "./mint.ts";\n\nexport default defineConfig({ addons: [mint], options: { breacan: { path: "styles/tokens.css" } } });\n');
+  const problem = report(dir).problems.find((each) => each.token === "mint.ink")!;
+  expect(problem.fix!.key).toBe("system.mint.roles.mint.ink");
+  breacan(dir, "review", "--fix", problem.id);
+  expect(theme(dir)).toContain(`[system.mint.roles]\nmint.ink = "${problem.fix!.value}"`);
 });
 
 test("review writes nothing when theme.toml changes while it reads", () => {

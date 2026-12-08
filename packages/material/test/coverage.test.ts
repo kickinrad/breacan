@@ -4,7 +4,7 @@
 
 // The material base against the core's roles: every role gets a value and a mapping row, the rows hold up against
 // the vendored tokens, the fill order runs published, then derived, then kept, and a theme sets Material's own
-// roles under [platform.material.roles].
+// roles under [system.material.roles].
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,13 +104,13 @@ test("a kept role is left to neutral, and the mapping says so", async () => {
   expect(hex(await resolved("light"), "font.mono")).toBe(cssValue({ type: "fontFamily", value: (neutral as any).font.mono.$value }));
 });
 
-test("[platform.material.roles] sets a role only Material has, and each table refuses the other's roles", async () => {
+test("[system.material.roles] sets a role only Material has, and each table refuses the other's roles", async () => {
   const palette = { paper: "#fbf7f0" };
   const tokens = await resolved("light", { palette, platform: { material: { "md.sys.color.surface-container-lowest": "paper" } } });
   expect(hex(tokens, "md.sys.color.surface-container-lowest")).toBe("#fbf7f0");
   expect(hex(await resolved("light"), "md.sys.color.surface-container-lowest")).toBe(vendored.md.ref.palette.neutral100.$value);
   await expect(resolved("light", { palette, roles: { "md.sys.color.surface-container-lowest": "paper" } }))
-    .rejects.toThrow("it is base material's own, so set it under platform.material.roles");
+    .rejects.toThrow("it is base material's own, so set it under system.material.roles");
   await expect(resolved("light", { palette, platform: { material: { "color.surface.default": "paper" } } }))
     .rejects.toThrow("color.surface.default is a core role; set it under roles");
   await expect(resolved("light", { palette, platform: { material: { "md.sys.color.surface": "paper" } } }))

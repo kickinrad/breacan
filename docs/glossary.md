@@ -71,4 +71,4 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 ## theme.toml sections
 
-`foundation`, `theme`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[system.<name>]` (was `[platform.<name>]`, which still reads). The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.
+`foundation`, `theme`, `[palette]`, `[modes]` (was media), `[roles]`, `[fonts]` (was faces), `[tokens]`, `[derived]`, `[contrast]` and `[system.<name>]` (was `[platform.<name>]`, which now fails, naming the table to write). The mealie addon takes what `[mealie]` held as options. [theme.toml](theme.md) describes each.

@@ -14,9 +14,9 @@ setup();
 
 test("the Material frame shows elevation levels 0 to 5 as distinct two-layer shadows, and its transitions spring", async () => {
   const dir = project();
-  // A theme's own shadow colour, a deep indigo, under [platform.material.roles].
+  // A theme's own shadow colour, a deep indigo, under [system.material.roles].
   const theme = join(dir, "theme.toml");
-  writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[platform.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
+  writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[system.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
   // Material's elevation levels are its own preview in the Library.

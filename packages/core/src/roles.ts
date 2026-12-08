@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The core's roles: neutral names for jobs, `<property>.<role>.<emphasis>`, that every base fills and every output
-// reads. A platform's own names (Material's md.sys.*) are the platform addon's, set under [platform.<name>.roles].
+// reads. A platform's own names (Material's md.sys.*) are the platform addon's, set under [system.<name>.roles].
 // The neutral base gives each role a value, so a theme on any chain resolves every one. A role's `contrast` lists
 // the roles it must read on and the ratio: WCAG 2.2's 4.5:1 for text (1.4.3) and 3:1 for large text, icons and
 // control outlines (1.4.3, 1.4.11).
