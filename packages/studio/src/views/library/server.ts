@@ -73,7 +73,16 @@ export const settingOf = (platform: Platform, { follows, setting }: PlatformStat
 export default async ({ context, live, dev }: Studio): Promise<View> => {
   const systems = () => context.parts("base").filter((base) => base.system).map((base) => base.name);
   // Each platform that is on, from the snapshot studio holds; before any build has drawn, as the config reads now.
-  const states = async () => live.current().report?.platforms ?? await context.platforms();
+  const states = async (): Promise<Partial<Record<Platform, PlatformState & Partial<{ drawer: string; undrawn: string }>>>> =>
+    live.current().report?.platforms ?? await context.platforms();
+  // The output that draws a platform, as the held snapshot names it, so no request reads theme.toml again for it; it
+  // fails in drawer()'s words when nothing can. Before a build has drawn, the snapshot holds no state, and drawer() reads.
+  const drawerFor = async (platform: Platform) => {
+    const state = (await states())[platform];
+    if (state?.drawer !== undefined) return state.drawer;
+    if (state?.undrawn !== undefined) throw new Error(state.undrawn);
+    return context.drawer(platform);
+  };
 
   // The last page each frame drew, by its folder: a column's, /platform/<platform>/, or an output's, /frame/<output>/,
   // which the Theme page's live components show.
@@ -96,7 +105,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       throw error;
     }
   };
-  const page = (platform: Platform) => draw(`platform/${platform}`, PLATFORM_NAMES[platform], async () => context.render(await context.drawer(platform), platform));
+  const page = (platform: Platform) => draw(`platform/${platform}`, PLATFORM_NAMES[platform], async () => context.render(await drawerFor(platform), platform));
   // Each column draws once now, so the panel lists its previews before any frame loads.
   const first = await states().catch(() => ({}));
   await Promise.all((Object.keys(first) as Platform[]).map((platform) => page(platform).catch(() => undefined)));
@@ -109,7 +118,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
     return Promise.all(Object.entries(await states()).map(async ([platform, state]) => {
       const system = known.includes(state.follows);
       // While theme.toml does not build, a column keeps the output that drew its last good page.
-      const drawer = await context.drawer(platform as Platform).then((name) => { drawers.set(platform, name); return { drawer: name }; },
+      const drawer = await drawerFor(platform as Platform).then((name) => { drawers.set(platform, name); return { drawer: name }; },
         (error) => (live.problem() !== undefined && drawers.has(platform) ? { drawer: drawers.get(platform)! } : { drawError: failure(error) }));
       return { platform, title: PLATFORM_NAMES[platform as Platform], follows: state.follows, name: followedName(state.follows), ...(system && { system: languageName(state.follows), setting: settingOf(platform as Platform, state) }), ...drawer };
     }));
