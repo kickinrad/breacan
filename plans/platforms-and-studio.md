@@ -175,6 +175,7 @@ Lane: here. This session orchestrates.
 - 2026-12-07: first half of task 10 merged (#299, implementation-hard): an output's optional `draws` field, `render(name, platform)`, and no preview `index.html` from the core. Two reviews passed the demo; one fix round refused an empty platform and an unresolved system by name. No contract bump.
 - 2026-12-07: task 8 merged (#300, implementation): coding agents are one output, `agent-plugin`, with Claude always written and `codex: true` and `agy: true` for the others; `@breacan/claude-design` is merged in and deleted. One fix round: a project without the CSS output, or with Web off, still gets its skills and manifests, through the core's `output(name, { ifPresent })`. Issue #301 holds the studio browser tests that fail now and then.
 - 2026-12-07: coordinator decision: task 11 runs in two parts. A worker migrates this repo and makes `[platform.*]` fail by name. The coordinator then migrates the real kits in their own repos: Tokyo Mono, Tokyo Material, and Boombox as a PR for the owner with a note to Dex.
+- 2026-12-07: in-repo part of task 11 merged (#303, implementation): everything here uses `[system.*]`, and `[platform.*]` fails by name in a theme, a mode, a kit and an addon's fix key. No golden moved. The real kits in their own repos are next.
 
 ## Verification
 
