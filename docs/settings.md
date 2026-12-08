@@ -10,7 +10,7 @@ Each platform a project builds for has one setting. The setting says, part by pa
 
 ## Platforms
 
-The platforms are `web`, `ios` and `android`. A platform appears when an installed output runs on it: the `css` output runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`.
+The platforms are `web`, `ios` and `android`. A platform is on when an installed output runs on it or `breacan.config.ts` names it. The `css` output runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`. To switch on a platform no output runs on, name it: `platforms: { ios: "theme", android: "theme" }`. Studio then previews it, and no file is written for it.
 
 A platform follows a design system (see [Design systems](platforms.md#design-systems)). It follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
 
@@ -29,7 +29,7 @@ export default defineConfig({
 });
 ```
 
-A platform the map leaves out is on, at `theme`. `breacan check --json` reports each platform that is on and the system it follows (see [check --json](commands.md#check---json)).
+A platform an output runs on is on at `theme` when the map leaves it out. `breacan check --json` reports each platform that is on and the system it follows (see [check --json](commands.md#check---json)).
 
 ## Parts
 
@@ -77,7 +77,7 @@ The `react-native` output harmonizes nothing and has no springs: its settings mo
 
 ## Checks
 
-A bad value fails the build, naming the platform and what a setting can be. Three more entries fail by name: a platform that is not `web`, `ios` or `android`, a platform no installed output runs on, and a `follows` that names no design system here.
+A bad value fails the build, naming the platform and what a setting can be. Two more entries fail by name: a platform that is not `web`, `ios` or `android`, and a `follows` that names no design system here.
 
 The core holds each platform's family, with its setting applied, to your theme's contrast rules in every mode. Your approved exceptions and required pairs count. A setting that breaks one fails the build, naming the pair, the mode and the platform. Set the part that breaks to theme, or set your colours to read on the system's.
 

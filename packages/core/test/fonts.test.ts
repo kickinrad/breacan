@@ -7,10 +7,9 @@
 import { afterAll, expect, test } from "bun:test";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FACES, fontFiles, importLine } from "../src/fonts.ts";
-import { builtins } from "../src/builtins.ts";
+import { FACES, fontFiles } from "../src/fonts.ts";
 
 const here = import.meta.dir;
 const core = join(here, "..");
@@ -76,25 +75,15 @@ test("a face Breacán does not serve writes nothing and is named in a warning", 
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });
 
-test("the snippet imports fonts.css from the folder of the stylesheet that loads it", async () => {
+test("a config that still sets fontsFrom fails with the line to write, with or without the css output", () => {
   const dir = project('body = ["Inter", "sans-serif"]');
-  expect(breacan(dir, "build").exitCode).toBe(0);
-  const cwd = process.cwd();
-  process.chdir(dir);
-  const part = builtins.parts.find((each) => each.kind === "output" && each.name === "css");
-  const snippet = part?.kind === "output" ? part.snippet : undefined;
-  for (const options of [{ fonts: "src/styles/fonts", fontsFrom: "src/styles" }, { fonts: "src/styles/fonts", fontsFrom: "app/css" }]) {
-    const line = snippet!(options as never);
-    expect(line).toBe(importLine({ path: options.fonts, from: options.fontsFrom }));
-    const [, at] = line.match(/^@import "([^"]+)";$/)!;
-    expect(existsSync(resolve(dir, options.fontsFrom, at!))).toBe(true);
+  for (const options of ['fontsFrom: "src/styles"', 'css: false, fontsFrom: "app/css"']) {
+    writeFileSync(join(dir, "breacan.config.ts"), `export default { options: { breacan: { ${options} } } };\n`);
+    const built = breacan(dir, "build");
+    expect(built.exitCode).toBe(1);
+    expect(built.stderr).toBe('breacan: breacan: the option "fontsFrom" is gone; it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";\n');
   }
-  expect(snippet!({ fonts: "src/styles/fonts", fontsFrom: "src/styles" } as never)).toBe('@import "./fonts/fonts.css";');
-  // A theme that names no served face writes no fonts.css, so there is nothing to import.
-  process.chdir(project('body = ["Comic Neue", "sans-serif"]'));
-  expect(breacan(process.cwd(), "build").exitCode).toBe(0);
-  expect(snippet!({ fonts: "src/styles/fonts", fontsFrom: "src/styles" } as never)).toBe("");
-  process.chdir(cwd);
+  expect(existsSync(join(dir, "src/styles"))).toBe(false);
 });
 
 test("a theme naming only Inter writes Inter's files alone", () => {
@@ -104,11 +93,6 @@ test("a theme naming only Inter writes Inter's files alone", () => {
   expect(written.length).toBeGreaterThan(2);
   expect(written.filter((path) => !/(^|\/)inter[-.]/.test(path) && path !== "fonts.css")).toEqual([]);
   expect(readFileSync(join(dir, "src/styles/fonts/fonts.css"), "utf8")).not.toMatch(/Roboto|Google Sans|Material Symbols/);
-});
-
-test("the import line keeps ./ for a folder whose name starts with a dot, and climbs with ../", async () => {
-  expect(importLine({ path: "src/styles/.fonts", from: "src/styles" })).toBe('@import "./.fonts/fonts.css";');
-  expect(importLine({ path: "assets/fonts", from: "src/styles" })).toBe('@import "../../assets/fonts/fonts.css";');
 });
 
 test("a face whose package is not installed is named by package and writes nothing", () => {

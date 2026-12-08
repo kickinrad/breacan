@@ -223,10 +223,10 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
       dtcgFiles: () => filesOf("dtcgFiles"),
     };
   };
-  return { theme, inputs, permutations, systems, parts, files, contextFor, systemContext, contrast, states };
+  return { theme, inputs, permutations, systems, parts, files, contextFor, systemContext, contrast, states, platformOf };
 };
 
-const notOn = (platform: Platform) => `${platform} is not on here: no output runs on it, or ${CONFIG} switches it off`;
+const notOn = (platform: Platform) => `${platform} is not on here: no output runs on it and ${CONFIG} does not name it, or ${CONFIG} switches it off`;
 
 // A platform's setting read (a bad one fails, naming the platform), applied to the family of the system it follows, and
 // the result held to the theme's contrast rules, which the build refuses to break. A setting that takes no part from
@@ -247,7 +247,9 @@ const applySetting = (
 };
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
-  const { theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
+  const { theme, inputs, permutations, parts, files, contrast, contextFor, states, platformOf } = await machine(project, say, prepared);
+  // Every platform's setting is read, so a bad one fails the build even where no output runs on the platform.
+  for (const platform of Object.keys(states) as Platform[]) platformOf(platform);
   const outputs: OutputFile[] = [];
   // The output that wrote each file, for the receipt.
   const owners = new Map<OutputFile, string>();

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The platforms: where an app runs (web, ios, android). A platform is never added: it appears when an installed output
-// runs on it (`OutputPart.platforms`). Each one that is on follows one design system, its default when that is
+// The platforms: where an app runs (web, ios, android). A platform is on when an installed output runs on it
+// (`OutputPart.platforms`) or the config's `platforms` map names it. Each one that is on follows one design system, its default when that is
 // installed (`BasePart.defaultFor`) and else the foundation, and has one setting: how far it follows that system. The
 // config's `platforms` map holds the setting, switches a platform off with `false`, and names the system it follows when
 // that is not its default (docs/settings.md).
@@ -30,20 +30,18 @@ export const outputsOn = <O extends Pick<OutputPart, "platforms">>(config: Confi
   outputs.filter((output) => !output.platforms?.length || output.platforms.some((platform) => config.platforms?.[platform] !== false));
 
 /**
- * Checks the config's `platforms` map against the project's parts: each key a platform an output here runs on, and
+ * Checks the config's `platforms` map: each key a platform, whether or not an output here runs on it, and
  * each value a setting, `false`, or `{ follows, setting }` whose `follows` is a design system here. A bad
  * entry fails, naming it. A setting's own words are read when the build applies it.
  */
-export const checkPlatforms = (config: Config, outputs: OutputPart[], bases: BasePart[]) => {
+export const checkPlatforms = (config: Config, bases: BasePart[]) => {
   const given = config.platforms;
   if (given === undefined) return;
   if (!isTable(given)) throw new Error(`${CONFIG}: platforms must map each platform (${PLATFORMS.join(", ")}) to its setting, such as { web: "branded" }`);
-  const here = appearing(outputs);
   const systems = bases.filter((base) => base.system).map((base) => base.name);
   for (const [platform, value] of Object.entries(given)) {
     const at = `${CONFIG}: platforms.${platform}`;
     if (!(PLATFORMS as readonly string[]).includes(platform)) throw new Error(`${CONFIG}: platforms names "${platform}", which is not a platform (platforms: ${PLATFORMS.join(", ")})`);
-    if (!here.includes(platform as Platform)) throw new Error(`${at}: no output here runs on ${platform} (platforms here: ${here.join(", ") || "none"}); remove it`);
     if (value === false) continue;
     if (typeof value === "string") { if (!value.trim()) throw new Error(`${at} is empty; give a setting such as "theme" or "branded"`); continue; }
     if (!isTable(value) || typeof value.follows !== "string" || (value.setting !== undefined && (typeof value.setting !== "string" || !value.setting.trim())) || Object.keys(value).some((key) => key !== "follows" && key !== "setting")) {
@@ -61,11 +59,12 @@ const defaultSystem = (platform: Platform, bases: BasePart[]) => {
 };
 
 /**
- * Each platform that is on, in the order of PLATFORMS, with the system it follows and its setting: the system the
+ * Each platform that is on (an output runs on it or the config names it, and not with `false`), in the order of
+ * PLATFORMS, with the system it follows and its setting: the system the
  * config names, else its default system when installed, else `foundation`; and the config's setting, else "theme".
  */
 export const platformStates = (config: Config, outputs: OutputPart[], bases: BasePart[], foundation: string): Partial<Record<Platform, PlatformState>> =>
-  Object.fromEntries(appearing(outputs).flatMap((platform) => {
+  Object.fromEntries(PLATFORMS.filter((platform) => config.platforms?.[platform] !== undefined || appearing(outputs).includes(platform)).flatMap((platform) => {
     const given = config.platforms?.[platform];
     if (given === false) return [];
     const follows = (isTable(given) ? given.follows : undefined) ?? defaultSystem(platform, bases) ?? foundation;

@@ -12,7 +12,7 @@ import type { Look, LookChange } from "./look.ts";
 /** The contract version this core reads. defineAddon stamps it; an addon without one is read as this version. */
 export const CONTRACT = 2;
 
-/** Where an app runs. A platform is never added: it appears when an output that runs on it is (`OutputPart.platforms`). */
+/** Where an app runs. One is on when an installed output runs on it (`OutputPart.platforms`) or the config's `platforms` map names it. */
 export const PLATFORMS = ["web", "ios", "android"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
@@ -833,11 +833,6 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * is a panel in every rule: the same `page(context)`, the same sandbox, and a page that is `{ html, files? }`.
    */
   screen?: Panel<OptionsOf<S>>;
-  /**
-   * How an app uses what the output writes, such as the line that imports its stylesheet, for studio to show beside the
-   * output. It gets the output's options, as `outputs()` lists them, so the paths it names are the project's own.
-   */
-  snippet?(options: OptionsOf<S>): string;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {

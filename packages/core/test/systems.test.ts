@@ -73,12 +73,15 @@ const breacan = (dir: string, ...args: string[]) => {
 const probe = (dir: string, ...args: string[]) => JSON.parse(breacan(dir, "probe", ...args).stdout);
 const read = (dir: string, file: string) => readFileSync(join(dir, file), "utf8");
 
-test("a system's base draws the platform that follows it through its own renderer, with no output of its addon installed", () => {
-  const dir = project({ config: 'addons: [fruit, app], platforms: { ios: "branded" }' });
+// APP with no output: its probe command alone.
+const PROBE = APP.replace(/  defineOutput\(\{[\s\S]*?\n  \} \}\),\n/, "");
+
+test("a system's base draws a platform that only the config switched on, with zero outputs", () => {
+  const dir = project({ app: PROBE, config: 'addons: [fruit, app], options: { breacan: { css: false } }, platforms: { ios: "branded", web: "theme" }' });
   expect(breacan(dir, "build").stderr).toBe("");
   // Tartan's renderer is the core's own and comes first; fruit's is its base's. Neither is an output.
   expect(probe(dir, "renderers")).toEqual(["tartan", "fruit"]);
-  expect(probe(dir, "outputs")).toEqual([["css", "breacan"], ["app", "app"]]);
+  expect(probe(dir, "outputs")).toEqual([]);
   // iOS follows fruit, its default, so fruit's renderer draws it; Web follows Tartan, whose renderer draws it.
   expect(probe(dir, "drawer", "ios")).toBe("fruit");
   expect(probe(dir, "drawer", "web")).toBe("tartan");
@@ -91,7 +94,7 @@ test("a system's base draws the platform that follows it through its own rendere
   expect(probe(dir, "render", "tartan", "web").html).toContain("--space-md: 99px;");
   // A platform it does not draw, or one that is off, fails by name.
   expect(probe(dir, "render", "fruit", "web").error).toBe('the renderer of the system "fruit" does not draw web (it draws: ios)');
-  expect(probe(dir, "render", "fruit", "android").error).toBe("android is not on here: no output runs on it, or breacan.config.ts switches it off");
+  expect(probe(dir, "render", "fruit", "android").error).toBe("android is not on here: no output runs on it and breacan.config.ts does not name it, or breacan.config.ts switches it off");
   expect(probe(dir, "render", "nope").error).toBe('there is no renderer "nope" (renderers: tartan, fruit)');
 });
 
@@ -140,7 +143,7 @@ test("a layer hook that throws, gives the wrong shape, leaves the output's folde
   expect(fails('webFiles: ({ output }) => output("app"),')).toContain('the webFiles of the system fruit failed: the system fruit asks for the output "app": a design system\'s renderer and layers cannot ask for an output');
   // A platform that is off has no layer.
   const off = project({ app: APP.replace('const web = layer("web");', 'const web = layer("android");') });
-  expect(breacan(off, "build").stderr).toContain('layer("android"): android is not on here: no output runs on it, or breacan.config.ts switches it off');
+  expect(breacan(off, "build").stderr).toContain('layer("android"): android is not on here: no output runs on it and breacan.config.ts does not name it, or breacan.config.ts switches it off');
   // A standalone system, whose chain never reaches Tartan and which has no layer or renderer of its own, takes Tartan's:
   // here it holds Tartan's values itself.
   const whole = FRUIT("", "").replace('base: "tartan", ', "").replace(' draws: ["ios"],', "")

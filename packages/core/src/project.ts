@@ -128,7 +128,7 @@ const checkAddons = (addons: Addon[]) => {
         if (pages[field].has(part.name)) throw new Error(`${addon.name}: two ${field}s are named "${part.name}", and ${field}(name) finds one by its name`);
         pages[field].add(part.name);
       }
-      if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);
+      if (part.kind === "output" && Object.hasOwn(part, "snippet")) throw new Error(`${addon.name}: the output "${part.name}" has snippet, which is gone; remove it`);
     }
     const given = OWN_FIELDS.filter((field) => addon[field] !== undefined);
     if (given.length && addon.own !== true) throw new Error(`${addon.name} carries ${given.join(", ")} itself, which only a project's own addon (own: true) does; put them on a part`);
@@ -227,7 +227,7 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
   const addons = options.get(builtins.name)!.css === false
     ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && part.name === "css")) }, ...listed.slice(1)]
     : listed;
-  checkPlatforms(config, partsOf({ addons }, "output"), partsOf({ addons }, "base"));
+  checkPlatforms(config, partsOf({ addons }, "base"));
   const owner = new Map<Holder, string>(addons.flatMap((addon) => holders(addon).map((holder) => [holder, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (holder) => options.get(owner.get(holder)!)! };
 };

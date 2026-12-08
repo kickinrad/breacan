@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The app's own addon, in the same shape as an npm one: an output that writes the brand colour for the app, its usage
-// snippet, a check that holds brand.toml to the theme's accent, and an action that asks before it runs.
+// The app's own addon, in the same shape as an npm one: an output that writes the brand colour for the app,
+// a check that holds brand.toml to the theme's accent, and an action that asks before it runs.
 import { writeFileSync } from "node:fs";
 import { defineAddon, defineCommand, defineOutput } from "breacan";
 
@@ -18,7 +18,6 @@ export default defineAddon({
       options: { path: { type: "string", description: "Where the brand module goes.", default: "src/brand.ts" } },
       write: ({ permutations, options }) => [{ path: options.path, content: `export const accent = "${accentOf(permutations[0]!.tokens)}";\n` }],
       screen: { title: "Home", page: ({ mode }) => ({ html: `<h1>home in ${mode.name}</h1>` }) },
-      snippet: (options) => `import { accent } from "./${options.path.replace(/\.ts$/, "")}";`,
       checks: [{
         name: "brand",
         run: async ({ permutations, read }) => {

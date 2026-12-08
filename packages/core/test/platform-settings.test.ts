@@ -88,19 +88,45 @@ test("false switches a platform off: it leaves the report and the outputs' platf
   expect(Object.keys(report(dir).platforms)).toEqual(["web"]);
 });
 
-test("a setting for an unknown platform, a platform nothing runs on, an unknown follows and a bad setting each fail by name", () => {
+test("a setting for an unknown platform, an unknown follows and a bad setting each fail by name", () => {
   const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
   expect(fails('{ tv: "branded" }')).toContain('breacan.config.ts: platforms names "tv", which is not a platform (platforms: web, ios, android)');
   expect(fails('{ ios: { follows: "pear" } }')).toContain('breacan.config.ts: platforms.ios follows "pear", which is not a design system here (systems: fruit, mint)');
   expect(fails('{ ios: { follow: "mint" } }')).toContain("breacan.config.ts: platforms.ios must be a setting such as \"branded\", false to switch ios off, or { follows: \"<system>\", setting: \"<setting>\" }");
   expect(fails('{ ios: "tinted, colur=fruit" }')).toContain('breacan.config.ts: platforms.ios: "colur=fruit" is not a preset (fruit, tinted, branded, theme)');
   expect(fails('{ ios: "mint" }')).toContain('breacan.config.ts: platforms.ios: "mint" starts with "mint", which is not a preset');
-  const none = project();
-  writeFileSync(join(none, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ platforms: { ios: "branded" } });\n');
-  expect(breacan(none, "build").stderr).toContain("breacan.config.ts: platforms.ios: no output here runs on ios (platforms here: web); remove it");
-  expect(breacan(none, "look", "ios").stderr).toContain("breacan.config.ts: platforms.ios: no output here runs on ios");
   const off = project("{ android: false }");
   expect(breacan(off, "look", "android", "branded").stderr).toContain('look: "android" is not a platform that is on here (platforms: web, ios)');
+});
+
+// A project with the core's css output alone, which runs on Web only.
+const webOnly = (config: string) => {
+  const dir = project();
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nexport default defineConfig(${config});\n`);
+  return dir;
+};
+
+test("the config switches on a platform no output runs on, in a Web-only project", () => {
+  const plain = webOnly("{}");
+  expect(breacan(plain, "build").stderr).toBe("");
+  expect(Object.keys(report(plain).platforms)).toEqual(["web"]);
+  const dir = webOnly('{ platforms: { ios: "theme", android: "theme" } }');
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", setting: "theme" }, ios: { follows: "tartan", setting: "theme" }, android: { follows: "tartan", setting: "theme" } });
+  expect(breacan(dir, "look").stdout).toBe("web  follows tartan: theme\nios  follows tartan: theme\nandroid  follows tartan: theme\n");
+  expect(breacan(dir, "look", "ios", "branded").stderr).toBe("");
+  expect(report(dir).platforms.ios).toEqual({ follows: "tartan", setting: "branded" });
+});
+
+test("a platform only the config switches on still fails on a bad setting or an unknown name, and false leaves it off", () => {
+  const fails = (platforms: string) => breacan(webOnly(`{ platforms: ${platforms} }`), "build").stderr;
+  expect(fails('{ ios: "brnded" }')).toContain('breacan.config.ts: platforms.ios: "brnded" starts with "brnded", which is not a preset');
+  expect(fails('{ ios: "theme", tv: "theme" }')).toContain('breacan.config.ts: platforms names "tv", which is not a platform (platforms: web, ios, android)');
+  const off = webOnly("{ platforms: { ios: false } }");
+  expect(breacan(off, "build").stderr).toBe("");
+  expect(Object.keys(report(off).platforms)).toEqual(["web"]);
+  const none = webOnly("{ options: { breacan: { css: false } } }");
+  expect(breacan(none, "look").stdout).toBe("no platform is on here; add an output that runs on one, such as the css output for web, or name one under platforms in breacan.config.ts\n");
 });
 
 test("a contract 1 field fails by name, saying what replaced it", () => {
@@ -109,6 +135,8 @@ test("a contract 1 field fails by name, saying what replaced it", () => {
   expect(breacan(dir, "build").stderr).toContain('stand-ins: the base "fruit" has platform, which addon contract 2 replaced: write system: true');
   writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'looks: { look: "fruit" }'));
   expect(breacan(dir, "build").stderr).toContain('stand-ins: the output "app" has looks, which addon contract 2 replaced: write platforms');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'snippet: () => "use me"'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the output "app" has snippet, which is gone; remove it');
   writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["tv"]'));
   expect(breacan(dir, "build").stderr).toContain('stand-ins: the platforms of the output "app" must list platforms, each once (platforms: web, ios, android), not ["tv"]');
   writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('system("mint", "android", 22)', 'system("mint", "ios", 22)'));
@@ -262,7 +290,7 @@ test("Tartan's renderer standing in for iOS draws iOS's values, and Web's by def
 
 test("render refuses a platform that is off or that the renderer does not draw, naming it", () => {
   const probe = drawing("{ android: false }");
-  expect(probe("tartan", "android").error).toBe("android is not on here: no output runs on it, or breacan.config.ts switches it off");
+  expect(probe("tartan", "android").error).toBe("android is not on here: no output runs on it and breacan.config.ts does not name it, or breacan.config.ts switches it off");
   // Only no platform at all draws the default: an empty one, or one that is no platform, fails by name.
   expect(probe("tartan", "").error).toBe('render: "" is not a platform (platforms: web, ios, android)');
   expect(probe("tartan", "tv").error).toBe('render: "tv" is not a platform (platforms: web, ios, android)');

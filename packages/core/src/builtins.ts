@@ -6,12 +6,10 @@
 // renderer and web layer), the css
 // output, and the build and check commands. Every project has it, first, and its options block in the config is
 // `breacan`.
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
 import { stylesheet } from "./css.ts";
-import { fontFiles, importLine } from "./fonts.ts";
+import { fontFiles } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
@@ -50,12 +48,10 @@ export const builtins = defineAddon({
         path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
         css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
         fonts: { type: "string", description: "The folder the css output's fonts.css, font files and licences go in, from the project root.", default: "src/styles/fonts" },
-        fontsFrom: { type: "string", description: "The folder of the stylesheet that imports fonts.css, from the project root, for the usage snippet.", default: "src/styles" },
       },
+      removed: { fontsFrom: 'it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";' },
       // It writes the stylesheet of Web's family (`stylesheet`), with Web's setting applied. After the stylesheet, which comes first, it writes the files of
       // each served face the theme names (./fonts.ts).
-      // Only when a build wrote fonts.css: the theme may name no served face, and then there is nothing to import.
-      snippet: ({ fonts, fontsFrom }) => existsSync(join(process.cwd(), fonts, "fonts.css")) ? importLine({ path: fonts, from: fontsFrom }) : "",
       write: ({ platforms, options, warn }) => {
         const resolved = platforms.web!.permutations;
         const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);

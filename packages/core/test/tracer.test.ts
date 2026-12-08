@@ -54,7 +54,7 @@ test("the loader finds the project from a subfolder and gives each part its addo
   expect(findRoot(join(dir, "deep/er"))).toBe(dir);
   const loaded = await loadProject(join(dir, "deep/er"));
   expect(loaded.configFile).toBe("breacan.config.ts");
-  for (const part of builtins.parts) expect(loaded.optionsFor(part)).toEqual({ path: "styles/tokens.css", css: true, fonts: "src/styles/fonts", fontsFrom: "src/styles" });
+  for (const part of builtins.parts) expect(loaded.optionsFor(part)).toEqual({ path: "styles/tokens.css", css: true, fonts: "src/styles/fonts" });
 });
 
 test("with no config the project runs the built-ins with their defaults", async () => {
@@ -63,7 +63,7 @@ test("with no config the project runs the built-ins with their defaults", async 
   const loaded = await loadProject(dir);
   expect(loaded.configFile).toBeUndefined();
   expect(loaded.addons).toEqual([builtins]);
-  expect(loaded.optionsFor(builtins.parts[0])).toEqual({ path: "src/styles/tokens.css", css: true, fonts: "src/styles/fonts", fontsFrom: "src/styles" });
+  expect(loaded.optionsFor(builtins.parts[0])).toEqual({ path: "src/styles/tokens.css", css: true, fonts: "src/styles/fonts" });
 });
 
 test("a config with an unknown key or a part of an unknown kind fails naming it", async () => {
