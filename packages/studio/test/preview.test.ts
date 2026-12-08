@@ -118,6 +118,24 @@ test("a Fine-tune switch whose build fails says why, flips back, and leaves the 
   await page.close();
 });
 
+test("Fine-tune stays open while two parts change in a row", async () => {
+  const dir = withPlatforms('{ ios: "branded" }');
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  await page.click('.setting[data-platform="ios"] button:text("Fine-tune")');
+  for (const part of ["colour", "type"]) {
+    const box = `.setting[data-platform="ios"] input[data-part="${part}"]`;
+    expect(await page.isChecked(box), part).toBe(false);
+    await page.click(box);
+    // The switches lock while the save runs, then the setting draws again with the part taken.
+    await page.waitForFunction((box) => document.querySelector<HTMLInputElement>(box)?.checked && !document.querySelector<HTMLInputElement>(box)!.disabled, box);
+    expect(await page.isVisible('.setting[data-platform="ios"] .parts'), part).toBe(true);
+    expect(await page.getAttribute('.setting[data-platform="ios"] button:text("Fine-tune")', "aria-expanded"), part).toBe("true");
+  }
+  expect(read(dir, "breacan.config.ts")).toContain('ios: "apple, shape=theme"');
+  await page.close();
+});
+
 test("iOS set to follow Material in the config draws in Material's components, and android: false shows no Android column", async () => {
   const dir = withPlatforms('{ ios: { follows: "material", setting: "theme" }, android: false }');
   expect(breacan(dir, "build").exitCode).toBe(0);

@@ -371,6 +371,8 @@ const change = async (column, settings, answer, undo) => {
     await refreshState?.();
   }
 };
+// The platforms whose seven parts are open: a change redraws the setting, and the parts stay open for the next one.
+const tuning = new Set();
 const settingOf = (column) => {
   const follows = make("span", { class: "follows", text: `Follows ${column.name}` });
   if (!column.setting) return make("div", { class: "setting", "data-platform": column.platform }, follows);
@@ -378,12 +380,13 @@ const settingOf = (column) => {
   if (setting.error) return make("div", { class: "setting", "data-platform": column.platform }, follows, make("div", { class: "problem", role: "alert", text: setting.error }));
   const nameOf = (stop) => STOP_NAMES[stop] ?? column.system;
   const answer = make("div", { class: "answer", role: "alert" });
-  const parts = make("ul", { class: "parts", id: `parts-${column.platform}`, hidden: true }, ...Object.entries(setting.parts).map(([part, taken]) => make("li", {},
+  const parts = make("ul", { class: "parts", id: `parts-${column.platform}`, hidden: !tuning.has(column.platform) }, ...Object.entries(setting.parts).map(([part, taken]) => make("li", {},
     make("label", {}, make("input", { type: "checkbox", role: "switch", checked: taken, "data-part": part, onchange: ({ currentTarget: box }) => change(column, [`${part}=${box.checked ? column.follows : "theme"}`], answer, () => { box.checked = !box.checked; }) }),
       make("span", { text: PART_NAMES[part] ?? part }), make("span", { class: "to", text: taken ? column.system : "Theme" })))));
-  const tune = make("button", { type: "button", class: "link", "aria-expanded": "false", "aria-controls": parts.id, text: "Fine-tune", onclick: () => {
+  const tune = make("button", { type: "button", class: "link", "aria-expanded": String(!parts.hidden), "aria-controls": parts.id, text: "Fine-tune", onclick: () => {
     parts.hidden = !parts.hidden;
     tune.setAttribute("aria-expanded", String(!parts.hidden));
+    if (parts.hidden) tuning.delete(column.platform); else tuning.add(column.platform);
   } });
   return make("details", { class: "setting", "data-platform": column.platform, open: setting.stop !== "theme" || setting.tuned },
     make("summary", {}, follows, make("span", { class: "stop", text: `${nameOf(setting.stop)}${setting.tuned ? ", fine-tuned" : ""}` })),
