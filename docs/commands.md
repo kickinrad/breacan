@@ -31,13 +31,17 @@ The core's command line and its lint rules.
 
 Init changes the folder only when it succeeds. It refuses a `notes.md` or `design/site.json` that already exists, and does the install, the page read and the first build in a staging folder first. Only then does it install into the project and write its files. With `design-md` among the addons, init copies its template as `notes.md` and points the output at it, so a person fills in the kit's guidance. Init ends with the next steps, `breacan studio` first, and says that `breacan check` runs the addons' checks, which `build` does not.
 
-It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write. Those are the receipt, the css file, the two DTCG files and the web renderer's stylesheet. It names each, before it installs anything.
+It refuses a folder that already holds `theme.toml` or `breacan.config.ts`. It also protects the receipt, the css file, the two DTCG files and the web renderer's stylesheet, and `notes.md` or `design/site.json` when it would write them. It names each one it finds, before it installs anything.
+
+It does not protect `DESIGN.md`: with the `design-md` addon, a `DESIGN.md` already in the folder is replaced. [Issue 310](https://github.com/kickinrad/breacan/issues/310) tracks the fix.
 
 It prints a line for each file it writes, `package.json` and the lockfile included. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg`, the core's web renderer (`breacan/web`, which studio draws the web platform with) and the addons, then builds in a new process, so it needs no more than `breacan check` does.
 
 `breacan add <addon>` takes the short name of an official addon, such as `tailwind` for `@breacan/tailwind`, a community package (`breacan-foo` or `@author/breacan-foo`), or `scheme` or `dtcg`, which the core ships and need no install. It installs the package with `bun add -d`, imports the addon in `breacan.config.ts` (made if there is none) and lists it in `addons`. It edits the file with magicast, so the rest of the file stays as written. It builds in a new process.
 
-An addon whose outputs run on several platforms, such as `react-native` on iOS and Android, asks one question: use each platform's own design system? Yes installs and wires Apple for iOS and Material 3 for Android, so each platform follows its own; no installs neither, so a platform with no system of its own installed follows the foundation (see [Platforms](settings.md#platforms)). A system whose base the project already has, however it is wired, is not installed again. `--systems` answers yes and `--no-systems` no, and `--yes` takes yes. Without a terminal it takes yes. Both flags together fail.
+An addon whose outputs run on several platforms, such as `react-native` on iOS and Android, asks one question: use each platform's own design system? Yes installs and wires whichever of Apple, the default system for iOS, and Material 3, for Android, is missing. A platform that already names a `follows` in the config keeps it. No installs neither, so a platform with no system of its own installed follows the foundation (see [Platforms](settings.md#platforms)).
+
+A system whose base the project already has, however it is wired, is not installed again. `--systems` answers yes and `--no-systems` no, and `--yes` takes yes. Without a terminal it takes yes. Both flags together fail.
 
 When the build refuses, such as for a misspelled option, the config goes back as it was, or is removed if `add` made it. `--option name=value` sets an option of the addon, repeated for each; a boolean takes `true` or `false` and a number a number. An option the addon requires and the flags leave out is asked for, and without a terminal it fails naming the flag.
 

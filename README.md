@@ -20,7 +20,7 @@ mise run setup
 mise run local-registry
 ```
 
-The last command prints an `export BUN_CONFIG_REGISTRY=...` line and keeps running. Open a second terminal outside the clone, and run that line there.
+The last command keeps running and prints a line that starts with `export BUN_CONFIG_REGISTRY`. Open a second terminal outside the clone, copy that line from the registry's terminal and run it there.
 
 ## Usage
 
