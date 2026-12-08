@@ -88,6 +88,11 @@ export const prepare = (kit: Kit, dir: string) => {
   }
 };
 
+/** The output part that writes a golden addon's files now, where the 0.33 name is gone: the Web output (`web`) writes
+ * what the old css output did, so its golden keeps the name css. */
+const OUTPUT_OF: Record<string, string> = { css: "web" };
+export const outputOf = (addon: string): string => OUTPUT_OF[addon] ?? addon;
+
 /** The names of the output parts the new core has in the prepared project. */
 export const outputNames = async (dir: string): Promise<string[]> => partsOf(await loadProject(dir), "output").map((part) => part.name);
 
@@ -182,6 +187,11 @@ for (const key of ["css/tokyo-material/docs/playground/tokyo-material.css", "css
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += " The header names the output web, where it named css: the Web output writes the stylesheet now.";
 }
+
+// Boombox's stylesheet digest was last refreshed at 45c82fc, and no later run set BOOMBOX_DESIGN, so the kit test
+// skipped it while it drifted. Bisected: #252 (0bd16c1) added a tracking variable for each type role. The header
+// rename above is its only other move.
+MOVES["css/boombox-design/docs/playground/boombox-design.css"] += " It gains --type-<role>-tracking: 0px for each of its six type roles (display, title, heading, body, label, caption): the stylesheet writes each role's tracking since #252, which this golden missed because no run set BOOMBOX_DESIGN.";
 
 // React Native writes one file for each platform that is on, in place of its one tokens.ts.
 for (const platform of ["ios", "android"]) {

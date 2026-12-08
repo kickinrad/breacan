@@ -7,7 +7,7 @@
 // tests/kits/golden/new/ holds a kit's moved bytes. Boombox's inputs stay in its private repo, so it runs only when
 // BOOMBOX_DESIGN names a checkout of its pre-breacan tag.
 import { expect, test } from "bun:test";
-import { build, expected, goldenAddons, kits, MOVES, outputNames, prepare, unexplained, type Golden } from "./golden";
+import { build, expected, goldenAddons, kits, MOVES, outputNames, outputOf, prepare, unexplained, type Golden } from "./golden";
 import { scratch } from "./helpers";
 
 {
@@ -22,7 +22,7 @@ import { scratch } from "./helpers";
       if (!files) continue;
       const name = `${kit.name} ${addon} builds byte-identical to its golden`;
       if (!dir) test.skip(`${name} (set BOOMBOX_DESIGN to run it)`, () => {});
-      else if (has && !has.includes(addon)) test.skip(`${name} (the new core has no "${addon}" output yet)`, () => {});
+      else if (has && !has.includes(outputOf(addon))) test.skip(`${name} (the new core has no "${outputOf(addon)}" output yet)`, () => {});
       else test(name, () => {
         expect(once()[addon] ?? {}).toEqual(files);
       }, 60_000);
