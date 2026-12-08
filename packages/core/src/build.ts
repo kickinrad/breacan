@@ -17,7 +17,7 @@ import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, type Holder, holders, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realInside, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
+import { adaptedProblems, chain, chainFor, TARTAN, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
 import { drawerOf, isDesignSystem, outputsOn, platformStates, systemChain } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
@@ -189,7 +189,9 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
   const layerOf = (platform: Platform): SystemLayer => {
     const state = states[platform];
     if (!state) throw new Error(`layer(${JSON.stringify(platform)}): ${notOn(platform)}`);
-    const chained = systemChain(bases, state.follows).filter(isDesignSystem);
+    // The system's chain, then Tartan when the chain does not hold it: Tartan's layer is the root of every one.
+    const own = systemChain(bases, state.follows).filter(isDesignSystem);
+    const chained = [...own, ...bases.filter((base) => base.name === TARTAN && !own.includes(base))];
     const run = async (hook: "webLayer" | "webFiles" | "dtcgFiles") => {
       const base = chained.find((each) => typeof each[hook] === "function");
       if (!base) return undefined;
@@ -204,16 +206,16 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
       const where = `the ${hook} of the system ${got.base.name}`;
       if (!Array.isArray(got.result) || !got.result.every((file) => isTable(file) && typeof file.path === "string" && (typeof file.content === "string" || file.content instanceof Uint8Array))) throw new Error(`${where} must return a list of { path, content }: path is a string, and content is a string or bytes`);
       for (const { path } of got.result as OutputFile[]) {
-        const at = normalize(path);
-        if (path === "" || at === "." || leaves(at)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which is not inside the output's folder; give a path from it, such as "md-sys.css"`);
+        const at = relative(".", normalize(path));
+        if (at === "" || /[\\/]$/.test(path) || leaves(at)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which is not inside the output's folder; give a path from it, such as "md-sys.css"`);
       }
       return got.result as OutputFile[];
     };
     return {
       system: state.follows,
       webLayer: async () => {
-        const got = await run("webLayer");
-        if (!got) throw new Error(`no design system in ${state.follows}'s chain (${chained.map((each) => each.name).join(" → ") || "none"}) gives a web layer, and the chain does not reach tartan`);
+        // Tartan, last in `chained`, always has one.
+        const got = (await run("webLayer"))!;
         if (typeof got.result !== "string") throw new Error(`the webLayer of the system ${got.base.name} must return the stylesheet's text, not ${JSON.stringify(got.result)}`);
         return got.result;
       },

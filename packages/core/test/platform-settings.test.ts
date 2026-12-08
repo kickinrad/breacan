@@ -130,9 +130,11 @@ test("one function picks who draws a platform: the nearest renderer in its syste
   expect(drawerOf([builtins, runs], "ios", "fruit")).toBe("tartan");
   expect(drawerOf([builtins, drawn], "android", "fruit")).toBe("tartan");
   expect(drawerOf([builtins, fruit], "web", "tartan")).toBe("tartan");
-  // A system whose chain never reaches Tartan, and that draws nothing itself, has no drawer.
+  // A system whose chain never reaches Tartan, and that draws nothing itself, is drawn by Tartan; without the core's
+  // addon, nothing draws it.
   const alone: Addon = { name: "fruit", parts: [{ ...fruitBase, base: undefined }] };
-  expect(() => drawerOf([builtins, alone], "android", "fruit")).toThrow("nothing draws android: no design system in fruit's chain (fruit) has a renderer for it, and the chain does not reach tartan");
+  expect(drawerOf([builtins, alone], "android", "fruit")).toBe("tartan");
+  expect(() => drawerOf([alone], "android", "fruit")).toThrow("nothing draws android: no design system in fruit's chain (fruit) has a renderer for it, and tartan is not installed");
   // A chain that comes back to a base fails, naming the loop, rather than walk forever.
   const loop: Addon = { name: "fruit", parts: [{ ...fruitBase, base: "pip" }, { kind: "base", name: "pip", base: "fruit", tokens: () => ({ tokens: {} }) }] };
   expect(() => drawerOf([builtins, loop], "android", "fruit")).toThrow("the base fruit starts from itself through fruit → pip");

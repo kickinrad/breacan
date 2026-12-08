@@ -123,7 +123,11 @@ const checkAddons = (addons: Addon[]) => {
       if (part.kind === "base" && part.guidance !== undefined && typeof part.guidance !== "string") throw new Error(`${addon.name}: the guidance of the base "${part.name}" must be Markdown text, not ${JSON.stringify(part.guidance)}`);
       if (part.kind === "output" && part.group !== undefined && !(OUTPUT_GROUPS as readonly unknown[]).includes(part.group)) throw new Error(`${addon.name}: the group of the output "${part.name}" must be one of ${OUTPUT_GROUPS.join(", ")}, not ${JSON.stringify(part.group)}`);
       if (part.kind === "base") checkSystemFields(addon, part);
-      for (const field of ["panel", "screen"] as const) if (part.kind === "output" && part[field] !== undefined) pages[field].add(part.name);
+      for (const field of ["panel", "screen"] as const) {
+        if (part.kind !== "output" || part[field] === undefined) continue;
+        if (pages[field].has(part.name)) throw new Error(`${addon.name}: two ${field}s are named "${part.name}", and ${field}(name) finds one by its name`);
+        pages[field].add(part.name);
+      }
       if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);
     }
     const given = OWN_FIELDS.filter((field) => addon[field] !== undefined);

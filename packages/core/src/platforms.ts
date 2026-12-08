@@ -94,18 +94,20 @@ export const systemChain = (bases: BasePart[], system: string): BasePart[] => {
 
 /**
  * The renderer that draws `platform` in studio, following the system `follows`: walking the system's chain from the
- * system down to `tartan`, the first base whose own renderer names the platform in `draws`, or whose addon has an output
- * renderer that does. `tartan`'s renderer draws every platform, so a chain that reaches it always has a drawer; one
- * that does not fails, naming the system.
+ * system down to `tartan`, and `tartan` after a chain that does not hold it, the first base whose own renderer names
+ * the platform in `draws`, or whose addon has an output renderer that does. `tartan`'s renderer draws every platform,
+ * so only a list of addons without the core's has no drawer, and that fails, naming the system.
  */
 export const drawerOf = (addons: Addon[], platform: Platform, follows: string): string => {
   const bases = addons.flatMap((addon) => addon.parts.filter((part): part is BasePart => part.kind === "base"));
-  for (const base of systemChain(bases, follows)) {
+  // The system's chain, then Tartan when the chain does not hold it: Tartan's renderer is the root of every one.
+  const chained = systemChain(bases, follows);
+  for (const base of [...chained, ...bases.filter((each) => each.name === TARTAN && !chained.includes(each))]) {
     if (!isDesignSystem(base)) continue;
     if (typeof base.render === "function" && base.draws?.includes(platform)) return base.name;
     const owner = addons.find((addon) => addon.parts.includes(base))!;
     const own = owner.parts.find((part): part is OutputPart => part.kind === "output" && typeof part.render === "function" && part.draws?.includes(platform) === true);
     if (own) return own.name;
   }
-  throw new Error(`nothing draws ${platform}: no design system in ${follows}'s chain (${systemChain(bases, follows).map((base) => base.name).join(" → ") || "none"}) has a renderer for it, and the chain does not reach ${TARTAN}`);
+  throw new Error(`nothing draws ${platform}: no design system in ${follows}'s chain (${chained.map((base) => base.name).join(" → ") || "none"}) has a renderer for it, and ${TARTAN} is not installed`);
 };

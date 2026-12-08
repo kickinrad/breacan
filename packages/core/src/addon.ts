@@ -382,7 +382,7 @@ export interface SystemContext<O> extends OutputContext<O> {
 /**
  * What the design system a platform follows adds to an output's files there (`OutputContext.layer`). `system` is the
  * system's name. Each call runs the hook of the nearest base in the system's chain that has it, from the system itself
- * down to `tartan`: `webLayer` is the stylesheet that draws the component spec (Tartan's when the system has none of its
+ * down to `tartan`, and Tartan's after a chain that does not hold it: `webLayer` is the stylesheet that draws the component spec (Tartan's when the system has none of its
  * own), and `webFiles` and `dtcgFiles` are the extra files a Web or DTCG output writes, each path from that output's own
  * folder, empty when no base in the chain has the hook.
  */

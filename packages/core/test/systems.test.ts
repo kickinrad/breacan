@@ -135,16 +135,21 @@ test("a layer hook that throws, gives the wrong shape, leaves the output's folde
   expect(fails('dtcgFiles: () => [{ path: "../out.json", content: "{}" }],')).toContain('the dtcgFiles of the system fruit gives the path "../out.json", which is not inside the output\'s folder; give a path from it, such as "md-sys.css"');
   expect(fails('webFiles: () => [{ path: "/etc/x.css", content: "" }],')).toContain('the webFiles of the system fruit gives the path "/etc/x.css", which is not inside the output\'s folder');
   expect(fails('webFiles: () => [{ path: "a/..", content: "" }],')).toContain('the webFiles of the system fruit gives the path "a/..", which is not inside the output\'s folder');
+  expect(fails('webFiles: () => [{ path: "./", content: "" }],')).toContain('the webFiles of the system fruit gives the path "./", which is not inside the output\'s folder');
+  expect(fails('webFiles: () => [{ path: "sys/", content: "" }],')).toContain('the webFiles of the system fruit gives the path "sys/", which is not inside the output\'s folder');
   expect(fails('webFiles: ({ output }) => output("app"),')).toContain('the webFiles of the system fruit failed: the system fruit asks for the output "app": a design system\'s renderer and layers cannot ask for an output');
   // A platform that is off has no layer.
   const off = project({ app: APP.replace('const web = layer("web");', 'const web = layer("android");') });
   expect(breacan(off, "build").stderr).toContain('layer("android"): android is not on here: no output runs on it, or breacan.config.ts switches it off');
-  // A system whose chain never reaches Tartan, with no layer of its own, has none to give: here it holds Tartan's values itself.
+  // A standalone system, whose chain never reaches Tartan and which has no layer or renderer of its own, takes Tartan's:
+  // here it holds Tartan's values itself.
   const whole = FRUIT("", "").replace('base: "tartan", ', "").replace(' draws: ["ios"],', "")
     .replace(/tokens: \(\) => .*\n/, "tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme) }),\n")
     .replace('import { renderTartan } from "breacan/web";', `import { tartanTokens } from "${join(core, "src/tartan.ts")}";`);
   const alone = project({ fruit: whole, app: APP.replace('const web = layer("web");', 'const web = layer("ios");') });
-  expect(breacan(alone, "build").stderr).toContain("no design system in fruit's chain (fruit) gives a web layer, and the chain does not reach tartan");
+  expect(breacan(alone, "build").stderr).toBe("");
+  expect(read(alone, "app/layer.css")).toContain(".bc-button");
+  expect(probe(alone, "drawer", "ios")).toBe("tartan");
 });
 
 test("a base's renderer and layers belong to a design system's base, with draws beside render, and a renderer's name is its own", () => {
@@ -219,7 +224,14 @@ test("only a project's own addon carries screens, panels, checks, rules and acti
   expect(fails(OWN.replace('name: "brand"', 'name: "the brand"'))).toContain('my-app: a check of the addon my-app must be { name, run }, its name letters, digits and "-" ("the brand")');
   expect(fails(OWN.replace('name: "no-red", ', ""))).toContain("my-app: the rules of the addon my-app must be a list of { name, check }");
   expect(fails(OWN.replace('summary: "Wave at the theme.", ', ""))).toContain('my-app: an action of the addon my-app must be { name, summary, run }');
+  expect(fails(OWN.replace(/checks: \[.*\],\n/, 'checks: { name: "brand" },\n'))).toContain("my-app: the checks of the addon my-app must be a list of { name, run }");
+  expect(fails(OWN.replace(/actions: \[.*\],\n/, 'actions: "wave",\n'))).toContain("my-app: the actions of the addon my-app must be a list of { name, summary, run }");
   // An own entry takes a name an output's panel already has: panel(name) could not tell them apart.
   const clash = OWN.replace("parts: [],", 'parts: [defineOutput({ name: "notes", write: () => [], panel: { title: "Notes", page: () => ({ html: "" }) } })],').replace("import { defineAddon, defineCommand }", "import { defineAddon, defineCommand, defineOutput }");
   expect(fails(clash)).toContain('my-app: two panels are named "notes", and panel(name) finds one by its name');
+  // The same when the own addon comes first and an output's panel follows it.
+  const later = own();
+  writeFileSync(join(later, "late.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "late", parts: [defineOutput({ name: "notes", write: () => [], panel: { title: "Notes", page: () => ({ html: "" }) } })] });\n');
+  writeFileSync(join(later, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport mine, { probe } from "./own.ts";\nimport late from "./late.ts";\nexport default defineConfig({ addons: [mine, probe, late] });\n');
+  expect(breacan(later, "build").stderr).toContain('late: two panels are named "notes", and panel(name) finds one by its name');
 });
