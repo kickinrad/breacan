@@ -58,12 +58,12 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 
 ## Settled Decisions
 
-1. **Built-in design system name:** **Tartan** replaces `"Default"`, `"neutral"`, and `"breacan"` as a foundation name (`foundation = "tartan"` when omitted). Studio shows **Tartan**, **Material 3**, **Apple HIG**, and later **Fluent 2**; **Foundation** and **Base** stay clearly defined in the glossary, and `language` is retired from user-facing docs.
+1. **Built-in design system name & Blend:** **Tartan** replaces `"Default"`, `"neutral"`, and `"breacan"` as a foundation name (`foundation = "tartan"` when omitted). Platform `"setting"` (and `breacan look`) is renamed to **Blend** (`blend` in `platforms`, `breacan blend` CLI, Studio Preview controls). Studio shows **Tartan**, **Material 3**, **Apple HIG**, and later **Fluent 2**; **Foundation** and **Base** stay clearly defined in the glossary, and `language` is retired from user-facing docs.
 2. **Design systems are not outputs:** `@breacan/material` and `@breacan/apple` carry values, guidance, system checks (Apple HIG's increased-contrast check moves onto its base), Studio renderers, and optional platform layers. They write zero files, take zero path options, and never appear on Files.
 3. **No preview outputs:** Remove `"Web preview"` and `"Apple preview"`. Core holds Tartan's fallback Studio renderer.
 4. **One default `Web` output:** Merge built-in `css`, `breacan/web`, `md-sys`, and `material` web outputs into one `Web` output wired by `breacan init` (not forced by core, removing `breacan: { css: false }`). One option block (`path`, `stylesheet`, `fonts`, `components`) writes `<stylesheet>`, `fonts/`, `components.css` (unless `components: false`), plus `md-sys.css` and Material's component layer when `web` follows Material 3.
 5. **DTCG `md-sys` tokens:** When `web` follows Material 3, **DTCG tokens** includes `md-sys.tokens.json` (and mode diffs) under Tools.
-6. **Orthogonal platforms:** Any platform can follow any design system at any setting. A platform turns on via an installed output targeting it **or** via `platforms` in `breacan.config.ts`. Platform toggling stays in `breacan.config.ts`, not Studio UI.
+6. **Orthogonal platforms:** Any platform can follow any design system at any **blend**. A platform turns on via an installed output targeting it **or** via `platforms` in `breacan.config.ts`. Platform toggling stays in `breacan.config.ts`, not Studio UI.
 7. **Per-agent addons:** Replace monolithic `@breacan/agent-plugin` with separate addons under Agents: `@breacan/claude` (plugin + Claude Design reading `Web`'s built `components.css`), `@breacan/codex`, and `@breacan/agy`.
 8. **Project addons without dummy outputs:** `own: true` project addons can register screens, panels, checks, lint rules, and actions without wrapping them in a fake `write: () => []` output.
 9. **Studio Files & Navigation UX:** Keep **Theme**, **Preview**, **Files**, and conditional **Project**; rename `"All values"` to `"Tokens"` under Theme. On the **Web** card, list top-level CSS files first and fold `fonts/` behind one `"N font files"` disclosure.
@@ -110,12 +110,19 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
   - Allow `BasePart` (`system: true`) to carry `render`, `draws`, and optional system layer/file hooks (`webLayer`, `webFiles`, `dtcgFiles`). Move Tartan's fallback Studio renderer into core so `drawerOf()` works without a `web` output. Allow `own: true` addons to declare `screens`, `panels`, `checks`, `rules`, and `actions` without a dummy `write: () => []` output.
   - `Demo:` Unit tests prove a system base draws a platform in `render()` with zero outputs, and an `own: true` addon registers a screen and check with zero outputs and zero entries in `outputs()`.
 
-- [ ] **T1.3 — Explicit platform opt-in in `platforms` and prune dead `snippet`/`fontsFrom` contract**
+- [x] **T1.3 — Explicit platform opt-in in `platforms` and prune dead `snippet`/`fontsFrom` contract**
   - `Route:` `implementation`
   - `Blocked by:` T1.2
   - `Files (shared):` `packages/core/src/platforms.ts`, `packages/core/src/addon.ts`, `packages/core/src/project.ts`, `packages/core/src/build.ts`, `packages/core/src/css.ts`
   - Allow `platforms` in `breacan.config.ts` to enable any known platform (`web`, `ios`, `android`) even without an output targeting it; still fail on unknown platform names. Remove `OutputPart.snippet` and `fontsFrom` (fail loudly via `removed`). Export any helper needed from `packages/core/src/css.ts` so Material and Apple can reuse `stylesheet()`. Update `docs/addons.md` and `docs/settings.md`.
   - `Demo:` Unit tests prove `platforms: { ios: "theme", android: "theme" }` activates iOS and Android on a Web-only project, unknown platform names still fail, and `fontsFrom` fails loudly with an upgrade message.
+
+- [ ] **T1.4 — Rename a platform's "setting" to Blend**
+  - `Route:` `implementation-hard`
+  - `Blocked by:` T1.3
+  - `Files (shared):` `packages/core/src/look.ts`, `packages/core/src/platforms.ts`, `packages/core/src/builtins.ts`, `packages/core/bin/breacan.mjs`, `docs/settings.md`
+  - Rename platform `setting` / `breacan look` to `blend` / `breacan blend`, in the config, the CLI, the docs and Studio's Preview. The old `setting` key and the `look` command fail loudly with upgrade hints.
+  - `Demo:` `platforms: { ios: { follows: "apple", blend: "tinted" } }` and `breacan blend` work, while old `setting` and `look` fail loudly.
 
 **PR 1 Verification:**
 - Unit: `mise run test && mise run typecheck && mise run reuse && mise run links`.
@@ -202,3 +209,7 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 - 2026-12-08: plan recorded and claimed. The coordinator works here; each task runs as a child in its own worktree.
 - 2026-12-08: T1.1 done (`6fb1cc8`, implementation-hard): the built-in system is `tartan`; `foundation = "breacan"` and `"neutral"` fail with the line to write. Demo passed first try: core 312 pass, full suite 646 pass, no golden moved. The dotfiles leftover merged as kickinrad/dotfiles#268.
 - 2026-12-08: T1.2 done (`9aae15d`, `ffd2ddf`, implementation-hard): a base draws and adds its layer and files through `render`, `draws`, `webLayer`, `webFiles` and `dtcgFiles`; an output asks through `layer(platform)`; an `own: true` addon carries screens, panels, checks, rules and actions with no output. One fix round after the worker's own review. 653 pass, no golden moved. Tartan stays without `system: true`: marking it put two design systems in every chain. For PR 2: `breacan/web` no longer renders, and `drawer()` names `tartan`.
+- 2026-12-08: T1.3 done (`d84aab8`, implementation): the config switches a platform on; `fontsFrom` and `snippet` fail by name; `breacan/css` exports `modeStylesheet`. Demo passed first try: 657 pass.
+- 2026-12-08: PR 1 is kickinrad/breacan#313. Review round 1 failed (reviewer and Codex): layer path safety, a hook that calls itself, a dropped mode override in `stylesheet()`, `follows: "tartan"` refused, and a design system's own check. Eleven items fixed in `258c598`, `d61c06b`, `e2a52bb`; 663 pass. Round 2 closed nine and left two: the write must use the validated destination, and a system's check must not run with its platforms off.
+- 2026-12-08: owner decision: a platform's "setting" and `breacan look` become Blend. It is task T1.4 on PR 1, with decisions 1 and 6 reworded. AGY relayed it and the owner confirmed it here.
+- 2026-12-08: the AGY session's read of PR 1 timed out after 30 min (its composer was not ready). No fit read yet.
