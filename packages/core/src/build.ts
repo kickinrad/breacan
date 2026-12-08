@@ -226,7 +226,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
 
 // One [contrast] exception as the build and the check print it: never silent.
 const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }: ContrastRead) =>
-  `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
+  `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the system ${platform}` : ""}). Why: ${why}`;
 
 export const build = async (project: Project) => {
   const { inputs, outputs, owners, writers, contrast, lowered } = await run(project, LOUD);

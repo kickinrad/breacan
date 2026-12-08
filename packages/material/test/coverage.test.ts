@@ -115,7 +115,7 @@ test("[system.material.roles] sets a role only Material has, and each table refu
     .rejects.toThrow("color.surface.default is a core role; set it under roles");
   await expect(resolved("light", { palette, platform: { material: { "md.sys.color.surface": "paper" } } }))
     .rejects.toThrow("md.sys.color.surface is base material's name for the core role color.surface.default; set color.surface.default under roles");
-  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("the platform apple names no base this project has (bases: neutral, material)");
+  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("the system apple names no base this project has (bases: neutral, material)");
 });
 
 test("a project builds on the material base with breacan build, and check passes", () => {

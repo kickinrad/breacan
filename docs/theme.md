@@ -68,7 +68,7 @@ mono = ["Cascadia Code", "Cascadia Mono", "monospace"]
 icon = "Material Symbols Outlined"
 ```
 
-The faces join the theme's own set, so every mode and every platform family has them. Each type role's face aliases a font role: `body` moves `type.body`, `type.label` and `type.caption`, and `display` moves the others.
+The faces join the theme's own set, so every mode and every system's family has them. Each type role's face aliases a font role: `body` moves `type.body`, `type.label` and `type.caption`, and `display` moves the others.
 
 A design system's own name that follows a font role follows the theme's face too, such as Material's `md.sys.typescale.*-font`. A theme that sets `body` and not `display` gets `display` aliased to `body`, so one face sets every type role. A face set under `[roles]` fails and names `[fonts]`.
 

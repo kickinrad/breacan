@@ -72,7 +72,7 @@ That chain leaves out every other design system, so a theme that starts from `ma
 
 A theme that starts from `material` and declares it gets a system resolution identical to its own.
 
-Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A system's base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every system's family, whatever modes the base could build. A contrast or scheme failure in a family names the system (`the mode "light" of the platform apple does not hold:`), and so does any other error inside one (`in the platform apple: Missing token alias ...`).
+Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A system's base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every system's family, whatever modes the base could build. A contrast or scheme failure in a family names the system (`the mode "light" of the system apple does not hold:`), and so does any other error inside one (`in the system apple: Missing token alias ...`).
 
 The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](settings.md) applied.
 

@@ -70,7 +70,7 @@ export interface PropSpec {
   state?: (typeof STATES)[number];
 }
 /** How a platform draws the component: its own (`published`), built from its pieces (`derived`), the spec's own
- * design drawn in its toolkit (`kept`), or not at all (`none`). Every row cites the platform's page: its component,
+ * design drawn in its toolkit (`kept`), or not at all (`none`). Every row cites the system's page: its component,
  * or its component list for one it lacks. */
 export interface PlatformRow {
   status: (typeof COVERAGE)[number];
@@ -308,7 +308,7 @@ export const problems = (each: Spec): string[] => {
     for (const platform of PLATFORMS) {
       const row = component.platforms?.[platform];
       if (!row || !COVERAGE.includes(row.status)) { found.push(`${name}: platforms.${platform} needs a status (${COVERAGE.join(", ")})`); continue; }
-      if (!row.cite?.startsWith("https://")) found.push(`${name}: platforms.${platform} cites the platform's page`);
+      if (!row.cite?.startsWith("https://")) found.push(`${name}: platforms.${platform} cites the system's page`);
       if (["derived", "kept", "none"].includes(row.status) && !row.note) found.push(`${name}: platforms.${platform} is ${row.status}, so a note says why`);
     }
     checkProps(`${name} example`, component, component.example, found);

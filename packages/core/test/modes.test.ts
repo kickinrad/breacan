@@ -175,7 +175,7 @@ test("a role in a mode is checked against that mode's tables: a colour the mode 
   const run = (text: string) => breacan(project(text), "build").stderr;
   expect(run(THEME.replace('"#275d83"', '"nowhere"'))).toContain("modes.day.roles color.accent.default");
   expect(run(THEME.replace('"day.ground"', '"night.nothing"'))).toContain("the mode night has no palette colour nothing");
-  expect(run(`${THEME}\n[modes.day.system.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the platform material names no base this project has (bases: neutral)");
+  expect(run(`${THEME}\n[modes.day.system.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the system material names no base this project has (bases: neutral)");
 });
 
 test("a decimal length is a length even when a mode has a number for a name", async () => {

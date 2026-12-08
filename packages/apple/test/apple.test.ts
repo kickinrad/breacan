@@ -220,7 +220,7 @@ test("a theme whose own roles fail on the platform's family fails in the core, n
   const theme = 'name = "harbour"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[roles]\ncolor.text.accent = "#878787"\n';
   const run = breacan(project(theme, { ios: "tinted" }), "build");
   expect(run.exitCode).toBe(1);
-  expect(run.out).toContain('the mode "night" of the platform apple does not hold');
+  expect(run.out).toContain('the mode "night" of the system apple does not hold');
 });
 
 test("the surfaces and text the page draws meet the roles' contrast floors in every mode", () => {

@@ -168,7 +168,7 @@ test("a foundation the chain contradicts, or Breacán's own base by another name
     expect(report.problems.map((each) => each.kind)).toEqual(["build"]);
     return report.problems[0]!.message;
   };
-  expect(says('foundation = "breacan"\ntheme = "./platkit/theme.toml"\n')).toContain('foundation is "breacan", but the theme starts from the platform base plat (the themes it starts from included: platkit/theme.toml); a theme has one foundation');
+  expect(says('foundation = "breacan"\ntheme = "./platkit/theme.toml"\n')).toContain('foundation is "breacan", but the theme starts from the design system plat (the themes it starts from included: platkit/theme.toml); a theme has one foundation');
   expect(says('foundation = "neutral"\n')).toContain('foundation "neutral" is Breacán\'s own base; write foundation = "breacan"');
   expect(says('foundation = "material"\n')).toContain('foundation "material" is not one this project has; name "breacan", or add the addon that gives "material"');
   expect(says('foundation = ""\n')).toContain('foundation must name one, "breacan" or a base such as "material", not ""');

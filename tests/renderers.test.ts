@@ -223,7 +223,7 @@ test("the facts call gives the base chains, and every problem breacan check prin
   const printed = check.stderr.trim().replace(/^breacan: /, "").split("\n");
   const headers = printed.filter((line) => line.endsWith("does not hold:"));
   const families = [undefined, "material"].flatMap((platform) => ["day", "night"].map((mode) => ({ mode, ...(platform && { platform }) })));
-  expect(headers).toEqual(families.map(({ mode, platform }) => `the mode "${mode}"${platform ? ` of the platform ${platform}` : ""} does not hold:`));
+  expect(headers).toEqual(families.map(({ mode, platform }) => `the mode "${mode}"${platform ? ` of the system ${platform}` : ""} does not hold:`));
   const { problems } = last(breacan(dir, "facts").stdout);
   expect(problems.map((each: { message: string }) => each.message)).toEqual(printed.filter((line) => !headers.includes(line)));
   expect(problems).toEqual(families.map((family) => expect.objectContaining({
