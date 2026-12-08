@@ -83,11 +83,16 @@ test("a refused setting says why under its stops, and the config is as it was", 
   expect(answer[1]).toContain('"loud" is not a preset');
   expect(read(dir, "breacan.config.ts")).toBe(before);
   // A platform that is not on, and a request that is no setting change, are refused by name.
-  const refusals = await page.evaluate(async () => Promise.all([{ platform: "watch", settings: ["theme"] }, { platform: "ios" }].map(async (body) => {
-    const response = await fetch("/api/setting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return (await response.json()).error;
+  const refusals = await page.evaluate(async () => Promise.all([{ platform: "watch", settings: ["theme"] }, { platform: "ios" }, { platform: "ios", settings: [] }, "{ not json"].map(async (body) => {
+    const response = await fetch("/api/setting", { method: "POST", headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+    return [response.status, (await response.json()).error];
   })));
-  expect(refusals).toEqual(['"watch" is not a platform that is on here', "A setting change names a platform and a list of settings"]);
+  const shape = "A setting change names a platform and a list of settings";
+  expect(refusals).toEqual([[400, '"watch" is not a platform that is on here'], [400, shape], [400, shape], [400, "The request is not JSON"]]);
+  // A page another origin serves cannot change a setting.
+  const foreign = await fetch(`${url}api/setting`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "http://elsewhere.example" }, body: JSON.stringify({ platform: "ios", settings: ["apple"] }) });
+  expect([foreign.status, (await foreign.json() as { error: string }).error]).toEqual([403, "A setting is changed from a page this server serves"]);
+  expect(read(dir, "breacan.config.ts")).toBe(before);
   await page.close();
 });
 

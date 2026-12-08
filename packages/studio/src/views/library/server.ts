@@ -166,7 +166,8 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
     const shape = "A setting change names a platform and a list of settings";
     if (body === null || typeof body !== "object" || Array.isArray(body)) return json({ error: shape }, 400);
     const { platform, settings } = body as { platform?: unknown; settings?: unknown };
-    if (typeof platform !== "string" || !Array.isArray(settings) || !settings.every((each) => typeof each === "string")) return json({ error: shape }, 400);
+    // An empty list would write the setting the platform already has, or theme where it has none: it is no change.
+    if (typeof platform !== "string" || !Array.isArray(settings) || settings.length === 0 || !settings.every((each) => typeof each === "string")) return json({ error: shape }, 400);
     try {
       // One change at a time, like an edit of theme.toml: the config, the build and the state move together.
       const value = await live.serial(async () => {
