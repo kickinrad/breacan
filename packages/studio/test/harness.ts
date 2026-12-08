@@ -5,7 +5,7 @@
 // What studio's browser tests share: the fixture as a project, the real CLI, `breacan studio` on a free port, and a
 // Chrome that playwright-core drives. A test file calls `setup()` once at its top.
 import { afterAll, beforeEach, setDefaultTimeout } from "bun:test";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Frame, type Page } from "playwright-core";
@@ -53,7 +53,7 @@ const chrome = () => {
   throw new Error("Chrome not found: set CHROME, or put google-chrome or chromium on the PATH");
 };
 
-// A copy of the fixture as a project that ran `bun add` for breacan, studio, material and apple; `config` replaces
+// A copy of the fixture as a project that ran `bun add` for breacan, studio, material, apple and react-native; `config` replaces
 // its breacan.config.ts.
 export const project = (config?: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-studio-"));
@@ -62,7 +62,7 @@ export const project = (config?: string) => {
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
-  for (const addon of ["material", "apple"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
+  for (const addon of ["material", "apple", "react-native"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
   if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
   return dir;
 };
@@ -73,6 +73,20 @@ export const tokyo = () => {
   const kit = join(here, "../../../tests/kits/tokyo-material");
   copyFileSync(join(kit, "theme.toml"), join(dir, "theme.toml"));
   copyFileSync(join(kit, "design/notes.md"), join(dir, "notes.md"));
+  return dir;
+};
+/** The Tokyo Material kit (tests/kits) whole, with its own config and studio added to it, and every workspace package
+ * linked as npm would install it. */
+export const tokyoKit = () => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-kit-"));
+  dirs.push(dir);
+  cpSync(join(here, "../../../tests/kits/tokyo-material"), dir, { recursive: true });
+  mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
+  symlinkSync(core, join(dir, "node_modules/breacan"));
+  const packages = join(here, "../..");
+  for (const name of readdirSync(packages).filter((each) => each !== "core" && existsSync(join(packages, each, "src/index.ts")))) symlinkSync(join(packages, name), join(dir, `node_modules/@breacan/${name}`));
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  writeFileSync(join(dir, "breacan.config.ts"), `import studio from "@breacan/studio";\n${config.replace(/addons: \[([^\]]*)\]/, "addons: [$1, studio]")}`);
   return dir;
 };
 export const breacan = (dir: string, ...args: string[]) => {

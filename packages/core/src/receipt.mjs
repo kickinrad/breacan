@@ -7,9 +7,9 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
-import { leaves } from "./paths.mjs";
+import { leaves, realInside } from "./paths.mjs";
 import { headerProblem } from "./header.mjs";
 
 export const RECEIPT = "breacan.receipt.json";
@@ -75,15 +75,18 @@ export const readReceipt = async () => {
 };
 
 // The outputs the last build wrote that this one does not (`written`), which are still on disk: each with whether it
-// was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one.
+// was edited since, so a build removes only a file it can prove it wrote. A path outside the project is never one, and
+// one that a link now leads out of the project fails before it is read.
 export const staleOutputs = async (held, written) => {
   if (!isMap(held) || !isMap(held.outputs)) return [];
   const now = new Set(written.map(rel));
   const stale = [];
+  const root = await realpath(".");
   for (const [path, entry] of Object.entries(held.outputs)) {
     // Only a file inside the project, as the path resolves: `src/../../x` is outside it.
     const at = rel(path);
     if (now.has(at) || at === "" || leaves(at)) continue;
+    await realInside(root, resolve(at), `the last build wrote ${at}`);
     const text = await readOrUndefined(at);
     if (text !== undefined) stale.push({ path: at, edited: !isMap(entry) || sha(text) !== entry.sha256 });
   }
@@ -116,12 +119,15 @@ export const save = async (text) => {
 
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each
 // output missing, without its header or edited by hand. With `only`, the outputs in that set; an output outside it is
-// not read.
+// not read. `known` holds the bytes a build already read of some inputs, by path: those are hashed as read, so the
+// check holds the receipt to what the build parsed, and reads none of them again.
 const unreadable = (path, error) => (error.code === "ENOTFILE" ? error.message : `${path} cannot be read (${error.message})`);
-export const drift = async (held, only) => {
+/** @param {any} held @param {Set<string>} [only] @param {Map<string, Uint8Array>} [known] */
+export const drift = async (held, only, known = new Map()) => {
   const found = [];
+  const taken = new Map([...known].map(([path, bytes]) => [rel(path), bytes]));
   for (const [path, hash] of Object.entries(held.inputs)) {
-    const text = await readOrUndefined(path).catch((error) => error);
+    const text = taken.has(path) ? taken.get(path) : await readOrUndefined(path).catch((error) => error);
     if (text instanceof Error) found.push({ file: path, message: unreadable(path, text) });
     else if (text === undefined) found.push({ file: path, message: `${path} is gone since the last build; run breacan build` });
     else if (sha(text) !== hash) found.push({ file: path, message: `${path} changed since the last build; run breacan build` });
@@ -139,8 +145,9 @@ export const drift = async (held, only) => {
 };
 
 // Holds the tree to the receipt. `candidates` are the input files that exist now, so a new one is caught too;
-// `written` are the paths this build writes, which must be exactly the receipt's outputs.
-export const checkReceipt = async (held, candidates, written) => {
+// `written` are the paths this build writes, which must be exactly the receipt's outputs; `known` is as `drift` takes it.
+/** @param {Map<string, Uint8Array>} [known] */
+export const checkReceipt = async (held, candidates, written, known) => {
   if (!isMap(held) || !isMap(held.inputs) || !isMap(held.outputs) || Object.values(held.outputs).some((entry) => !isMap(entry) || typeof entry.sha256 !== "string")) {
     throw one(RECEIPT, `${RECEIPT} is not a receipt this engine reads; run breacan build`);
   }
@@ -154,6 +161,6 @@ export const checkReceipt = async (held, candidates, written) => {
   for (const path of [...new Set(candidates.map(rel))].filter((each) => !outputs.has(each) && each !== RECEIPT).sort()) {
     if (!(path in held.inputs)) differs(path, `${path} is new since the last build; run breacan build`);
   }
-  stale.push(...await drift(held, now));
+  stale.push(...await drift(held, now, known));
   if (stale.length) throw new Stale(stale);
 };

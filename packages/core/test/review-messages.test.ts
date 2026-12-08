@@ -31,7 +31,7 @@ const MISTAKES: Record<string, string> = {
   "an unknown fonts key": '\n[fonts]\nserif = "x"\n',
   "a mode with an unknown key": '\n[modes]\ndefault = "night"\n[modes.day]\nmedia = "(x)"\ncolors = 1\n',
   "a mode with no media": '\n[modes]\ndefault = "night"\n[modes.day]\nscheme = "light"\n',
-  "a platform with no base": "\n[platform.pear.roles]\nx = 1\n",
+  "a platform with no base": "\n[system.pear.roles]\nx = 1\n",
   "a token no palette colour names": '\n[tokens]\nfoo.x = "nowhere"\n',
   "a derived colour that reads nothing": '\n[derived.a]\ntint = { over = "nothing", with = "rust", amount = 0.5 }\n',
 };

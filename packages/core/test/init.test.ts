@@ -8,7 +8,7 @@ import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addonModule } from "../src/add.ts";
+import { addonModule, ownSystems } from "../src/add.ts";
 import { readFlags } from "../src/cli.ts";
 import "../src/builtins.ts"; // before init.ts, which they import each other through
 import { sourceOf } from "../src/init.ts";
@@ -197,7 +197,7 @@ test("init --from <kit> with a foundation the kit does not stand on is refused, 
   for (const kit of ["stated", "chained", "nested"]) {
     const { exitCode, stderr } = breacan(dir, "init", "--from", `./kits/${kit}.toml`, "--foundation", "apple", "--yes");
     expect(exitCode).toBe(1);
-    expect(stderr).toBe(`breacan: init: the kit ./kits/${kit}.toml stands on material, so --foundation apple does not fit it: apple would give the theme two platform bases (material and apple), and a theme has one foundation; drop --foundation, or use --foundation material\n`);
+    expect(stderr).toBe(`breacan: init: the kit ./kits/${kit}.toml stands on material, so --foundation apple does not fit it: apple would give the theme two design systems (material and apple), and a theme has one foundation; drop --foundation, or use --foundation material\n`);
   }
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml")) || existsSync(join(dir, "package.json"))).toBe(false);
 });
@@ -207,7 +207,7 @@ test("init refuses a kit that stands on breacan when another foundation is named
   writeFileSync(join(dir, "plain.toml"), 'name = "plain"\nfoundation = "breacan"\n');
   writeFileSync(join(dir, "unstated.toml"), 'name = "unstated"\n');
   for (const kit of ["plain", "unstated"]) {
-    expect(breacan(dir, "init", "--from", `./${kit}.toml`, "--foundation", "apple", "--yes").stderr).toBe(`breacan: init: the kit ./${kit}.toml stands on breacan, so --foundation apple does not fit it: a kit on breacan takes no platform base; drop --foundation, or use --foundation breacan\n`);
+    expect(breacan(dir, "init", "--from", `./${kit}.toml`, "--foundation", "apple", "--yes").stderr).toBe(`breacan: init: the kit ./${kit}.toml stands on breacan, so --foundation apple does not fit it: a kit on breacan takes no design system; drop --foundation, or use --foundation breacan\n`);
   }
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "package.json"))).toBe(false);
 });
@@ -226,4 +226,14 @@ test("init refuses a notes.md or a site snapshot that is already there, before i
   expect(breacan(dir, "init", "--from", "http://localhost:9/", "--yes").stderr).toBe("breacan: init: it would overwrite notes.md, design/site.json; move them first\n");
   expect(readFileSync(join(dir, "design/site.json"), "utf8")).toBe("{}");
   expect(existsSync(join(dir, "node_modules"))).toBe(false);
+});
+
+test("add's one question: a flag answers it, both flags fail, and an answer other than yes or no fails naming the flags", () => {
+  const never = () => { throw new Error("asked"); };
+  expect(ownSystems(["ios", "android"], { systems: true }, never)).toBe(true);
+  expect(ownSystems(["ios", "android"], { "no-systems": true }, never)).toBe(false);
+  expect(() => ownSystems(["ios", "android"], { systems: true, "no-systems": true }, never)).toThrow("add: give --systems or --no-systems, not both");
+  expect(ownSystems(["ios", "android"], {}, () => "n")).toBe(false);
+  expect(ownSystems(["ios", "android"], {}, () => "Yes")).toBe(true);
+  expect(() => ownSystems(["ios", "android"], {}, () => "maybe")).toThrow('add: answer yes or no, not "maybe"; or give --systems or --no-systems');
 });

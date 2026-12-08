@@ -7,7 +7,7 @@
 // Material token it names, or its own value. A derived row takes its value, an alias of another role, or runs its
 // derivation below on the published values. A judged row grows Material's custom colour from our seed. A kept row
 // leaves the role to `neutral`. The base also sets every md.sys.color.* role under its own name, for
-// [platform.material.roles]: the ones a core role takes alias that role, and the rest hold Material's values. The
+// [system.material.roles]: the ones a core role takes alias that role, and the rest hold Material's values. The
 // scheme decides which values it builds, never the mode's name: a dark scheme builds the dark values, a light one the light.
 import { argbFromHex, customColor, hexFromArgb } from "@material/material-color-utilities";
 import { defineBase, roleAt, type Mapping, type MappingRow, type TokenTree } from "breacan";
@@ -16,6 +16,7 @@ import table from "../mapping.json" with { type: "json" };
 import { colors, follow, tokenAt, vendored } from "./colors.ts";
 import { publishedComponents } from "./components.ts";
 import { LEVELS, shadowValue } from "./elevation.ts";
+import { guidance } from "./guidance.ts";
 
 /** A row of mapping.json: the core's mapping row, and for a judged status colour its seed and its part of the group. */
 export interface MaterialRow extends MappingRow {
@@ -124,7 +125,7 @@ export const materialTokens = (dark: boolean) => {
     put(tokens, `${COLOR}${name}`, { $type: "color", $value: role ? `{${role}}` : colour(hex) });
     if (!role) mapping[`${COLOR}${name}`] = { source: "published", value: colour(hex), cite: ROLES_PAGE };
   }
-  // The parts of each md.sys.typescale style no core role carries, for [platform.material.roles]: Material's values, the
+  // The parts of each md.sys.typescale style no core role carries, for [system.material.roles]: Material's values, the
   // face as an alias of the core's font role. A style a role carries (body-large is type.body) is the role's to set.
   const carried = new Set(Object.values(rows).flatMap((row) => (row.token?.startsWith(TYPESCALE) ? [row.token] : [])));
   for (const style of Object.keys((vendored.md.sys as Record<string, object>).typescale)) {
@@ -151,4 +152,4 @@ export const materialTokens = (dark: boolean) => {
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };
 
-export const materialBase = defineBase({ name: "material", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });
+export const materialBase = defineBase({ name: "material", base: "neutral", system: true, defaultFor: ["android"], guidance, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });

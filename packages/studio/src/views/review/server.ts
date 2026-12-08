@@ -24,7 +24,7 @@ export default ({ context, live }: Studio): View => ({
         const written = await applyReview(context, { fix, approve, reason });
         await live.adopt();
         // A build that still fails leaves the write, as `breacan review` does, and says why.
-        await live.built().catch((error) => { live.fail(`${live.file} does not build, so the outputs are as they were: ${(error as Error).message}`); });
+        await live.built().catch((error) => { live.fail(`${live.file} does not build, so the files are as they were: ${(error as Error).message}`); });
         return written;
       });
       return json({ written: lines });

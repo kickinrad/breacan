@@ -22,13 +22,13 @@ import { defineConfig } from "breacan";
 
 export default defineConfig({
   addons: [apple],
-  options: { "@breacan/apple": { look: "tinted" } },
+  platforms: { ios: "tinted" },
 });
 ```
 
 ## The base
 
-Set `foundation = "apple"` in `theme.toml` to stand on Apple's values. The base starts from `neutral` and builds a light and a dark mode.
+Set `foundation = "apple"` in `theme.toml` to stand on Apple's values. The base starts from `neutral` and builds a light and a dark mode. It carries Apple's design reference as guidance, which DESIGN.md shows under "From Apple".
 
 `mapping.json` is its mapping table: one row per core role with its source, Apple's UIKit and SwiftUI symbol (`UIColor.systemFill`, `Color(.systemFill)`), a citation and a note. A row is one of:
 
@@ -47,16 +47,16 @@ It has none for the status colours of success, warning and info. It has none for
 
 ## The `apple` output
 
-The `apple` output writes `ports/apple/index.html` and renders the same page for studio. It is a page that draws every component and screen of the core's spec as iOS controls. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. It reads the spec's Apple row for each component:
+The `apple` output writes no files. It renders a page for studio that draws every component and screen of the core's spec as iOS controls. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. A theme that does not read on Apple's increased-contrast colours fails `breacan build` and `breacan check`. The output reads the spec's Apple row for each component:
 
 - `published` and `derived` components draw Apple's control. Its name is in the section's `data-source-name`, such as "Segmented control".
 - `kept` and `none` components (the chip and the banner) draw the spec's design.
 
 iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
 
-## The Look
+## iOS's setting
 
-The `look` option says, part by part, whether the iOS rendering takes Apple's values or keeps the theme's. [The Look](../../docs/look.md) has its parts, presets and defaults. An old `dial`, `keep` or `take` fails the build and says what to set instead. `breacan look apple colour=apple` sets one part from the command line. Each value the Look took from Apple appears on the page with Apple's symbol.
+The `apple` base is the default design system for iOS, and the `apple` output runs on iOS. iOS's [setting](../../docs/settings.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan look ios colour=apple` sets one part from the command line. Each value the setting took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 

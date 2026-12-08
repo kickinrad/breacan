@@ -9,15 +9,17 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, LookResult, OutputFile, OutputPart, OutputSummary, Part, Permutation, PlatformResolution, Problem, Talk, ThemeMode } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformLook, PlatformState, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
 import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
-import { leaves, realLocation } from "./paths.mjs";
+import { leaves, realInside, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
-import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, Unheld, withValue } from "./theme.ts";
+import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
+import { drawerOf, outputsOn, platformStates } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -36,13 +38,42 @@ const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
   warn: (message) => say.warn(`warning: ${part.name}: ${message}`),
 });
 
-// The platforms the project's outputs need, each with the output that needs it.
-const neededPlatforms = (project: Project) => partsOf(project, "output").flatMap((output) => (output.platform ? [{ output: output.name, platform: output.platform }] : []));
+// The outputs that run: an output whose platforms are all switched off does not.
+const running = (project: Project) => outputsOn(project.config, partsOf(project, "output"));
 
-// What resolving the theme starts from: theme.toml and its kits read, the version, and every input run, with the
-// files each part read on the way.
-const prepare = async (project: Project, say: Say) => {
-  const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, partsOf(project, "base").map((base) => base.name));
+// Each platform that is on, with the system it follows and its setting, on the theme's foundation.
+const statesOf = (project: Project, foundation: string) => platformStates(project.config, running(project), partsOf(project, "base"), foundation);
+
+// The systems the build resolves beyond the theme's own tables: each an output needs, and each a platform follows. A
+// platform that follows a foundation that is no design system takes the theme's own family, and needs the foundation's
+// values alone (`language`) to apply its setting.
+const neededSystems = (project: Project, theme: Theme): { needed: Needed[]; language: boolean } => {
+  const bases = partsOf(project, "base");
+  const isSystem = (name: string) => bases.some((base) => base.name === name && base.system);
+  const states = Object.entries(statesOf(project, foundationOf(theme, bases)));
+  return {
+    needed: [
+      ...running(project).flatMap((output) => (output.system ? [{ by: `the output ${output.name}`, system: output.system }] : [])),
+      ...states.flatMap(([platform, { follows }]) => (isSystem(follows) ? [{ by: `the platform ${platform}`, system: follows }] : [])),
+    ],
+    language: states.some(([, { follows }]) => !isSystem(follows)),
+  };
+};
+// The same, as resolveAll's last two arguments.
+const need = (project: Project, theme: Theme) => { const { needed, language } = neededSystems(project, theme); return [needed, language] as const; };
+
+// theme.toml's path from the root, as the config sets it.
+const themeFile = (project: Project) => project.config.paths?.theme ?? THEME;
+
+// theme.toml and its kits, read: the one read every view of a run starts from. `reads` keeps the bytes of each file,
+// and a file it already holds is not read again.
+const readOf = (project: Project, reads: ThemeReads = new Map()) => readTheme(project.root, themeFile(project), partsOf(project, "base").map((base) => base.name), undefined, undefined, reads);
+
+// What resolving the theme starts from: theme.toml and its kits read (or the read given, with the bytes `reads` holds),
+// the version, and every input run, with the files each part read on the way. `resolved()` resolves the theme once
+// however many ask; `quietTokensOf` runs a base as `tokensOf` does, telling no one, for a resolve run only for what it finds.
+const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map(), given?: Theme) => {
+  const theme = given ?? await readOf(project, reads);
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
   let version: string | undefined;
@@ -53,27 +84,33 @@ const prepare = async (project: Project, say: Say) => {
     if (!SEMVER.test(version)) throw new Error(`${versionFile} must hold a semantic version, not ${JSON.stringify(version)}`);
     inputs.push(versionFile);
   }
-  const read = async (path: string) => { inputs.push(path); return readFile(resolve(project.root, path), "utf8"); };
+  // A file is an input once it is read: a part may look for one that is not there, such as a kit's notes.md.
+  const read = async (path: string) => { const text = await readFile(resolve(project.root, path), "utf8"); inputs.push(path); return text; };
   const inputsLoaded = await loadInputs(partsOf(project, "input"), (input) => input.load({ options: project.optionsFor(input), ...talk(input, read, say) }));
   const tokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, say) });
-  return { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf: (base: BasePart) => project.optionsFor(base) };
+  const quietTokensOf = (base: BasePart, mode: ThemeMode) => base.tokens({ options: project.optionsFor(base), scheme: mode.scheme, ...talk(base, read, QUIET) });
+  const optionsOf = (base: BasePart) => project.optionsFor(base);
+  let resolution: ReturnType<typeof resolveAll> | undefined;
+  const resolved = () => (resolution ??= resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, ...need(project, theme)));
+  return { theme, version, inputs, read, inputsLoaded, tokensOf, quietTokensOf, optionsOf, resolved };
 };
 
 // The theme resolved, and the files every part read on the way.
-// A caller that also needs the sources gives what `prepare` returned, so the inputs run once for both.
+// A caller that also needs the sources or the resolution gives what `prepare` returned, so the inputs run, and the
+// theme resolves, once for all.
 type Prepared = Awaited<ReturnType<typeof prepare>>;
 const resolveTheme = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { theme, version, inputs, read, inputsLoaded, tokensOf, optionsOf } = prepared ?? await prepare(project, say);
-  const resolved = await resolveAll(theme, partsOf(project, "base"), tokensOf, optionsOf, inputsLoaded, neededPlatforms(project));
-  return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, platforms: resolved.platforms, mappings: resolved.mappings, contrast: resolved.contrast };
+  const { theme, version, inputs, read, resolved: resolve } = prepared ?? await prepare(project, say);
+  const resolved = await resolve();
+  return { raw: theme, theme: { ...theme, version, modes: resolved.modes as ThemeMode[] }, inputs, read, permutations: resolved.permutations, systems: resolved.platforms, language: resolved.language, mappings: resolved.mappings, contrast: resolved.contrast };
 };
 
 // The outputs of a build, ready to run: each output's context (its real options, the resolutions, and `output()` for
 // the files another output writes), and `files`, which runs an output once however many ask. A renderer is given the
 // same context as the output's `write`, so what it draws is what the output would write.
 const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) => {
-  const { raw, theme, inputs, read, permutations, platforms, contrast } = await resolveTheme(project, say, prepared);
-  const parts = partsOf(project, "output");
+  const { raw, theme, inputs, read, permutations, systems, language, contrast } = await resolveTheme(project, say, prepared);
+  const parts = running(project);
   // Each output runs once, whether the loop or another output asks first. `waiting` holds the edges of every output
   // now waiting on another, across all that run together, so an edge that would close a cycle fails, naming the
   // chain, instead of hanging.
@@ -89,23 +126,30 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return undefined;
   };
-  // Each output's Looks, applied once however often its context is asked for.
-  const looks = new Map<OutputPart, Record<string, LookResult>>();
-  const looked = (output: OutputPart) => {
-    const addon = project.addons.find((each) => each.parts.includes(output))!.name;
-    const given = (project.config.options?.[addon] ?? {}) as Record<string, unknown>;
-    if (!looks.has(output)) looks.set(output, looksOf(output, project.optionsFor(output), given, platforms, (each, platform) => adaptedProblems(raw, each, platform)));
-    return looks.get(output)!;
+  const bases = partsOf(project, "base");
+  const standing = foundationOf(raw, bases);
+  // Each platform's setting, applied once however many outputs run on it.
+  const states = statesOf(project, standing);
+  const applied = new Map<Platform, PlatformLook>();
+  const platformOf = (platform: Platform) => {
+    const { follows } = states[platform]!;
+    if (!applied.has(platform)) applied.set(platform, applySetting(platform, states[platform]!, systems[follows] ? { ...systems[follows]!, system: follows } : { permutations, language: language! }, (each, system) => adaptedProblems(raw, each, system)));
+    return applied.get(platform)!;
   };
-  const contextFor = (output: OutputPart) => ({
-    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [] },
+  const guidance = bases.find((base) => base.name === standing)?.guidance;
+  const foundation = { name: standing, ...(guidance !== undefined && { guidance }) };
+  // A renderer drawing `drawn` gets that platform's setting beside its own platforms'.
+  const contextFor = (output: OutputPart, drawn?: Platform) => ({
+    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
     permutations,
-    platforms,
-    looks: looked(output),
+    systems,
+    platforms: Object.fromEntries([...new Set([...(output.platforms ?? []), ...(drawn ? [drawn] : [])])].filter((platform) => states[platform]).map((platform) => [platform, platformOf(platform)])),
+    ...(drawn && { platform: drawn }),
     options: project.optionsFor(output),
     ...talk(output, read, say),
-    output: async (name: string) => {
+    output: async (name: string, { ifPresent }: { ifPresent?: boolean } = {}) => {
       const found = parts.find((each) => each.name === name);
+      if (!found && ifPresent) return [];
       if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
       const back = reach(name, output.name);
       if (back) throw new Error(`outputs ask for each other: ${[output.name, ...back].join(" → ")}`);
@@ -123,31 +167,28 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return result;
   };
-  return { theme, inputs, permutations, parts, files, contextFor, contrast };
+  return { theme, inputs, permutations, systems, parts, files, contextFor, contrast, states };
 };
 
-// Each Look the output declares, by platform: its option read (a bad value fails, naming the output and the option),
-// applied to the platform's family, and the result held to the theme's contrast rules, which the build refuses to break.
-// A Look the project sets for a platform the build did not resolve fails, saying so; a default one is left out.
-const looksOf = (
-  output: OutputPart, options: Record<string, unknown>, given: Record<string, unknown>, platforms: Record<string, PlatformResolution>,
-  problems: (looked: Permutation[], platform: string) => { message: string; mode?: string }[],
-): Record<string, LookResult> => Object.fromEntries(Object.entries(output.looks ?? {}).flatMap(([option, platform]) => {
-  const value = options[option];
-  if (value === undefined) return [];
-  const parts = readLook(value as string, platform, `output ${output.name}, option ${option}`);
-  const family = platforms[platform];
-  if (!family) {
-    if (given[option] === undefined) return [];
-    throw new Error(`output ${output.name}, option ${option}: it sets a Look in ${platform}, which this theme does not declare; add the platform ${platform} to the theme, or remove the option`);
-  }
+const notOn = (platform: Platform) => `${platform} is not on here: no output runs on it, or ${CONFIG} switches it off`;
+
+// A platform's setting read (a bad one fails, naming the platform), applied to the family of the system it follows, and
+// the result held to the theme's contrast rules, which the build refuses to break. A setting that takes no part from
+// the system is the family itself.
+const applySetting = (
+  platform: Platform, { follows, setting }: { follows: string; setting: string }, family: { permutations: Permutation[]; language: Permutation[]; system?: string },
+  problems: (looked: Permutation[], system: string | undefined) => { message: string; mode?: string }[],
+): PlatformLook => {
+  const where = `${CONFIG}: platforms.${platform}`;
+  const parts = readLook(setting, follows, where);
+  if (!Object.values(parts).some(Boolean)) return { follows, setting, parts, permutations: family.permutations, changes: [] };
   const { permutations, changes } = applyLook(family.permutations, family.language, parts);
-  const broken = problems(permutations, platform);
+  const broken = problems(permutations, family.system);
   if (broken.length) {
-    throw new Error(`output ${output.name}, option ${option}: the Look ${JSON.stringify(value)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on the language's.`);
+    throw new Error(`${where}: the setting ${JSON.stringify(setting)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on ${follows}'s.`);
   }
-  return [[platform, { option, value: value as string, parts, permutations, changes }]];
-}));
+  return { follows, setting, parts, permutations, changes };
+};
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
   const { theme, inputs, permutations, parts, files, contrast, contextFor } = await machine(project, say, prepared);
@@ -165,8 +206,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
       const at = relative(project.root, resolve(project.root, path));
       if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
       // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
-      const real = await realLocation(resolve(project.root, path));
-      if (leaves(relative(realRoot, real))) throw new Error(`output ${output.name} writes ${path}, which leads outside the project through a link`);
+      const real = await realInside(realRoot, resolve(project.root, path), `output ${output.name} writes ${path}`);
       const there = await stat(real).catch(() => undefined);
       if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
@@ -186,7 +226,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
 
 // One [contrast] exception as the build and the check print it: never silent.
 const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }: ContrastRead) =>
-  `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the platform ${platform}` : ""}). Why: ${why}`;
+  `contrast exception ${name}: ${fg} on ${bg} may read ${min}:1, below its ${floor}:1 floor; it reads ${reads}:1 at worst (the mode ${mode}${platform ? ` of the system ${platform}` : ""}). Why: ${why}`;
 
 export const build = async (project: Project) => {
   const { inputs, outputs, owners, writers, contrast, lowered } = await run(project, LOUD);
@@ -212,7 +252,9 @@ export const build = async (project: Project) => {
 // A build that marked the receipt has the tree half written, so what differs is not a hand edit.
 const marked = (receipt: { building?: boolean } | undefined) => { if (receipt?.building === true) throw new Stale([{ file: RECEIPT, message: BUILDING }]); };
 
-export const check = async (project: Project, say: Say = LOUD, again = true, prepared?: Prepared): Promise<void> => {
+// `known`: the bytes a snapshot read of theme.toml and its kits, hashed as read so its problems hold the tree to the
+// very theme its other parts came from. Any other check reads every input from disk.
+export const check = async (project: Project, say: Say = LOUD, again = true, prepared?: Prepared, known?: ThemeReads): Promise<void> => {
   // Before the outputs run: no writer is asked to answer for a tree a build is rewriting.
   marked(await readReceipt().catch(() => undefined));
   const { inputs, outputs, contextFor, modes, written } = await run(project, say, prepared);
@@ -227,13 +269,14 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
   if (held === undefined) return failed(new Stale([{ file: RECEIPT, message: `${RECEIPT} is missing; run breacan build to make it, then commit it` }]));
   marked(held);
   try {
-    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path));
+    await checkReceipt(held, inputs.filter((path) => existsSync(path)), outputs.map((output) => output.path), known);
   } catch (error) {
     // A build that began, or finished, while the tree was hashed: the receipt is not the one read, so the difference is
     // not a hand edit. Read it again, once, and say a build is running if it is.
     const after = await readReceipt().catch(() => undefined);
     marked(after);
-    if (again && JSON.stringify(after) !== JSON.stringify(held)) return check(project, say, false);
+    // Again from the same read: a caller that gave one gets problems of that theme, not of a newer one.
+    if (again && JSON.stringify(after) !== JSON.stringify(held)) return check(project, say, false, prepared, known);
     if (error instanceof Stale) return failed(error);
     throw error;
   }
@@ -268,12 +311,12 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
     : held === undefined ? `${RECEIPT} is missing; run breacan build`
       : marked ? undefined
         : !isTable(held) || !isTable(held.outputs) || !isTable(held.inputs) || !Object.values(held.outputs).every((entry) => isTable(entry) && typeof entry.sha256 === "string") ? `${RECEIPT} is not a receipt this engine reads; run breacan build` : undefined;
-  const parts = partsOf(project, "output");
+  const parts = running(project);
   const summary = (output: OutputPart) => ({
     name: output.name,
     addon: project.addons.find((addon) => addon.parts.includes(output))!.name,
-    ...(output.platform && { platform: output.platform }),
-    ...(output.looks && { looks: output.looks }),
+    ...(output.system && { system: output.system }),
+    ...(output.platforms && { platforms: output.platforms }),
     options: Object.fromEntries(Object.keys(output.options ?? {}).map((key) => [key, project.optionsFor(output)[key]])),
   });
   const entries = read === undefined && isTable(held?.outputs) ? Object.entries(held.outputs as Record<string, { output?: string }>) : [];
@@ -311,28 +354,74 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   return results;
 };
 
-// theme.toml as the build reads it, with its layers and chains: it runs no base.
-const themeOf = async (project: Project) => {
+// The kits a theme starts from, each by its theme.toml and its name: nearest first, or, given `theme.layers`, as they lie.
+const kitsOf = (theme: Theme, files = theme.kits) => (files ?? []).map((file) => ({ file, name: theme.kitNames![file]! }));
+
+// theme.toml as the build reads it, with its layers and chains, from a read of it: it runs no base.
+const themeOf = (project: Project, theme: Theme): ThemeRead => {
   const bases = partsOf(project, "base");
-  const theme = await readTheme(project.root, project.config.paths?.theme ?? THEME, bases.map((base) => base.name));
   const names = (chained: BasePart[]) => chained.map((base) => base.name).reverse();
-  const platformBases = Object.fromEntries(platformsFor(theme, bases, neededPlatforms(project)).map((platform) => [platform, names(chainFor(theme.base, bases, platform))]));
-  const kits = (theme.kits ?? []).map((file) => ({ file, name: theme.kitNames![file]! }));
-  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, bases: names(chain(theme.base, bases)), platformBases, statesModes: theme.modes !== undefined };
+  const systemBases = Object.fromEntries(platformsFor(theme, bases, neededSystems(project, theme).needed).map((system) => [system, names(chainFor(theme.base, bases, system))]));
+  const kits = kitsOf(theme);
+  const exceptions = Object.values(theme.contrast ?? {}).map(({ name, fg, bg, min }) => ({ name, fg, bg, min }));
+  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, layers: kitsOf(theme, theme.layers ?? []), bases: names(chain(theme.base, bases)), systemBases, statesModes: theme.modes !== undefined, exceptions };
 };
 
-// `breacan check --json`: the check's problems, and the theme's layers and sources from the same run of the inputs, so
-// a live input cannot give the report two themes. A build that fails may stop before the layers or the sources; its
-// problem already says why, so they are left out. Any other failure to read them is an error of its own.
-const reportOf = async (project: Project): Promise<CheckReport> => {
-  const prepared = await prepare(project, QUIET).catch((error: unknown) => ({ error }));
-  const problems = "error" in prepared ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared).then(() => [], problemsOf);
-  const failed = problems.some((problem) => problem.kind === "build");
-  const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (failed) return undefined; throw error; });
-  const theme = await settle(() => themeOf(project));
-  const sources = theme && !("error" in prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
-  const fixed = "error" in prepared ? problems : await withFixes(project, prepared, problems);
-  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { ...(theme.name !== undefined && { name: theme.name }), foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) } }) };
+// A step that failed, kept as the error that stopped it, so each view of one run can say why it has none.
+type Got<T> = T | { error: unknown };
+const got = <T>(work: () => T | Promise<T>): Promise<Got<T>> => Promise.resolve().then(work).catch((error: unknown) => ({ error }));
+const failed = <T>(each: Got<T>): each is { error: unknown } => typeof each === "object" && each !== null && "error" in each;
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+// One read of theme.toml and its kits, with the inputs run on it and the check's problems: what both `report()` and
+// `snapshot()` start from, so a live input cannot give either two themes. theme.toml's text is read first, so a theme
+// that does not parse still has it; the theme is read from those same bytes. `say` tells the inputs' and the bases' lines.
+// `hashRead`: the check hashes those bytes too, for a snapshot; otherwise it reads the tree, as `check()` does.
+const runOf = async (project: Project, say: Say, hashRead = false) => {
+  const reads: ThemeReads = new Map();
+  const text = await got(() => themeText(project.root, themeFile(project), reads));
+  const read = failed(text) ? text : await got(() => readOf(project, reads));
+  const prepared = failed(read) ? read : await got(() => prepare(project, say, reads, read));
+  const problems = failed(prepared) ? problemsOf(prepared.error) : await check(project, QUIET, true, prepared, hashRead ? reads : undefined).then(() => [], problemsOf);
+  const theme = failed(read) ? read : await got(() => themeOf(project, read));
+  return { text, prepared, problems, theme };
+};
+
+// `breacan check --json`: the check's problems, and the theme's layers and sources from the same run of the inputs. A
+// build that fails may stop before the layers or the sources; its problem already says why, so they are left out. Any
+// other failure to read them is an error of its own.
+const reportOf = async (project: Project, { prepared, problems, theme: layers }: Awaited<ReturnType<typeof runOf>>): Promise<CheckReport> => {
+  const stopped = problems.some((problem) => problem.kind === "build");
+  const settle = <T>(work: () => Promise<T>) => work().catch((error) => { if (stopped) return undefined; throw error; });
+  const theme = failed(layers) ? await settle(() => Promise.reject(layers.error)) : layers;
+  const sources = theme && !failed(prepared) ? await settle(() => sourcesFor(prepared.theme, partsOf(project, "base"), prepared.quietTokensOf, prepared.optionsOf, prepared.inputsLoaded)) : undefined;
+  const fixed = failed(prepared) ? problems : await withFixes(project, prepared, problems);
+  return { ok: !problems.length, problems: fixed, ...(theme && { theme: { ...(theme.name !== undefined && { name: theme.name }), foundation: theme.foundation, kits: theme.kits, ...(sources && { sources }) }, platforms: statesOf(project, theme.foundation) }) };
+};
+
+// `snapshot()`: theme.toml's text and tables, the theme, its resolutions, the problems and the report, all from one
+// read of theme.toml and its kits. It tells the inputs' and the bases' lines once, as a build does; the check's and the
+// fixes' own runs tell none.
+const snapshotOf = async (project: Project): Promise<Snapshot> => {
+  const run = await runOf(project, LOUD, true);
+  const { text, prepared, problems, theme } = run;
+  const parsed = failed(text) ? text : await got(() => ({ tables: Bun.TOML.parse(text) as Record<string, unknown> }));
+  const resolved = failed(prepared) ? prepared : await got(async () => {
+    const { permutations, platforms, mappings } = await prepared.resolved();
+    return { permutations, systems: Object.fromEntries(Object.entries(platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])), mappings };
+  });
+  // Each platform's drawer, as drawer() picks it, from the states this read gives: studio needs no second read for it.
+  const report = await got(async () => {
+    const { platforms, ...rest } = await reportOf(project, run);
+    if (!platforms) return rest;
+    const drawn = (platform: Platform, state: PlatformState): PlatformDrawn => {
+      try { return { ...state, drawer: drawerOf(project.addons, platform, state.follows) }; }
+      catch (error) { return { ...state, undrawn: reason(error) }; }
+    };
+    return { ...rest, platforms: Object.fromEntries(Object.entries(platforms).map(([platform, state]) => [platform, drawn(platform as Platform, state)])) };
+  });
+  const said = <T>(each: Got<T>): T | Unread => (failed(each) ? { error: reason(each.error) } : each);
+  return { file: themeFile(project), text: said(text), parsed: said(parsed), theme: said(theme), resolved: said(resolved), problems: problems.map(({ fix: _fix, ...problem }) => problem), report: said(report) };
 };
 
 // Each problem with its fix only where the fix holds: set where the theme keeps the value (a palette entry the value
@@ -343,7 +432,7 @@ const withFixes = async (project: Project, prepared: Prepared, problems: Problem
   const after = new Map<string, Promise<Set<string> | undefined>>();
   const idsWith = (key: string, value: string) => {
     if (!after.has(`${key}=${value}`)) {
-      const work = resolveAll(withValue(prepared.theme, key, value), partsOf(project, "base"), prepared.tokensOf, prepared.optionsOf, prepared.inputsLoaded, neededPlatforms(project))
+      const work = resolveAll(withValue(prepared.theme, key, value), partsOf(project, "base"), prepared.quietTokensOf, prepared.optionsOf, prepared.inputsLoaded, ...need(project, prepared.theme))
         .then(() => new Set<string>(), (error) => (error instanceof Unheld ? new Set(error.problems.map((problem) => problem.id)) : undefined));
       after.set(`${key}=${value}`, work);
     }
@@ -384,19 +473,33 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     // A fix is checked by a full resolve, which report() runs; problems() gives none.
     problems: () => serial(() => check(project, QUIET).then(() => [], (error) => problemsOf(error).map(({ fix: _fix, ...problem }) => problem))),
     tokens: async () => (await resolveTheme(project)).permutations,
-    report: () => serial(() => reportOf(project)),
-    theme: () => themeOf(project),
-    platforms: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).platforms).map(([name, { permutations, language }]) => [name, { permutations, language }])),
+    report: () => serial(async () => reportOf(project, await runOf(project, QUIET))),
+    theme: async () => themeOf(project, await readOf(project)),
+    systems: async () => Object.fromEntries(Object.entries((await resolveTheme(project, QUIET)).systems).map(([name, { permutations, language }]) => [name, { permutations, language }])),
+    platforms: async () => statesOf(project, foundationOf(await readOf(project), partsOf(project, "base"))),
+    drawer: async (platform) => {
+      const state = statesOf(project, foundationOf(await readOf(project), partsOf(project, "base")))[platform];
+      if (!state) throw new Error(notOn(platform));
+      return drawerOf(project.addons, platform, state.follows);
+    },
     mappings: async () => (await resolveTheme(project, QUIET)).mappings,
+    snapshot: () => serial(() => snapshotOf(project)),
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
-    renderers: () => partsOf(project, "output").filter((output) => typeof output.render === "function").map((output) => output.name),
-    render: async (name) => {
-      const { parts, contextFor } = await machine(project);
-      const found = parts.find((each) => each.name === name);
+    renderers: () => running(project).filter((output) => typeof output.render === "function").map((output) => output.name),
+    render: async (name, platform) => {
+      // Only no platform at all means the default; any other value must be a platform.
+      if (platform !== undefined && !(PLATFORMS as readonly unknown[]).includes(platform)) throw new Error(`render: ${JSON.stringify(platform)} is not a platform (platforms: ${PLATFORMS.join(", ")})`);
+      const { parts, contextFor, states, systems } = await machine(project);
+      // Drawing a platform, an installed output draws even when its own platforms are off, as drawer() may pick it.
+      const found = (platform !== undefined ? partsOf(project, "output") : parts).find((each) => each.name === name);
       if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
       if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
-      const page = await found.render(contextFor(found));
+      if (platform !== undefined && !states[platform]) throw new Error(notOn(platform));
+      if (platform !== undefined && !found.draws?.includes(platform)) throw new Error(`the renderer of the output "${name}" does not draw ${platform} (it draws: ${found.draws?.join(", ") || "no platform"})`);
+      // The build resolves a system only for an output that runs or a platform that follows it.
+      if (found.system !== undefined && !systems[found.system]) throw new Error(`the renderer of the output "${name}" cannot draw ${platform}: it needs the ${found.system} system, which nothing here resolves, since none of its own platforms (${found.platforms?.join(", ") || "none"}) is on and no platform follows ${found.system}`);
+      const page = await found.render(contextFor(found, platform ?? found.draws?.find((each) => states[each])));
       checkPage(`the renderer of the output "${name}"`, "{ html, files?, anatomy }", page);
       checkAnatomy(name, page.anatomy);
       checkMarks(name, page.html);
@@ -436,7 +539,7 @@ const draw = async (project: Project, field: "panel" | "screen", name: string, m
   if (!drawn) throw new Error(`the ${field} of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
   // A page calls its own writer code; output() would make it wait on itself.
   const base = contextFor(found);
-  const context = { ...base, mode: drawn, output: (asked: string) => asked === name ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked) };
+  const context = { ...base, mode: drawn, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
   const page = await Promise.resolve().then(() => own.page(context)).catch((error) => {
     throw new Error(`the ${field} of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   });

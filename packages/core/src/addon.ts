@@ -10,7 +10,11 @@
 import type { Look, LookChange } from "./look.ts";
 
 /** The contract version this core reads. defineAddon stamps it; an addon without one is read as this version. */
-export const CONTRACT = 1;
+export const CONTRACT = 2;
+
+/** Where an app runs. A platform is never added: it appears when an output that runs on it is (`OutputPart.platforms`). */
+export const PLATFORMS = ["web", "ios", "android"] as const;
+export type Platform = (typeof PLATFORMS)[number];
 
 /** A DTCG 2025.10 token tree: groups of tokens, each token an object with `$value`. */
 export type TokenTree = { [key: string]: unknown };
@@ -81,7 +85,7 @@ export type Source = { source: "theme" } | { source: "kit"; kit: string };
 /** A kit a theme starts from: its theme.toml from the project root, and the `name` it gives itself. */
 export interface Kit { file: string; name: string }
 
-/** A theme's name, its foundation, "breacan" or the platform base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
+/** A theme's name, its foundation, "breacan" or the system base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
 export interface ThemeLayers {
   /** The `name` in theme.toml; absent when theme.toml states none, even though the theme is then called `theme` in its headers. */
   name?: string;
@@ -103,6 +107,8 @@ export interface CheckReport {
   ok: boolean;
   problems: Problem[];
   theme?: ThemeLayers & { sources?: Sources };
+  /** Each platform that is on, with the system it follows and its setting. There whenever theme.toml reads. */
+  platforms?: Partial<Record<Platform, PlatformState>>;
 }
 
 /** One resolution of the theme's resolver document: its input (the modifier contexts chosen), the mode it is, the
@@ -111,39 +117,57 @@ export interface Permutation {
   input: Record<string, string>;
   /** The mode this resolution is. A theme with one mode has one resolution, with an empty `input` and that mode. */
   mode: ThemeMode;
-  /** The platform this resolution is for, when it is one of a declared platform's (`OutputContext.platforms`). */
+  /** The design system this resolution is for, when it is one of a system's family (`OutputContext.systems`). */
   platform?: string;
   tokens: Token[];
   components: Token[];
 }
 
-/** The resolutions of one platform a theme declares: the theme's own modes, each resolved over the platform's base. */
-export interface PlatformResolution {
+/** The resolutions of one design system: the theme's own modes, each resolved over the system's base. */
+export interface SystemResolution {
   permutations: Permutation[];
   /**
-   * The platform base's own mapping table, as it returned it for the theme's default mode: for each core role the source of
+   * The system base's own mapping table, as it returned it for the theme's default mode: for each core role the source of
    * the platform's value, the platform's token for it, a `resolved` row's note and the `symbols` by API. A row's `modes` holds
-   * the other modes' values. Empty when the base returns none. A renderer or an output that writes a platform's own code
+   * the other modes' values. Empty when the base returns none. A renderer or an output that writes a system's own code
    * (Apple's `Color.accentColor`) reads the symbols here.
    */
   mapping: Mapping;
   /**
-   * The language alone: the platform base's chain resolved in the theme's modes with none of the theme's tables, kits or
-   * inputs. A Look takes its language's values from here (`context.looks`).
+   * The language alone: the system base's chain resolved in the theme's modes with none of the theme's tables, kits or
+   * inputs. A platform's setting takes the system's values from here (`context.platforms`).
    */
   language: Permutation[];
 }
 
-/** One Look an output has, as the core applied it to the output's platform family (`OutputContext.looks`). */
-export interface LookResult {
-  /** The option that holds it, and its value as the project gives it. */
-  option: string;
-  value: string;
-  /** For each part, true when it takes the language's values (docs/look.md). */
+/**
+ * One setting of the `platforms` map in breacan.config.ts: how far the platform follows its system (`"theme"`,
+ * `"branded"`, `"tinted"`, the system's name, then any part that differs, docs/settings.md), `false` to switch the
+ * platform off, or `{ follows, setting }` for a platform that follows a system other than its default.
+ */
+export type PlatformSetting = string | false | { follows: string; setting?: string };
+
+/** A platform that is on, as the core reads it: the system it follows and its setting. */
+export interface PlatformState {
+  /** The design system it follows, or "breacan" when it follows a foundation that is none. */
+  follows: string;
+  /** Its setting as the config gives it, or "theme" when the config gives none. */
+  setting: string;
+}
+
+/**
+ * A platform in the snapshot's report: its state, and the output that draws it in studio, as `drawer()` names it, or
+ * under `undrawn` why nothing can, in `drawer()`'s words.
+ */
+export type PlatformDrawn = PlatformState & ({ drawer: string } | { undrawn: string });
+
+/** A platform as the core applied its setting (`OutputContext.platforms`). */
+export interface PlatformLook extends PlatformState {
+  /** For each part, true when it takes the system's values (docs/settings.md). */
   parts: Look;
-  /** The platform family with the Look applied, held to the theme's contrast rules in every mode. */
+  /** The family of the system it follows with the setting applied, held to the theme's contrast rules in every mode. */
   permutations: Permutation[];
-  /** Each value the Look took from the language where the family's differs, by mode. */
+  /** Each value the setting took from the system where the family's differs, by mode. */
   changes: LookChange[];
 }
 
@@ -224,7 +248,7 @@ export interface MappingRow {
    * The platform names the value but does not publish it numerically: Apple's semantic colours (`systemBackground`)
    * are resolved by the OS at runtime. A `published` row only, with its `note` saying what the value stands for. The
    * row's `value` is then our reading of the colour, which a renderer may use and an output should not freeze; an
-   * output reads the row, with its `symbols`, in `context.platforms[name].mapping`. Apple's
+   * output reads the row, with its `symbols`, in `context.systems[name].mapping`. Apple's
    * colours are the example: its Human Interface Guidelines name them and say the system adapts them to appearance
    * and accessibility settings (https://developer.apple.com/design/human-interface-guidelines/color).
    */
@@ -294,28 +318,40 @@ export interface BaseResult {
 }
 
 export interface OutputContext<O> extends Talk {
-  /** The theme: its name, the version `paths.version` names (when set), its modes (the default first), and the exceptions its `[contrast]` makes to the role pairs' floors, and the pairs it requires. */
-  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[] };
   /**
-   * The resolutions of each platform the theme declares with a `[platform.<base>]` table, or that an output needs (its
-   * `platform`), by the platform base's name (`apple`, `material`): the theme's own modes, each resolved with that
-   * platform's base under the theme's chain, so it holds the platform's own tokens and its own tables' values. Empty
-   * when there is none. `permutations` is the theme's own, without a platform.
+   * The theme: its name, the version `paths.version` names (when set), its modes (the default first), the exceptions its
+   * `[contrast]` makes to the role pairs' floors and the pairs it requires, its foundation with that base's `guidance`,
+   * the kits it starts from, nearest first, and the same kits as `layers`, in the order their tables lie, each over the
+   * ones before. `breacan/guidance` resolves `foundation` and `layers` into the chain.
    */
-  platforms: Record<string, PlatformResolution>;
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[]; foundation: { name: string; guidance?: string }; kits: Kit[]; layers: Kit[] };
   /**
-   * Each Look the output declares (`looks`), by platform, applied to that platform's family. A Look whose platform the
-   * build did not resolve, or whose option is unset, has no entry.
+   * The resolutions of each design system the theme declares with a `[system.<name>]` table, a platform follows, or an
+   * output needs (its `system`), by the system's name (`apple`, `material`): the theme's own modes, each resolved with
+   * that system's base under the theme's chain, so it holds the system's own tokens and its own tables' values. Empty
+   * when there is none. `permutations` is the theme's own, without a system.
    */
-  looks: Record<string, LookResult>;
+  systems: Record<string, SystemResolution>;
+  /** Each platform the output runs on (`OutputPart.platforms`) that is on, with its setting applied once for the build. */
+  platforms: Partial<Record<Platform, PlatformLook>>;
   /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
   /**
    * The files another output of the project writes, as it wrote them: before the generated header, and before the
-   * build checks their paths. It fails for an output the project lacks, and for two outputs that ask for each other.
+   * build checks their paths. It fails for an output the project lacks, one whose platforms are all switched off
+   * included, and for two outputs that ask for each other. With `ifPresent`, an output the project lacks gives no files instead.
    */
-  output(name: string): Promise<OutputFile[]>;
+  output(name: string, when?: { ifPresent?: boolean }): Promise<OutputFile[]>;
+}
+
+/**
+ * What a renderer gets: the output's own context, and the `platform` it draws, one its output's `draws` names, with that
+ * platform's setting applied in `platforms`, so a renderer standing in for another platform draws that platform's values.
+ * A renderer whose output names no `draws` draws no platform, and `platform` is absent.
+ */
+export interface RenderContext<O> extends OutputContext<O> {
+  platform?: Platform;
 }
 
 /** What a panel gets: the output's own context, and the `mode` it draws, one of `theme.modes`, with its `scheme`. */
@@ -324,7 +360,7 @@ export interface PanelContext<O> extends OutputContext<O> {
 }
 
 /**
- * An output as `outputs()` lists it: its `name`, its `addon`, the `platform` it needs, its own `options` (the keys of its schema,
+ * An output as `outputs()` lists it: its `name`, its `addon`, the `system` it needs, the `platforms` it runs on, its own `options` (the keys of its schema,
  * not the rest of its addon's block) and, from the receipt of the last build, the `files` it wrote. `error` says why
  * the list cannot be trusted. With no `files`, the receipt cannot speak for the output: it is missing, from an older
  * engine, or does not list the output. With `files`, an input or one of the output's files differs from the receipt
@@ -334,12 +370,51 @@ export interface OutputSummary {
   name: string;
   /** The addon that provides it, whose name keys its options in the config. */
   addon: string;
-  platform?: string;
+  system?: string;
+  platforms?: Platform[];
   options: Record<string, unknown>;
-  /** Each Look option of the output (`OutputPart.looks`) and its platform. */
-  looks?: Record<string, string>;
   files?: string[];
   error?: string;
+}
+
+/**
+ * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
+ * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each system's chain by
+ * system, nearest first too (`systemBases.apple` is `["apple", "neutral"]` for a theme on Material), and
+ * whether it (or a kit) states its modes in [modes], and its [contrast.exceptions] as the kits and theme.toml merge
+ * them: each kit's from the farthest, then theme.toml's own, a later one replacing one of its name and `drop = true`
+ * removing it. A pending exception, with no `why`, is listed too.
+ */
+export type ThemeRead = ThemeLayers & { file: string; layers: Kit[]; bases: string[]; systemBases: Record<string, string[]>; statesModes: boolean; exceptions: { name: string; fg: string; bg: string; min: number }[] };
+
+/** A part of a snapshot that cannot be had: the reason, as the error that stopped it says it. */
+export interface Unread { error: string }
+
+/** What `CommandContext.snapshot()` gives: one read of theme.toml and its kits, and each part of the project shown from it. */
+export interface Snapshot {
+  /** theme.toml's path from the root, as the config sets it. */
+  file: string;
+  /** theme.toml's text, as this read took it; `Unread` when it cannot be read. The theme and its kits come from the same bytes. */
+  text: string | Unread;
+  /** The tables theme.toml's text parses to, under `tables`; `Unread`, with the parser's reason, when it is not valid TOML or cannot be read. */
+  parsed: { tables: Record<string, unknown> } | Unread;
+  /** As `theme()` gives it; `Unread` when theme.toml or a kit cannot be read. */
+  theme: ThemeRead | Unread;
+  /**
+   * The theme resolved: each mode's permutation; each system's resolution, by the system's name, for each system the
+   * build resolves, as an output gets them in `OutputContext.systems` less the mapping table; and the mapping table of
+   * every base in any chain the build loads, the theme's own and each system's (a system base's parents too), by base
+   * name, for the default mode. A base that returns none has no entry. Walk `bases` or `systemBases` from `theme` to
+   * find the table that gives a role its source. `Unread` when the theme does not hold.
+   */
+  resolved: { permutations: Permutation[]; systems: Record<string, Pick<SystemResolution, "permutations" | "language">>; mappings: Record<string, Mapping> } | Unread;
+  /** As `problems()` gives them. */
+  problems: Problem[];
+  /**
+   * As `report()` gives it, with each platform's drawer beside its state, from the same read; `Unread` when its layers
+   * or sources fail and the check does not say why.
+   */
+  report: (Omit<CheckReport, "platforms"> & { platforms?: Partial<Record<Platform, PlatformDrawn>> }) | Unread;
 }
 
 export interface CommandContext<O> {
@@ -365,13 +440,8 @@ export interface CommandContext<O> {
    */
   problems(): Promise<Problem[]>;
   tokens(): Promise<Permutation[]>;
-  /**
-   * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
-   * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each platform's chain by
-   * platform, nearest first too (`platformBases.apple` is `["apple", "neutral"]` for a theme on Material), and
-   * whether it (or a kit) states its modes in [modes]. It reads theme.toml and the project's parts and runs no base.
-   */
-  theme(): Promise<ThemeLayers & { file: string; bases: string[]; platformBases: Record<string, string[]>; statesModes: boolean }>;
+  /** theme.toml as the build reads it (`ThemeRead`). It reads theme.toml and the project's parts and runs no base. */
+  theme(): Promise<ThemeRead>;
   /**
    * What `breacan check --json` prints: `problems()`, and the theme's layers and sources from the same run of the
    * inputs. The sources come from the compiled theme with no check run, so a theme that fails a contrast pair keeps
@@ -379,20 +449,35 @@ export interface CommandContext<O> {
    */
   report(): Promise<CheckReport>;
   /**
-   * The resolutions of each platform the theme declares or an output needs, by the platform base's name, as an output
-   * gets them in `OutputContext.platforms`, less the mapping table, which `mappings()` holds under the base's name. It
-   * fails for a theme that does not hold, and resolves it again on each call.
+   * The resolutions of each design system the build resolves, by the system's name, as an output gets them in
+   * `OutputContext.systems`, less the mapping table, which `mappings()` holds under the base's name. It fails for a
+   * theme that does not hold, and resolves it again on each call.
    */
-  platforms(): Promise<Record<string, Pick<PlatformResolution, "permutations" | "language">>>;
+  systems(): Promise<Record<string, Pick<SystemResolution, "permutations" | "language">>>;
+  /** Each platform that is on, with the system it follows and its setting. It reads theme.toml and runs no base. */
+  platforms(): Promise<Partial<Record<Platform, PlatformState>>>;
   /**
-   * The mapping table of every base in any chain the build loads, the theme's own and each platform's (a platform
+   * The output that draws `platform` in studio, as `drawerOf` picks it: the renderer of the system the platform
+   * follows, else the core's web renderer (`breacan/web`) on that system's values. It fails when neither is installed.
+   */
+  drawer(platform: Platform): Promise<string>;
+  /**
+   * The mapping table of every base in any chain the build loads, the theme's own and each system's (a system
    * base's parents too), by base name, for the default mode. A base that returns none has no entry. Walk `bases` or
-   * `platformBases` from `theme()` to find the table that gives a role its source. It fails for a theme that does
+   * `systemBases` from `theme()` to find the table that gives a role its source. It fails for a theme that does
    * not hold, and resolves it again on each call.
    */
   mappings(): Promise<Record<string, Mapping>>;
   /**
-   * Each output part, in order, with its `platform`, its own `options` and the files the last build's receipt says it
+   * One read of theme.toml and its kits, and everything a command shows from it: theme.toml's text and tables, the
+   * theme as `theme()` gives it, its resolutions, `problems()` and `report()`. Each part comes from the same bytes, so a
+   * value never pairs with a source or a problem of another edit; the check hashes those bytes too, and reads neither
+   * file again. A part that cannot be had holds why instead. The inputs and bases tell their lines once, as a build's
+   * do. It waits for a `build()` of this context in progress.
+   */
+  snapshot(): Promise<Snapshot>;
+  /**
+   * Each output part, in order, with its `system`, its `platforms`, its own `options` and the files the last build's receipt says it
    * wrote, as paths from the root. It reads the receipt and the tree and runs no output, and it runs on the same queue
    * as `build()`. An output the receipt cannot speak for has an `error` and no `files`. One whose inputs or files differ
    * now has its `files` and an `error`, and so does every output while the receipt is marked `building`, which a build
@@ -410,8 +495,13 @@ export interface CommandContext<O> {
    * unknown action, naming the ones there are, and for one that throws, naming it.
    */
   act(name: string, confirm: (summary: string) => boolean | Promise<boolean>): Promise<ActionRun>;
-  /** The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It fails for an output with no renderer, naming the ones that have. */
-  render(name: string): Promise<RenderedPage>;
+  /**
+   * The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It
+   * draws `platform`, which must be on and named in the output's `draws`; with none, the first platform it draws that is
+   * on. Given a platform, it draws an installed output whose own platforms are all off, as `drawer()` may name one. It
+   * fails for an output with no renderer, naming the ones that have.
+   */
+  render(name: string, platform?: Platform): Promise<RenderedPage>;
   /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
   panels(): PanelEntry[];
   /** The output parts that have a screen, each with the screen's title. It runs no screen. */
@@ -470,8 +560,8 @@ export interface Approval {
  * - `receipt`: the tree no longer matches `breacan.receipt.json`;
  * - `build`: the build itself fails, such as on a theme.toml error or a config that does not load.
  * An addon check's kind is `<addon>/<check>`.
- * A token problem names its `token` (a pair's foreground), the `mode` it is in, and the `platform` when it is in a
- * platform's family. A receipt problem names its `file`.
+ * A token problem names its `token` (a pair's foreground), the `mode` it is in, and the `platform`, the system, when it is in a
+ * system's family. A receipt problem names its `file`.
  */
 export interface Problem {
   kind: string;
@@ -596,10 +686,15 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
   kind: "base";
   base?: string;
   /**
-   * A platform base, one a theme can declare in a `[platform.<name>]` table: Material, Apple. A platform's resolution
-   * has its own base and the theme's chain over it, and leaves out every other platform base the theme starts from.
+   * A design system's base, one a theme can declare in a `[system.<name>]` table and a platform can follow: Material,
+   * Apple. A system's resolution has its own base and the theme's chain over it, and leaves out every other system base
+   * the theme starts from.
    */
-  platform?: true;
+  system?: true;
+  /** The platforms this system is the default for, such as `["ios"]` for Apple: each follows it when it is installed. */
+  defaultFor?: Platform[];
+  /** The foundation's design rules, as Markdown in the format of a kit's notes.md (`breacan/guidance`). Only the foundation's is read. */
+  guidance?: string;
   /**
    * The modes this base builds, each with its scheme, the default first, such as Material's `{ light: "light", dark: "dark" }`.
    * A theme with no `[modes]` has these. A theme's own mode names its scheme, or takes one of these names.
@@ -607,8 +702,8 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
   modes?: Record<string, Scheme> | ((options: OptionsOf<S>) => Record<string, Scheme>);
   tokens(context: BaseContext<OptionsOf<S>>): BaseResult | Promise<BaseResult>;
 }
-/** The groups studio's Outputs page lists outputs under. */
-export const OUTPUT_GROUPS = ["apps", "tools", "agents"] as const;
+/** The groups studio's Files place lists outputs under. */
+export const OUTPUT_GROUPS = ["apps", "themes", "tools", "agents"] as const;
 export type OutputGroup = (typeof OUTPUT_GROUPS)[number];
 /** Writes files from the resolved tokens. */
 export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
@@ -617,25 +712,30 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
   title?: string;
   /** One line saying what the output is for, in plain words, which studio's Outputs page shows under its name. */
   summary?: string;
-  /** Where studio's Outputs page lists it: `apps` (files an app ships), `tools` (files other design tools read) or `agents` (files coding agents read). */
+  /** Where studio lists it: `apps` (files an app ships), `themes` (a theme for an app such as Obsidian), `tools` (files other design tools read) or `agents` (files coding agents read). */
   group?: OutputGroup;
+  /**
+   * The platforms its files run on, such as `["ios", "android"]`. Each appears in the project when the output is
+   * installed, and the output gets each one that is on in `context.platforms`, with its setting applied. An output with
+   * platforms and none of them on does not run.
+   */
+  platforms?: Platform[];
+  /**
+   * The platforms its renderer draws in studio, such as `["ios"]`, apart from `platforms`: naming one never makes it
+   * appear. Where a platform follows this output's design system, `drawerOf` picks this renderer to draw it, and the
+   * renderer is told which platform it draws (`RenderContext.platform`).
+   */
+  draws?: Platform[];
   write(context: OutputContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
   /**
-   * The platform base this output needs, such as `apple`. The core resolves that platform's family for the output
-   * (`context.platforms[name]`) even when theme.toml has no `[platform.<name>]` table, so a project that adds the
-   * output gets the platform's own values with no setup of its own.
+   * The design system this output needs, such as `apple`. The core resolves that system's family for the output
+   * (`context.systems[name]`) even when theme.toml has no `[system.<name>]` table, so a project that adds the output
+   * gets the system's own values with no setup of its own.
    */
-  platform?: string;
-  /**
-   * The output's Looks: each option that holds one, to the platform base whose language it adapts the theme into, such
-   * as `{ look: "apple" }`. Each option is a string option of the part. The core reads it (`readLook`), applies it to
-   * that platform's family and gives the result in `context.looks`; a bad value fails the build, naming the option.
-   * An output with two Looks, or an addon with two outputs that each have one, gives each its own option key.
-   */
-  looks?: Record<string, string>;
+  system?: string;
   /**
    * The output's renderer: the HTML page studio frames, drawn from the same context `write` gets, so the page shows
-   * what the output would write (an output's Look applies in the page as it does in its files). The contract:
+   * what the output would write (a platform's setting applies in the page as it does in its files). The contract:
    * the page opens by itself, its styles inline, and any files it needs come back in `files`; it draws static specimens,
    * never script-driven widgets; it honours `data-theme="<mode>"` on its root element for every mode of the theme
    * (`context.theme.modes`), so studio can show a mode by setting the attribute; it marks each component's section
@@ -650,7 +750,7 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
    * section and its instances both carry `data-component`; an instance is the one with `data-variant`, so a section is
    * `[data-component]:not([data-variant])`. `render()` fails a page with a component no instance marks.
    */
-  render?(context: OutputContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
+  render?(context: RenderContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
   /**
    * A page of its own in studio, under Panels: `{ title, page(context) }`. `title` names its entry in the navigator, so
    * studio lists panels without running them, and a panel that throws still has its entry. `page` returns
@@ -706,6 +806,8 @@ export interface Config {
   paths?: { theme?: string; version?: string };
   /** Each addon's options, by addon name; the core's built-ins are `breacan`. */
   options?: Record<string, Record<string, unknown>>;
+  /** Each platform's setting, by platform, such as `{ web: "theme", ios: "branded", android: false }`. */
+  platforms?: Partial<Record<Platform, PlatformSetting>>;
 }
 
 /** Stamps the contract version on an addon. */

@@ -4,7 +4,7 @@
 
 // The core's public API: the addon contract's types, the helpers that type a config, an addon and its parts, and the
 // core roles.
-export { CONTRACT, OUTPUT_GROUPS, defineAddon, defineBase, defineCommand, defineConfig, defineInput, defineOutput } from "./addon.ts";
+export { CONTRACT, OUTPUT_GROUPS, PLATFORMS, defineAddon, defineBase, defineCommand, defineConfig, defineInput, defineOutput } from "./addon.ts";
 export { buildFreshAsync } from "./add.ts";
 export { LOOK_DEFAULT, LOOK_PARTS, applyLook, lookPartOf, lookPresets, lookValue, readLook, setLook, writeLook, type Look, type LookChange, type LookPart } from "./look.ts";
 export { paletteOf } from "./palette.ts";
@@ -12,7 +12,7 @@ export { ROLES, roleAt, type Role } from "./roles.ts";
 export { problemsIn } from "./theme.ts";
 export { applyReview } from "./review.ts";
 export type {
-  Action, ActionEntry, ActionRun, Addon, AnatomySelector, Approval, AnatomyTable, BaseContext, BasePart, BaseResult, Check, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, Finding, Fix, Kit, LintFinding, LintRule, LookResult,
+  Action, ActionEntry, ActionRun, Addon, AnatomySelector, Approval, AnatomyTable, BaseContext, BasePart, BaseResult, Check, CheckReport, CommandContext, CommandPart, Config, ContrastException, ContrastPair, InputContext, InputPart, InputResult, Finding, Fix, Kit, LintFinding, LintRule,
   Mapping, MappingRow, OptionSpec, OptionsOf,
-  OptionsSchema, OutputContext, OutputFile, OutputGroup, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, PlatformResolution, Problem, RenderedPage, Scheme, Source, Sources, Talk, ThemeLayers, ThemeMode, Token, TokenTree, TokenValues,
+  OptionsSchema, OutputContext, OutputFile, OutputGroup, OutputPart, OutputSummary, Page, Panel, PanelContext, PanelEntry, Part, Permutation, PageFile, Platform, PlatformDrawn, PlatformLook, PlatformSetting, PlatformState, Problem, RenderContext, RenderedPage, Scheme, Snapshot, Source, Sources, SystemResolution, Talk, ThemeLayers, ThemeMode, ThemeRead, Token, TokenTree, TokenValues, Unread,
 } from "./addon.ts";

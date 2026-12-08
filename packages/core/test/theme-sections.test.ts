@@ -15,8 +15,8 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 
 const ADDON = `import { defineAddon, defineBase, defineOutput } from "breacan";
 export default defineAddon({ name: "stand-ins", parts: [
-  defineBase({ name: "fruit", base: "neutral", platform: true, modes: { light: "light", dark: "dark" }, tokens: () => ({ tokens: { fruit: { $type: "fontFamily", face: { $value: "{font.body}" } } } }) }),
-  defineOutput({ name: "dump", platform: "fruit", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, platforms, theme, options }) => [{
+  defineBase({ name: "fruit", base: "neutral", system: true, modes: { light: "light", dark: "dark" }, tokens: () => ({ tokens: { fruit: { $type: "fontFamily", face: { $value: "{font.body}" } } } }) }),
+  defineOutput({ name: "dump", system: "fruit", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, systems: platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
       contrast: theme.contrast,
       own: Object.fromEntries(permutations.map((each) => [each.mode.name, Object.fromEntries(each.tokens.map((token) => [token.path, token.value?.hex ?? token.value]))])),
@@ -233,11 +233,11 @@ test("the css output can be left out, and an output that needs it then fails nam
   const dir = project({ "app/theme.toml": "", "app/breacan.config.ts": CONFIG("{ breacan: { css: false } }") });
   expect(breacan(dir, "build").stderr).toBe("");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
-  const web = project({
+  const needs = project({
     "app/theme.toml": "",
-    "app/breacan.config.ts": 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nexport default defineConfig({ addons: [web], options: { breacan: { css: false } } });\n',
+    "app/breacan.config.ts": 'import { defineAddon, defineConfig, defineOutput } from "breacan";\nconst needs = defineAddon({ name: "needs", parts: [defineOutput({ name: "needs", write: async ({ output }) => (await output("css"), []) })] });\nexport default defineConfig({ addons: [needs], options: { breacan: { css: false } } });\n',
   });
-  expect(breacan(web, "build").stderr).toContain('output web asks for the output "css", which this project lacks');
+  expect(breacan(needs, "build").stderr).toContain('output needs asks for the output "css", which this project lacks');
 });
 
 test("derived computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {
@@ -282,7 +282,7 @@ test("[[contrast.pairs]] holds a pair the kit requires in every mode and family,
   const pair = (fg: string, bg: string, min: number) => `\n[[contrast.pairs]]\nfg = "${fg}"\nbg = "${bg}"\nmin = ${min}\nwhy = "teal text on the page"\n`;
   expect(breacan(tokyo(pair("palette.teal", "palette.crust", 3)), "build").stderr).toBe("");
   expect(breacan(tokyo(pair("palette.teal", "palette.crust", 4.5)), "build").stderr).toContain("palette.teal (#118c74) reads 4.18:1 on palette.crust (#ffffff), below the 4.5:1 that the required pair needs");
-  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("the required pair palette.nothing on palette.crust names a token no mode or platform family has, so it checks nothing");
+  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("the required pair palette.nothing on palette.crust names a token no mode or system's family has, so it checks nothing");
   const twice = pair("palette.teal", "palette.crust", 3) + pair("palette.teal", "palette.crust", 4);
   expect(breacan(tokyo(twice), "build").stderr).toContain("required pairs 1 and 2 both require palette.teal on palette.crust; keep one");
   // A theme's pair replaces its kit's for the same colours.

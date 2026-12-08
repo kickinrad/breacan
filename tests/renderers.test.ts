@@ -50,8 +50,8 @@ const probe = defineAddon({ name: "probe", parts: [
     console.log(JSON.stringify(pages));
   } }),
   defineCommand({ name: "facts", summary: "s", run: async ({ theme, problems }) => {
-    const { bases, platformBases } = await theme();
-    console.log(JSON.stringify({ bases, platformBases, problems: await problems() }));
+    const { bases, systemBases } = await theme();
+    console.log(JSON.stringify({ bases, systemBases, problems: await problems() }));
   } }),
   // A problems() asked right after a build waits for it and sees its tree; one asked after a hand edit sees the edit.
   defineCommand({ name: "kept", summary: "s", run: async ({ build, problems }) => {
@@ -213,7 +213,7 @@ test("the facts call gives the base chains, and every problem breacan check prin
   const facts = breacan(dir, "facts");
   expect(facts.stderr).toBe("");
   expect(facts.stdout.trim().split("\n")).toHaveLength(1);
-  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "neutral"], platformBases: { material: ["material", "neutral"], apple: ["apple", "neutral"] }, problems: [] });
+  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "neutral"], systemBases: { material: ["material", "neutral"], apple: ["apple", "neutral"] }, problems: [] });
 
   // A pair the theme requires reads below its floor in every mode of the theme's family and Material's: the check lists
   // each one. Apple's label on its background reads 21:1, so Apple's family holds.
@@ -223,7 +223,7 @@ test("the facts call gives the base chains, and every problem breacan check prin
   const printed = check.stderr.trim().replace(/^breacan: /, "").split("\n");
   const headers = printed.filter((line) => line.endsWith("does not hold:"));
   const families = [undefined, "material"].flatMap((platform) => ["day", "night"].map((mode) => ({ mode, ...(platform && { platform }) })));
-  expect(headers).toEqual(families.map(({ mode, platform }) => `the mode "${mode}"${platform ? ` of the platform ${platform}` : ""} does not hold:`));
+  expect(headers).toEqual(families.map(({ mode, platform }) => `the mode "${mode}"${platform ? ` of the system ${platform}` : ""} does not hold:`));
   const { problems } = last(breacan(dir, "facts").stdout);
   expect(problems.map((each: { message: string }) => each.message)).toEqual(printed.filter((line) => !headers.includes(line)));
   expect(problems).toEqual(families.map((family) => expect.objectContaining({
@@ -234,10 +234,10 @@ test("the facts call gives the base chains, and every problem breacan check prin
 
 test("the facts call names every file that no longer matches the receipt", () => {
   const dir = built();
-  for (const file of ["styles/tokens.css", "ports/web/index.html"]) writeFileSync(join(dir, file), "edited\n");
+  for (const file of ["styles/tokens.css", "ports/web/components.css"]) writeFileSync(join(dir, file), "edited\n");
   const printed = breacan(dir, "check").stderr.trim().split("\n").filter((line) => !line.startsWith("warning: ")).map((line) => line.replace(/^breacan: /, ""));
   expect(printed).toHaveLength(2);
-  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/index.html", "styles/tokens.css"].map((file) => ({ kind: "receipt", id: `receipt:${file}`, file, message: printed.find((line) => line.startsWith(file)) })));
+  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/components.css", "styles/tokens.css"].map((file) => ({ kind: "receipt", id: `receipt:${file}`, file, message: printed.find((line) => line.startsWith(file)) })));
 });
 
 test("the facts call waits for a build asked for before it, and reads the tree afresh on each call", () => {

@@ -4,9 +4,9 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Bases and platforms
+# Design systems and their bases
 
-The Material and Apple bases, and how a theme sets a platform's own values.
+The Material and Apple design systems, and how a theme sets a system's own values.
 
 ## The material base
 
@@ -16,12 +16,12 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 
 - A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
 - A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
-- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose [Look](look.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
+- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose platform's [setting](settings.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
 - A kept row leaves the role to `neutral`.
 
 The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
 
-The base sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[platform.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[platform.material.roles]`.
+The base sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of every `md.sys.typescale.*` style no core role carries, the face as an alias of `font.display` or `font.body`. A part of a carried style, such as `md.sys.typescale.body-large.size`, fails under `[system.material.roles]` and names the role to set (`type.body.size`). One that a core role takes aliases that role, such as `md.sys.color.surface` to `{color.surface.default}`. The rest hold Material's values, and a theme sets them under `[system.material.roles]`.
 
 Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged. It also derives a shadow for each of its 6 elevation levels, from Material's heights and material-web's layers.
 
@@ -29,7 +29,7 @@ Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 
 
 ## The apple base and output
 
-The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `neutral` and is marked `platform: true`. The `apple` output names the platform it needs (`platform: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Platforms](platforms.md#platforms)).
+The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `neutral`, is marked `system: true` and is the default for `ios`. The `apple` output runs on `ios` and names the system it needs (`system: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)). The base carries Apple's design reference as its `guidance`, which a theme with `foundation = "apple"` shows in DESIGN.md under "From Apple".
 
 `packages/apple/mapping.json` is the base's mapping table, with Apple's symbols in each row's `symbols` (`uikit` and `swiftui`), and `packages/apple/src/values.ts` holds the numbers behind it. Apple's colours come from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color), whose swatch values are the alt text of its images. Its type comes from [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography)'s Large Dynamic Type table and SF Pro's tracking at each size. The 44 pt size comes from [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility).
 
@@ -41,13 +41,13 @@ Apple has no status colours of success, warning and info, and no inverse surface
 
 `color.text.subtle` is derived from `tertiaryLabel`, which reads at 1.8:1 on white, mixed toward `label` until it reads at 3:1. `color.text.muted` does the same from `secondaryLabel` (3.4:1) to 4.5:1, and `color.text.accent` and `color.text.danger` start from HIG Color's increased-contrast blue and red. The fills composite `systemFill` and `tertiarySystemFill` over the base surface, since the contrast checks read opaque colours only. `color.on-accent.default` is black, because white on `systemBlue` reads at 3.5:1.
 
-The `apple` output (options `path`, default `ports/apple`, and `look`) writes `index.html` and renders the same page for studio (`render`). It draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
+The `apple` output writes no files. It renders a page for studio (`render`), and a theme that does not read on Apple's increased-contrast colours still fails the build. The page draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
 
 Each section has the spec's Apple row as data: `data-source` and, for a `published` or `derived` control, `data-source-name`, such as "Segmented control". A `kept` or `none` component draws the spec's design.
 
 It shows the component's states and axes like the web page does, then the 4 screens. They are static specimens: no script, no tab roles, no `aria-pressed` and no dead links. It honours `data-theme` for every mode.
 
-The page draws the theme in its [Look](look.md), the `look` option. Each value the Look took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
+The page draws the theme at iOS's [setting](settings.md). Each value the setting took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
 
 The page follows iOS's accessibility settings through their media queries:
 
@@ -58,22 +58,28 @@ The page follows iOS's accessibility settings through their media queries:
 - Chips are 44 pt tall, iOS's default control size in HIG Accessibility. A segment draws shorter, by eye, as iOS's does, and its hit area reaches 44 pt.
 
 
-## Platforms
+## Design systems
 
-A theme.toml with `[platform.<name>.roles]` or `[platform.<name>.components]` (in a mode's tables too) declares the platform `<name>`. It must be a platform base the project has: a base marked `platform: true`, such as `material` and `apple`.
+A design system is a base marked `system: true`, such as `material` and `apple`. Its `defaultFor` names the platforms it is the default for: Apple names `ios`, and Material names `android`. Each platform follows one system, which [Settings](settings.md#platforms) describes.
 
-An output part may also name the platform it needs (`platform: "apple"` on the part). The core resolves that family even when theme.toml has no table for it. A project that adds the output gets the platform's own values with no setup of its own. The theme can declare several at once, since they are not links of one chain.
+A theme.toml with `[system.<name>.roles]` or `[system.<name>.components]` (in a mode's tables too) declares the system `<name>`, which must be a design system the project has.
 
-The build resolves the theme once for itself and once for each platform. The theme's own resolution starts from the base chain it names, as before, and is what `permutations` holds. A platform's resolution is its own document. It starts with the platform base's chain, then adds the theme's chain over it.
+An output part may also name the system it needs (`system: "apple"` on the part), and a platform names the system it follows. The core resolves that family even when theme.toml has no table for it. A project that adds the output gets the system's own values with no setup of its own. The theme can declare several at once, since they are not links of one chain.
 
-That chain leaves out every other platform base, so a theme that starts from `material` gets none of Material's values in Apple's family. The theme's tables follow, with that platform's own tables applied to it alone. So a platform keeps the tokens only it has (`md.sys.*`, Apple's). The theme's and a kit base's values win over what the platform fills in for a core role. A table for `apple` never reaches `material`.
+The build resolves the theme once for itself and once for each system. The theme's own resolution starts from the base chain it names, as before, and is what `permutations` holds. A system's resolution is its own document. It starts with the system's chain, then adds the theme's chain over it.
 
-A theme that starts from `material` and declares it gets a platform resolution identical to its own.
+That chain leaves out every other design system, so a theme that starts from `material` gets none of Material's values in Apple's family. The theme's tables follow, with that system's own tables applied to it alone. So a system keeps the tokens only it has (`md.sys.*`, Apple's). The theme's and a kit base's values win over what the system fills in for a core role. A table for `apple` never reaches `material`.
 
-Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A platform base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every platform's family, whatever modes the platform base could build. A contrast or scheme failure in a family names the platform (`the mode "light" of the platform apple does not hold:`), and so does any other error inside one (`in the platform apple: Missing token alias ...`).
+A theme that starts from `material` and declares it gets a system resolution identical to its own.
 
-The resolutions reach an output as `ctx.platforms`, by platform name, each `{ permutations, mapping }`. Every resolution is marked `platform`. `mapping` is the platform base's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the platform's own code.
+Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A system's base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every system's family, whatever modes the base could build. A contrast or scheme failure in a family names the system (`the mode "light" of the system apple does not hold:`), and so does any other error inside one (`in the system apple: Missing token alias ...`).
 
-The platforms are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme. A Look and a platform's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes them as `themes`: `apple` is `ios` and `material` is `android`, and a declared platform it has no name for is left out with a warning.
+The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](settings.md) applied.
 
-A `[tokens]` path that a declared platform's base sets is the platform's to set. A theme that sets it under `[tokens]` fails, pointing to `[platform.<name>.roles]`. A kit base's own tokens stay the theme's to set.
+The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the family of each of iOS and Android that is on to its own file.
+
+A `[tokens]` path that a declared system's base sets is the system's to set. A theme that sets it under `[tokens]` fails, pointing to `[system.<name>.roles]`. A kit base's own tokens stay the theme's to set.
+
+## Who draws a platform
+
+One core function picks the renderer that draws each platform (`drawerOf` in `packages/core/src/platforms.ts`), and a command reads it as `drawer(platform)`. It is the renderer of the followed system's addon whose output names that platform in `draws`, else the core's `web` renderer. Naming a platform in `draws` never makes it appear: Material's renderer draws every platform, and Apple's draws iOS. The renderer is told the platform it draws and gets that platform's setting, so the `web` renderer standing in for iOS draws iOS's values. With neither installed, it fails and says to add `breacan/web`.

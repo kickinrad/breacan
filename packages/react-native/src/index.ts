@@ -2,22 +2,20 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// React Native / Expo output: the theme's values as one typed TypeScript file, for every mode: `tokens` and `textStyles`
-// by mode, from the theme's own resolutions. A theme that declares the platform bases `apple` or `material` (a
-// `[platform.apple]` table) also gets `themes`, by native platform (`ios`, `android`) and mode, each from that platform's
-// own resolutions in that platform's Look (`iosLook`, `androidLook`; docs/look.md), so it holds the platform's own
-// tokens. A platform it has no native name for is skipped with a warning.
+// React Native / Expo output: one typed TypeScript file for each of iOS and Android that is on, `tokens.ios.ts` and
+// `tokens.android.ts`, both exporting `tokens` and `textStyles` by mode. A file holds the family of the design system
+// its platform follows, or of the foundation, with the platform's setting applied (`platforms.ios` in the config;
+// docs/settings.md).
 // CSS-only shadows and Material's component defaults stay out; the rest keep their DTCG path as a nested object.
-import { LOOK_DEFAULT, defineAddon, defineOutput, type OutputContext, type Permutation, type Token } from "breacan";
+import { posix } from "node:path";
+import { defineAddon, defineOutput, type OutputContext, type Permutation, type Token } from "breacan";
 import { cssTypography, cssValue } from "breacan/css";
 
-// Each platform's theme has its own Look, so each has its own option.
-const look = (language: string, name: string) => ({ type: "string", description: `The Look of the ${name} theme: a preset (${language}, tinted, branded or theme), then any part that differs, such as "branded, colour=${language}" (docs/look.md).`, default: LOOK_DEFAULT }) as const;
 const options = {
-  path: { type: "string", description: "The TypeScript file to write, from the project root; it must end in .ts.", default: "ports/react-native/tokens.ts" },
-  iosLook: look("apple", "ios"),
-  androidLook: look("material", "android"),
+  path: { type: "string", description: "The folder for tokens.ios.ts and tokens.android.ts, from the project root.", default: "ports/react-native" },
 } as const;
+const moved = (platform: string) => `set ${platform}'s setting instead, under platforms in breacan.config.ts: platforms: { ${platform}: "branded" }, or run breacan look ${platform} branded (docs/settings.md)`;
+const removed = { iosLook: moved("ios"), androidLook: moved("android") };
 
 // A rem is the web's root font size, 16px by default; em and % depend on a parent React Native does not have.
 const REM = 16;
@@ -68,42 +66,30 @@ const textStyles = (tokens: Token[]): Tree => Object.fromEntries(tokens.flatMap(
   }]];
 }));
 
-// The native platform each platform base is: Apple's is iOS, Material's Android.
-const NATIVE: Record<string, string> = { apple: "ios", material: "android" };
-
-const fail = (message: string): never => { throw new Error(`react-native: ${message}`); };
-
-const write = ({ permutations, platforms, looks, options: { path }, warn }: OutputContext<{ path: string }>) => {
-  if (!path.endsWith(".ts")) throw new Error("react-native: path must end in .ts");
+const moduleOf = (permutations: Permutation[]): string => {
   const tokens: Record<string, Tree> = {};
   const styles: Record<string, Tree> = {};
-  for (const { mode, tokens: resolved } of permutations as Permutation[]) {
+  for (const { mode, tokens: resolved } of permutations) {
     tokens[mode.name] = tokenTree(resolved);
     styles[mode.name] = textStyles(resolved);
   }
-  const themes: Record<string, Record<string, { tokens: Tree; textStyles: Tree }>> = {};
-  for (const name of Object.keys(platforms)) {
-    // A platform React Native has no name for is left out, with a warning: the theme declares it for another output.
-    if (!Object.hasOwn(NATIVE, name)) { warn(`the platform ${JSON.stringify(name)} has no React Native name (apple is ios, material is android), so it is left out of themes`); continue; }
-    // A platform's theme is its family in the Look of its option, which has a default, so the core always gives it.
-    const own = (looks[name] ?? fail(`the core gave no Look for the platform ${name}`)).permutations;
-    for (const { mode, tokens: resolved } of own) (themes[NATIVE[name]] ??= {})[mode.name] = { tokens: tokenTree(resolved), textStyles: textStyles(resolved) };
-  }
-  const content = [
+  return [
     "// Dimensions are React Native points (a rem is 16), durations are milliseconds, and font families name the first installed face.",
     `export const tokens = ${JSON.stringify(tokens, null, 2)} as const;`,
     `export const textStyles = ${JSON.stringify(styles, null, 2)} as const;`,
     "export type ThemeMode = keyof typeof tokens;",
     "export type ThemeTokens = (typeof tokens)[ThemeMode];",
-    ...(Object.keys(themes).length ? [
-      `export const themes = ${JSON.stringify(themes, null, 2)} as const;`,
-      "export type ThemePlatform = keyof typeof themes;",
-      "export type Theme = (typeof themes)[ThemePlatform][ThemeMode];",
-    ] : []),
     "",
   ].join("\n");
-  return [{ path, content }];
+};
+
+// `platforms` holds only the platforms this output runs on that are on, so one switched off has no file.
+const write = ({ platforms, options: { path } }: OutputContext<{ path: string }>) => {
+  const folder = 'the folder for tokens.ios.ts and tokens.android.ts, such as "ports/react-native"';
+  if (!path.trim()) throw new Error(`react-native: path is empty; name ${folder}`);
+  if (/\.ts\/*$/.test(path)) throw new Error(`react-native: path "${path}" names a .ts file; it is ${folder}`);
+  return Object.entries(platforms).map(([platform, { permutations }]) => ({ path: posix.join(path, `tokens.${platform}.ts`), content: moduleOf(permutations) }));
 };
 
 /** The react-native addon: `addons: [reactNative]` in breacan.config.ts. */
-export default defineAddon({ name: "@breacan/react-native", parts: [defineOutput({ name: "react-native", title: "React Native", group: "apps", summary: "One typed file of the theme's values for a React Native or Expo app.", options, looks: { iosLook: "apple", androidLook: "material" }, write })] });
+export default defineAddon({ name: "@breacan/react-native", parts: [defineOutput({ name: "react-native", title: "React Native", group: "apps", summary: "A typed file of the theme's values for iOS and for Android, for a React Native or Expo app.", platforms: ["ios", "android"], options, removed, write })] });

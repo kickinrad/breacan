@@ -11,8 +11,8 @@
 // outlines the other parts that use the role being edited. The part sits in the hash as `part`.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
-import { columnsShown, onFrameLoad } from "/views/library/client.js";
-import { edit, keeping, list, reachOf, refusal } from "/views/editor/client.js";
+import { columnsShown, drawerOf, onFrameLoad } from "/views/library/client.js";
+import { edit, keeping, list, reachOf, refusal } from "/views/values/client.js";
 
 export const order = 80;
 
@@ -149,11 +149,12 @@ const NOTHING = "Nothing to inspect: Project live shows your app as it is. Tick 
 // The frame the inspector reads its values from: the one last clicked while its column shows, else the first column's.
 let clicked;
 const frameShown = () => {
-  const columns = columnsShown(route).filter((each) => state.renderers.includes(each));
+  // Each column shown, by the output whose renderer draws it.
+  const columns = columnsShown(route).map(drawerOf).filter((each) => state.renderers.includes(each));
   return columns.includes(clicked) ? clicked : columns[0];
 };
 // A frame as the Library names it: by its platform, or as the frame that draws the theme with no platform.
-const frameName = (name) => (state.platformOf[name] ? `the ${layerName(state.platformOf[name], state.languages)}` : `your theme's ${name}`);
+const frameName = (name) => (state.systemOf[name] ? `the ${layerName(state.systemOf[name], state.languages)}` : `your theme's ${name}`);
 
 // Opens a part in a mode, the route's unless a frame of another mode was clicked; the same part from another frame
 // reads that frame's values.
@@ -233,7 +234,7 @@ document.addEventListener("focusin", (event) => {
 });
 
 // Who set a property's value, in the words studio's sources use: the theme's own file or an input it runs is the theme's name, a
-// kit by its name, a base by its design language's name, and a value no role gives is the component's own default.
+// kit by its name, a base by its design system's name, and a value no role gives is the component's own default.
 const ORIGIN = {
   theme: () => state.theme,
   kit: () => (state.kits.length === 1 ? state.kits[0] : "A kit your theme uses"),
@@ -328,7 +329,7 @@ const property = (row) => {
     make("dt", { text: "Value" }), make("dd", { class: "value" }, drawn && HEX.test(drawn) && make("span", { class: "swatch", style: `background: ${drawn}`, "aria-hidden": "true" }), make("code", { text: drawn ?? "Not a single value" })),
     own && make("dd", { class: "platform-value" }, `${frameName(details.frame).replace(/^the /, "The ")} resolution's own value is `, make("code", { text: own }), ". The frame draws another."),
     make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) }),
-    // The frame's design language's own source for the role: published, derived, judged or kept.
+    // The frame's design system's own source for the role: published, derived, judged or kept.
     row.source && make("dt", { text: "Source" }),
     row.source && make("dd", { class: "source", "data-source": row.source.source, title: row.source.note },
       SOURCE[row.source.source](row.source.base), row.source.token && ", as ", row.source.token && make("code", { text: row.source.token }))),

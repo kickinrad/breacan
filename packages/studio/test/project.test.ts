@@ -142,7 +142,7 @@ test("Review lists a failing pair with its ways out, a person fixes it, and the 
   const dir = own(true);
   expect(breacan(dir, "check").exitCode).toBe(1);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=review`);
+  const page = await open(`${url}#view=theme&review=open`);
   await page.waitForSelector("#review .problem");
   // The pair has all three ways out; the addon's check runs once the theme holds.
   expect((await problems(page)).every(([kind]) => kind === "contrast")).toBe(true);
@@ -168,7 +168,7 @@ test("a person approves a pair with a reason, and a pair recorded with no reason
   const theme = read(dir, "theme.toml");
   writeFileSync(join(dir, "theme.toml"), `${theme}\n[contrast.exceptions.inverse]\nfg = "color.text.inverse"\nbg = "color.surface.inverse"\nmin = 1\n`);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=review`);
+  const page = await open(`${url}#view=theme&review=open`);
   await page.waitForSelector('#review .problem .chip.pending');
   expect(await page.$$eval("#review .chip.pending", (chips) => chips.map((each) => each.textContent))).toContain("Pending");
   // The pending exception is said in plain words, with the pair named as roles and no theme.toml section name.
@@ -193,7 +193,7 @@ test("a way out a problem lacks shows disabled with its reason, and the others s
   const dir = own();
   writeFileSync(join(dir, "brand.toml"), 'accent = "#0b5cad"\n');
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=review`);
+  const page = await open(`${url}#view=theme&review=open`);
   await page.waitForSelector('#review .problem[data-kind="app/named"]');
   const way = (name: string) => `#review .problem[data-kind="app/named"] [data-way="${name}"]`;
   expect(await page.$$eval('#review .problem[data-kind="app/named"] [data-way]', (ways) => ways.map((each) => each.getAttribute("data-way")))).toEqual(["fix", "edit", "approve"]);
@@ -210,7 +210,7 @@ test("a build that fails on a malformed exception shows its message in Review wi
   const dir = own();
   writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n[contrast.exceptions.bad]\nfg = "palette.sea"\nbg = "color.surface.default"\nmin = 3\nwhy = "a test"\n`);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=review`);
+  const page = await open(`${url}#view=theme&review=open`);
   await page.waitForSelector('#review .problem[data-kind="build"]');
   const text = (await page.textContent("#review"))!;
   expect(text).toContain("the bad exception fg palette.sea is not a role the build holds to a ratio");
@@ -221,5 +221,21 @@ test("a build that fails on a malformed exception shows its message in Review wi
     expect(answer.status).toBe(400);
     expect(((await answer.json()) as { error: string }).error).toContain(said);
   }
+  await page.close();
+});
+
+test("on a theme that has not built, Review's Edit on a failing pair opens its role's field in All values, and a valid value saves", async () => {
+  const dir = own(true);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme&review=open`);
+  await page.waitForSelector('#review .problem[data-kind="contrast"] [data-way="edit"] a');
+  await page.click('#review .problem[data-kind="contrast"] [data-way="edit"] a');
+  await page.waitForSelector("#values:not([hidden]) #role-color-text-inverse");
+  expect(await page.textContent('#values [role="alert"]')).toBe("The theme has not built yet, so there are no values to show.");
+  await page.selectOption("#role-color-text-inverse", "#");
+  await page.fill("#role-color-text-inverse-hex-text", "#1b2430");
+  await page.press("#role-color-text-inverse-hex-text", "Enter");
+  await page.waitForSelector("#status:text('Saved color.text.inverse and rebuilt')");
+  expect(read(dir, "theme.toml")).toContain('color.text.inverse = "#1b2430"');
   await page.close();
 });

@@ -5,7 +5,7 @@
 // One test for "leaves the project", on a path as `path.relative(root, file)` gives it: the folder above, anything under
 // it (`../x`), or an absolute path. A name that only starts with two dots (`..x.txt`) is inside.
 import { lstat, readlink } from "node:fs/promises";
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const leaves = (at) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
 
@@ -34,4 +34,15 @@ export const realLocation = async (target) => {
     current = sep;
   }
   return current;
+};
+
+/**
+ * `target`'s real location, refused when a link on the way (a folder, or the file itself) leads out of `realRoot`, the
+ * project's own real path. `what` starts the message, naming the path. A build holds every path to it before it writes
+ * or removes anything.
+ */
+export const realInside = async (realRoot, target, what) => {
+  const real = await realLocation(target);
+  if (leaves(relative(realRoot, real))) throw new Error(`${what}, which leads outside the project through a link`);
+  return real;
 };

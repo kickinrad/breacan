@@ -101,7 +101,7 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
       if (face) return { path, type: face.type, value: face.value, ref: { token: face }, css: `var(${cssVar(face)})` };
       return { path, type: token.type, value: token.value, css: cssValue(token) };
     }
-    // A part of a style no role carries: the base's token, which [platform.material.roles] sets.
+    // A part of a style no role carries: the base's token, which [system.material.roles] sets.
     if (group === "typescale" && !styleRole) {
       const token = role(path);
       return { path, type: token.type, value: token.value, css: cssValue(token) };

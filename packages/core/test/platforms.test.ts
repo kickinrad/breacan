@@ -5,7 +5,7 @@
 // Platform sets, token provenance and the theme's own [tokens], through the real CLI on a fixture. A stand-in output
 // writes what an output is given (ctx.permutations and ctx.platforms) as JSON, so each test reads what an output sees.
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,19 +18,19 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 const ADDON = `import { defineAddon, defineBase, defineInput, defineOutput } from "breacan";
 const colour = (hex) => ({ colorSpace: "srgb", components: [1, 2, 3].map((at) => parseInt(hex.slice(at * 2 - 1, at * 2 + 1), 16) / 255), hex });
 const platform = (name, light, dark) => defineBase({
-  name, base: "neutral", platform: true, modes: { light: "light", dark: "dark" },
+  name, base: "neutral", system: true, modes: { light: "light", dark: "dark" },
   tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: colour(scheme === "dark" ? dark : light) } }, color: { surface: { raised: { $type: "color", $value: colour(scheme === "dark" ? "#202020" : "#f5f5f5") } } } },
     mapping: { "color.surface.raised": { source: "published", resolved: true, note: name + " resolves its raised surface at runtime", symbols: { swift: name + ".raised" } } } }),
 });
 export default defineAddon({ name: "stand-ins", parts: [
   platform("fruit", "#aa0000", "#ff5555"), platform("mint", "#00aa00", "#55ff55"),
   defineBase({ name: "kitmodes", base: "neutral", modes: { night: "dark", day: "light" }, tokens: () => ({ tokens: {} }) }),
-  defineBase({ name: "badplat", base: "neutral", platform: true, tokens: () => ({ tokens: { color: { surface: { raised: { $type: "color", $value: colour("#303030") } } } } }) }),
-  defineBase({ name: "late", base: "neutral", platform: true, tokens: ({ scheme }) => ({ tokens: scheme === "dark" ? { late: { $type: "number", x: { $value: 1 } } } : {} }) }),
+  defineBase({ name: "badplat", base: "neutral", system: true, tokens: () => ({ tokens: { color: { surface: { raised: { $type: "color", $value: colour("#303030") } } } } }) }),
+  defineBase({ name: "late", base: "neutral", system: true, tokens: ({ scheme }) => ({ tokens: scheme === "dark" ? { late: { $type: "number", x: { $value: 1 } } } : {} }) }),
   defineBase({ name: "plain", base: "neutral", modes: { default: "light" }, tokens: () => ({ tokens: {} }) }),
   defineBase({ name: "kitbase", base: "neutral", tokens: () => ({ tokens: { kit: { $type: "dimension", gap: { $value: { value: 4, unit: "px" } } } } }) }),
   defineInput({ name: "from-input", load: () => ({ tokens: { input: { $type: "number", answer: { $value: 42 } } } }) }),
-  defineOutput({ name: "dump", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, platforms, theme, options }) => [{
+  defineOutput({ name: "dump", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, systems: platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
       modes: theme.modes,
       own: permutations.map((each) => ({ mode: each.mode.name, platform: each.platform ?? null, tokens: Object.fromEntries(each.tokens.map((token) => [token.path, [token.setBy, token.value?.hex ?? token.value]])), sets: Object.fromEntries([...each.tokens, ...each.components].map((token) => [token.path, token.set])), components: Object.fromEntries(each.components.map((token) => [token.path, token.setBy])) })),
@@ -67,7 +67,7 @@ ground = "#ffffff"
 [roles]
 color.surface.default = "ground"
 
-[platform.fruit.roles]
+[system.fruit.roles]
 "fruit.tint" = "#112233"
 
 [modes]
@@ -81,7 +81,7 @@ scheme = "dark"
 [modes.dark.palette]
 ground = "#0d1117"
 
-[modes.dark.platform.mint.roles]
+[modes.dark.system.mint.roles]
 "mint.tint" = "#445566"
 `;
 
@@ -125,22 +125,22 @@ test("each platform family carries its base's mapping, resolved rows and symbols
   expect(out.platforms.fruit.mapping["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
   expect(out.platforms.mint.mapping["color.surface.raised"].note).toBe("mint resolves its raised surface at runtime");
   // A platform whose base returns no mapping has an empty one.
-  expect(dump(project('name = "b"\n\n[platform.late]\n')).platforms.late.mapping).toEqual({});
+  expect(dump(project('name = "b"\n\n[system.late]\n')).platforms.late.mapping).toEqual({});
 });
 
 test("an error inside a platform's family names the platform, whatever the error", () => {
   const dir = project('name = "m"\nfoundation = "fruit"\n\n[tokens]\n"kit.brand" = "{fruit.tint}"\n');
-  const needy = `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 1, parts: [{ kind: "output", name: "needy", platform: "mint", write: () => [] }] }] });\n`;
+  const needy = `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 2, parts: [{ kind: "output", name: "needy", system: "mint", write: () => [] }] }] });\n`;
   writeFileSync(join(dir, "breacan.config.ts"), needy);
   // The theme's own family has fruit's tint, so the build gets through it; mint's family has no such token.
-  expect(breacan(dir, "build").stderr).toContain("in the platform mint: Missing token alias fruit.tint");
+  expect(breacan(dir, "build").stderr).toContain("in the system mint: Missing token alias fruit.tint");
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[platform.fruit.roles]", "[platform.pear.roles]"))).toContain("the platform pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
+  expect(says(BOTH.replace("[system.fruit.roles]", "[system.pear.roles]"))).toContain("the system pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
-  expect(Object.keys(dump(project('name = "bare"\n\n[platform.mint]\n')).platforms)).toEqual(["mint"]);
+  expect(Object.keys(dump(project('name = "bare"\n\n[system.mint]\n')).platforms)).toEqual(["mint"]);
 });
 
 test("each token says what set it: the theme's tables, the base chain, an input, a mode's tables", () => {
@@ -205,7 +205,7 @@ test("a theme's tokens reach every permutation of every output: the css, the dtc
   // The dark mode differs in one token, so its block carries that one among what varies.
   expect(css).toMatch(/\[data-theme="dark"\] \{[^}]*--kit-spacing-1: 0\.5rem;/);
   // Every platform family has them too.
-  const platformed = dump(project(`${TOKENS}\n[platform.mint]\n`));
+  const platformed = dump(project(`${TOKENS}\n[system.mint]\n`));
   expect(platformed.platforms.mint.permutations[0].tokens["kit.spacing.1"][0]).toBe("theme");
   expect(platformed.platforms.mint.permutations[1].tokens["kit.spacing.1"][1]).toEqual({ value: 0.5, unit: "rem" });
 });
@@ -232,12 +232,12 @@ test("a bad tokens entry fails, naming the table and the path", () => {
 
 test("every family has the theme's own modes, the platform base asked by scheme only", () => {
   // A one-mode light theme with a platform: the platform base declares light and dark, and the family has the one mode.
-  const one = dump(project('name = "one"\n\n[platform.fruit]\n'));
+  const one = dump(project('name = "one"\n\n[system.fruit]\n'));
   expect(one.own.map((each: any) => each.mode)).toEqual(["default"]);
   expect(one.platforms.fruit.modes).toEqual(["default"]);
   expect(one.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#aa0000");
   // A kit base that declares night and day, and a platform: both families have night and day, dark for night.
-  const kit = dump(project('name = "kit"\nfoundation = "kitmodes"\n\n[platform.fruit]\n'));
+  const kit = dump(project('name = "kit"\nfoundation = "kitmodes"\n\n[system.fruit]\n'));
   expect(kit.own.map((each: any) => each.mode)).toEqual(["night", "day"]);
   expect(kit.platforms.fruit.modes).toEqual(["night", "day"]);
   expect(kit.platforms.fruit.permutations[0].tokens["fruit.tint"][1]).toBe("#ff5555");
@@ -248,7 +248,7 @@ test("every family has the theme's own modes, the platform base asked by scheme 
 });
 
 test("a theme that starts from one platform base gets none of its values in another platform's family", () => {
-  const out = dump(project('name = "m"\nfoundation = "fruit"\n\n[platform.mint]\n'));
+  const out = dump(project('name = "m"\nfoundation = "fruit"\n\n[system.mint]\n'));
   // The theme's own resolutions are fruit's, since the theme starts from it.
   expect(out.own[0].tokens["fruit.tint"][1]).toBe("#aa0000");
   // Mint's family has mint's and leaves fruit's out; the mode follows the theme's.
@@ -274,10 +274,10 @@ test("each token's setBy names where its value came from, an alias's included, a
 });
 
 test("a tokens path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
-  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the platform base fruit; set it under platform.fruit.roles');
-  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the platform base mint; set it under modes.dark.platform.mint.roles');
+  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the design system fruit; set it under system.fruit.roles');
+  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the design system mint; set it under modes.dark.system.mint.roles');
   // A platform token the base sets in one mode only is still the platform's, whichever mode comes first.
-  expect(says(`${BOTH}\n[platform.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the platform base late; set it under platform.late.roles");
+  expect(says(`${BOTH}\n[system.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the design system late; set it under system.late.roles");
   // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
   expect(says('name = "t"\nfoundation = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
 });
@@ -292,19 +292,19 @@ test("a group with a child named value is a group of tokens, not a token spec", 
 
 test("an output that needs a platform gets its family with no table, and one that needs a non-platform base fails", () => {
   const dir = project('name = "n"\n');
-  const needy = (platform: string) => `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 1, parts: [{ kind: "output", name: "needy", platform: ${JSON.stringify(platform)}, write: ({ platforms }) => [{ path: "needy.json", content: JSON.stringify({ platforms: Object.keys(platforms), tint: platforms.mint?.permutations[0].tokens.find((token) => token.path === "mint.tint")?.value.hex }) }] }] }] });\n`;
+  const needy = (platform: string) => `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 2, parts: [{ kind: "output", name: "needy", system: ${JSON.stringify(platform)}, write: ({ systems: platforms }) => [{ path: "needy.json", content: JSON.stringify({ platforms: Object.keys(platforms), tint: platforms.mint?.permutations[0].tokens.find((token) => token.path === "mint.tint")?.value.hex }) }] }] }] });\n`;
   writeFileSync(join(dir, "breacan.config.ts"), needy("mint"));
   expect(breacan(dir, "build").stderr).toBe("");
   expect(JSON.parse(readFileSync(join(dir, "needy.json"), "utf8"))).toEqual({ platforms: ["mint"], tint: "#00aa00" });
   writeFileSync(join(dir, "breacan.config.ts"), needy("plain"));
-  expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform plain, which names a base that is not a platform base (platform bases: fruit, mint, badplat, late)");
+  expect(breacan(dir, "build").stderr).toContain("the output needy needs the system plain, which names a base that is not a design system (systems: fruit, mint, badplat, late)");
   writeFileSync(join(dir, "breacan.config.ts"), needy("pear"));
-  expect(breacan(dir, "build").stderr).toContain("the output needy needs the platform pear, which names no base this project has");
+  expect(breacan(dir, "build").stderr).toContain("the output needy needs the system pear, which names no base this project has");
 });
 
 test("a contrast failure in a platform's family names the platform and keeps the cause", () => {
-  const said = says('name = "p"\n\n[platform.badplat]\n');
-  expect(said).toContain('the mode "default" of the platform badplat does not hold:');
+  const said = says('name = "p"\n\n[system.badplat]\n');
+  expect(said).toContain('the mode "default" of the system badplat does not hold:');
   expect(said).toMatch(/color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.raised \(#303030\), below the 4\.5:1 it needs/);
   // The theme's own resolutions, which do not have that base, are fine.
   expect(says('name = "p"\n')).toBe("");
@@ -328,17 +328,20 @@ import standIns from "./stand-ins.ts";
 globalThis.__calls = 0;
 const probe = defineAddon({ name: "probe", parts: [
   defineBase({ name: "counted", base: "neutral", tokens: () => { if (process.env.BOMB) throw new Error("bomb"); globalThis.__calls++; return { tokens: {} }; } }),
-  defineOutput({ name: "tint", platform: "mint", options: { tone: { type: "string", description: "x", default: "cool" } }, write: () => {
+  defineOutput({ name: "tint", system: "mint", options: { tone: { type: "string", description: "x", default: "cool" } }, write: () => {
     writeFileSync("side-effect.txt", "ran");
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
   } }),
   defineOutput({ name: "other", options: { secret: { type: "string", description: "x", default: "hidden" } }, write: () => [] }),
-  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, platforms, mappings, outputs, problems, build, reload, parts }) => {
+  defineCommand({ name: "facts", summary: "s", run: async ({ args, theme, tokens, systems, mappings, snapshot, outputs, problems, build, reload, parts, platforms, drawer }) => {
     const out = {};
     for (const call of args) {
       if (call === "theme") out.theme = await theme();
       if (call === "mappings") out.mappings = await mappings().catch((error) => ({ error: error.message }));
-      if (call === "platforms") out.platforms = await platforms();
+      if (call === "systems") out.systems = await systems();
+      if (call === "tokens") out.tokens = await tokens();
+      if (call === "snapshot") out.snapshot = await snapshot();
+      if (call === "drawers") out.drawers = Object.fromEntries(await Promise.all(Object.keys(await platforms()).map(async (each) => [each, await drawer(each).catch((error) => ({ error: error.message }))])));
       if (call === "outputs") out.outputs = await outputs();
       if (call === "problems") out.problems = await problems();
       if (call === "calls") (out.calls ??= []).push(globalThis.__calls);
@@ -387,9 +390,9 @@ test("outputs() reads the receipt: each output with its own options and the file
   expect(said.stderr).toBe("");
   // Only an output's own schema keys show, not a sibling's `secret`; a path is as the receipt lists it.
   expect(said.out.outputs).toEqual([
-    { name: "css", addon: "breacan", options: { css: true, path: "src/styles/tokens.css", fonts: "src/styles/fonts", fontsFrom: "src/styles" }, files: ["src/styles/tokens.css"] },
+    { name: "css", addon: "breacan", platforms: ["web"], options: { css: true, path: "src/styles/tokens.css", fonts: "src/styles/fonts", fontsFrom: "src/styles" }, files: ["src/styles/tokens.css"] },
     { name: "dump", addon: "stand-ins", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] },
-    { name: "tint", addon: "probe", platform: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
+    { name: "tint", addon: "probe", system: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
     { name: "other", addon: "probe", options: { secret: "shown" }, files: [] },
   ]);
   // A read is not a build: no writer ran.
@@ -440,7 +443,7 @@ test("the receipt names the output that wrote each file and every output that ra
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
 
-test("theme() reads theme.toml and runs no base, while mappings() and platforms() resolve the bases", () => {
+test("theme() reads theme.toml and runs no base, while mappings() and systems() resolve the bases", () => {
   const dir = factsProject();
   const said = facts(dir, { BOMB: "1" }, "theme", "mappings");
   expect(said.out.theme.bases).toEqual(["counted", "neutral"]);
@@ -448,22 +451,52 @@ test("theme() reads theme.toml and runs no base, while mappings() and platforms(
   expect(said.out.mappings).toEqual({ error: expect.stringContaining("bomb") });
 });
 
-test("mappings() holds every base of every chain by name, and platforms() leaves the tables to it", () => {
+test("mappings() holds every base of every chain by name, and systems() leaves the tables to it", () => {
   const dir = factsProject();
-  const { out } = facts(dir, {}, "mappings", "platforms");
+  const { out } = facts(dir, {}, "mappings", "systems");
   // The theme's own chain (neutral; `counted` returns none) and each platform's, platform bases included.
   expect(Object.keys(out.mappings).sort()).toEqual(["fruit", "mint", "neutral"]);
   expect(out.mappings.fruit["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
   expect(out.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
   expect(out.mappings.neutral["color.surface.default"].source).toBeString();
-  expect(Object.keys(out.platforms)).toEqual(["fruit", "mint"]);
-  expect(Object.keys(out.platforms.mint)).toEqual(["permutations", "language"]);
-  expect(out.platforms.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
+  expect(Object.keys(out.systems)).toEqual(["fruit", "mint"]);
+  expect(Object.keys(out.systems.mint)).toEqual(["permutations", "language"]);
+  expect(out.systems.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);
 });
 
-test("mappings() and platforms() resolve the theme on each call, so they follow an edit to any input", () => {
+test("a project's own command still has tokens(), systems() and mappings(), and each gives what the snapshot's resolutions hold", () => {
   const dir = factsProject();
-  const { out } = facts(dir, {}, "mappings", "calls", "platforms", "calls");
+  const { out } = facts(dir, {}, "tokens", "systems", "mappings", "snapshot");
+  expect(out.tokens.map((each: any) => each.mode.name)).toEqual(["light", "dark"]);
+  expect(out.tokens).toEqual(out.snapshot.resolved.permutations);
+  expect(out.systems).toEqual(out.snapshot.resolved.systems);
+  expect(out.mappings).toEqual(out.snapshot.resolved.mappings);
+});
+
+test("the snapshot's report names each platform's drawer as drawer() does, and why nothing draws one", () => {
+  const dir = factsProject();
+  // Nothing draws web here: the snapshot says why, in drawer()'s words, beside the platform's state.
+  const none = facts(dir, {}, "snapshot", "drawers").out;
+  expect(none.drawers.web.error).toContain("nothing draws web");
+  expect(none.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", undrawn: none.drawers.web.error } });
+  // With a web renderer installed, it names the one drawer() names.
+  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('defineOutput({ name: "other"', 'defineOutput({ name: "web", write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "other"'));
+  const drawn = facts(dir, {}, "snapshot", "drawers").out;
+  expect(drawn.drawers.web).toBe("web");
+  expect(drawn.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", drawer: "web" } });
+});
+
+test("a snapshot of a theme whose base fails keeps its theme and says why it has no resolutions", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, { BOMB: "1" }, "theme", "snapshot");
+  expect(out.snapshot.theme).toEqual(out.theme);
+  expect(out.snapshot.resolved).toEqual({ error: expect.stringContaining("bomb") });
+  expect(out.snapshot.problems).toEqual([expect.objectContaining({ kind: "build", message: expect.stringContaining("bomb") })]);
+});
+
+test("mappings() and systems() resolve the theme on each call, so they follow an edit to any input", () => {
+  const dir = factsProject();
+  const { out } = facts(dir, {}, "mappings", "calls", "systems", "calls");
   expect(out.calls[1]).toBeGreaterThan(out.calls[0]);
 });
 
@@ -663,6 +696,28 @@ test("a build never writes outside the project through a link: not under a folde
   symlinkSync(join(inside, "real"), join(inside, "src"));
   expect(breacan(inside, "build").exitCode).toBe(0);
   expect(readFileSync(join(inside, "real/styles/tokens.css"), "utf8")).toContain("--");
+});
+
+test("a build never cleans up outside the project through a link: a stale output under a folder that now leads out fails by name", () => {
+  const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
+  dirs.push(outside);
+  const dir = factsProject();
+  writeFileSync(join(dir, "theme.toml"), 'name = "stale"\n');
+  writeFileSync(join(dir, "breacan.config.ts"), "export default {};\n");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // The folder moves outside and a link takes its place, so the file there still has the bytes the receipt holds.
+  cpSync(join(dir, "src"), join(outside, "src"), { recursive: true });
+  rmSync(join(dir, "src"), { recursive: true });
+  symlinkSync(join(outside, "src"), join(dir, "src"));
+  const kept = readFileSync(join(outside, "src/styles/tokens.css"), "utf8");
+  const held = readFileSync(join(dir, "breacan.receipt.json"), "utf8");
+  writeFileSync(join(dir, "breacan.config.ts"), "export default { options: { breacan: { css: false } } };\n");
+  const refused = breacan(dir, "build");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain("the last build wrote src/styles/tokens.css, which leads outside the project through a link");
+  expect(readFileSync(join(outside, "src/styles/tokens.css"), "utf8")).toBe(kept);
+  // Refused before any change: the receipt is as the first build left it, with no building mark.
+  expect(readFileSync(join(dir, "breacan.receipt.json"), "utf8")).toBe(held);
 });
 
 test("a build does not create a file outside the project through a link to a file that is not there yet", () => {

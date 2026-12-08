@@ -6,7 +6,7 @@
 // faces its stylesheets name, served beside the page, and keeps each text style's tracking as letter-spacing. The
 // Material frame draws its icons as Material Symbols glyphs. Apple's frame stands Inter in for SF Pro off Apple devices.
 import { expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -20,6 +20,8 @@ setup();
 // normal), Material's body-large 0.5px (TypeScaleTokens.kt, material/material.tokens.json) and Apple's Body -0.43pt
 // (HIG Typography, tracking values).
 const TRACKING: Record<string, string> = { display: "-1px", title: "-0.5px", label: "1px", caption: "0.75px" };
+// Web follows Material at branded in the fixture, so its body style is Material's, as the Material frame's is.
+// Web follows the foundation, whose body style keeps its tracking; Android follows Material, and iOS Apple.
 const BODY: Record<string, string> = { web: "normal", material: "0.5px", apple: "-0.43px" };
 const DRAWN: Record<string, Record<string, string>> = {
   web: { display: "h1", title: "h2", body: "body", label: ".bc-button", caption: "figcaption" },
@@ -73,16 +75,15 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
     expect(icon.family).toBe('"Material Symbols Outlined"');
     expect(icon.wide, icon.name!).toBeLessThanOrEqual(icon.size);
   }
-  // The theme's own frame draws its icon set, the base's Lucide, as strokes.
-  expect(await web.evaluate(() => document.querySelector(".bc-icon")!.tagName.toLowerCase())).toBe("svg");
+  // Web follows the foundation, which is no system, so its frame keeps the theme's own icons, not Material's.
+  expect(await web.evaluate(() => getComputedStyle(document.querySelector(".bc-icon")!).fontFamily)).not.toContain("Material Symbols");
 
-  // A font file is served beside the framed page; the written pages name none, since each is one inlined file.
-  const file = await page.evaluate(async () => {
-    const response = await fetch("/frame/material/fonts/material-symbols-outlined-latin-wght-normal.woff2");
+  // A font file is served beside the framed page: a column's, and an output's that the Theme page draws.
+  const files = await page.evaluate(async () => Promise.all(["/platform/android/", "/frame/material/"].map(async (folder) => {
+    const response = await fetch(`${folder}fonts/material-symbols-outlined-latin-wght-normal.woff2`);
     return { status: response.status, type: response.headers.get("content-type") };
-  });
-  expect(file).toEqual({ status: 200, type: "font/woff2" });
-  for (const written of ["ports/web/index.html", "ports/material/index.html", "ports/apple/index.html"]) expect(readFileSync(join(dir, written), "utf8"), written).not.toContain("@font-face");
+  })));
+  expect(files).toEqual([{ status: 200, type: "font/woff2" }, { status: 200, type: "font/woff2" }]);
   await page.close();
 });
 

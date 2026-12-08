@@ -14,9 +14,9 @@ setup();
 
 test("the Material frame shows elevation levels 0 to 5 as distinct two-layer shadows, and its transitions spring", async () => {
   const dir = project();
-  // A theme's own shadow colour, a deep indigo, under [platform.material.roles].
+  // A theme's own shadow colour, a deep indigo, under [system.material.roles].
   const theme = join(dir, "theme.toml");
-  writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[platform.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
+  writeFileSync(theme, `${readFileSync(theme, "utf8").replace("[palette]\n", '[palette]\ndusk = "#1a237e"\n')}\n[system.material.roles]\nmd.sys.color.shadow = "dusk"\n`);
   expect(breacan(dir, "build").out).toContain("wrote");
   const { url } = await studio(dir);
   // Material's elevation levels are its own preview in the Library.
@@ -53,16 +53,22 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
 });
 
 test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
-  // The fixture starts from neutral, so its own tokens.css has no --md-sys-color-shadow and its own red. Both Material
-  // outputs take Material's colour, so their red is Material's, harmonized toward the theme's primary (docs/look.md).
-  const config = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8").replace('"@breacan/material": { webLook: "branded" }', '"@breacan/material": { sysLook: "material", webLook: "material" }');
-  expect(config).toContain("sysLook");
+  // The fixture starts from neutral, so its tokens.css with Web on the theme has no --md-sys-color-shadow and its own red.
+  // With Web at Material's colour, the Material outputs' red is Material's, harmonized toward the theme's primary
+  // (docs/settings.md). Web's one setting reaches tokens.css too, so the theme's comes from a build with Web on the theme.
+  const fixture = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8");
+  const config = fixture.replace('platforms: { android: "branded" }', 'platforms: { web: { follows: "material", setting: "material" }, android: "branded" }');
+  expect(config).toContain('setting: "material"');
   const dir = project(config);
   expect(breacan(dir, "build").out).toContain("wrote");
-  const [tokens, components, sys, html] = ["styles/tokens.css", "ports/material/components.css", "ports/md-sys/md-sys.css", "ports/material/index.html"].map((path) => readFileSync(join(dir, path), "utf8"));
+  // The fixture as it is: Web follows the foundation, at theme.
+  const plain = project(fixture);
+  expect(breacan(plain, "build").out).toContain("wrote");
+  const tokens = readFileSync(join(plain, "styles/tokens.css"), "utf8");
+  const [components, sys] = ["ports/material/components.css", "ports/md-sys/md-sys.css"].map((path) => readFileSync(join(dir, path), "utf8"));
   expect(tokens).not.toContain("--md-sys-color-shadow");
-  // The page's default mode, on :root.
-  const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
+  // The default mode of the Material files, on :root.
+  const root = (name: string) => `${components}\n${sys}`.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
   const red = root("color-status-danger-default")!;
   expect(red).toMatch(/^#[0-9a-f]{6}$/);
   expect(tokens).not.toContain(`--color-status-danger-default: ${red};`);

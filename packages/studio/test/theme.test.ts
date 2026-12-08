@@ -9,7 +9,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import themeView, { attempt, readGuidance } from "../src/views/theme/server.ts";
+import themeView, { attempt } from "../src/views/theme/server.ts";
 import { breacan, browser, here, open, project, read, route, setup, studio } from "./harness.ts";
 
 setup();
@@ -23,7 +23,8 @@ import studio from "@breacan/studio";
 
 export default defineConfig({
   addons: [web, material, apple, studio],
-  options: { breacan: { path: "styles/tokens.css" }, "@breacan/apple": { look: "tinted" } },
+  options: { breacan: { path: "styles/tokens.css" } },
+  platforms: { ios: "tinted" },
 });
 `;
 const onMaterial = (dir: string) => writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));
@@ -33,7 +34,7 @@ const plain = (line: string) => line.replace(/^breacan: /, "").replace(/[;,]?\s*
 test("the Theme page is a specimen: foundation, check, each mode's colour roles, palette, type, corners, spacing, live components with badges, and guidance", async () => {
   const dir = project(CONFIG);
   onMaterial(dir);
-  writeFileSync(join(dir, "notes.md"), "# harbour\n\n## Character\n\nA calm harbour at dawn.\n\n## Rules\n\n- Keep `sea` for actions.\n- Say a fact once.\n");
+  writeFileSync(join(dir, "notes.md"), "# harbour\n\n## Character\n\nA calm harbour at dawn.\n\n##\tDo and Don't\n\n- Keep `sea` for actions.\n- Say a fact once.\n");
   const built = breacan(dir, "build");
   expect(built.exitCode, built.out).toBe(0);
   const { url } = await studio(dir);
@@ -60,8 +61,8 @@ test("the Theme page is a specimen: foundation, check, each mode's colour roles,
   }
   // Who set the roles: the fixture sets a few, and Material 3 gives the rest.
   expect(await page.textContent("#theme-colours .count")).toMatch(/^\d+ from harbour · \d+ from Material 3$/);
-  // A role links to its field on the Roles page.
-  expect(await page.getAttribute('#theme-colours [data-mode="night"] [data-role="color.accent.default"] a', "href")).toBe("#view=roles&mode=night");
+  // A role links to its row of All values.
+  expect(await page.getAttribute('#theme-colours [data-mode="night"] [data-role="color.accent.default"] a', "href")).toBe("#view=values&mode=night");
 
   // The palette: each colour in both modes, grouped by what it colours, with its source.
   expect(await page.$eval('[data-palette="sea"]', (row) => row.closest("[data-group]")!.getAttribute("data-group"))).toBe("accents");
@@ -88,7 +89,7 @@ test("the Theme page is a specimen: foundation, check, each mode's colour roles,
   expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/material/", "/frame/material/", "/frame/material/"]);
 
   // The kit's guidance from notes.md: each section's heading, its paragraphs and lists, and code as code.
-  expect(await page.$$eval("#theme-guidance h4", (list) => list.map((each) => each.textContent))).toEqual(["Character", "Rules"]);
+  expect(await page.$$eval("#theme-guidance h4", (list) => list.map((each) => each.textContent))).toEqual(["Character", "Do and Don't"]);
   expect(await page.textContent("#theme-guidance .rule:first-of-type p")).toBe("A calm harbour at dawn.");
   expect(await page.$$eval("#theme-guidance li", (list) => list.map((each) => each.textContent))).toEqual(["Keep sea for actions.", "Say a fact once."]);
   expect(await page.textContent("#theme-guidance li code")).toBe("sea");
@@ -216,7 +217,7 @@ test("a theme with no notes.md says where its guidance goes, and one on Breacán
   const { url } = await studio(dir);
   const page = await open(url);
   await page.waitForSelector("#theme-guidance");
-  expect(await page.textContent("#theme-sources")).toBe("Foundation: Breacán");
+  expect(await page.textContent("#theme-sources")).toBe("Foundation: Default");
   expect(await page.textContent("#theme-guidance p")).toBe("No guidance yet. Write the kit's design rules in notes.md beside theme.toml, and they show here.");
   // The web frame draws the theme as it is, so its sections carry no source and the captions no badge.
   expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/web/", "/frame/web/", "/frame/web/"]);
@@ -268,12 +269,6 @@ test("a fact that fails with a thrown string keeps the string, so no page reads 
   expect(await attempt(() => Promise.reject(new Error("the sea is deep")))).toEqual({ error: "the sea is deep" });
 });
 
-test("guidance reads notes.md's sections: a paragraph across lines is one, a list keeps its items, and text before the first section is the title's", () => {
-  expect(readGuidance("# Kit\n\nAn intro.\n\n## Character\n\nCalm and\nquiet.\n\n- one\n- two\n\nAfter.\n\n## Empty\n")).toEqual([
-    { heading: "Character", blocks: [{ kind: "p", text: "Calm and quiet." }, { kind: "ul", items: ["one", "two"] }, { kind: "p", text: "After." }] },
-  ]);
-});
-
 test("the badge and the Theme page read the check afresh, so a file edited by hand shows without a build", async () => {
   const dir = project(CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -308,7 +303,10 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-check");
-  expect(await page.getAttribute("#check", "data-count")).toBe("build");
+  // The theme does not build, but its problems say what to fix, so the badge counts them.
+  const count = String((await (await fetch(new URL("/api/state", url))).json() as { problems: unknown[] }).problems.length);
+  expect(Number(count)).toBeGreaterThan(20);
+  expect([await page.getAttribute("#check", "data-count"), await page.textContent("#check")]).toEqual([count, `${count} problems`]);
   // No build has drawn, so the specimen says so rather than drawing nothing.
   expect(await page.textContent("#theme > p.build")).toBe("Not read while theme.toml does not build.");
   // The build's message says it in one line, not as the wall of pairs.
@@ -326,17 +324,17 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
     return block!.match(new RegExp(`^color\\.text\\.muted \\(#\\w+\\) reads ([\\d.]+):1 on color\\.surface\\.${surface} `, "m"))?.[1];
   };
   const surfaceLine = lines.find((line) => line.startsWith("On color.surface.default"))!;
-  for (const [place, label] of [['"day"', "day"], ['"day" of the platform material', "day (material)"], ['"day" of the platform apple', "day (apple)"]]) {
+  for (const [place, label] of [['"day"', "day"], ['"day" of the system material', "day (material)"], ['"day" of the system apple', "day (apple)"]]) {
     expect(surfaceLine, label).toContain(`${label} ${printedRatio(place!, "default")}:1`);
   }
   expect(new Set(["day", "day (material)", "day (apple)"].map((label) => surfaceLine.match(new RegExp(`${label.replace(/[()]/g, "\\$&")} ([\\d.]+):1`))![1])).size).toBeGreaterThan(1);
-  // The role links to the Roles page, and a component part it reaches to the inspector.
-  expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=roles&mode=day");
+  // The role links to All values, and a component part it reaches to the inspector.
+  expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=values&mode=day");
   expect(await page.$$eval('#theme-check .pairs a[href*="view=component"]', (links) => links.map((each) => each.getAttribute("href")))).toEqual(expect.arrayContaining(["#view=component&name=text-field&part=placeholder&mode=day"]));
   // The frames say there is no build to show yet, and why.
   await page.goto(`${url}#view=screen&name=sign-in`);
   await page.reload();
-  const drawn = await (await (await page.waitForSelector('iframe[data-renderer="web"]'))!.contentFrame())!.waitForSelector("body[data-error]");
+  const drawn = await (await (await page.waitForSelector('iframe[data-platform="web"]'))!.contentFrame())!.waitForSelector("body[data-error]");
   expect(await drawn.textContent()).toContain("No build has drawn yet");
   await page.close();
 });
@@ -375,24 +373,25 @@ test("Check says a problem once, and a narrow page breaks no name mid-word and s
   await page.close();
 });
 
-test("a role links to its field on the Roles page, and Rebuild writes an output edited by hand again", async () => {
+test("a role links to its row of All values with its field focused, and Rebuild writes an output edited by hand again", async () => {
   const dir = project(CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-colours");
   await page.click('#theme-colours [data-mode="day"] [data-role="color.accent.default"] a');
-  await page.waitForSelector("#editor:not([hidden])");
+  await page.waitForSelector("#values:not([hidden])");
   // The field of the role has the focus, not the top of the page.
   await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, "color.accent.default");
   expect(await page.evaluate(() => document.activeElement!.tagName)).toBe("SELECT");
-  // A role in a group the page keeps folded: the group opens, and the field has the focus.
+  // A role of another kind, under a source filter: the page shows its kind from every source, with its field focused.
+  await page.click('#token-kinds button[data-value="Shape"]');
+  await page.click('#token-sources button[data-value="theme"]');
   await page.goto(`${url}#view=theme`);
   await page.waitForSelector("#theme-colours");
-  expect(await page.evaluate(() => [...document.querySelectorAll("#editor [data-role]")].find((row) => (row as HTMLElement).dataset.role === "color.status.info.muted")?.closest("details")?.open)).toBe(false);
   await page.click('#theme-colours [data-mode="day"] [data-role="color.status.info.muted"] a');
   await page.waitForFunction((name) => document.activeElement?.getAttribute("aria-label") === name, "color.status.info.muted");
-  expect(await page.evaluate(() => document.activeElement!.closest("details")!.open)).toBe(true);
+  expect(await page.$$eval('#values [aria-pressed="true"]', (list) => list.map((each) => each.getAttribute("data-value")))).toEqual(["Colour", ""]);
   // A hand edit to an output: Check says it once, and Rebuild puts the file back.
   writeFileSync(join(dir, "styles/tokens.css"), `${read(dir, "styles/tokens.css")}\n`);
   await page.goto(`${url}#view=theme`);
@@ -403,7 +402,7 @@ test("a role links to its field on the Roles page, and Rebuild writes an output 
   // The build reloads the page's facts, and the check now passes.
   await page.waitForFunction(() => document.getElementById("theme-verdict")?.textContent?.includes("Check passes"));
   expect(breacan(dir, "check").exitCode).toBe(0);
-  await page.waitForSelector('#check[data-count="0"]');
+  await page.waitForSelector('#check[data-count="0"]', { state: "attached" });
   await page.close();
 });
 
@@ -432,7 +431,7 @@ test("studio opens on a theme.toml that does not parse, or names a base that is 
     expect(await page.$("#theme-colours")).toBeNull();
     // Fixed on disk, studio builds it, and the page has facts again.
     writeFileSync(join(dir, "theme.toml"), read(project(CONFIG), "theme.toml"));
-    await page.waitForSelector('#check[data-count="0"]', { timeout: 30_000 });
+    await page.waitForSelector('#check[data-count="0"]', { state: "attached", timeout: 30_000 });
     await page.close();
   }
 }, 90_000);
@@ -446,7 +445,7 @@ test("before the first build, Check names the missing receipt once", async () =>
   await page.close();
 });
 
-test("a failure in night only links its summary to night's Roles page", async () => {
+test("a failure in night only links its summary to night's All values", async () => {
   const dir = project(CONFIG);
   // Dark grey muted text on night's dark surfaces misses its floor in night alone.
   const theme = read(dir, "theme.toml").replace('[modes.night.roles]', '[modes.night.roles]\ncolor.text.muted = "dim"').replace('[modes.night.palette]', '[modes.night.palette]\ndim = "#333333"');
@@ -455,7 +454,7 @@ test("a failure in night only links its summary to night's Roles page", async ()
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-check details.contrast");
-  expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=roles&mode=night");
+  expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=values&mode=night");
   await page.close();
 });
 

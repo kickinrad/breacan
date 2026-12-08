@@ -175,7 +175,7 @@ test("a role in a mode is checked against that mode's tables: a colour the mode 
   const run = (text: string) => breacan(project(text), "build").stderr;
   expect(run(THEME.replace('"#275d83"', '"nowhere"'))).toContain("modes.day.roles color.accent.default");
   expect(run(THEME.replace('"day.ground"', '"night.nothing"'))).toContain("the mode night has no palette colour nothing");
-  expect(run(`${THEME}\n[modes.day.platform.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the platform material names no base this project has (bases: neutral)");
+  expect(run(`${THEME}\n[modes.day.system.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the system material names no base this project has (bases: neutral)");
 });
 
 test("a decimal length is a length even when a mode has a number for a name", async () => {
@@ -252,7 +252,7 @@ test("a mode named for an Object property builds, since no lookup reads the prot
 });
 
 test("a part name with a dot is refused, so a set made for a mode cannot meet a part's", () => {
-  const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 1, parts: [{ kind: "input", name: "neutral.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
+  const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 2, parts: [{ kind: "input", name: "neutral.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
   expect(says(THEME, config)).toContain('extra: a part\'s name cannot hold a "." ("neutral.night")');
 });
 

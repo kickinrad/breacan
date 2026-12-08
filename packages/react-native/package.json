@@ -1,7 +1,7 @@
 {
   "name": "@breacan/react-native",
   "version": "0.0.0",
-  "description": "Breacán output: React Native and Expo tokens as a typed TypeScript file.",
+  "description": "Breacán output: React Native and Expo tokens as a typed TypeScript file for iOS and for Android.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",

@@ -13,13 +13,14 @@ import { breacan, browser, changed, frameOf, here, open, post, project, read, ro
 
 setup();
 
-test("studio shows web, material and apple frames, each with every component and no unresolved role, in every mode", async () => {
+test("studio shows a web, an iOS and an Android column, each with every component and no unresolved role, in every mode", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  // A frame per output with a renderer, in the config's order, and none for the outputs without one (css).
-  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "material", "apple"]);
+  // A column per platform that is on, each drawn by the renderer of the system it follows: Web by the core's, iOS by
+  // Apple's and Android by Material's.
+  expect(await page.$$eval("iframe[data-platform]", (frames) => frames.map((each) => [each.getAttribute("data-platform"), each.getAttribute("data-renderer")]))).toEqual([["web", "web"], ["ios", "apple"], ["android", "material"]]);
   for (const mode of ["day", "night"]) {
     await page.check(`input[name="mode"][value="${mode}"]`);
     for (const platform of ["web", "material", "apple"]) {
@@ -79,23 +80,23 @@ test("a screen opens alone in every frame; a component shows alone at the top of
   await page.close();
 });
 
-test("the Library names the web column for the theme and every other column its design language, in the bar too", async () => {
+test("Preview names each column by its platform, in the bar too", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  const labels = ["harbour", "Material 3", "Apple"];
+  const labels = ["Web", "iOS", "Android"];
   expect(await page.$$eval("#bar-cols label", (list) => list.map((each) => each.textContent))).toEqual(labels);
   expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(labels);
   await page.close();
 });
 
-test("the header shows the foundation and a check badge that counts what breacan check prints and opens the Theme page", async () => {
+test("the header shows the foundation and a check badge that counts what breacan check prints and opens the review panel", async () => {
   const dir = project();
   writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   // Two outputs edited by hand: check prints a line for each.
-  for (const file of ["styles/tokens.css", "ports/apple/index.html"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
+  for (const file of ["styles/tokens.css", "ports/web/components.css"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
   const { exitCode, out } = breacan(dir, "check");
   expect(exitCode).toBe(1);
   const printed = out.trim().split("\n");
@@ -106,15 +107,15 @@ test("the header shows the foundation and a check badge that counts what breacan
   expect(await page.getAttribute("#check", "data-count")).toBe(String(printed.length));
   expect(await page.textContent("#check")).toBe("2 problems");
   await page.click("#check");
-  await page.waitForSelector("#theme:not([hidden])");
-  expect(route(page)).toMatchObject({ view: "theme", mode: "day" });
+  await page.waitForSelector("#review:not([hidden]) .problem");
+  expect(route(page)).toMatchObject({ view: "theme", mode: "day", review: "open" });
   expect(await page.isHidden("#library")).toBe(true);
   expect(await page.$$eval("#theme .problems li", (items) => items.map((each) => each.textContent))).toEqual(printed.map((line) => line.replace(/^breacan: /, "").replace(/[;,]?\s*(?:change the kit's inputs and )?run breacan build(?: to make it, then commit it)?\.?$/, "").trim()));
-  // Once the outputs are rebuilt, the badge says the check passes.
+  // Once the outputs are rebuilt, the check passes and the badge goes.
   expect(breacan(dir, "build").exitCode).toBe(0);
   const fresh = await studio(dir);
   const again = await open(fresh.url);
-  expect([await again.getAttribute("#check", "data-count"), await again.textContent("#check")]).toEqual(["0", "Check passes"]);
+  expect([await again.getAttribute("#check", "data-count"), await again.isHidden("#check")]).toEqual(["0", true]);
   await page.close();
   await again.close();
 });
@@ -125,12 +126,12 @@ test("a link copied from the address bar reopens the same view, columns, mode an
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=slider&part=thumb`);
   await page.check('input[name="mode"][value="night"]');
-  await page.click('#bar-cols label:has-text("harbour")');
+  await page.click('#bar-cols label:has-text("Web")');
   await page.waitForFunction(() => location.hash.includes("cols="));
   const link = page.url();
-  expect(route(page)).toEqual({ view: "component", name: "slider", cols: "material,apple", mode: "night", part: "thumb" });
+  expect(route(page)).toEqual({ view: "component", name: "slider", cols: "ios,android", mode: "night", part: "thumb" });
   const reopened = await open(link);
-  expect(route(reopened)).toEqual({ view: "component", name: "slider", cols: "material,apple", mode: "night", part: "thumb" });
+  expect(route(reopened)).toEqual({ view: "component", name: "slider", cols: "ios,android", mode: "night", part: "thumb" });
   expect(await reopened.getAttribute('#library-panel a[data-name="slider"]', "aria-current")).toBe("page");
   expect(await reopened.isChecked('input[name="library-cols"][value="web"]')).toBe(false);
   expect(await reopened.isChecked('input[name="mode"][value="night"]')).toBe(true);
@@ -138,7 +139,7 @@ test("a link copied from the address bar reopens the same view, columns, mode an
   // Another component drops the part, which was the slider's.
   await reopened.click('#library-panel a[data-name="button"]');
   await reopened.waitForFunction(() => location.hash.includes("name=button"));
-  expect(route(reopened)).toEqual({ view: "component", name: "button", cols: "material,apple", mode: "night" });
+  expect(route(reopened)).toEqual({ view: "component", name: "button", cols: "ios,android", mode: "night" });
   // A link to a view studio does not have opens the Theme page, and says what it could not show.
   const unknown = await open(`${url}#view=nowhere&name=nothing&mode=dusk`);
   expect(route(unknown)).toEqual({ view: "theme", mode: "day" });
@@ -156,7 +157,7 @@ test("a link's note on what studio lacks clears on the next view; a panel link n
   await page.waitForSelector('#library-panel a[data-name="slider"][aria-current]');
   expect(await page.textContent("#status")).toBe("");
   expect(await page.$("#status.problem")).toBeNull();
-  const panel = await open(`${url}#view=panel&name=mealie`);
+  const panel = await open(`${url}#view=project-panel&name=mealie`);
   expect(await panel.textContent("#status.problem")).toBe('No panel "mealie". Showing Theme.');
   // A page that takes no name says so by its label.
   const theme = await open(`${url}#view=theme&name=button`);
@@ -164,24 +165,23 @@ test("a link's note on what studio lacks clears on the next view; a panel link n
   for (const each of [page, panel, theme]) await each.close();
 });
 
-test("the navigator lists studio's six places, and the inspector shows beside the Library only", async () => {
+test("the navigator holds exactly Theme, Preview and Files on a kit with nothing of its own, and the inspector shows beside the Library only", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Library", "Adaptations", "Outputs", "Project", "Tokens"]);
+  // The fixture adds no screen, panel or action of its own, so Project is not a place.
+  expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
   expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
+  // Theme's pages: the specimen and All values; Review is a panel the badge opens.
+  await page.click('#navigator a.place[data-place="theme"]');
+  expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["All values"]);
   const visible = () => page.isVisible("#inspector");
-  expect(await visible()).toBe(true);
-  for (const [view, region] of [["theme", "theme"], ["roles", "editor"], ["adaptations", "adaptations"], ["outputs", "outputs"], ["project-actions", "actions"], ["tokens", "tokens"]]) {
+  for (const [view, region] of [["theme", "theme"], ["values", "values"], ["files", "files"]]) {
     await page.goto(`${url}#view=${view}`);
     await page.waitForSelector(`#${region}:not([hidden])`);
     expect(await visible(), view).toBe(false);
   }
-  // Each place's first page opens: Adaptations on its first language, Outputs on the outputs.
-  await page.goto(`${url}#view=adaptations`);
-  await page.waitForSelector("#adaptations table");
-  expect(await page.textContent("#adaptations h2")).toBe("Material 3");
   await page.close();
 });
 
@@ -210,13 +210,13 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
     }
     expect(await each.$$eval("#frames .missing", (notes) => notes.filter((note) => !(note as HTMLElement).hidden).length)).toBe(0);
   }
-  await fresh.click("#check");
+  await fresh.click('#navigator a.place[data-place="theme"]');
   await fresh.waitForSelector("#theme:not([hidden])");
-  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the outputs are as they were:");
+  expect(await fresh.textContent("#theme pre.build")).toStartWith("theme.toml does not build, so the files are as they were:");
   expect((await fresh.evaluate(() => document.body.innerText)).split("must be a hex like #rrggbb").length - 1).toBe(1);
   // Fixed on disk: the badge counts problems again, and the note goes.
   writeFileSync(join(dir, "theme.toml"), before);
-  await page.waitForSelector('#check[data-count="0"]');
+  await page.waitForSelector('#check[data-count="0"]', { state: "attached" });
   expect(await page.$("#library .kept")).toBeNull();
   expect(await page.textContent("#status")).toBe("");
   expect(await page.$("#status.problem")).toBeNull();
@@ -228,17 +228,17 @@ test("a mode removed from theme.toml while it is shown gives way to the first mo
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=roles&mode=night`);
+  const page = await open(`${url}#view=values&mode=night`);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.evaluate(() => { document.getElementById("editor")!.dataset.old = ""; });
+  await page.click("#edit-color-accent-default");
+  expect(await page.textContent("#values .edit .scope")).toBe("An edit here holds in night only.");
   writeFileSync(join(dir, "theme.toml"), before.replace(/\[modes\.night\][\s\S]*?(?=\[palette\])/, ""));
-  await page.waitForSelector("#editor:not([data-old]) .scope, #editor .scope:not([data-old])");
   await page.waitForFunction(() => location.hash.includes("mode=day"));
   expect(errors).toEqual([]);
   expect(await page.$$eval('input[name="mode"]', (inputs) => inputs.map((each) => [(each as HTMLInputElement).value, (each as HTMLInputElement).checked]))).toEqual([["day", true]]);
-  expect(await page.textContent("#editor .scope")).toBe("An edit here holds in day, and in each mode that does not set the role itself.");
-  expect(await page.isVisible('#editor [data-role="color.accent.default"]')).toBe(true);
+  await page.waitForFunction(() => document.querySelector("#values .edit .scope")?.textContent === "An edit here holds in day, and in each mode that does not set the role itself.");
+  expect(await page.isVisible('#values .token[data-path="color.accent.default"]')).toBe(true);
   await page.close();
 });
 
@@ -300,6 +300,8 @@ test("the keyboard drives the mode switch, the check badge, the navigator, the L
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");
+  // A file edited by hand, so the check fails and the badge shows.
+  writeFileSync(join(dir, "styles/tokens.css"), `${read(dir, "styles/tokens.css")}\n`);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
   const focused = () => page.evaluate(() => {
@@ -321,8 +323,10 @@ test("the keyboard drives the mode switch, the check badge, the navigator, the L
   expect(await (await frameOf(page, "web")).evaluate(() => document.documentElement.dataset.theme)).toBe("night");
   await tabTo("check");
   await page.keyboard.press("Enter");
-  await page.waitForSelector("#theme:not([hidden])");
-  expect([route(page).view, await focused()]).toEqual(["theme", "check"]);
+  await page.waitForSelector("#review:not([hidden]) .problem");
+  expect([route(page).view, route(page).review, await focused()]).toEqual(["screen", "open", "check"]);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#review", { state: "hidden" });
   // The Library's place opens on its first component, and its panel lists the rest.
   await tabTo("nav:button");
   await page.keyboard.press("Enter");
@@ -332,10 +336,10 @@ test("the keyboard drives the mode switch, the check badge, the navigator, the L
   await page.waitForFunction(() => location.hash.includes("name=slider"));
   expect(await focused()).toBe("nav:slider");
   // A column's box takes Space, and the focus stays on it.
-  await tabTo("library-cols-apple");
+  await tabTo("library-cols-android");
   await page.keyboard.press("Space");
   await page.waitForFunction(() => location.hash.includes("cols="));
-  expect([route(page).cols, await focused()]).toEqual(["web,material", "library-cols-apple"]);
+  expect([route(page).cols, await focused()]).toEqual(["web,ios", "library-cols-android"]);
   // The Theme page's palette: a colour opens its editor, and night's value is typed and sent with Enter.
   await tabTo("view:theme");
   await page.keyboard.press("Enter");
@@ -377,22 +381,11 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   await page.close();
 });
 
-test("an edit keeps the focused control and the open role groups across the redraw", async () => {
+test("a palette edit keeps the focused control across the redraw", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=roles`);
-  await page.click('details[data-group="corner"] > summary');
-  // Mark the controls drawn now, so the test knows when the redraw after the edit has replaced them.
-  await page.evaluate(() => { for (const each of document.querySelectorAll("#editor input")) each.setAttribute("data-old", ""); });
-  const field = page.locator("#role-corner-control");
-  await field.fill("8px");
-  await field.press("Enter");
-  await page.waitForSelector("#role-corner-control:not([data-old])");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe("role-corner-control");
-  expect(await page.evaluate(() => (document.querySelector('details[data-group="corner"]') as HTMLDetailsElement).open)).toBe(true);
-  // The palette's editor on the Theme page keeps its focus across the redraw too.
-  await page.goto(`${url}#view=theme`);
+  const page = await open(`${url}#view=theme`);
   await page.click("#swatch-sea");
   await page.evaluate(() => { for (const each of document.querySelectorAll("#theme input")) each.setAttribute("data-old", ""); });
   await page.fill("#palette-sea-text", "#0a4f96");
@@ -539,51 +532,57 @@ test("a bad edit fails naming what is wrong, and writes nothing", async () => {
   expect(read(dir, "theme.toml")).toBe(before);
 });
 
-// A config with the web renderer and an addon of its own, whose output `own` renders as `render` says.
+// A config with the web renderer and an addon of its own: a design system iOS follows (Apple's base, under the
+// addon's own name), and an output on iOS whose renderer draws it, as `render` says.
 const own = (render: string) => `import { defineAddon, defineConfig, defineOutput } from "breacan";
 import { SPEC } from "breacan/components";
 import web, { anatomyTable, renderComponent } from "breacan/web";
+import apple from "@breacan/apple";
 import studio from "@breacan/studio";
 
 // A marked instance of every component, as the renderer contract asks.
 const instances = Object.entries(SPEC.components).map(([name, spec]) => renderComponent(name, spec.example)).join("");
 
-const own = defineAddon({ name: "own", parts: [defineOutput({ name: "own", write: () => [], render: ${render} })] });
+const own = defineAddon({ name: "own", parts: [apple.parts.find((part) => part.kind === "base"), defineOutput({ name: "own", platforms: ["ios"], draws: ["ios"], system: "apple", write: () => [], render: ${render} })] });
 export default defineConfig({ addons: [web, own, studio], options: { breacan: { path: "styles/tokens.css" } } });
 `;
 
-test("only outputs with a renderer get a frame, any output's name works, and a page's own files are served beside it", async () => {
+test("a system's own renderer draws the platform that follows it, and a page's own files are served beside it", async () => {
   const dir = project(own(`() => ({ html: \`<!doctype html><link rel="stylesheet" href="look.css"><p data-component="button">own</p>\${instances}\`, files: [{ path: "look.css", content: "p { color: CanvasText; }" }], anatomy: anatomyTable() })`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.$$eval("iframe[data-renderer]", (frames) => frames.map((each) => each.getAttribute("data-renderer")))).toEqual(["web", "own"]);
+  expect(await page.$$eval("iframe[data-platform]", (frames) => frames.map((each) => [each.getAttribute("data-platform"), each.getAttribute("data-renderer")]))).toEqual([["web", "web"], ["ios", "own"]]);
   const frame = await frameOf(page, "own");
-  // The page's own stylesheet loads; studio's, which hides the rest of a page in the Library, is not the page's.
+  // The page's own stylesheet loads; studio's, which hides the rest of a page in Preview, is not the page's.
   expect(await frame.evaluate(() => [...document.styleSheets].filter((sheet) => (sheet.ownerNode as Element).id !== "studio-view").length)).toBe(1);
-  const file = await fetch(`${url}frame/own/look.css`);
-  expect([file.status, file.headers.get("content-type"), await file.text()]).toEqual([200, "text/css", "p { color: CanvasText; }"]);
-  for (const path of ["frame/own/nope.css", "frame/css/", "frame/nowhere/"]) expect((await fetch(`${url}${path}`)).status, path).toBe(404);
+  // A column's page and its files are under its platform; an output's, which the Theme page's live components draw, under its name.
+  for (const path of ["platform/ios/look.css", "frame/own/look.css"]) {
+    const file = await fetch(`${url}${path}`);
+    expect([file.status, file.headers.get("content-type"), await file.text()], path).toEqual([200, "text/css", "p { color: CanvasText; }"]);
+  }
+  for (const path of ["platform/ios/nope.css", "platform/android/", "platform/nowhere/", "frame/own/nope.css", "frame/css/", "frame/nowhere/"]) expect((await fetch(`${url}${path}`)).status, path).toBe(404);
   await page.close();
 });
 
-test("an output that fails to draw gets a frame that says why, keeps its group in the panel, logs the cause, and the other frames still draw", async () => {
+test("a column that fails to draw gets a frame that says why, keeps its group in the panel, logs the cause, and the other frames still draw", async () => {
   const dir = project(own(`() => { throw new Error("own cannot draw this"); }`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url, server } = await studio(dir);
   const page = await open(`${url}#view=screen`);
   const failed = await frameOf(page, "own");
-  expect(await failed.textContent("body[data-error] p")).toBe("own could not be drawn:");
+  expect(await failed.textContent("body[data-error] p")).toBe("iOS could not be drawn:");
   expect(await failed.textContent("body[data-error] pre")).toContain("own cannot draw this");
   expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
-  expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["harbour (web)", "harbour (own)"]);
-  expect(await page.textContent('#library-panel .group[data-source="own"]')).toBe("harbour (own)Not drawn. Its column says why.");
+  expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Web", "iOS"]);
+  await page.waitForSelector('#library-panel .group[data-source="ios"]');
+  expect(await page.textContent('#library-panel .group[data-source="ios"]')).toBe("iOSNot drawn. Its column says why.");
   await page.close();
   server.kill();
-  expect(await new Response(server.stderr).text()).toContain("studio: own could not be drawn: own cannot draw this");
+  expect(await new Response(server.stderr).text()).toContain("studio: iOS could not be drawn: own cannot draw this");
 });
 
-test("an output that drew and then fails under a theme that still builds keeps its previews and says it is not drawn", async () => {
+test("a column that drew and then fails under a theme that still builds keeps its previews and says it is not drawn", async () => {
   // It draws a preview of its own until a file named "fail" sits in the project.
   const dir = project(own(`() => {
     if (require("node:fs").existsSync("fail")) throw new Error("own broke");
@@ -592,8 +591,8 @@ test("an output that drew and then fails under a theme that still builds keeps i
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
-  const group = '#library-panel .group[data-source="own"]';
-  expect(await page.textContent(group)).toBe("harbour (own)glow");
+  const group = '#library-panel .group[data-source="ios"]';
+  expect(await page.textContent(group)).toBe("iOSglow");
   writeFileSync(join(dir, "fail"), "");
   // A change that still builds rebuilds, and the frames draw again.
   writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n# touched\n`);
@@ -608,13 +607,20 @@ test("an output that drew and then fails under a theme that still builds keeps i
   await page.close();
 });
 
-test("a project with no output that draws a preview says how to get one", async () => {
+test("a project with nothing that draws its web page says how to get one, and one with no platform on says to add one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.textContent("#frames .none")).toBe("This project has no output that draws a preview. Add one, such as breacan/web, to see the theme here.");
+  // CSS is built in and runs on Web, so Web is on, and its column says what draws it.
+  const web = (await (await page.waitForSelector('iframe[data-platform="web"]'))!.contentFrame())!;
+  expect(await web.waitForSelector("body[data-error] pre").then((each) => each!.textContent())).toContain("add breacan/web to addons in breacan.config.ts");
   await page.close();
+  const off = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } }, platforms: { web: false } });\n`);
+  const second = await studio(off);
+  const none = await open(`${second.url}#view=screen`);
+  expect(await none.textContent("#frames .none")).toBe("No platform is on yet. Add what you build with, such as breacan/web for a web page, to see the theme here.");
+  await none.close();
 });
 
 test("--dev adds a Project live column of the project's own pages; a bad flag fails naming it", async () => {
@@ -664,7 +670,7 @@ test("an edit to theme.toml on disk rebuilds and reloads; one that does not buil
   expect(await listen(1500, () => writeFileSync(join(dir, "theme.toml"), `${before}\n[roles.oops\n`))).toContain("event: problem");
   expect(read(dir, "styles/tokens.css")).toBe(css);
   // The problem is held, so a page opened now shows it.
-  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the outputs are as they were: theme.toml: not valid TOML");
+  expect((await (await fetch(`${url}api/state`)).json()).problem).toStartWith("theme.toml does not build, so the files are as they were: theme.toml: not valid TOML");
   const page = await open(`${url}#view=screen`);
   expect(await page.textContent("#status.problem")).toStartWith("theme.toml does not build");
   await page.close();
@@ -712,4 +718,38 @@ test("the event stream stays open past Bun's idle timeout", async () => {
   await Bun.sleep(12_000);
   expect(ended).toBe(false);
   await reader.cancel();
+});
+
+test("on a theme with one failing pair, the badge reads 1 problem on every place and opens the review panel there; Fix clears it", async () => {
+  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  // An inverse text that misses its floor in day; night has its own pair, which passes.
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml")
+    .replace('corner.control = "6px"', 'corner.control = "6px"\ncolor.surface.inverse = "clay"\ncolor.text.inverse = "sand"')
+    .replace('sea = "#0b5cad" # the accent', 'sea = "#0b5cad" # the accent\nsand = "#f4cfae"\nclay = "#c9a68a"')
+    .replace('color.on-accent.default = "ink"', 'color.on-accent.default = "ink"\ncolor.surface.inverse = "paper"\ncolor.text.inverse = "ink"'));
+  expect(breacan(dir, "check").out.match(/ reads [\d.]+:1 on /g)).toHaveLength(1);
+  const { url } = await studio(dir);
+  const page = await open(url);
+  expect(await page.$$eval("#navigator a.place", (list) => list.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
+  for (const place of ["theme", "library", "files"]) {
+    await page.click(`#navigator a.place[data-place="${place}"]`);
+    const view = route(page).view;
+    expect(await page.textContent("#check")).toBe("1 problem");
+    expect(await page.isHidden("#review")).toBe(true);
+    await page.click("#check");
+    await page.waitForSelector("#review:not([hidden]) .problem");
+    // The panel opens over the place, which stays.
+    expect(route(page)).toMatchObject({ view, review: "open" });
+    expect(await page.$$eval("#review .problem", (list) => list.map((each) => each.getAttribute("data-id")))).toEqual(["contrast:role:default:color.text.inverse:color.surface.inverse"]);
+    await page.click("#review .close");
+    await page.waitForSelector("#review", { state: "hidden" });
+    expect(route(page).review).toBeUndefined();
+  }
+  await page.click("#check");
+  await page.click('#review .problem [data-way="fix"] button');
+  await page.waitForSelector("#review .none");
+  await page.waitForSelector("#check", { state: "hidden" });
+  expect(await page.getAttribute("#check", "data-count")).toBe("0");
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  await page.close();
 });

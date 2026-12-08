@@ -11,16 +11,14 @@
 //
 // A part's path is its component token's path without `comp.` and the property, as the hash holds it:
 // `<component>.<axis values>….<part>.<states>…`, such as `button.outlined.root` or `switch.thumb.selected`.
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { Kit, Token } from "breacan";
+import type { Token } from "breacan";
 import { roleAt } from "breacan";
 import { contrast } from "breacan/color";
 import { axes, componentTokens, drawnPairs, hexOf, SPEC, STATES, TRANSPARENT } from "breacan/components";
 import { cssValue } from "breacan/css";
 import type { Live } from "../../live.ts";
 import { json, type Studio, type View } from "../../respond.ts";
-import { EDITABLE, tableFor } from "../editor/server.ts";
+import { EDITABLE, tableFor } from "../values/server.ts";
 
 // Where each role is drawn: every component token whose value, down its aliases within the spec, is the role, as the
 // component, its variant (each axis as `axis=value`, as data-variant writes it), the part, the state key and the property.
@@ -88,45 +86,19 @@ export default ({ context, live }: Studio): View => {
     return "kit";
   };
 
-  // The theme's [contrast.exceptions], as the build merges them: each kit's from the farthest, then theme.toml's own,
-  // a later one replacing an earlier one of its name, and `drop = true` removing it.
-  const exceptionsOf = async (kits: Kit[], own: Record<string, unknown>) => {
-    const tables = await Promise.all([...kits].reverse().map(async (kit) => Bun.TOML.parse(await readFile(join(context.root, kit.file), "utf8")) as Record<string, unknown>));
-    const merged = new Map<string, { name: string; fg: string; bg: string; min: number }>();
-    for (const toml of [...tables, own]) {
-      const found = ((toml.contrast as Record<string, unknown> | undefined)?.exceptions ?? {}) as Record<string, Record<string, unknown>>;
-      for (const [name, each] of Object.entries(found)) {
-        if (each.drop === true) merged.delete(name);
-        else merged.set(name, { name, fg: String(each.fg), bg: String(each.bg), min: Number(each.min) });
-      }
-    }
-    return [...merged.values()];
-  };
-
-  // Each build's contrast exceptions, read once with the build they belong to.
-  const exceptions = new WeakMap<object, ReturnType<typeof exceptionsOf>>();
-  const exceptionsFor = (at: ReturnType<Live["current"]>) => {
-    if (!exceptions.has(at)) {
-      const read = exceptionsOf(at.kits, at.toml);
-      exceptions.set(at, read);
-      // A read that fails is tried again on the next request.
-      read.catch(() => { if (exceptions.get(at) === read) exceptions.delete(at); });
-    }
-    return exceptions.get(at)!;
-  };
-
   const inspect = async (path: string, modeName: string, renderer: string) => {
     const { name, component, combo, part, states } = readPart(path);
     if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
-    // A platform's frame draws from that platform's resolution, over its own base chain; any other from the theme's.
-    const platform = context.parts("output").find((each) => each.name === renderer)?.platform;
+    // A system's frame draws from that system's resolution, over its own base chain; any other from the theme's.
+    const platform = context.parts("output").find((each) => each.name === renderer)?.system;
     // Everything comes from one build: the one the frames show, kept while theme.toml does not build.
     const build = live.current();
-    const { platforms, mappings } = build;
-    const exceptions = await exceptionsFor(build);
+    const { systems: platforms, mappings } = build;
+    // The theme's [contrast.exceptions] as the kits and theme.toml merge them, from the same read.
+    const { exceptions } = build;
     const permutations = platform ? platforms[platform]?.permutations : build.permutations;
-    if (!permutations) throw new Error(`the ${renderer} frame's platform ${platform} has no resolution (platforms: ${Object.keys(platforms).join(", ") || "none"})`);
-    const chain = platform ? build.platformBases[platform] ?? [] : build.bases;
+    if (!permutations) throw new Error(`the ${renderer} frame's system ${platform} has no resolution (systems: ${Object.keys(platforms).join(", ") || "none"})`);
+    const chain = platform ? build.systemBases[platform] ?? [] : build.bases;
     // A role's source: the first base down the chain whose mapping table fills it, rather than keeping the value of
     // the base below; a role every table keeps is the nearest table's `kept`.
     const sourceOf = (role: string) => {

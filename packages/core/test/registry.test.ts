@@ -4,15 +4,13 @@
 
 // The first two acceptance checks, run as a user would from an empty folder, against a local registry that holds
 // the workspace packages (scripts/local-registry.mjs). It needs the network once, for Verdaccio and for the
-// packages the core depends on; it never publishes to npm. The studio and design-md packages are still stubs, so
-// init and add wire them but they build no files of their own; tailwind is real.
+// packages the core depends on; it never publishes to npm.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRegistry } from "../../../scripts/local-registry.mjs";
 
-// The registry publishes a package as it is once it has an entry point, and as a stub until then.
 let registry: Awaited<ReturnType<typeof startRegistry>>;
 const dirs: string[] = [];
 beforeAll(async () => { registry = await startRegistry(); }, 240_000);
@@ -51,7 +49,9 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${name}"\n`);
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
-  expect(config).toContain("addons: [scheme, dtcg, studio, designMd]");
+  expect(config).toContain("addons: [scheme, dtcg, web, studio, designMd]");
+  // The first next step is studio, where the theme shows on a web page drawn by the web renderer init wires.
+  expect(init.stdout).toContain("\nNext:\n  breacan studio   see your theme on a web page, and edit it\n");
   expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).devDependencies).toHaveProperty(["@breacan/design-md"]);
   expect(JSON.parse(readFileSync(join(dir, `ports/tokens/${name}.tokens.json`), "utf8")).color.accent.default.$value.hex).toMatch(/^#[0-9a-f]{6}$/);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
@@ -62,7 +62,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   expect(added.exitCode).toBe(0);
   expect(added.stdout).toContain("added @breacan/tailwind to breacan.config.ts");
   expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).devDependencies).toHaveProperty(["@breacan/tailwind"]);
-  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("addons: [scheme, dtcg, studio, designMd, tailwind]");
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("addons: [scheme, dtcg, web, studio, designMd, tailwind]");
   expect(added.stdout).toMatch(/wrote .*tailwind/i);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
 
@@ -74,6 +74,50 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   const refused = breacan(dir, "add", "scheme", "--option", "sed=#000000");
   expect(refused.stderr).toContain('scheme: unknown option "sed"; the known options are seed, file, dark');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
+}, 240_000);
+
+test("add react-native asks one question: --yes installs Apple and Material, and --no-systems neither, so both platforms follow the foundation", () => {
+  const theme = { follows: "breacan", setting: "theme" };
+  for (const [flag, systems] of [["--yes", true], ["--no-systems", false]] as const) {
+    const dir = project();
+    expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+    const added = breacan(dir, "add", "react-native", flag);
+    expect(added.stderr).not.toContain("breacan:");
+    expect(added.exitCode).toBe(0);
+    const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+    const installed = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).devDependencies;
+    for (const name of ["@breacan/apple", "@breacan/material"]) {
+      expect(Object.hasOwn(installed, name)).toBe(systems);
+      expect(config.includes(`from "${name}"`)).toBe(systems);
+    }
+    if (systems) {
+      // Asked again, add keeps what is there: each system is imported and listed once.
+      const again = breacan(dir, "add", "react-native", "--yes");
+      expect(again.exitCode).toBe(0);
+      const wired = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+      expect(wired.match(/from "@breacan\/apple"/g)).toHaveLength(1);
+      expect(wired.match(/\bapple\b(?=[,\]])/g)).toHaveLength(1);
+    }
+    const report = JSON.parse(breacan(dir, "check", "--json").stdout);
+    expect(report.platforms).toEqual(systems
+      ? { web: theme, ios: { follows: "apple", setting: "theme" }, android: { follows: "material", setting: "theme" } }
+      : { web: theme, ios: theme, android: theme });
+  }
+}, 240_000);
+
+test("add react-native --yes skips a system whose base the project already has, however it is wired", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none", "--foundation", "material").exitCode).toBe(0);
+  // A kit that carries Material's parts under its own addon, as a published kit can.
+  writeFileSync(join(dir, "kit.ts"), 'import material from "@breacan/material";\nexport default { name: "kit", parts: material.parts };\n');
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace('import material from "@breacan/material";', 'import material from "./kit.ts";'));
+  const added = breacan(dir, "add", "react-native", "--yes");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  expect(added.stdout).toContain("added @breacan/react-native, @breacan/apple to breacan.config.ts");
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).not.toContain('from "@breacan/material"');
+  expect(JSON.parse(breacan(dir, "check", "--json").stdout).platforms.android).toEqual({ follows: "material", setting: "theme" });
 }, 240_000);
 
 test("init --from an image on the apple foundation builds and checks, and leaves the guidance template", () => {
@@ -119,7 +163,7 @@ test("init --from a kit stands on the kit's foundation, takes it again when name
   copyFileSync(join(packages, "material/test/fixtures/tokyo-material/theme.toml"), join(dir, "kit/theme.toml"));
   const refused = breacan(dir, "init", "--from", "kit/theme.toml", "--foundation", "apple", "--yes");
   expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toContain("the kit kit/theme.toml stands on material, so --foundation apple does not fit it: apple would give the theme two platform bases (material and apple)");
+  expect(refused.stderr).toContain("the kit kit/theme.toml stands on material, so --foundation apple does not fit it: apple would give the theme two design systems (material and apple)");
   expect(() => readFileSync(join(dir, "theme.toml"))).toThrow();
   const init = breacan(dir, "init", "--from", "kit/theme.toml", "--foundation", "material", "--name", "app", "--yes");
   expect(init.stderr).not.toContain("error");
@@ -175,4 +219,24 @@ test("a refused package kit and a failed website import each leave the folder as
   expect(init.exitCode).toBe(0);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toContain('foundation = "material"\ntheme = "@breacan/acme-kit"');
   expect(breacan(dir, "check").exitCode).toBe(0);
+}, 240_000);
+
+// The script's own output goes to a terminal and often a log, so it holds nothing of the environment it started in.
+test("the script prints its address and the one line that points bun at it, and none of the environment", async () => {
+  // A small environment, so a failure here prints no secret of the machine that runs it.
+  const env = { PATH: process.env.PATH!, HOME: process.env.HOME!, BREACAN_MARKER: "marker-that-must-not-print" };
+  const child = Bun.spawn([process.execPath, join(packages, "../scripts/local-registry.mjs")], { env, stdout: "pipe", stderr: "pipe" });
+  let printed = "";
+  try {
+    for await (const chunk of child.stdout) {
+      printed += new TextDecoder().decode(chunk);
+      if (printed.includes("running until Ctrl-C\n")) break;
+    }
+  } finally {
+    child.kill("SIGINT");
+    await child.exited;
+  }
+  expect(printed).not.toContain("marker-that-must-not-print");
+  const url = printed.match(/^registry: (\S+)$/m)?.[1];
+  expect(printed).toBe(`registry: ${url}\nexport BUN_CONFIG_REGISTRY=${url}\nrunning until Ctrl-C\n`);
 }, 240_000);

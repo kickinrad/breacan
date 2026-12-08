@@ -49,7 +49,6 @@ export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
   if (path.startsWith("ports/tailwind/")) return "tailwind";
-  if (path.startsWith("ports/claude-design/")) return "claude-design";
   if (kit === "tokyo-material" && path.startsWith("plugins/")) return "agent-plugin";
   if (kit === "tokyo-mono" && /^(base16|ports|plugins)\//.test(path)) return "template";
   return undefined;
@@ -170,6 +169,24 @@ for (const key of [
 ]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += DAY;
+}
+
+// React Native writes one file for each platform that is on, in place of its one tokens.ts.
+for (const platform of ["ios", "android"]) {
+  MOVES[`react-native/boombox-design/ports/react-native/tokens.${platform}.ts`] = `tokens.ts is gone: ${platform} has its own file, with the same tokens and textStyles exports, from its platform's setting. Boombox's inputs here list no design system, so it follows the foundation at the theme setting, and both files are byte for byte what tokens.ts held.`;
+}
+
+// The material base carries Material's reference as its guidance, so a kit on Material 3 has a "From Material 3" section.
+for (const key of ["design-md/tokyo-material/DESIGN.md", "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md"]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += " It gains a \"From Material 3\" section: the material base's guidance, which says where each of Material's values lives.";
+}
+
+// The coding agents are one output: it lists the foundation's reference and holds Claude Design's files.
+MOVES["agent-plugin/tokyo-material/plugins/tokyo-material/claude-design/"] = "Claude Design's files, byte for byte, where they were under ports/claude-design/";
+for (const key of ["agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references/index.md"]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += " It lists foundation.md, the foundation's reference text.";
 }
 
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes

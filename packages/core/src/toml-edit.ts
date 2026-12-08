@@ -141,7 +141,8 @@ export const setValue = (text: string, path: string, value: Value, name = "theme
 /** `text` without `path`: the key's line removed, its table left in place. It fails when theme.toml does not set the key on a line of its own. */
 export const removeValue = (text: string, path: string): string => {
   const file = linesOf(text);
-  const found = scan(file.lines).findIndex((line) => line.path === path);
+  const scanned = scan(file.lines);
+  const found = scanned.findIndex((line) => line.path === path);
   if (found === -1) throw new Error(`theme.toml does not set ${path} on a line of its own`);
   file.remove(found);
   return verify(file.text(), path, undefined);

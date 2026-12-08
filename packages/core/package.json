@@ -1,7 +1,7 @@
 {
   "name": "breacan",
   "version": "0.0.0",
-  "description": "Build one look into each platform's native theme files from DTCG design tokens.",
+  "description": "Build one theme into files for each platform from DTCG design tokens.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",
@@ -25,6 +25,7 @@
     "./css": "./src/css.ts",
     "./dtcg": "./src/dtcg.ts",
     "./fonts": "./src/fonts.ts",
+    "./guidance": "./src/guidance.ts",
     "./scheme": "./src/scheme.ts",
     "./toml-edit": "./src/toml-edit.ts",
     "./web": "./src/web.ts"

@@ -55,7 +55,7 @@ const along = (height: string, field: (level: (typeof LEVELS)[number]) => number
 };
 
 /** Material's two layers for a height given as a CSS length, such as `var(--comp-card-root-elevation)`, in
- * md.sys.color.shadow, so a theme's [platform.material.roles] shadow reaches them. */
+ * md.sys.color.shadow, so a theme's [system.material.roles] shadow reaches them. */
 export const shadowCss = (height: string): string => (["key", "ambient"] as const).map((layer) => {
   const [y, blur, spread] = [0, 1, 2].map((field) => along(height, (level) => level[layer][field]!));
   return `0 ${y} ${blur} ${spread} color-mix(in srgb, var(--md-sys-color-shadow) ${OPACITY[layer] * 100}%, transparent)`;

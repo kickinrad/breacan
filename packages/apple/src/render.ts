@@ -3,16 +3,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple renderer: it draws the component spec (breacan/components) as iOS controls, in HTML and CSS that imitate
-// SwiftUI's, for studio and the static page. It copies the shape of the web renderer (breacan/web): read the spec, map
+// SwiftUI's, for studio. It copies the shape of the web renderer (breacan/web): read the spec, map
 // each part to the platform's own control, draw with real elements. The component x platform table in the spec says
 // what Apple has. A `published` row draws Apple's control, a `derived` one Apple's nearest control, and a `kept` or
 // `none` one draws the spec's own design. Each component's section carries its coverage row as data (`source`).
 //
 // The stylesheet reads the core roles as CSS variables (`--color-surface-default`, `--type-body`, `--corner-control`),
 // so it follows the theme, the mode and the Look. It reads no component tokens: Apple's controls take their look from
-// the roles, and `[platform.apple.components]` is not wired yet (docs/build.md, Limits).
+// the roles, and `[system.apple.components]` is not wired yet (docs/build.md, Limits).
 import type { AnatomyTable } from "breacan";
-import { axes, children, combos, instanceMarks, INTERACTION, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
+import { axes, casesOf, children, instanceMarks, propProblems, SPEC, tabStates, type ComponentSpec, type ScreenNode } from "breacan/components";
 import { anatomySelector, cssFont } from "breacan/css";
 
 type Content = Record<string, any> & { show?: string; group?: { name: string; value?: string } };
@@ -185,17 +185,10 @@ export const source = (name: string) => {
   return ` data-source="${status}"${native ? ` data-source-name="${esc(native)}"` : ""}`;
 };
 
-// The gallery: each component by default, in each other combination of its axes, in each of its own states and in
-// each interaction state.
+// The gallery: each component in each of its cases (`casesOf`).
 const gallery = () => Object.entries(SPEC.components).map(([name, component]: [string, ComponentSpec]) => {
   const draw = (html: string) => (name === "dialog" ? scrim(html) : html);
-  const cases: [string, string][] = [["default", draw(renderComponent(name, component.example))]];
-  for (const combo of combos(component).slice(1)) {
-    const label = axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" ");
-    cases.push([label, draw(renderComponent(name, { ...component.example, ...combo }))]);
-  }
-  for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
-  if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
+  const cases = casesOf(component).map(({ label, state, combo }): [string, string] => [label, draw(renderComponent(name, { ...component.example, ...combo }, state === "default" ? undefined : state))]);
   return `<section class="ios-specimen" id="component-${name}" data-component="${name}"${source(name)}><h2>${esc(name)}</h2>`
     + `<div class="ios-cases">${cases.map(([label, html]) => `<figure class="ios-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
 }).join("\n");
@@ -372,7 +365,7 @@ h1 { ${cssFont("type.display")}; margin: 0; } h2 { ${cssFont("type.title")}; mar
 .ios-stage--overlaid { min-block-size: 28rem; }
 .ios-overlay { position: absolute; inset: 0; display: grid; } .ios-overlay > .ios-scrim { align-content: center; }`;
 
-/** The static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
+/** A static page: the gallery and the screens, on the theme's variables and the renderer's stylesheet. */
 export interface Change { mode: string; path: string; from: string; to: string; symbol?: string }
 const changed = (changes: Change[]) => `<details class="ios-changes" data-look-changes="${changes.length}"><summary>Took ${changes.length} value${changes.length === 1 ? "" : "s"} from Apple</summary><ul>${changes.map((each) =>
   `<li data-changed="${esc(each.path)}" data-mode="${esc(each.mode)}"><code>${esc(each.path)}</code> (${esc(each.mode)}): ${esc(each.from)} to ${esc(each.to)}${each.symbol ? ` <code>${esc(each.symbol)}</code>` : ""}</li>`).join("")}</ul></details>`;

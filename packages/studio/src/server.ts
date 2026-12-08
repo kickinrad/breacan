@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import type { CommandContext } from "breacan";
 import { openLive } from "./live.ts";
-import { LANGUAGES, languageName, themeLabel } from "./names.ts";
+import { followedName, LANGUAGES, themeLabel } from "./names.ts";
 import { esc, html, json, NO_STORE, type Studio, type View } from "./respond.ts";
 
 export interface StudioOptions { port: number; dev?: string }
@@ -39,21 +39,21 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
   const styles = [...(await readdir(new URL("client/", HERE))).filter((name) => name.endsWith(".css")).sort().map((name) => `client/${name}`),
     ...names.filter((name) => has(`views/${name}/style.css`)).map((name) => `views/${name}/style.css`)];
 
-  const state = (problems = live.current().problems) => {
+  const state = async (problems = live.current().problems) => {
     const current = live.current();
     return {
       name: current.name,
       // What the theme's own values are called: its name, the source badges and the Look's switch say it.
       theme: themeLabel(current.named ? current.name : undefined),
       // The foundation and the kits by name, for the header; none while theme.toml does not read.
-      ...(current.foundation !== undefined && { foundation: { base: current.foundation, name: languageName(current.foundation) } }),
+      ...(current.foundation !== undefined && { foundation: { base: current.foundation, name: followedName(current.foundation) } }),
       kits: current.kits.map((kit) => kit.name),
       languages: LANGUAGES,
       problems,
       modes: current.permutations.map(({ mode }) => mode),
       views: clients,
       ...(live.problem() !== undefined && { problem: live.problem() }),
-      ...Object.assign({}, ...views.map((view) => view.state?.() ?? {})),
+      ...Object.assign({}, ...await Promise.all(views.map((view) => view.state?.() ?? {}))),
     };
   };
 
@@ -67,7 +67,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       if (!["127.0.0.1", "localhost"].some((name) => host === `${name}:${server.port}`)) return new Response("Unknown host", { status: 403 });
       const url = new URL(request.url);
       if (url.pathname === "/") return html(shell(live.current().name, styles));
-      if (url.pathname === "/api/state") return json(state(await live.fresh()));
+      if (url.pathname === "/api/state") return json(await state(await live.fresh()));
       if (url.pathname === "/api/events") {
         // An event stream stays open while idle; Bun closes idle requests after 10s otherwise.
         server.timeout(request, 0);
@@ -103,7 +103,7 @@ ${styles.map((style) => `<link rel="stylesheet" href="/${style}">`).join("\n")}
 <div class="project"><h1 id="project-name">${esc(name)}</h1><span class="foundation" id="foundation"></span></div>
 <div class="tools">
 <fieldset class="modes" id="modes"><legend>Mode</legend></fieldset>
-<a class="check" id="check" href="#view=theme"></a>
+<button type="button" class="check" id="check" aria-controls="review" hidden></button>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 </header>

@@ -2,19 +2,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Look: for an output that draws the theme in a design language (a platform base such as Apple or Material 3),
-// which parts of the look take the language's own values and which keep the theme's. Each of the seven parts is a switch,
-// and four presets name the common settings. An output declares each Look it has as one of its options (`looks` on
-// the output part), and the core hands it the family with the Look applied (`context.looks`). docs/look.md has the model.
+// A platform's setting: how far it follows its design system (Apple, Material 3), part by part: which parts of the look
+// take the system's own values and which keep the theme's. Each of the seven parts is a switch, and four stops name the
+// common settings. The config's `platforms` map holds each platform's (platforms.ts), and the core hands each output
+// the family of each platform it runs on with the setting applied (`context.platforms`). docs/settings.md has the model.
 import { existsSync } from "node:fs";
 import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import type { CommandContext, OutputSummary, Permutation, Token } from "./addon.ts";
+import type { CommandContext, Permutation, Platform, PlatformState, Token } from "./addon.ts";
 import { buildFresh } from "./add.ts";
 import { inProject } from "./checks.ts";
-import { describeFlags, readFlags } from "./cli.ts";
+import { readFlags } from "./cli.ts";
 import { cssValue } from "./css.ts";
-import { CONFIG, setOptions } from "./wire.ts";
+import { CONFIG, setPlatform } from "./wire.ts";
 
 /** The parts of a Look, each with the token groups it holds. A part's switch moves those groups and nothing else. */
 export const LOOK_PARTS = {
@@ -90,7 +90,7 @@ export const setLook = (look: Look, language: string, settings: string[], where 
 export const readLook = (value: string, language: string, where: string): Look => {
   retired(value, where);
   const [first, ...parts] = value.split(",").map((each) => each.trim()).filter(Boolean);
-  const shape = `a Look is one preset (${lookPresets(language).join(", ")}), then each part that differs from it, once, such as "branded, colour=${language}"`;
+  const shape = `a setting is one preset (${lookPresets(language).join(", ")}), then each part that differs from it, once, such as "branded, colour=${language}"`;
   if (first === undefined) throw new Error(`${where} is empty; ${shape}`);
   if (first !== language && !Object.hasOwn(PRESETS, first)) throw new Error(`${where}: ${JSON.stringify(value)} starts with ${JSON.stringify(first)}, which is not a preset; ${shape}`);
   const seen = new Set<string>();
@@ -154,23 +154,14 @@ export const applyLook = (family: Permutation[], language: Permutation[], look: 
 /** One value a Look took from the language where the family's differs: the mode, the token, and both values as CSS. */
 export interface LookChange { mode: string; path: string; from: string; to: string }
 
-const LOOK_FLAGS = {
-  language: { type: "string", value: "name", description: "The language of the Look to show or set, such as apple, for an output with more than one." },
-} as const;
-export const LOOK_HELP = `usage: breacan look [<output>] [<setting>…] [--language <name>]
+export const LOOK_HELP = `usage: breacan look [<platform>] [<setting>…]
 
-With no output, lists each output's Looks. With an output, shows its Look part by part: whether each part takes the
-language's values or keeps the theme's.
+With no platform, lists each platform that is on: the design system it follows and its setting. With a platform, such
+as web, shows its setting part by part: whether each part takes the system's values or keeps the theme's.
 
-Each setting is a preset (the language's name, such as apple, or tinted, branded or theme), or a part set to the
-language or to theme, such as colour=apple or type=theme. The parts are ${PARTS.join(", ")}. The settings apply in
-order, the new Look is written to ${CONFIG}, and the project builds; a build that fails puts the config back.
-
-${describeFlags(LOOK_FLAGS)}`;
-
-// The Looks of the outputs, one line each: the output, its option and language, and its value.
-const lookLines = (outputs: OutputSummary[]) => outputs.flatMap((output) => Object.entries(output.looks ?? {}).map(([option, language]) =>
-  `${output.name}  ${option} (${language}): ${(output.options[option] as string | undefined) ?? "unset"}`));
+Each setting is a stop (theme, branded, tinted, or the system's name, such as apple), or a part set to the system or to
+theme, such as colour=apple or type=theme. The parts are ${PARTS.join(", ")}. The settings apply in order, the new
+setting is written under platforms in ${CONFIG}, and the project builds; a build that fails puts the config back.`;
 
 // Atomic, as studio writes theme.toml: the bytes go to a file beside the real one, with its mode, which then replaces it,
 // so a crash or a failed write never leaves the config empty or half written.
@@ -187,28 +178,25 @@ const replaceFile = async (real: string, content: string | Uint8Array) => {
 };
 
 /**
- * Applies `settings` to the Look `option` of `output` (a preset, or a part set to the language or to theme, as `setLook`
- * reads them), writes the new value to breacan.config.ts, builds in a new process and returns the value written and
- * what the build printed. The CLI and studio both call it. A bad setting or a build that fails changes nothing: the
- * config goes back byte for byte, and a restore that fails says so with the build's own message. `build` is the
- * build to run: the CLI's blocking one by default, `buildFreshAsync` for studio, or a test's that fails.
+ * Applies `settings` to the setting of `platform` (a stop, or a part set to the system or to theme, as `setLook` reads
+ * them), writes the new setting under `platforms` in breacan.config.ts, builds in a new process and returns the setting
+ * written and what the build printed. The CLI and studio both call it. A bad setting or a build that fails changes
+ * nothing: the config goes back byte for byte, and a restore that fails says so with the build's own message. `build` is
+ * the build to run: the CLI's blocking one by default, `buildFreshAsync` for studio, or a test's that fails.
  */
 export const writeLook = async (
-  root: string, output: OutputSummary, option: string, settings: string[], build: (root: string) => string | Promise<string> = buildFresh,
+  root: string, platform: Platform, state: PlatformState, settings: string[], build: (root: string) => string | Promise<string> = buildFresh,
 ): Promise<{ value: string; built: string }> => {
-  const language = output.looks?.[option];
-  if (language === undefined) throw new Error(`look: the output "${output.name}" has no Look in the option ${option}`);
-  const where = `output ${output.name}, option ${option}`;
-  const parts = readLook((output.options[option] as string | undefined) ?? LOOK_DEFAULT, language, where);
-  const value = lookValue(setLook(parts, language, settings, where), language);
+  const where = `${CONFIG}: platforms.${platform}`;
+  const value = lookValue(setLook(readLook(state.setting, state.follows, where), state.follows, settings, where), state.follows);
   const file = join(root, CONFIG);
-  if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the Look to`);
+  if (!existsSync(file)) throw new Error(`look: there is no ${CONFIG} to write the setting to`);
   // The config is written where it really is, so a link that leads out of the project is refused before any write.
   await inProject(root, new Set(), "look: the config", CONFIG);
   const before = await readFile(file);
   const real = await realpath(file);
   try {
-    await replaceFile(real, setOptions(before.toString("utf8"), output.addon, { [option]: value }));
+    await replaceFile(real, setPlatform(before.toString("utf8"), platform, value));
     return { value, built: await build(root) };
   } catch (error) {
     // The config goes back byte for byte, whether the write or the build failed; a restore that fails keeps the
@@ -219,31 +207,23 @@ export const writeLook = async (
   }
 };
 
-/** `breacan look`: shows the outputs' Looks, or sets one output's and builds. */
-export const look = async ({ root, args, outputs }: Pick<CommandContext<unknown>, "root" | "args" | "outputs">) => {
-  const { flags, positionals: [name, ...settings] } = readFlags("look", args, LOOK_FLAGS);
-  const listed = await outputs();
+/** `breacan look`: shows each platform's setting, or sets one platform's and builds. */
+export const look = async ({ root, args, platforms }: Pick<CommandContext<unknown>, "root" | "args" | "platforms">) => {
+  const { positionals: [name, ...settings] } = readFlags("look", args, {});
+  const states = await platforms();
+  const on = Object.keys(states) as Platform[];
   if (name === undefined) {
-    const lines = lookLines(listed);
-    return console.log(lines.length ? lines.join("\n") : "no output here has a Look; an output that draws the theme in a design language, such as apple, has one");
+    return console.log(on.length ? on.map((each) => `${each}  follows ${states[each]!.follows}: ${states[each]!.setting}`).join("\n") : "no platform is on here; add an output that runs on one, such as the css output for web");
   }
-  const output = listed.find((each) => each.name === name);
-  if (!output) throw new Error(`look: there is no output "${name}" (outputs: ${listed.map((each) => each.name).join(", ")})`);
-  const looks = Object.entries(output.looks ?? {});
-  if (!looks.length) throw new Error(`look: the output "${name}" has no Look`);
-  // The Look to show or set: the one --language names, the only one, or the one whose language a setting names.
-  const named = flags.language ?? (looks.length === 1 ? looks[0]![1] : looks.map(([, language]) => language).find((language) => settings.some((each) => each === language || each.endsWith(`=${language}`))));
-  const chosen = looks.find(([, language]) => language === named);
-  if (!chosen) throw new Error(`look: the output "${name}" has a Look in ${looks.map(([, language]) => language).join(" and ")}; say which with --language`);
-  const [option, language] = chosen;
-  const current = output.options[option] as string | undefined;
-  const where = `output ${name}, option ${option}`;
-  const parts = readLook(current ?? LOOK_DEFAULT, language, where);
+  const state = states[name as Platform];
+  if (!state) throw new Error(`look: "${name}" is not a platform that is on here (platforms: ${on.join(", ") || "none"})`);
+  const platform = name as Platform;
   if (!settings.length) {
-    console.log(`${name}  ${option} (${language}): ${current ?? `unset; a setting starts from ${LOOK_DEFAULT}`}`);
-    return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? language : "theme"}`).join("\n"));
+    const parts = readLook(state.setting, state.follows, `${CONFIG}: platforms.${platform}`);
+    console.log(`${platform}  follows ${state.follows}: ${state.setting}`);
+    return console.log(PARTS.map((part) => `  ${part.padEnd(10)}${parts[part] ? state.follows : "theme"}`).join("\n"));
   }
-  const { value, built } = await writeLook(root, output, option, settings);
-  console.log(`set ${option} of ${output.addon} to ${JSON.stringify(value)} in ${CONFIG}`);
+  const { value, built } = await writeLook(root, platform, state, settings);
+  console.log(`set ${platform} to ${JSON.stringify(value)} under platforms in ${CONFIG}`);
   process.stdout.write(built);
 };

@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Theme page's server part. GET /api/theme gives the specimen: the foundation and the kits, each mode's colour
-// roles and palette, where each value comes from, the type scale, corners and spacing, the kit's guidance from its
-// notes.md, the frame that draws the live components, and the check's problems grouped by role. GET /fonts.css and
+// roles and palette, where each value comes from, the type scale, corners and spacing, the guidance chain (the
+// foundation's, the kits' and the theme's notes), the frame that draws the live components, and the check's problems grouped by role. GET /fonts.css and
 // /fonts/<file> load the faces the type scale names. POST /api/rebuild builds again. GET /file/<path> opens a file an
 // output wrote. Each fact is read on its own, so one that fails says so and the others still show.
 import { readFile, realpath, stat } from "node:fs/promises";
@@ -13,7 +13,8 @@ import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
-import { languageName, themeLabel } from "../../names.ts";
+import { blocksOf, guidanceChain, mergeChain } from "breacan/guidance";
+import { followedName, languageName, themeLabel } from "../../names.ts";
 import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
@@ -42,7 +43,7 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
 export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined, why = "the check gave no sources") => {
   if (!report) throw new Error(why);
   if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
-  const foundation = languageName(report.theme.foundation);
+  const foundation = followedName(report.theme.foundation);
   const named = [["theme", themeLabel(report.theme.name)], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
   const labels = new Map<string, string>();
   for (const [id, name] of named) {
@@ -96,50 +97,16 @@ export const grouped = (problems: Problem[]) => {
   };
 };
 
-/**
- * notes.md as the page shows it: a section per `## ` heading, each a list of paragraphs and bulleted lists. The `# `
- * title is the kit's name, which the page already shows.
- * shortcut: reads headings, paragraphs and `- ` lists only; upgrade to a Markdown parser when guidance needs more.
- */
-export const readGuidance = (text: string) => {
-  const sections: { heading: string; blocks: ({ kind: "p"; text: string } | { kind: "ul"; items: string[] })[] }[] = [];
-  let paragraph: string[] = [];
-  const flush = () => {
-    if (paragraph.length) sections.at(-1)?.blocks.push({ kind: "p", text: paragraph.join(" ") });
-    paragraph = [];
-  };
-  for (const line of text.split(/\r?\n/)) {
-    if (/^#\s/.test(line)) { flush(); continue; }
-    const heading = /^##\s+(.+)$/.exec(line);
-    if (heading) { flush(); sections.push({ heading: heading[1]!.trim(), blocks: [] }); continue; }
-    if (!sections.length) continue;
-    const item = /^[-*]\s+(.+)$/.exec(line);
-    if (item) {
-      flush();
-      const last = sections.at(-1)!.blocks.at(-1);
-      if (last?.kind === "ul") last.items.push(item[1]!.trim());
-      else sections.at(-1)!.blocks.push({ kind: "ul", items: [item[1]!.trim()] });
-      continue;
-    }
-    if (!line.trim()) { flush(); continue; }
-    paragraph.push(line.trim());
-  }
-  flush();
-  return sections.filter((section) => section.blocks.length);
-};
-
 export default ({ context, live }: Studio, fonts: { from?: string; also?: string } = {}): View => {
   const outputs = () => context.outputs();
 
-  // The kit's guidance: notes.md beside theme.toml, else beside the nearest kit's theme.toml that has one.
+  // The guidance chain DESIGN.md reads (`breacan/guidance`), with the theme's own notes.md beside theme.toml.
   const guidance = async () => {
-    const { kits } = await context.theme();
-    for (const at of [relative(context.root, live.themeFile), ...kits.map((kit) => kit.file)]) {
-      const file = join(dirname(at), "notes.md");
-      const text = await readFile(join(context.root, file), "utf8").catch(() => undefined);
-      if (text !== undefined) return { file, sections: readGuidance(text) };
-    }
-    return undefined;
+    const { foundation, layers } = await context.theme();
+    const own = join(dirname(relative(context.root, live.themeFile)), "notes.md");
+    const standing = context.parts("base").find((base) => base.name === foundation)?.guidance;
+    const chain = await guidanceChain({ root: context.root, foundation: { name: foundation, guidance: standing }, layers, own: { file: own, optional: true } }, (file) => readFile(join(context.root, file), "utf8"));
+    return { files: chain.flatMap((layer) => layer.file ?? []), sections: [...mergeChain(chain).sections].map(([heading, text]) => ({ heading, blocks: blocksOf(text) })) };
   };
 
   const sources = async () => sourceWords(await context.report());
@@ -189,7 +156,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     const renderers = context.renderers();
     const foundation = live.current().foundation;
     const outputs = context.parts("output").filter((output) => renderers.includes(output.name));
-    const chosen = outputs.find((output) => output.platform && output.platform === foundation) ?? outputs.find((output) => !output.platform) ?? outputs[0];
+    const chosen = outputs.find((output) => output.system && output.system === foundation) ?? outputs.find((output) => !output.system) ?? outputs[0];
     return chosen && { renderer: chosen.name, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
   };
 

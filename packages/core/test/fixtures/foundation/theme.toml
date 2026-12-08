@@ -21,5 +21,5 @@ type.body.size = "17px"
 [fonts]
 body = ["Fixture Sans", "sans-serif"]
 
-[platform.plat.roles]
+[system.plat.roles]
 plat.radius = "10px"

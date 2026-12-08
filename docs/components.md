@@ -6,9 +6,9 @@ SPDX-License-Identifier: Apache-2.0
 
 ### Components
 
-`packages/core/src/components.json` is the component spec: the one description of each component and screen that every platform's renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()`, `axes()`, `combos()` and `problems(spec)`, which the core runs on load.
+`packages/core/src/components.json` is the component spec: the one description of each component and screen that every renderer draws. `breacan/components` exports it as `SPEC`, with `componentTokens()`, `componentTree()`, `axes()`, `combos()` and `problems(spec)`, which the core runs on load.
 
-A component has a `job`, its `props`, its `parts`, an `example` for the gallery, and a row per platform. Each part sets a few properties, each a core role, `transparent` for a colour, or a `px` length where the table allows one:
+A component has a `job`, its `props`, its `parts`, an `example` for the gallery, and a row per design system. Each part sets a few properties, each a core role, `transparent` for a colour, or a `px` length where the table allows one:
 
 | Property | Takes |
 | --- | --- |
@@ -62,11 +62,11 @@ A part that draws text or an icon (it sets `color`, `type` or `icon-size`) takes
 
 The build checks every drawn pair after the bases, inputs and theme have set the component tokens. A pair that reads below its colour role's ratio fails, where the same roles alone meet it. The failure names the token, what it reads and the ratio. A pair that fails on the roles alone is the roles' to fix.
 
-##### Platforms
+##### Design systems
 
-Each component has a row for `material` and for `apple`. A row is `published` when the platform has the component. It is `derived` when the renderer builds it from the platform's pieces. It is `kept` when the platform has none and its renderer draws the spec's own design in its toolkit. It is `none` when the platform leaves the component out.
+Each component has a row for `material` and for `apple`. A row is `published` when the system has the component. It is `derived` when the renderer builds it from the system's pieces. It is `kept` when the system has none and its renderer draws the spec's own design in its toolkit. It is `none` when the system leaves the component out.
 
-Every row cites the platform's page: the component's, or the component list for one the platform lacks. A row other than `published` has a note that says why.
+Every row cites the system's page: the component's, or the component list for one the system lacks. A row other than `published` has a note that says why.
 
 | Component | Material | Apple |
 | --- | --- | --- |
@@ -86,17 +86,17 @@ Every row cites the platform's page: the component's, or the component list for 
 | banner | kept | kept |
 | progress | published (Progress indicators) | published (ProgressView) |
 
-Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one platform has, such as Material's floating action button or iOS's large title, is a component token. Its platform base sets it under its own `comp.*` path. A theme sets it under `[platform.<name>.components]`.
+Material publishes 13 of the 15 and Apple 8; the coverage test holds Material to 80% and Apple to half. A part or prop only one system has, such as Material's floating action button or iOS's large title, is a component token. Its system's base sets it under its own `comp.*` path. A theme sets it under `[system.<name>.components]`.
 
 #### Theme overrides
 
 The component tokens join the theme's resolution as the set `comp`, first, so a base, an input and the theme each override them in turn. `theme.toml`'s `[components]` sets one by its path. The value is a role or token path (`"corner.full"`), a palette name, or a value as `[roles]` takes one (a hex, a `px` or `rem` length, a number). It must have the token's type. A path outside the spec fails, and so does a component token set under `[roles]`.
 
-`[platform.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.platform.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
+`[system.<name>.components]` sets a component token base `<name>` has of its own; a spec path there points back to `[components]`. A mode's tables hold both, as `[modes.<mode>.components]` and `[modes.<mode>.system.<name>.components]`, and a dotted value is a known token path first, else `<mode>.<colour>`, another mode's palette colour.
 
 #### The web renderer
 
-`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css` and `index.html`. The page inlines the css output's variables and the stylesheet. It shows every component in its default, each other combination of its axes, its own states and each interaction state. Then it shows the 4 screens, and the page opens from disk.
+`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css`. Its renderer draws the page studio frames, and no build writes it. The page inlines the platform's variables, as the css output writes them, and the stylesheet. It shows every component in its default, each other combination of its axes, its own states and each interaction state. Then it shows the 4 screens, and the page opens by itself.
 
 The stylesheet has four layers. The first sets each component token as a variable, such as `--comp-button-root-background`. A token that aliases another reads that token's variable (`var(--color-accent-default)`). It follows each mode the css output writes and each edit to the token it names. Any other token holds its value.
 
@@ -104,8 +104,8 @@ Each other mode gets a `@media` block and every mode a `[data-theme]` pin. Each 
 
 `target` becomes spacing around a part with a visual height or size, which [WCAG 2.2's 2.5.8](https://www.w3.org/TR/WCAG22/#target-size-minimum) counts toward the target, or the minimum height of a part with none. The markup uses real elements: a `button`, an `input` in its `label`, a `select`, a `progress`, a `dialog`, a `fieldset` for a radio group, and `role="switch"` and `role="tab"` where HTML has no element. A dialog's `cancel` action is a text button, `confirm` a filled one and `destructive` a filled danger one.
 
-The web output is a renderer: its `render` is the page it writes as `index.html`. Its controls are static specimens. The tabs have no `tablist`, `tab` or `tabpanel` roles, no tab stops and no buttons. The chips and list items mark a selection with `data-selected` instead of `aria-pressed` and `aria-current`, and a list item is a `div`, not a link to `#`. The page has no script to give them the WAI-ARIA tabs keyboard pattern (arrow keys between tabs, one tab stop).
+The web output is a renderer, which draws any platform (`draws`): Web by default, and a phone that follows a system with no renderer of its own, in that platform's values. Its controls are static specimens. The tabs have no `tablist`, `tab` or `tabpanel` roles, no tab stops and no buttons. The chips and list items mark a selection with `data-selected` instead of `aria-pressed` and `aria-current`, and a list item is a `div`, not a link to `#`. The page has no script to give them the WAI-ARIA tabs keyboard pattern (arrow keys between tabs, one tab stop).
 
 Native controls (`button`, `input`, `select`) stay, as the browser makes them work. A project that makes real tabs from the tokens adds the pattern.
 
-`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens, spec?, modes?)` and `page({ name, variables, components, modes? })` are exported, so studio can draw the same page. Another platform's renderer copies the shape. It reads the spec, maps each property to the platform's own, and draws each component with the platform's real controls.
+`renderComponent(name, props, show?)`, `renderScreen(screen)`, `componentCss(tokens, spec?, modes?)` and `page({ name, variables, components, modes? })` are exported, so studio can draw the same page. Another system's renderer copies the shape. It reads the spec, maps each property to the system's own, and draws each component with the system's real controls.

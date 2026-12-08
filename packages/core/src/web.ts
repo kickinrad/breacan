@@ -7,13 +7,13 @@
 // `--comp-button-root-background`, so a theme's [components] reach it. The second applies each token
 // to its part by the property table. The third is each component's structure: layout that no token names. The
 // fourth is the interaction states, drawn the same for every component from the `state.*` roles and `color.focus`.
-// The `web` output writes the stylesheet and a static page that shows every component in every state and the
-// spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
+// The `web` output writes the stylesheet, and its renderer draws a static page that shows every component in every
+// state and the spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
-import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderedPage, type Token } from "./addon.ts";
-import { axes, children, combos, componentTokens, instanceMarks, INTERACTION, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
-import { anatomySelector, cssFont, cssValue, cssVar, withTracking } from "./css.ts";
+import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderContext, type RenderedPage, type Token } from "./addon.ts";
+import { axes, casesOf, children, componentTokens, instanceMarks, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
+import { anatomySelector, cssFont, cssValue, cssVar, stylesheet, withTracking } from "./css.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
 const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -372,17 +372,10 @@ export const renderComponent = (name: string, content: Record<string, unknown>, 
 export const renderScreen = ({ layout, overlay }: { layout: ScreenNode; overlay?: ScreenNode }): string =>
   `<div class="bc-stage${overlay ? " bc-stage--overlaid" : ""}">${node(layout)}${overlay ? `<div class="bc-overlay">${backdrop(node(overlay))}</div>` : ""}</div>`;
 
-// The gallery: each component by default, in each other combination of its axes, in each of its own states and in
-// each interaction state.
+// The gallery: each component in each of its cases (`casesOf`).
 const gallery = (spec: Spec) => Object.entries(spec.components).map(([name, component]) => {
   const draw = (html: string) => (name === "dialog" ? backdrop(html) : html);
-  const cases: [string, string][] = [["default", draw(renderComponent(name, component.example))]];
-  for (const combo of combos(component).slice(1)) {
-    const label = axes(component).filter((axis) => combo[axis.name] !== axis.values[0]).map((axis) => combo[axis.name]).join(" ");
-    cases.push([label, draw(renderComponent(name, { ...component.example, ...combo }))]);
-  }
-  for (const state of Object.keys(component.states ?? {})) cases.push([state, draw(renderComponent(name, component.example, state))]);
-  if (component.interactive) for (const state of INTERACTION) cases.push([state, draw(renderComponent(name, component.example, state))]);
+  const cases = casesOf(component).map(({ label, state, combo }): [string, string] => [label, draw(renderComponent(name, { ...component.example, ...combo }, state === "default" ? undefined : state))]);
   return `<section class="bc-specimen" id="component-${name}" data-component="${name}"><h2>${esc(name)}</h2>`
     + `<div class="bc-cases">${cases.map(([label, html]) => `<figure class="bc-case" data-case="${esc(label)}">${html}<figcaption>${esc(label)}</figcaption></figure>`).join("")}</div></section>`;
 }).join("\n");
@@ -452,29 +445,25 @@ export const iconSet = (tokens: Token[]): string | undefined => {
   return typeof set === "string" ? set : undefined;
 };
 
-// The page inlines the css output's stylesheet, so it opens from disk with nothing beside it. `render` is the same page
-// studio frames, from the same context as `write`, drawing its icons in the theme's icon set, whose face studio loads.
-// shortcut: the page `write` writes draws plain strokes, since it is one inlined file with nothing beside it, so no
-// font file loads with it; upgrade when the written page ships files beside it, such as the fonts output's.
-const html = async ({ theme: { name }, permutations, output }: OutputContext<{ path: string }>, framed = true): Promise<RenderedPage> => {
-  // The css output's stylesheet is its first file; the font files after it are not inlined.
-  const [stylesheet] = await output("css");
-  if (typeof stylesheet!.content !== "string") throw new Error(`the css output writes ${stylesheet!.path} as bytes, and the web page inlines its stylesheet as text`);
-  const variables = stylesheet!.content;
+// The page inlines the stylesheet the css output writes from the same family, so it opens by itself. It draws its
+// icons in the theme's icon set, whose face studio loads. Studio draws it; no build writes it.
+// The renderer draws the platform it is told, Web by default, in that platform's family with its setting applied; so,
+// standing in for iOS, it draws iOS's values.
+const html = (context: RenderContext<{ path: string }>): RenderedPage => {
+  const { theme: { name }, platforms, platform = "web" } = context;
+  const permutations = platforms[platform]!.permutations;
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return { html: page({ name, variables, components, modes, icons: framed ? iconSet(permutations[0]!.tokens) : undefined }), anatomy: anatomyTable() };
+  return { html: page({ name, variables: stylesheet(permutations), components, modes, icons: iconSet(permutations[0]!.tokens) }), anatomy: anatomyTable() };
 };
 
-const write = async (context: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
-  const { permutations, options } = context;
+// components.css, from Web's family with Web's setting applied, as the css output writes it.
+const write = ({ options, platforms }: OutputContext<{ path: string }>): OutputFile[] => {
+  const permutations = platforms.web!.permutations;
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return [
-    { path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) },
-    { path: join(options.path, "index.html"), content: (await html(context, false)).html },
-  ];
+  return [{ path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) }];
 };
 
 /** The web addon: `addons: [web]` in breacan.config.ts. */
-export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", title: "Web preview", group: "apps", summary: "A gallery of every component and screen in plain HTML and CSS.", options, write, render: (context) => html(context) })] });
+export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", title: "Web preview", group: "apps", summary: "The components' stylesheet in plain CSS, which studio draws as a gallery of every component and screen.", platforms: ["web"], draws: ["web", "ios", "android"], options, write, render: html })] });

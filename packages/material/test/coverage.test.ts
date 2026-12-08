@@ -4,7 +4,7 @@
 
 // The material base against the core's roles: every role gets a value and a mapping row, the rows hold up against
 // the vendored tokens, the fill order runs published, then derived, then kept, and a theme sets Material's own
-// roles under [platform.material.roles].
+// roles under [system.material.roles].
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +18,7 @@ import { neutral } from "../../core/src/neutral.ts";
 import { apply, compile, loadBases, type Theme, permutationsOf, platformsOf } from "../../core/src/theme.ts";
 import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
 import material, { derivations, materialTokens, rows } from "../src/index.ts";
+import { pageOf } from "./page.ts";
 import { vendored } from "../src/colors.ts";
 
 const core = join(import.meta.dir, "../../core");
@@ -103,18 +104,18 @@ test("a kept role is left to neutral, and the mapping says so", async () => {
   expect(hex(await resolved("light"), "font.mono")).toBe(cssValue({ type: "fontFamily", value: (neutral as any).font.mono.$value }));
 });
 
-test("[platform.material.roles] sets a role only Material has, and each table refuses the other's roles", async () => {
+test("[system.material.roles] sets a role only Material has, and each table refuses the other's roles", async () => {
   const palette = { paper: "#fbf7f0" };
   const tokens = await resolved("light", { palette, platform: { material: { "md.sys.color.surface-container-lowest": "paper" } } });
   expect(hex(tokens, "md.sys.color.surface-container-lowest")).toBe("#fbf7f0");
   expect(hex(await resolved("light"), "md.sys.color.surface-container-lowest")).toBe(vendored.md.ref.palette.neutral100.$value);
   await expect(resolved("light", { palette, roles: { "md.sys.color.surface-container-lowest": "paper" } }))
-    .rejects.toThrow("it is base material's own, so set it under platform.material.roles");
+    .rejects.toThrow("it is base material's own, so set it under system.material.roles");
   await expect(resolved("light", { palette, platform: { material: { "color.surface.default": "paper" } } }))
     .rejects.toThrow("color.surface.default is a core role; set it under roles");
   await expect(resolved("light", { palette, platform: { material: { "md.sys.color.surface": "paper" } } }))
     .rejects.toThrow("md.sys.color.surface is base material's name for the core role color.surface.default; set color.surface.default under roles");
-  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("the platform apple names no base this project has (bases: neutral, material)");
+  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("the system apple names no base this project has (bases: neutral, material)");
 });
 
 test("a project builds on the material base with breacan build, and check passes", () => {
@@ -210,20 +211,23 @@ const built = (edit: (theme: string) => string, config?: string) => {
   return { dir, exitCode: run.exitCode, stderr: run.stderr.toString() };
 };
 
-// Both Material outputs with Material's colour, the one Look part that harmonizes (docs/look.md).
+// Web at Material's colour, the one part of a setting that harmonizes (docs/settings.md).
 const MATERIAL_COLOUR = `import material from "@breacan/material";
 import { defineConfig } from "breacan";
 
-export default defineConfig({ addons: [material], options: { "@breacan/material": { sysLook: "material", webLook: "material" } } });
+export default defineConfig({ addons: [material], platforms: { web: "material" } });
 `;
 
 test("with Material's colour, the Material outputs harmonize Material's status colours toward the theme's primary at the same tone, and every pair holds", () => {
   const { dir, exitCode, stderr } = built((theme) => theme, MATERIAL_COLOUR);
   expect(exitCode, stderr).toBe(0);
   expect(stderr).toBe("");
-  // The fixture starts from Material and sets no status, so its own stylesheet holds Material's status colours as they are.
-  const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  // The fixture starts from Material and sets no status, so its stylesheet at Web's default setting holds Material's
+  // status colours as they are. Web's one setting reaches every web output, so the same theme at theme gives them.
+  const plain = built((theme) => theme);
+  expect(plain.stderr).toBe("");
+  const theme = pageColours(readFileSync(join(plain.dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   const sys = pageColours(readFileSync(join(dir, "ports/md-sys/md-sys.css"), "utf8"), ["light", "dark"]);
   const status = ROLES.filter((role) => /^color\.(on-)?status\./.test(role.path));
   expect(status.length).toBe(16);
@@ -246,8 +250,8 @@ test("with Material's colour, the Material outputs harmonize Material's status c
       expect(tokens.md.sys.color[name!].$value.hex, `md-sys tokens ${name} in ${mode}`).toBe(page[mode]!.get(variable(path!)));
     }
     expect(sys[mode]!.get("md-sys-color-error")).not.toBe(theme[mode]!.get("md-sys-color-error"));
-    // The theme's own colours stay the theme's: only the Material outputs harmonize.
-    expect(page[mode]!.get("color-status-success-default")).not.toBe(theme[mode]!.get("color-status-success-default"));
+    // Only the Material outputs harmonize: the stylesheet at the same setting keeps Material's own.
+    expect(page[mode]!.get("color-status-success-default")).not.toBe(pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), [mode])[mode]!.get("color-status-success-default"));
     for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
       const [fg, bg] = [page[mode]!.get(variable(path)), page[mode]!.get(variable(on))];
       if (!status.some((role) => role.path === path || role.path === on) || !fg || !bg) continue;
@@ -263,7 +267,7 @@ test("with your colour, nothing is harmonized: each Material output draws the th
     .replace("[roles]\n", '[roles]\ncolor.status.danger.default = "plum"\n'));
   expect(exitCode, stderr).toBe(0);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   for (const mode of ["light", "dark"]) for (const kind of ["danger", "success", "warning", "info"]) {
     expect(page[mode]!.get(`color-status-${kind}-default`), `${kind} in ${mode}`).toBe(theme[mode]!.get(`color-status-${kind}-default`));
   }
@@ -279,7 +283,7 @@ test("a status whose harmonized colours would break a pair keeps Material's own 
   expect(stderr.match(/kept Material's own/g)).toHaveLength(1);
   expect(stderr).toContain("kept Material's own danger colours in the mode light: harmonized to the primary (#9c3a15), color.text.danger (");
   expect(stderr).toContain("on color.surface.sunken (#ded8e1)");
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   expect(page.light!.get("color-status-danger-default")).toBe(theme.light!.get("color-status-danger-default"));
   expect(page.light!.get("color-text-danger")).toBe(theme.light!.get("color-text-danger"));
@@ -299,7 +303,7 @@ test("two statuses that hold alone but break a [[contrast.pairs]] pair together 
   expect(stderr.match(/kept Material's own/g)).toHaveLength(1);
   expect(stderr).toContain("kept Material's own status colours in the mode light: harmonized together (danger, success, warning, info), color.status.info.default (");
   expect(stderr).toContain("on color.status.danger.muted (");
-  const page = pageColours(readFileSync(join(dir, "ports/material/index.html"), "utf8"), ["light", "dark"]);
+  const page = pageColours(pageOf(dir), ["light", "dark"]);
   const theme = pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   for (const path of ["color.status.info.default", "color.status.danger.muted", "color.status.success.default"]) {
     expect(page.light!.get(variable(path)), path).toBe(theme.light!.get(variable(path)));
@@ -314,12 +318,12 @@ import { defineAddon, defineBase, defineConfig } from "breacan";
 // An accent as an sRGB colour with no hex, as DTCG 2025.10 allows: #9c3a15.
 const rust = defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0.6118, 0.2275, 0.0824] } } } } } }) });
 
-export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], options: { "@breacan/material": { sysLook: "material", webLook: "material" } } });
+export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], platforms: { web: { follows: "material", setting: "material" } } });
 `;
   const { dir, stderr } = built(() => 'name = "rusty"\nfoundation = "rust"\n', config);
   expect(stderr).toBe("");
   // The default mode's colours, on :root: Material's error turned toward the theme's rust.
-  const html = readFileSync(join(dir, "ports/material/index.html"), "utf8");
+  const html = pageOf(dir);
   const root = (name: string) => html.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];
   const danger = root("color-status-danger-default")!;
   expect(apart(hueOf(danger), hueOf("#9c3a15"))).toBeLessThan(apart(hueOf(vendored.md.ref.palette.error40.$value), hueOf("#9c3a15")));

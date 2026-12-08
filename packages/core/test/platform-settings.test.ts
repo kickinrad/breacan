@@ -1,0 +1,269 @@
+// SPDX-FileCopyrightText: 2026 William Tierney
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The platforms and their one setting, through the real CLI on a fixture: which platforms appear, the system each
+// follows, `breacan look <platform>`, `false` and `follows` in the config's platforms map, and each way a bad entry fails.
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Addon, Platform } from "../src/addon.ts";
+import { drawerOf } from "../src/platforms.ts";
+import web from "../src/web.ts";
+
+const core = join(import.meta.dir, "..");
+const dirs: string[] = [];
+afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
+
+// Two stand-in systems, `fruit` the default for iOS and `mint` for Android, and an app output on both that writes the
+// spacing each platform's family holds.
+const ADDON = `import { defineAddon, defineBase, defineOutput } from "breacan";
+const system = (name, platform, px) => defineBase({ name, base: "neutral", system: true, defaultFor: [platform], tokens: () => ({ tokens: { space: { $type: "dimension", md: { $value: { value: px, unit: "px" } } }, [name]: { $type: "dimension", gap: { $value: { value: px, unit: "px" } } } } }) });
+export default defineAddon({ name: "stand-ins", parts: [
+  system("fruit", "ios", 11), system("mint", "android", 22),
+  defineOutput({ name: "app", platforms: ["ios", "android"], write: ({ platforms }) => [{ path: "app.json", content: JSON.stringify(Object.fromEntries(Object.entries(platforms).map(([name, each]) => [name, { follows: each.follows, setting: each.setting, md: each.permutations[0].tokens.find((token) => token.path === "space.md").value, gap: each.permutations[0].tokens.find((token) => token.path === each.follows + ".gap")?.value }]))) }] }),
+] });
+`;
+const THEME = 'name = "p"\n\n[roles]\nspace.md = "99px"\n';
+const project = (platforms?: string) => {
+  const dir = mkdtempSync(join(tmpdir(), "breacan-platform-settings-"));
+  dirs.push(dir);
+  mkdirSync(join(dir, "node_modules"));
+  symlinkSync(core, join(dir, "node_modules/breacan"));
+  writeFileSync(join(dir, "theme.toml"), THEME);
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns]${platforms ? `, platforms: ${platforms}` : ""} });\n`);
+  return dir;
+};
+const breacan = (dir: string, ...args: string[]) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
+  return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
+};
+const read = (dir: string, file: string) => readFileSync(join(dir, file), "utf8");
+const report = (dir: string) => JSON.parse(breacan(dir, "check", "--json").stdout);
+
+test("each platform an output runs on appears, following its default system when installed and else the foundation", () => {
+  const dir = project();
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(report(dir).platforms).toEqual({ web: { follows: "breacan", setting: "theme" }, ios: { follows: "fruit", setting: "theme" }, android: { follows: "mint", setting: "theme" } });
+  // At theme, each platform's family keeps the theme's own value.
+  expect(JSON.parse(read(dir, "app.json"))).toEqual({ ios: { follows: "fruit", setting: "theme", md: { value: 99, unit: "px" }, gap: { value: 11, unit: "px" } }, android: { follows: "mint", setting: "theme", md: { value: 99, unit: "px" }, gap: { value: 22, unit: "px" } } });
+});
+
+test("breacan look web branded rewrites the config and the CSS, and check --json reports the new setting", () => {
+  const dir = project();
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(read(dir, "src/styles/tokens.css")).toContain("--space-md: 99px;");
+  expect(breacan(dir, "look").stdout).toBe("web  follows breacan: theme\nios  follows fruit: theme\nandroid  follows mint: theme\n");
+  const set = breacan(dir, "look", "web", "branded");
+  expect(set.stderr).toBe("");
+  expect(set.stdout).toContain('set web to "branded" under platforms in breacan.config.ts');
+  expect(read(dir, "breacan.config.ts")).toContain('platforms: {\n    web: "branded"');
+  // Branded takes spacing from the system Web follows: Breacán's own base, with none of the theme's values.
+  expect(read(dir, "src/styles/tokens.css")).not.toContain("--space-md: 99px;");
+  expect(report(dir)).toMatchObject({ ok: true, platforms: { web: { follows: "breacan", setting: "branded" } } });
+  expect(breacan(dir, "look", "web").stdout).toContain("  spacing   breacan\n");
+});
+
+test("the setting applies once per platform, and follows names another system", () => {
+  const dir = project('{ ios: "branded", android: { follows: "fruit", setting: "fruit" } }');
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(JSON.parse(read(dir, "app.json"))).toEqual({
+    ios: { follows: "fruit", setting: "branded", md: { value: 11, unit: "px" }, gap: { value: 11, unit: "px" } },
+    android: { follows: "fruit", setting: "fruit", md: { value: 11, unit: "px" }, gap: { value: 11, unit: "px" } },
+  });
+  // Setting a platform that follows another system keeps that system in the config.
+  expect(breacan(dir, "look", "android", "theme").exitCode).toBe(0);
+  expect(read(dir, "breacan.config.ts")).toContain('android: { follows: "fruit", setting: "theme" }');
+});
+
+test("false switches a platform off: it leaves the report and the outputs' platforms, and an output with none on does not run", () => {
+  const dir = project("{ android: false }");
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(Object.keys(report(dir).platforms)).toEqual(["web", "ios"]);
+  expect(Object.keys(JSON.parse(read(dir, "app.json")))).toEqual(["ios"]);
+  writeFileSync(join(dir, "breacan.config.ts"), read(dir, "breacan.config.ts").replace("{ android: false }", "{ ios: false, android: false }"));
+  expect(breacan(dir, "build").stdout).toContain("removed app.json, which the build no longer writes");
+  expect(Object.keys(report(dir).platforms)).toEqual(["web"]);
+});
+
+test("a setting for an unknown platform, a platform nothing runs on, an unknown follows and a bad setting each fail by name", () => {
+  const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
+  expect(fails('{ tv: "branded" }')).toContain('breacan.config.ts: platforms names "tv", which is not a platform (platforms: web, ios, android)');
+  expect(fails('{ ios: { follows: "pear" } }')).toContain('breacan.config.ts: platforms.ios follows "pear", which is not a design system here (systems: fruit, mint)');
+  expect(fails('{ ios: { follow: "mint" } }')).toContain("breacan.config.ts: platforms.ios must be a setting such as \"branded\", false to switch ios off, or { follows: \"<system>\", setting: \"<setting>\" }");
+  expect(fails('{ ios: "tinted, colur=fruit" }')).toContain('breacan.config.ts: platforms.ios: "colur=fruit" is not a preset (fruit, tinted, branded, theme)');
+  expect(fails('{ ios: "mint" }')).toContain('breacan.config.ts: platforms.ios: "mint" starts with "mint", which is not a preset');
+  const none = project();
+  writeFileSync(join(none, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ platforms: { ios: "branded" } });\n');
+  expect(breacan(none, "build").stderr).toContain("breacan.config.ts: platforms.ios: no output here runs on ios (platforms here: web); remove it");
+  expect(breacan(none, "look", "ios").stderr).toContain("breacan.config.ts: platforms.ios: no output here runs on ios");
+  const off = project("{ android: false }");
+  expect(breacan(off, "look", "android", "branded").stderr).toContain('look: "android" is not a platform that is on here (platforms: web, ios)');
+});
+
+test("a contract 1 field fails by name, saying what replaced it", () => {
+  const dir = project();
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('system: true, defaultFor: [platform]', "platform: true"));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the base "fruit" has platform, which addon contract 2 replaced: write system: true');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'looks: { look: "fruit" }'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the output "app" has looks, which addon contract 2 replaced: write platforms');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["tv"]'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the platforms of the output "app" must list platforms, each once (platforms: web, ios, android), not ["tv"]');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('system("mint", "android", 22)', 'system("mint", "ios", 22)'));
+  expect(breacan(dir, "build").stderr).toContain('fruit and mint are each the default system for ios; say which one it follows with platforms: { ios: { follows: "fruit" } }');
+});
+
+test("one function picks who draws a platform: its system's renderer that draws it, else the core's web renderer", () => {
+  const renderer = (name: string, draws: Platform[]) => ({ kind: "output" as const, name, draws, write: () => [], render: () => ({ html: "", anatomy: {} }) });
+  const fruit: Addon = { name: "fruit", parts: [{ kind: "base", name: "fruit", system: true, tokens: () => ({ tokens: {} }) }, renderer("fruit-ios", ["ios"])] };
+  expect(drawerOf([fruit], "ios", "fruit")).toBe("fruit-ios");
+  // Running on a platform is not drawing it: only draws counts.
+  const runs: Addon = { name: "fruit", parts: [fruit.parts[0]!, { kind: "output", name: "fruit-ios", platforms: ["ios"], write: () => [], render: () => ({ html: "", anatomy: {} }) }] };
+  expect(drawerOf([runs, web], "ios", "fruit")).toBe("web");
+  expect(() => drawerOf([fruit], "android", "fruit")).toThrow("nothing draws android: fruit has no renderer for it, and the web renderer is not installed; add breacan/web to addons in breacan.config.ts");
+  expect(drawerOf([fruit, web], "android", "fruit")).toBe("web");
+  expect(drawerOf([fruit, web], "web", "breacan")).toBe("web");
+});
+
+test("a platforms map that is not a table, an empty setting and following the foundation by name each fail", () => {
+  const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
+  expect(fails('"branded"')).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
+  expect(fails('{ ios: " " }')).toContain('breacan.config.ts: platforms.ios is empty; give a setting such as "theme" or "branded"');
+  // Breacán's foundation is no design system, so a platform follows it only by having no system of its own.
+  expect(fails('{ ios: { follows: "breacan" } }')).toContain('breacan.config.ts: platforms.ios follows "breacan", which is not a design system here (systems: fruit, mint)');
+});
+
+test("an output's old platform, a base's defaultFor without system, and a malformed system fail when the project loads", () => {
+  const dir = project();
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platform: "fruit"'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the output "app" has platform, which addon contract 2 replaced: write system, the design system it needs');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace("system: true, defaultFor: [platform]", "defaultFor: [platform]"));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the base "fruit" names defaultFor, which only a design system has; set system: true');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace("system: true, defaultFor: [platform]", 'system: "typo", defaultFor: [platform]'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the system of the base "fruit" must be true, marking it a design system, not "typo"');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["ios", "android"], system: ""'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the system of the output "app" must name the design system it needs, not ""');
+});
+
+test("a [system.<name>] table reaches that system's family and no other", () => {
+  const dir = project();
+  writeFileSync(join(dir, "theme.toml"), `${THEME}\n[system.fruit.roles]\n"fruit.gap" = "7px"\n`);
+  expect(breacan(dir, "build").stderr).toBe("");
+  // The theme's table under [system.fruit] reaches fruit's family, which iOS follows, and no other.
+  const app = JSON.parse(read(dir, "app.json"));
+  expect(app.ios.gap).toEqual({ value: 7, unit: "px" });
+  expect(app.android.gap).toEqual({ value: 22, unit: "px" });
+  writeFileSync(join(dir, "theme.toml"), `system = 1\n${THEME}`);
+  expect(breacan(dir, "build").stderr).toContain("theme.toml: system must be a table of design systems, such as system.material.roles");
+});
+
+test("an old [platform.<name>] table fails, naming the [system.<name>] one to write", () => {
+  const dir = project();
+  const fails = (tables: string) => {
+    writeFileSync(join(dir, "theme.toml"), `${THEME}\n${tables}`);
+    const done = breacan(dir, "build");
+    expect(done.exitCode).not.toBe(0);
+    return done.stderr;
+  };
+  expect(fails('[platform.material.roles]\n"md.sys.color.shadow" = "#000000"\n')).toContain("theme.toml: [platform.material.roles] is now [system.material.roles]; rename every platform table to system");
+  expect(fails('[platform.fruit.components]\n')).toContain("[platform.fruit.components] is now [system.fruit.components]");
+  expect(fails("[platform.fruit]\n")).toContain("[platform.fruit] is now [system.fruit]");
+  expect(fails("[platform]\n")).toContain("[platform] is now [system]");
+  expect(fails('[modes]\ndefault = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\n\n[modes.dark.platform.fruit.roles]\n"fruit.gap" = "7px"\n')).toContain("[modes.dark.platform.fruit.roles] is now [modes.dark.system.fruit.roles]");
+});
+
+test("a kit with an old [platform.<name>] table fails the theme that starts from it, naming the kit and the new table", () => {
+  const dir = project();
+  mkdirSync(join(dir, "kit"));
+  writeFileSync(join(dir, "kit/theme.toml"), 'name = "kit"\n\n[platform.material.roles]\n"md.sys.color.shadow" = "#000000"\n');
+  writeFileSync(join(dir, "theme.toml"), `theme = "kit/theme.toml"\n${THEME}`);
+  const done = breacan(dir, "build");
+  expect(done.exitCode).not.toBe(0);
+  expect(done.stderr).toContain("the kit kit/theme.toml: [platform.material.roles] is now [system.material.roles]");
+});
+
+test("look with no platform on says so", () => {
+  const dir = project();
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ options: { breacan: { css: false } } });\n');
+  expect(breacan(dir, "look").stdout).toContain("no platform is on here; add an output that runs on one, such as the css output for web");
+});
+
+test("web: false leaves out every web output, the web renderer with the stylesheet it draws on", () => {
+  const dir = project("{ web: false }");
+  writeFileSync(join(dir, "breacan.config.ts"), read(dir, "breacan.config.ts").replace('import standIns from "./stand-ins.ts";', 'import standIns from "./stand-ins.ts";\nimport web from "breacan/web";').replace("addons: [standIns]", "addons: [web, standIns]"));
+  const built = breacan(dir, "build");
+  expect(built.stderr).toBe("");
+  expect(built.stdout).not.toContain("tokens.css");
+  expect(built.stdout).not.toContain("ports/web");
+  expect(Object.keys(report(dir).platforms)).toEqual(["ios", "android"]);
+});
+
+test("look edits platforms only in a plain object literal, refusing a spread, a computed key or a name before it writes, and naming the line", () => {
+  const dir = project();
+  const top = 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\n';
+  for (const [config, line] of [
+    [`${top}const shared = { platforms: { android: false } };\nexport default defineConfig({\n  addons: [standIns],\n  ...shared,\n});\n`, 4],
+    [`${top}const shared = { android: false };\nexport default defineConfig({\n  addons: [standIns],\n  platforms: { ...shared },\n});\n`, 6],
+    [`${top}const name = "android";\nexport default defineConfig({\n  addons: [standIns],\n  platforms: { [name]: false },\n});\n`, 6],
+    [`${top}const mine = { android: false };\nexport default defineConfig({\n  addons: [standIns],\n  platforms: mine,\n});\n`, 6],
+  ] as const) {
+    writeFileSync(join(dir, "breacan.config.ts"), config);
+    const set = breacan(dir, "look", "ios", "branded");
+    expect(set.exitCode).toBe(1);
+    expect(set.stderr).toContain(`breacan.config.ts:${line}: breacan sets platforms only in a plain object literal with plain keys; set platforms.ios to "branded" on this line by hand`);
+    expect(read(dir, "breacan.config.ts")).toBe(config);
+  }
+});
+
+test("a platforms map that is a Map, not a plain record, fails by name", () => {
+  expect(breacan(project("new Map([[\"ios\", \"branded\"]])"), "build").stderr).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
+});
+
+// The web renderer and a command that renders a platform, beside the stand-ins.
+const PROBE = `import { defineAddon, defineCommand } from "breacan";
+export default defineAddon({ name: "probe", parts: [defineCommand({ name: "probe", summary: "s", run: async ({ args, render }) => {
+  const [name, platform] = args;
+  console.log(JSON.stringify(await render(name, platform).then((page) => ({ html: page.html }), (error) => ({ error: error.message }))));
+} })] });
+`;
+const drawing = (platforms: string) => {
+  const dir = project(platforms);
+  writeFileSync(join(dir, "probe.ts"), PROBE);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [web, standIns, probe], platforms: ${platforms} });\n`);
+  expect(breacan(dir, "build").stderr).toBe("");
+  return (...args: string[]) => JSON.parse(breacan(dir, "probe", ...args).stdout) as { html?: string; error?: string };
+};
+
+test("the web renderer standing in for iOS draws iOS's values, and Web's by default", () => {
+  const probe = drawing('{ ios: "branded" }');
+  // Web is at theme, so it keeps the theme's spacing; iOS follows fruit at branded, so it takes fruit's.
+  const ownPage = probe("web").html!;
+  expect(probe("web", "web").html).toBe(ownPage);
+  expect(ownPage).toContain("--space-md: 99px;");
+  const ios = probe("web", "ios").html!;
+  expect(ios).toContain("--space-md: 11px;");
+  expect(ios).not.toContain("--space-md: 99px;");
+});
+
+test("render refuses a platform that is off or that the renderer does not draw, naming it", () => {
+  const probe = drawing("{ android: false }");
+  expect(probe("web", "android").error).toBe("android is not on here: no output runs on it, or breacan.config.ts switches it off");
+  // Only no platform at all draws the default: an empty one, or one that is no platform, fails by name.
+  expect(probe("web", "").error).toBe('render: "" is not a platform (platforms: web, ios, android)');
+  expect(probe("web", "tv").error).toBe('render: "tv" is not a platform (platforms: web, ios, android)');
+  const dir = project();
+  writeFileSync(join(dir, "probe.ts"), PROBE);
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('defineOutput({ name: "app",', 'defineOutput({ name: "pane", platforms: ["ios"], draws: ["ios"], write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "app",'));
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [standIns, probe] });\n');
+  expect(JSON.parse(breacan(dir, "probe", "pane", "android").stdout).error).toBe('the renderer of the output "pane" does not draw android (it draws: ios)');
+});
+
+test("an output's draws must list platforms, and only an output with a renderer names it", () => {
+  const dir = project();
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["ios", "android"], draws: ["tv"]'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the draws of the output "app" must list platforms, each once (platforms: web, ios, android), not ["tv"]');
+  writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('platforms: ["ios", "android"]', 'platforms: ["ios", "android"], draws: ["ios"]'));
+  expect(breacan(dir, "build").stderr).toContain('stand-ins: the output "app" names draws, which only an output with a renderer has; give it render or remove draws');
+});

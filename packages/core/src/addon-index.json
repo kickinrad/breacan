@@ -2,26 +2,19 @@
   {
     "name": "@breacan/agent-plugin",
     "type": "official",
-    "description": "Agent plugin files for a kit.",
+    "description": "A skill folder for coding agents, and Claude Design files.",
     "repository": "https://github.com/kickinrad/breacan",
     "parts": []
   },
   {
     "name": "@breacan/apple",
     "type": "official",
-    "description": "Apple base and iOS output: Apple's values as the core roles, the Look and the iOS component renderer.",
+    "description": "Apple base and iOS output: Apple's values as the core roles, iOS's setting and the iOS component renderer.",
     "repository": "https://github.com/kickinrad/breacan",
     "parts": [
       "base:apple",
       "output:apple"
     ]
-  },
-  {
-    "name": "@breacan/claude-design",
-    "type": "official",
-    "description": "Claude Design design-system output.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
   },
   {
     "name": "@breacan/design-md",
