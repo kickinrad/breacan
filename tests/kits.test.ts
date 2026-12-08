@@ -27,7 +27,7 @@ import { scratch } from "./helpers";
         expect(once()[addon] ?? {}).toEqual(files);
       }, 60_000);
     }
-    // Every output the build writes belongs to an addon with a golden for this kit, the new core's own css included.
+    // Every output the build writes belongs to an addon with a golden for this kit, the Web output's stylesheet included.
     if (dir) test(`${kit.name} writes no output without a golden`, () => {
       const ungolden = Object.keys(once()).filter((addon) => !expected(addon, kit.name));
       expect(ungolden).toEqual([]);

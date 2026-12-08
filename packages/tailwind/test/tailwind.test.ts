@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The tailwind output over the tracer fixture's theme: Tailwind's namespaces, each value a literal or a variable of
-// the css output's stylesheet.
+// the Web output's stylesheet.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,7 +22,7 @@ const project = (options = "{}") => {
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/tailwind"));
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport tailwind from "@breacan/tailwind";\nexport default defineConfig({ addons: [tailwind], options: { breacan: { path: "styles/tokens.css" }, "@breacan/tailwind": ${options} } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport tailwind from "@breacan/tailwind";\nexport default defineConfig({ addons: [web, tailwind], options: { web: { path: "styles", components: false }, "@breacan/tailwind": ${options} } });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -88,6 +88,14 @@ test("path moves the file; a misspelt option lists the known one", () => {
   const dir = project('{ path: "out/tw.css" }');
   expect(breacan(dir, "build").stdout).toContain("wrote out/tw.css");
   expect(breacan(project('{ css: "x.css" }'), "build").stderr).toContain('unknown option "css"; the known options are path');
+});
+
+test("a project without the Web output fails, naming the output tailwind needs", () => {
+  const dir = project();
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport tailwind from "@breacan/tailwind";\nexport default defineConfig({ addons: [tailwind] });\n');
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(1);
+  expect(built.stderr).toContain('output tailwind asks for the output "web", which this project lacks');
 });
 
 test("Tailwind's own compiler makes each utility read the runtime variable, so a nested [data-theme] reaches it", async () => {

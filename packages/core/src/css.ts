@@ -86,7 +86,7 @@ const blocks = <K>(modes: { mode: Permutation["mode"]; declarations: ReadonlyMap
 };
 
 /**
- * The css output's stylesheet of a family's resolutions, one per mode, the default first: every token as a custom
+ * The Web output's stylesheet of a family's resolutions, one per mode, the default first: every token as a custom
  * property, in `modeStylesheet`'s blocks. Each token path keeps its own declaration, in token order, even where two
  * paths give one property name (`probe.one-two` and `probe.one.two`). Each text style's tracking is a variable of its
  * own beside it (`withTracking`).

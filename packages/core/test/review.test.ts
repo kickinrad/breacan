@@ -172,7 +172,7 @@ test("a required pair on a role's own pair is a problem of its own, and ids hold
 test("in a platform's family the pair is a problem of its own, the approval covers both families, and the fix holds in both", () => {
   const dir = project(`\n[system.plat.roles]\nplat.radius = "10px"\n`);
   cpSync(join(import.meta.dir, "fixtures/foundation/plat.ts"), join(dir, "plat.ts"));
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport plat from "./plat.ts";\n\nexport default defineConfig({ addons: [plat], options: { breacan: { path: "styles/tokens.css" } } });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport plat from "./plat.ts";\n\nexport default defineConfig({ addons: [web, plat], options: { web: { path: "styles", components: false } } });\n');
   const PLAT = "contrast:role:plat/default:color.text.inverse:color.surface.inverse";
   const { problems } = report(dir);
   expect(problems.map((each) => each.id)).toEqual([ID, PLAT]);
@@ -187,7 +187,7 @@ test("a fix for a system's own colour is written under its [system.<name>.roles]
   writeFileSync(join(dir, "mint.ts"), `import { defineAddon, defineBase } from "breacan";
 export default defineAddon({ name: "mint", parts: [defineBase({ name: "mint", base: "tartan", system: true, tokens: () => ({ tokens: { mint: { $type: "color", ink: { $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000000" } } } } }) })] });
 `);
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport mint from "./mint.ts";\n\nexport default defineConfig({ addons: [mint], options: { breacan: { path: "styles/tokens.css" } } });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport mint from "./mint.ts";\n\nexport default defineConfig({ addons: [web, mint], options: { web: { path: "styles", components: false } } });\n');
   const problem = report(dir).problems.find((each) => each.token === "mint.ink")!;
   expect(problem.fix!.key).toBe("system.mint.roles.mint.ink");
   breacan(dir, "review", "--fix", problem.id);
@@ -203,7 +203,7 @@ test("an addon's key under the old platform table is refused before theme.toml i
 const old = defineAddon({ name: "old", parts: [defineOutput({ name: "old", write: () => [], checks: [{ name: "ink", run: () => [{
   message: "ink is low", fix: { key: "platform.mint.roles.mint.ink", value: "#000000" }, approve: { file: "./theme.toml", key: "modes.night.platform.mint.roles" },
 }] }] })] });
-export default defineConfig({ addons: [old], options: { breacan: { path: "styles/tokens.css" } } });
+export default defineConfig({ addons: [old] });
 `);
   const before = theme(dir);
   const id = report(dir).problems.find((each) => each.kind === "old/ink")!.id;
@@ -222,7 +222,7 @@ test("review writes nothing when theme.toml changes while it reads", () => {
 import { defineAddon, defineConfig, defineInput } from "breacan";
 
 const touch = defineAddon({ name: "touch", parts: [defineInput({ name: "touch", load: () => { appendFileSync("theme.toml", "# saved elsewhere\\n"); return {}; } })] });
-export default defineConfig({ addons: [touch], options: { breacan: { path: "styles/tokens.css" } } });
+export default defineConfig({ addons: [touch] });
 `);
   const conflict = breacan(dir, "review", "--approve", PAIR, "--reason", REASON);
   expect(conflict.exitCode).toBe(1);

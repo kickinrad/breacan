@@ -27,7 +27,7 @@ const project = (fonts: string, installed = true) => {
     for (const pkg of new Set(Object.values(FACES))) mkdirSync(join(dir, "node_modules", dirname(pkg)), { recursive: true });
     for (const pkg of new Set(Object.values(FACES))) symlinkSync(dirname(fileURLToPath(import.meta.resolve(`${pkg}/package.json`))), join(dir, "node_modules", pkg));
   }
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [], options: { breacan: { path: "styles/tokens.css" } } });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nexport default defineConfig({ addons: [web], options: { web: { components: false } } });\n');
   appendFileSync(join(dir, "theme.toml"), `\n[fonts]\n${fonts}\n`);
   return dir;
 };
@@ -75,9 +75,9 @@ test("a face Breacán does not serve writes nothing and is named in a warning", 
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });
 
-test("a config that still sets fontsFrom fails with the line to write, with or without the css output", () => {
+test("a config that still sets fontsFrom fails with the line to write", () => {
   const dir = project('body = ["Inter", "sans-serif"]');
-  for (const options of ['fontsFrom: "src/styles"', 'css: false, fontsFrom: "app/css"']) {
+  for (const options of ['fontsFrom: "src/styles"', 'fontsFrom: "app/css"']) {
     writeFileSync(join(dir, "breacan.config.ts"), `export default { options: { breacan: { ${options} } } };\n`);
     const built = breacan(dir, "build");
     expect(built.exitCode).toBe(1);

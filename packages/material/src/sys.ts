@@ -4,7 +4,7 @@
 
 // The md.sys.* names Material consumers read: `--md-sys-*` CSS variables and `md.sys.*` DTCG tokens, as the 0.x CLI wrote
 // them, aliased to the core's roles. The colours come with the base, which sets every md.sys.color.* role and writes
-// it through the css and dtcg outputs, except the error roles: the Material outputs harmonize them to the primary
+// it through the Web and dtcg outputs, except the error roles: the Material outputs harmonize them to the primary
 // (harmonize.ts), so this file writes their harmonized values. It also holds the rest of md.sys (type scale, shape,
 // motion, state and elevation), which no base sets: each name takes the value of the core role mapping.json says carries it
 // (type.body is md.sys.typescale.body-large), so a theme's role moves it, and Material's own vendored value
@@ -76,7 +76,7 @@ export const sysEntries = (tokens: Token[]): SysEntry[] => {
     const own = tokenAt(path);
     // A font and a weight in the vendored type scale are aliases of a typeface token, so they carry no type of their own.
     const type = own.$type ?? (segments.at(-1) === "weight" ? "fontWeight" : "string");
-    // A name a role carries: the role's value, by the CSS variable the css output writes it under.
+    // A name a role carries: the role's value, by the CSS variable the Web output writes it under.
     const carried = roleOf.get(path);
     if (carried) {
       const token = role(carried);
@@ -131,7 +131,7 @@ export const sysModesOf = (permutations: Permutation[]): SysModes => {
 
 /**
  * The md.sys stylesheet: every name on :root in the default mode, then each name that differs between modes as each
- * other mode's @media block on `:root:not([data-theme])` and each mode's [data-theme] pin, as the core's css output
+ * other mode's @media block on `:root:not([data-theme])` and each mode's [data-theme] pin, as the core's Web output
  * writes its modes. A theme whose names agree in every mode gets :root alone.
  */
 export const sysCssByMode = ({ modes }: SysModes): string => {

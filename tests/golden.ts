@@ -10,7 +10,7 @@
 // tests/kits.test.ts and scripts/golden.mjs, so it imports nothing from bun:test.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { loadProject, partsOf } from "../packages/core/src/project.ts";
 import { migrateTheme } from "./migrate-theme.ts";
 
@@ -25,7 +25,7 @@ export interface Kit {
   source: string | undefined;
   /** Top-level entries of the checkout to copy; all of it when unset. */
   inputs?: string[];
-  /** Where the new core's css output goes, when the checkout has no breacan.config.ts of its own. */
+  /** Where the new core's Web stylesheet goes, when the checkout has no breacan.config.ts of its own. */
   css?: string;
   /** The addon packages (`@breacan/react-native`) the new core's config lists, when the checkout has no breacan.config.ts of its own. */
   addons?: string[];
@@ -44,7 +44,9 @@ const command = ["bun", join(root, "packages/core/bin/breacan.mjs")];
 export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/obsidian/")) return "obsidian";
   if (path.startsWith("ports/mealie/")) return "mealie";
-  if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css" || path.startsWith("src/styles/fonts/")) return "css";
+  // The Web output's files keep the old css output's golden: its stylesheet and fonts, which sit in the stylesheet's
+  // folder (docs/playground/fonts/ beside docs/playground/tokyo-material.css).
+  if (/^docs\/playground\/[^/]+\.css$/.test(path) || path.startsWith("docs/playground/fonts/") || path === "src/styles/tokens.css" || path.startsWith("src/styles/fonts/")) return "css";
   if (path === "DESIGN.md") return "design-md";
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
@@ -68,10 +70,12 @@ export const prepare = (kit: Kit, dir: string) => {
   if (!existsSync(join(dir, "theme.toml"))) writeFileSync(join(dir, "theme.toml"), migrateTheme(source));
   if (!existsSync(join(dir, "breacan.config.ts")) && kit.css) {
     const names = (kit.addons ?? []).map((addon) => addon.split("/").at(-1)!.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()));
+    const [folder, stylesheet] = [dirname(kit.css), basename(kit.css)];
     writeFileSync(join(dir, "breacan.config.ts"), [
       `import { defineConfig } from "breacan";`,
+      `import web from "breacan/web";`,
       ...(kit.addons ?? []).map((addon, index) => `import ${names[index]} from ${JSON.stringify(addon)};`),
-      `export default defineConfig({ addons: [${names.join(", ")}], options: { breacan: { path: ${JSON.stringify(kit.css)} } } });`,
+      `export default defineConfig({ addons: [web, ${names.join(", ")}], options: { web: { path: ${JSON.stringify(folder)}, stylesheet: ${JSON.stringify(stylesheet)}, components: false } } });`,
       "",
     ].join("\n"));
   }
@@ -169,6 +173,14 @@ for (const key of [
 ]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += DAY;
+}
+
+// The core forces no css output: the Web output (breacan/web) writes the stylesheet, so its header names the output web
+// where it named css. Only that line moved. Tokyo Material's fonts sit beside its stylesheet, in docs/playground/fonts/,
+// byte for byte what src/styles/fonts/ held.
+for (const key of ["css/tokyo-material/docs/playground/tokyo-material.css", "css/boombox-design/docs/playground/boombox-design.css"]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += " The header names the output web, where it named css: the Web output writes the stylesheet now.";
 }
 
 // React Native writes one file for each platform that is on, in place of its one tokens.ts.

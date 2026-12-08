@@ -45,7 +45,7 @@ ground = "#f5f2ed"
 color.accent.default = "#275d83"
 color.surface.inverse = "night.ground"
 `;
-const CONFIG = `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nexport default defineConfig({ addons: [dtcg], options: { dtcg: { path: "tokens-out" } } });\n`;
+const CONFIG = `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nimport web from "breacan/web";\nexport default defineConfig({ addons: [web, dtcg], options: { web: { components: false }, dtcg: { path: "tokens-out" } } });\n`;
 const project = (theme: string, config = CONFIG) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-modes-"));
   dirs.push(dir);

@@ -16,5 +16,5 @@ const plat = defineAddon({ name: "plat-addon", parts: [defineBase({
 
 export default defineConfig({
   addons: [web, plat],
-  options: { breacan: { path: "styles/tokens.css" } },
+  options: { web: { path: "styles" } },
 });

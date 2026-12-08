@@ -63,7 +63,7 @@ const probe = defineAddon({ name: "probe", parts: [
     console.log(JSON.stringify({ cached, during, kept: await problems() }));
   } }),
 ] });
-export default defineConfig({ addons: [web, material, apple, probe], options: { breacan: { path: "styles/tokens.css" } } });
+export default defineConfig({ addons: [web, material, apple, probe], options: { web: { path: "styles" } } });
 `;
 
 // Two modes on the material base, a palette and a few roles.
@@ -234,10 +234,10 @@ test("the facts call gives the base chains, and every problem breacan check prin
 
 test("the facts call names every file that no longer matches the receipt", () => {
   const dir = built();
-  for (const file of ["styles/tokens.css", "ports/web/components.css"]) writeFileSync(join(dir, file), "edited\n");
+  for (const file of ["styles/tokens.css", "styles/components.css"]) writeFileSync(join(dir, file), "edited\n");
   const printed = breacan(dir, "check").stderr.trim().split("\n").filter((line) => !line.startsWith("warning: ")).map((line) => line.replace(/^breacan: /, ""));
   expect(printed).toHaveLength(2);
-  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["ports/web/components.css", "styles/tokens.css"].map((file) => ({ kind: "receipt", id: `receipt:${file}`, file, message: printed.find((line) => line.startsWith(file)) })));
+  expect(last(breacan(dir, "facts").stdout).problems).toEqual(["styles/components.css", "styles/tokens.css"].map((file) => ({ kind: "receipt", id: `receipt:${file}`, file, message: printed.find((line) => line.startsWith(file)) })));
 });
 
 test("the facts call waits for a build asked for before it, and reads the tree afresh on each call", () => {

@@ -56,9 +56,9 @@ export const readsProblems = (tokens: Token[], mode: string, at: string, excepti
   })];
 };
 
-// A mode's variables as CSS custom properties, in the form the css output writes: the default mode on :root, each other
+// A mode's variables as CSS custom properties, in the form the Web output writes: the default mode on :root, each other
 // mode under its media query and pinned by [data-theme]. Each block holds every variable, so a later query wins whole.
-// Each text style's tracking is a variable of its own beside it, as the css output writes it (`withTracking`).
+// Each text style's tracking is a variable of its own beside it, as the Web output writes it (`withTracking`).
 const variables = (modes: { permutation: Permutation; tokens: Token[] }[]) => {
   const block = ({ permutation, tokens }: (typeof modes)[number]) => `color-scheme: ${permutation.mode.scheme};\n${withTracking(tokens).map((token) => `  ${cssVar(token)}: ${cssValue(token)};`).join("\n")}`;
   const [first, ...rest] = modes;

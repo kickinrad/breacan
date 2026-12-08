@@ -10,7 +10,7 @@ Each platform a project builds for has one blend. The blend says how much of its
 
 ## Platforms
 
-The platforms are `web`, `ios` and `android`. A platform is on when an installed output runs on it or `breacan.config.ts` names it. The `css` output runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`. To switch on a platform no output runs on, name it: `platforms: { ios: "theme", android: "theme" }`. Studio then previews it, and no file is written for it.
+The platforms are `web`, `ios` and `android`. A platform is on when an installed output runs on it or `breacan.config.ts` names it. The Web output (`breacan/web`) runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`. To switch on a platform no output runs on, name it: `platforms: { ios: "theme", android: "theme" }`. Studio then previews it, and no file is written for it.
 
 A platform follows a design system (see [Design systems](platforms.md#design-systems)). Tartan is Breacán's own, always installed, and the foundation when the theme names none. A platform follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
 

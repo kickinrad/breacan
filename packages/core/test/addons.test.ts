@@ -40,12 +40,12 @@ const breacan = (dir: string, ...args: string[]) => {
 };
 const read = (dir: string, path: string) => readFileSync(join(dir, path), "utf8");
 const json = (dir: string, path: string) => JSON.parse(read(dir, path));
-const header = `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nimport scheme from "breacan/scheme";\n`;
-const configWith = (options: string) => `${header}export default defineConfig({ addons: [scheme, dtcg], options: ${options} });\n`;
+const header = `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nimport scheme from "breacan/scheme";\nimport web from "breacan/web";\n`;
+const configWith = (options: string) => `${header}export default defineConfig({ addons: [web, scheme, dtcg], options: ${options} });\n`;
 // The fixture's own config with its scheme options replaced.
 // A dark scheme file needs a dark mode to say so: the base declares its one mode light.
 const NIGHT = 'name = "seed"\n\n[modes]\ndefault = "night"\nscheme = "dark"\n';
-const withScheme = (given: string) => configWith(`{ breacan: { path: "styles/tokens.css" }, scheme: ${given}, dtcg: { path: "tokens-out" } }`);
+const withScheme = (given: string) => configWith(`{ web: { path: "styles", components: false }, scheme: ${given}, dtcg: { path: "tokens-out" } }`);
 
 test("the seed fixture builds CSS and DTCG files through scheme and dtcg, and checks", () => {
   const dir = project();
@@ -134,7 +134,7 @@ test("an option no part declares fails naming the addon and listing the known op
   const typo = breacan(project(configWith('{ scheme: { sed: "#3b5bdb" } }')), "build");
   expect(typo.exitCode).toBe(1);
   expect(typo.stderr).toBe('breacan: scheme: unknown option "sed"; the known options are seed, file, dark\n');
-  expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; the known options are path, css, fonts\n');
+  expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; this addon takes no options\n');
   const bare = `export default { addons: [{ name: "extra", contract: 2, parts: [] }], options: { extra: { x: 1 } } };\n`;
   expect(breacan(project(bare), "build").stderr).toContain('extra: unknown option "x"; this addon takes no options');
 });
@@ -142,7 +142,7 @@ test("an option no part declares fails naming the addon and listing the known op
 test("a misspelled addon name in options fails naming the addons the project has", () => {
   const result = breacan(project(configWith("{ tailwnd: { path: 'x' } }")), "build");
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain('options names "tailwnd", which is not an addon here (addons: breacan, scheme, dtcg)');
+  expect(result.stderr).toContain('options names "tailwnd", which is not an addon here (addons: breacan, web, scheme, dtcg)');
 });
 
 // A config with one addon, "extra", whose outputs and base are the given source.
@@ -181,7 +181,7 @@ test("ctx.output hands back the files before the header, and an output of anothe
 
 test("ctx.output fails for an output the project lacks, and for outputs that ask for each other", () => {
   const unknown = project(extra(`{ kind: "output", name: "a", write: async ({ output }) => output("nope") }`), plain);
-  expect(breacan(unknown, "build").stderr).toContain('output a asks for the output "nope", which this project lacks (outputs: css, a)');
+  expect(breacan(unknown, "build").stderr).toContain('output a asks for the output "nope", which this project lacks (outputs: a)');
   const cycle = project(extra(`
     { kind: "output", name: "a", write: async ({ output }) => output("b") },
     { kind: "output", name: "b", write: async ({ output }) => output("a") }`), plain);

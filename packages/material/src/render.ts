@@ -82,10 +82,10 @@ const ELEVATION = `<section class="bc-specimen" id="elevation" data-elevation><h
  * The theme's role variables as the platform's resolutions give them, so the page draws Material's values whatever
  * base the theme starts from: the default mode on `:root`, each other mode in a `@media` block of its query, and each
  * mode pinned by `[data-theme="<mode>"]` on any element. A block holds every variable that differs between modes,
- * and resets (`initial`) one that a mode lacks, as the core's css output does.
+ * and resets (`initial`) one that a mode lacks, as the core's Web output does.
  */
 export const variables = (resolved: Permutation[]): string => {
-  // Each text style's tracking is a variable of its own beside it, as the css output writes it (`withTracking`).
+  // Each text style's tracking is a variable of its own beside it, as the Web output writes it (`withTracking`).
   const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
   const [first, ...rest] = permutations;
   if (!first) throw new Error("material: the renderer has no resolution to draw");

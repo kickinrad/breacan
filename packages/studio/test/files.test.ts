@@ -31,7 +31,7 @@ import brand from "./design/brand.ts";
 
 export default defineConfig({
   addons: [web, dtcg, designMd, brand, studio],
-  options: { breacan: { path: "styles/tokens.css" } },
+  options: { web: { path: "styles" } },
 });
 `;
 // The fixture with a tool, an agent output and the project's own outputs.
@@ -52,8 +52,8 @@ test("Files has a card for each output in its group, with what it is for, its st
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
   await page.waitForSelector("#files article");
-  expect(await groups(page)).toEqual([["Your apps", ["css", "web", "phone"]], ["Tools", ["dtcg", "brand"]], ["Agents", ["design-md"]]]);
-  expect(await page.$$eval("#files article h4", (list) => list.map((each) => each.textContent))).toEqual(["Web CSS", "Web preview", "Phone", "DTCG tokens", "brand", "DESIGN.md"]);
+  expect(await groups(page)).toEqual([["Your apps", ["web", "phone"]], ["Tools", ["dtcg", "brand"]], ["Agents", ["design-md"]]]);
+  expect(await page.$$eval("#files article h4", (list) => list.map((each) => each.textContent))).toEqual(["Web", "Phone", "DTCG tokens", "brand", "DESIGN.md"]);
   expect(await card(page, "brand").locator(".state").textContent()).toBe("Not built");
   expect(await card(page, "brand").locator(".summary").textContent()).toBe("The brand colour as a TypeScript module.");
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -66,7 +66,7 @@ test("Files has a card for each output in its group, with what it is for, its st
   // An app's file names the platform it runs on: the one its name holds, else each the output runs on. A tool's names none.
   const files = (output: string) => card(page, output).locator(".list li").evaluateAll((list) => list.map((each) => [each.querySelector("a")!.textContent, each.querySelector(".platforms")?.textContent ?? null]));
   expect(await files("phone")).toEqual([["src/phone/tokens.android.ts", "Android"], ["src/phone/tokens.ios.ts", "iOS"]]);
-  expect(await files("css")).toContainEqual(["styles/tokens.css", "Web"]);
+  expect(await files("web")).toContainEqual(["styles/tokens.css", "Web"]);
   expect((await files("brand"))[0]![1]).toBeNull();
   // A file that differs from the receipt reads out of date.
   writeFileSync(join(dir, "src/brand.ts"), "export const brand = 2;\n");
@@ -81,13 +81,14 @@ test("Files has a card for each output in its group, with what it is for, its st
 // Every colour option of mealie and obsidian, each the fixture's accent.
 const COLOURS = (names: string[]) => names.map((name) => `"${name}": "sea"`).join(", ");
 const THEMES = `import { defineConfig } from "breacan";
+import web from "breacan/web";
 import mealie from "@breacan/mealie";
 import obsidian from "@breacan/obsidian";
 import studio from "@breacan/studio";
 export default defineConfig({
-  addons: [mealie, obsidian, studio],
+  addons: [web, mealie, obsidian, studio],
   options: {
-    breacan: { path: "styles/tokens.css" },
+    web: { path: "styles", components: false },
     "@breacan/mealie": { path: "ports/harbour", ${COLOURS(["primary", "accent", "secondary", "success", "info", "warning", "error", "stars", "surface", "surface-container-low", "surface-container", "surface-container-high", "surface-container-highest", "on-surface", "on-surface-variant"])} },
     "@breacan/obsidian": { path: "ports/harbour", font: "monospace", ${COLOURS(["surface-container", "surface-container-low", "surface-container-high", "surface-container-highest", "on-surface", "on-surface-variant", "on-surface-muted", "comment", "primary", "secondary", "tertiary", "error"])} },
   },
@@ -100,21 +101,21 @@ test("Mealie and Obsidian list under App themes", async () => {
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
   await page.waitForSelector("#files article");
-  expect(await groups(page)).toEqual([["Your apps", ["css"]], ["App themes", ["mealie", "obsidian"]]]);
+  expect(await groups(page)).toEqual([["Your apps", ["web"]], ["App themes", ["mealie", "obsidian"]]]);
   await page.close();
 });
 
-test("Tokyo Material's Files shows one CSS card under Your apps", async () => {
+test("Tokyo Material's Files shows one Web card under Your apps, which holds its CSS", async () => {
   const dir = tokyoKit();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
   await page.waitForSelector("#files article");
   const apps = await page.$$eval('#files section[data-group="apps"] article h4', (list) => list.map((each) => each.textContent!));
-  expect(apps.filter((title) => /css/i.test(title))).toEqual(["Web CSS"]);
-  expect(await card(page, "css").locator(".list li").allTextContents()).toContain("docs/playground/tokyo-material.cssWeb");
+  expect(apps.filter((title) => /web|css/i.test(title))).toEqual(["Web"]);
+  expect(await card(page, "web").locator(".list li").allTextContents()).toContain("docs/playground/tokyo-material.cssWeb");
   // Past five files, the rest fold.
-  expect(await card(page, "css").locator("summary").textContent()).toMatch(/^\d+ more files$/);
+  expect(await card(page, "web").locator("summary").textContent()).toMatch(/^\d+ more files$/);
   await page.close();
 }, 90_000);
 
@@ -139,8 +140,8 @@ test("a theme.toml that stops parsing keeps the Files answer, from the last good
   writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n[[[ not toml\n`);
   const answer = await fetch(`${url}api/files`);
   expect(answer.status).toBe(200);
-  const css = (await answer.json()).groups.flatMap((group: { outputs: { name: string }[] }) => group.outputs).find((each: { name: string }) => each.name === "css");
-  expect(css.files).toContainEqual({ path: "styles/tokens.css", platforms: ["Web"] });
+  const web = (await answer.json()).groups.flatMap((group: { outputs: { name: string }[] }) => group.outputs).find((each: { name: string }) => each.name === "web");
+  expect(web.files).toContainEqual({ path: "styles/tokens.css", platforms: ["Web"] });
 });
 
 test("a project studio cannot read answers 500, and Files says it cannot read the files", async () => {

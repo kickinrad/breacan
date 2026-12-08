@@ -3,19 +3,19 @@
     "docs/playground/boombox-design.css": "cc6d52c355c0f7342e12cb6acdd4ed2acf943bfca5ea1bc798079bc37e272334"
   },
   "tokyo-material": {
-    "docs/playground/tokyo-material.css": "ee19f9c2e92d052cdb6ca28599050b95f9df15ef0bb7a2154397b0a1a6d6b5cd",
-    "src/styles/fonts/files/material-symbols-outlined-latin-wght-normal.woff2": "4c3d64af8aaefc068020112f7c84f00a9f567c6059aeb539d74417cfaccbccaf",
-    "src/styles/fonts/files/roboto-flex-cyrillic-ext-wght-normal.woff2": "09837dc0d8ecb711b40c5c58685986052211d955428ea467f54421f1ea86c0c9",
-    "src/styles/fonts/files/roboto-flex-cyrillic-wght-normal.woff2": "c4e64ccd19eee5fca87557f04eec410ef0e69b16baf2a577219f40f6014bbbb2",
-    "src/styles/fonts/files/roboto-flex-greek-wght-normal.woff2": "a7b3fbca30df516e1789451046bc59ed8d4836aa016bbdb50527a110242e6d10",
-    "src/styles/fonts/files/roboto-flex-latin-ext-wght-normal.woff2": "860475bc6d859474547084d6b7ab158d2c6a107b024abe7d9831faf968e9ec83",
-    "src/styles/fonts/files/roboto-flex-latin-wght-normal.woff2": "8aabd65a22003f488ba7d2da8a8155a7f90e195ab2a11cd006615d00a0ee5eff",
-    "src/styles/fonts/files/roboto-flex-vietnamese-wght-normal.woff2": "65b5dfa63cf775fa416f136e679f08150ea65f013a44f5b54027dc2506f0740f",
-    "src/styles/fonts/fonts.css": "64b30cd104d45bbb87feef72c898f84626711125dbc934efbc0b42557f610313",
-    "src/styles/fonts/licenses/material-symbols-outlined.txt": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
-    "src/styles/fonts/licenses/roboto-flex.txt": "9d1e34d7081410f85bc1bf4805ce076a16fb1a2306661aef9a7bee72fffb5e23"
+    "docs/playground/fonts/files/material-symbols-outlined-latin-wght-normal.woff2": "4c3d64af8aaefc068020112f7c84f00a9f567c6059aeb539d74417cfaccbccaf",
+    "docs/playground/fonts/files/roboto-flex-cyrillic-ext-wght-normal.woff2": "09837dc0d8ecb711b40c5c58685986052211d955428ea467f54421f1ea86c0c9",
+    "docs/playground/fonts/files/roboto-flex-cyrillic-wght-normal.woff2": "c4e64ccd19eee5fca87557f04eec410ef0e69b16baf2a577219f40f6014bbbb2",
+    "docs/playground/fonts/files/roboto-flex-greek-wght-normal.woff2": "a7b3fbca30df516e1789451046bc59ed8d4836aa016bbdb50527a110242e6d10",
+    "docs/playground/fonts/files/roboto-flex-latin-ext-wght-normal.woff2": "860475bc6d859474547084d6b7ab158d2c6a107b024abe7d9831faf968e9ec83",
+    "docs/playground/fonts/files/roboto-flex-latin-wght-normal.woff2": "8aabd65a22003f488ba7d2da8a8155a7f90e195ab2a11cd006615d00a0ee5eff",
+    "docs/playground/fonts/files/roboto-flex-vietnamese-wght-normal.woff2": "65b5dfa63cf775fa416f136e679f08150ea65f013a44f5b54027dc2506f0740f",
+    "docs/playground/fonts/fonts.css": "99577e995638e3373de0448b88af7287a4d226b297aa7ca2bd18db24eef00a50",
+    "docs/playground/fonts/licenses/material-symbols-outlined.txt": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+    "docs/playground/fonts/licenses/roboto-flex.txt": "9d1e34d7081410f85bc1bf4805ce076a16fb1a2306661aef9a7bee72fffb5e23",
+    "docs/playground/tokyo-material.css": "a0888a6595520da0e185eb41f257c93512c8abc0e4c550e9e35057a1edf19e0e"
   },
   "tokyo-mono": {
-    "src/styles/tokens.css": "b6f797b85f9ed708f6e6745db8dc92acf7dbb99438921f0e9673bddc0f89a0ea"
+    "src/styles/tokens.css": "9399b00811f5b2babdb7d398b6dffecbb4569995f683f9eaa4c3b7a3781530a0"
   }
 }

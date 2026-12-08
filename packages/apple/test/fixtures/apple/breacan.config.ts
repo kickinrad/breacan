@@ -4,5 +4,6 @@
 
 import apple from "@breacan/apple";
 import { defineConfig } from "breacan";
+import web from "breacan/web";
 
-export default defineConfig({ addons: [apple] });
+export default defineConfig({ addons: [web, apple], options: { web: { components: false } } });

@@ -712,8 +712,11 @@ interface PartShape<S extends OptionsSchema> {
   /** Unique across the project's addons. */
   name: string;
   options?: S;
-  /** Options this part no longer takes, each with what to write instead; a config that sets one fails with that message. */
-  removed?: Record<string, string>;
+  /**
+   * Options this part no longer takes, each with what to write instead; a config that sets one fails with that message.
+   * A function writes the message from the addon's whole block as the config gives it, so it can name the exact line.
+   */
+  removed?: Record<string, string | ((given: Record<string, unknown>) => string)>;
   /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
   rules?: LintRule[];
   /** Checks `breacan check` adds to its own. Any kind of part may carry them. */

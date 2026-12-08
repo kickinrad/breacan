@@ -15,7 +15,7 @@ const accentOf = (seed: string) => {
   const dir = scratch("breacan-seed-");
   cpSync(join(import.meta.dir, "fixtures/material"), dir, { recursive: true });
   writeFileSync(join(dir, "theme.toml"), 'name = "seeded"\nfoundation = "material"\n');
-  writeFileSync(join(dir, "breacan.config.ts"), `import material from "@breacan/material";\nimport scheme from "breacan/scheme";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [scheme, material], options: { scheme: { seed: "${seed}" } } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import material from "@breacan/material";\nimport scheme from "breacan/scheme";\nimport { defineConfig } from "breacan";\nimport web from "breacan/web";\n\nexport default defineConfig({ addons: [web, scheme, material], options: { web: { components: false }, scheme: { seed: "${seed}" } } });\n`);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/material"));

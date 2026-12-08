@@ -100,9 +100,17 @@ test("add wires an addon the core ships into a new breacan.config.ts, builds, an
   const dir = folder('name = "p"\n');
   const added = breacan(dir, "add", "dtcg");
   expect(added.stderr).toBe("");
-  expect(added.stdout.split("\n")).toEqual(["added breacan/dtcg to breacan.config.ts", "wrote src/styles/tokens.css", "wrote ports/tokens/p.tokens.json", "wrote ports/tokens/p.resolver.json", "wrote breacan.receipt.json", ""]);
+  expect(added.stdout.split("\n")).toEqual(["added breacan/dtcg to breacan.config.ts", "wrote ports/tokens/p.tokens.json", "wrote ports/tokens/p.resolver.json", "wrote breacan.receipt.json", ""]);
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(`import dtcg from "breacan/dtcg";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({\n  addons: [dtcg],\n});\n`);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("add web wires the Web output, which writes the stylesheet and components.css", () => {
+  const dir = folder('name = "p"\n');
+  const added = breacan(dir, "add", "web");
+  expect(added.stderr).toBe("");
+  expect(added.stdout.split("\n")).toEqual(["added breacan/web to breacan.config.ts", "wrote src/styles/tokens.css", "wrote src/styles/components.css", "wrote breacan.receipt.json", ""]);
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('import web from "breacan/web";');
 });
 
 test("add keeps the config's own code, takes options, and adding twice lists the addon once", () => {

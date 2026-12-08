@@ -44,7 +44,7 @@ const declarations = (css: string, selector: string) => {
 };
 const sysNames = (css: string) => [...css.matchAll(/^\s*(--md-sys-[\w-]+):/gm)].map((match) => match[1]!);
 const oldCss = readFileSync(join(old, "tokyo-material.css"), "utf8");
-// The new core's value of a name in a mode: the css output's :root, over it the mode's pin, and the md-sys file's
+// The new core's value of a name in a mode: the Web output's stylesheet's :root, over it the mode's pin, and the md-sys file's
 // aliases followed through both.
 const newValue = (mode: "night" | "day", name: string) => {
   const scope = new Map([...declarations(read(fresh.dir, CSS), ":root"), ...declarations(read(fresh.dir, "ports/md-sys/md-sys.css"), ":root"),
@@ -172,7 +172,7 @@ test("the md.sys DTCG file's references resolve to the old dtcg output's values 
 test("a role that differs in a mode reaches the md.sys names through its variable, and the mode's DTCG file holds the name", () => {
   const built = project((text) => text.replace("[modes.day.roles]\n", '[modes.day.roles]\ncorner.control = "12px"\n'));
   expect(built.stderr).toBe("");
-  // The declaration is var(--corner-control) in both modes, so the stylesheet needs no pin; the css output's has the value.
+  // The declaration is var(--corner-control) in both modes, so the stylesheet needs no pin; the Web output's stylesheet has the value.
   // Only the harmonized error colours, which differ by mode, are pinned.
   const pinned = declarations(read(built.dir, "ports/md-sys/md-sys.css"), '[data-theme="day"]');
   expect([...pinned.keys()].sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error", "--md-sys-color-on-error-container"]);

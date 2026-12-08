@@ -156,7 +156,7 @@ test("an output may write bytes: they land as written, with no header, and the r
   const bytes = new Uint8Array([0, 255, 10, 47, 42]);
   writeFileSync(join(dir, "design/face.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "face", parts: [defineOutput({ name: "face", write: () => [{ path: "src/face.js", content: new Uint8Array([0, 255, 10, 47, 42]) }] })] });\n');
   const config = join(dir, "breacan.config.ts");
-  writeFileSync(config, readFileSync(config, "utf8").replace('import app from "./design/addon.ts";', 'import app from "./design/addon.ts";\nimport face from "./design/face.ts";').replace("addons: [app]", "addons: [app, face]"));
+  writeFileSync(config, readFileSync(config, "utf8").replace('import app from "./design/addon.ts";', 'import app from "./design/addon.ts";\nimport face from "./design/face.ts";').replace("addons: [web, app]", "addons: [web, app, face]"));
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(new Uint8Array(readFileSync(join(dir, "src/face.js")))).toEqual(bytes);
   expect(report(dir).problems.map((each) => each.kind)).toEqual(["app/brand", "app/brand"]);

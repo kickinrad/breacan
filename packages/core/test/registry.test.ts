@@ -46,7 +46,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   const name = dir.split("/").pop();
   expect(init.stdout).toContain("installed breacan, @breacan/studio, @breacan/design-md");
   for (const file of ["package.json", "bun.lock", "breacan.receipt.json"]) expect(init.stdout.split("\n")).toContain(`wrote ${file}`);
-  for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
+  for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", "wrote src/styles/components.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${name}"\n`);
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   expect(config).toContain("addons: [scheme, dtcg, web, studio, designMd]");
@@ -74,6 +74,20 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   const refused = breacan(dir, "add", "scheme", "--option", "sed=#000000");
   expect(refused.stderr).toContain('scheme: unknown option "sed"; the known options are seed, file, dark');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
+}, 240_000);
+
+test("init --yes in an empty folder, then build, writes the stylesheet, components.css, the DTCG tokens and DESIGN.md", () => {
+  const dir = project();
+  const init = breacan(dir, "init", "--yes");
+  expect(init.exitCode).toBe(0);
+  const name = dir.split("/").pop();
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('import web from "breacan/web";');
+  const built = breacan(dir, "build");
+  expect(built.stderr).not.toContain("error");
+  expect(built.exitCode).toBe(0);
+  for (const file of ["src/styles/tokens.css", "src/styles/components.css", `ports/tokens/${name}.tokens.json`, `ports/tokens/${name}.resolver.json`, "DESIGN.md"]) expect(built.stdout.split("\n")).toContain(`wrote ${file}`);
+  expect(readFileSync(join(dir, "src/styles/components.css"), "utf8")).toContain(".bc-button");
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
 }, 240_000);
 
 test("add react-native asks one question: --yes installs Apple and Material, and --no-systems neither, so both platforms follow the foundation", () => {

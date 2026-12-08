@@ -3,13 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The core's own addon, the same shape as any other: the tartan base (Tartan, the built-in design system, with its
-// renderer and web layer), the css
-// output, and the build and check commands. Every project has it, first, and its options block in the config is
-// `breacan`.
-import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
+// renderer and web layer) and the commands. Every project has it, first. It writes no file: the stylesheet is the Web
+// output's (breacan/web), which a project lists in its addons. Its options block in the config is `breacan`, and it takes
+// no option now; the ones the css output took fail with the line to write.
+import { basename, dirname, relative } from "node:path";
+import { defineAddon, defineBase, defineCommand } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
-import { stylesheet } from "./css.ts";
-import { fontFiles } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
@@ -32,32 +31,43 @@ const LINT_FLAGS = {
   rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as the agent-plugin's breacan.rules.json. Repeat it for each file." },
 } as const;
 
+// The css output's options, under `breacan` until the Web output took the stylesheet. Each fails with the block to write
+// under `web`, from the values the config gives: `path` was the stylesheet's file and `fonts` a folder from the project root,
+// where the Web output's `path` is a folder, `stylesheet` a file in it and `fonts` a folder in it.
+const OLD_PATH = "src/styles/tokens.css";
+const WEB_LINE = 'add web (import web from "breacan/web") to addons';
+const webBlock = (given: Record<string, unknown>): string => {
+  // A value that is no path names no folder to move, so the line says what each key holds.
+  if ((given.path !== undefined && typeof given.path !== "string") || (given.fonts !== undefined && typeof given.fonts !== "string")) return `${WEB_LINE}, and under options write web: { path: "<folder>", stylesheet: "<file in it>", fonts: "<folder in it>" }`;
+  const path = typeof given.path === "string" ? given.path : OLD_PATH;
+  const folder = dirname(path);
+  const fields = [`path: ${JSON.stringify(folder)}`, `stylesheet: ${JSON.stringify(basename(path))}`];
+  const line = `${WEB_LINE}, and under options write web: { ${fields.join(", ")}`;
+  // Fonts the config left at the old default go to the Web output's own default, fonts inside its folder.
+  if (typeof given.fonts !== "string") return `${line} }`;
+  const inside = relative(folder, given.fonts);
+  if (inside === "fonts") return `${line} }`;
+  if (inside !== "" && !inside.startsWith("..")) return `${line}, fonts: ${JSON.stringify(inside)} }`;
+  // The Web output's fonts folder lies inside its own, so fonts from elsewhere move.
+  return `${line} }; the Web output keeps its fonts in a folder inside its path, so they move from ${given.fonts} to ${folder === "." ? "" : `${folder}/`}fonts`;
+};
+
+const REMOVED = {
+  css: (given: Record<string, unknown>) => given.css === false
+    ? "the core writes no stylesheet unless a project lists the Web output, so remove css: false and leave breacan/web out of addons"
+    : `the stylesheet is the Web output's now, so remove css and ${WEB_LINE}`,
+  path: (given: Record<string, unknown>) => `the stylesheet is the Web output's now; move it: ${webBlock(given)}`,
+  fonts: (given: Record<string, unknown>) => `the fonts are the Web output's now; move them: ${webBlock(given)}`,
+  fontsFrom: 'it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";',
+};
+
 export const builtins = defineAddon({
   name: "breacan",
   parts: [
     // Tartan is the root every design system starts from, not a system a theme declares (`system` stays unset), and it
     // draws every platform, so a platform whose system has no renderer of its own is drawn, and no output need be installed.
-    defineBase({ name: "tartan", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme), mapping }), draws: ["web", "ios", "android"], render: renderTartan, webLayer: tartanLayer }),
-    defineOutput({
-      name: "css",
-      title: "Web CSS",
-      group: "apps",
-      summary: "A stylesheet of custom properties for every role, for any web page.",
-      platforms: ["web"],
-      options: {
-        path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
-        css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
-        fonts: { type: "string", description: "The folder the css output's fonts.css, font files and licences go in, from the project root.", default: "src/styles/fonts" },
-      },
-      removed: { fontsFrom: 'it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";' },
-      // It writes the stylesheet of Web's family (`stylesheet`), with Web's blend applied. After the stylesheet, which comes first, it writes the files of
-      // each served face the theme names (./fonts.ts).
-      write: ({ platforms, options, warn }) => {
-        const resolved = platforms.web!.permutations;
-        const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);
-        return [{ path: options.path, content: stylesheet(resolved) }, ...faces];
-      },
-    }),
+    // It carries the `breacan` block's removed options, since the core has no output to carry them.
+    defineBase({ name: "tartan", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme), mapping }), draws: ["web", "ios", "android"], render: renderTartan, webLayer: tartanLayer, removed: REMOVED }),
     defineCommand({
       name: "init",
       summary: "Set up this folder: install the default addons, write theme.toml and build.",

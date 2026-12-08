@@ -96,7 +96,7 @@ test("the header shows the foundation and a check badge that counts what breacan
   writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('name = "harbour"\n', 'name = "harbour"\nfoundation = "material"\n'));
   expect(breacan(dir, "build").exitCode).toBe(0);
   // Two outputs edited by hand: check prints a line for each.
-  for (const file of ["styles/tokens.css", "ports/web/components.css"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
+  for (const file of ["styles/tokens.css", "styles/components.css"]) writeFileSync(join(dir, file), `${read(dir, file)}\n`);
   const { exitCode, out } = breacan(dir, "check");
   expect(exitCode).toBe(1);
   const printed = out.trim().split("\n");
@@ -544,7 +544,7 @@ import studio from "@breacan/studio";
 const instances = Object.entries(SPEC.components).map(([name, spec]) => renderComponent(name, spec.example)).join("");
 
 const own = defineAddon({ name: "own", parts: [apple.parts.find((part) => part.kind === "base"), defineOutput({ name: "own", platforms: ["ios"], draws: ["ios"], system: "apple", write: () => [], render: ${render} })] });
-export default defineConfig({ addons: [web, own, studio], options: { breacan: { path: "styles/tokens.css" } } });
+export default defineConfig({ addons: [web, own, studio], options: { web: { path: "styles" } } });
 `;
 
 test("a system's own renderer draws the platform that follows it, and a page's own files are served beside it", async () => {
@@ -607,16 +607,16 @@ test("a column that drew and then fails under a theme that still builds keeps it
   await page.close();
 });
 
-test("a project with no web output still draws Web in Tartan's renderer, and one with no platform on says to add one", async () => {
-  const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+test("the Web output, with no renderer of its own, draws Web in Tartan's renderer, and a project with no platform on says to add one", async () => {
+  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { web: { path: "styles", components: false } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  // CSS is built in and runs on Web, so Web is on, and the core's own Tartan renderer draws it: no output need be installed.
+  // The Web output runs on Web, so Web is on, and with no renderer of its own the core's Tartan renderer draws it.
   expect(await page.getAttribute('iframe[data-platform="web"]', "data-renderer")).toBe("tartan");
   expect(await (await frameOf(page, "tartan")).$('[data-component="button"]')).not.toBeNull();
   await page.close();
-  const off = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } }, platforms: { web: false } });\n`);
+  const off = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { web: { path: "styles", components: false } }, platforms: { web: false } });\n`);
   const second = await studio(off);
   const none = await open(`${second.url}#view=screen`);
   expect(await none.textContent("#frames .none")).toBe("No platform is on yet. Add what you build with, such as breacan/web for a web page, to see the theme here.");
@@ -721,7 +721,7 @@ test("the event stream stays open past Bun's idle timeout", async () => {
 });
 
 test("on a theme with one failing pair, the badge reads 1 problem on every place and opens the review panel there; Fix clears it", async () => {
-  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { web: { path: "styles" } } });\n`);
   // An inverse text that misses its floor in day; night has its own pair, which passes.
   writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml")
     .replace('corner.control = "6px"', 'corner.control = "6px"\ncolor.surface.inverse = "clay"\ncolor.text.inverse = "sand"')

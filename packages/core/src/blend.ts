@@ -213,7 +213,7 @@ export const blend = async ({ root, args, platforms }: Pick<CommandContext<unkno
   const states = await platforms();
   const on = Object.keys(states) as Platform[];
   if (name === undefined) {
-    return console.log(on.length ? on.map((each) => `${each}  follows ${states[each]!.follows}: ${states[each]!.blend}`).join("\n") : `no platform is on here; add an output that runs on one, such as the css output for web, or name one under platforms in ${CONFIG}`);
+    return console.log(on.length ? on.map((each) => `${each}  follows ${states[each]!.follows}: ${states[each]!.blend}`).join("\n") : `no platform is on here; add an output that runs on one, such as breacan/web, the Web output, for web, or name one under platforms in ${CONFIG}`);
   }
   const state = states[name as Platform];
   if (!state) throw new Error(`blend: "${name}" is not a platform that is on here (platforms: ${on.join(", ") || "none"})`);

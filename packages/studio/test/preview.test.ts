@@ -152,7 +152,7 @@ test("iOS set to follow Material in the config draws in Material's components, a
 });
 
 test("a theme on no other system shows Tartan above Web, with no blend to move", async () => {
-  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { web: { path: "styles" } } });\n`);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   expect(await columns(page)).toEqual(["web"]);

@@ -186,9 +186,12 @@ const optionsOf = (addon: Addon, given: Record<string, unknown> = {}) => {
     }
   }
   const known = Object.keys(schema);
-  const removed = Object.assign({}, ...addon.parts.map((part) => part.removed ?? {})) as Record<string, string>;
+  const removed = Object.assign({}, ...addon.parts.map((part) => part.removed ?? {})) as NonNullable<Part["removed"]>;
   for (const key of Object.keys(given)) {
-    if (Object.hasOwn(removed, key)) throw new Error(`${addon.name}: the option "${key}" is gone; ${removed[key]}`);
+    if (Object.hasOwn(removed, key)) {
+      const upgrade = removed[key]!;
+      throw new Error(`${addon.name}: the option "${key}" is gone; ${typeof upgrade === "function" ? upgrade(given) : upgrade}`);
+    }
     if (!Object.hasOwn(schema, key)) throw new Error(`${addon.name}: unknown option "${key}"; ${known.length ? `the known options are ${known.join(", ")}` : "this addon takes no options"}`);
   }
   const options: Record<string, unknown> = { ...given };
@@ -217,16 +220,12 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
     catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message}`, { cause: error }); }
     config = checkConfig(module.default);
   }
-  const listed = [builtins, ...(config.addons ?? [])];
-  checkAddons(listed);
+  const addons = [builtins, ...(config.addons ?? [])];
+  checkAddons(addons);
   for (const name of Object.keys(config.options ?? {})) {
-    if (!listed.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${listed.map((addon) => addon.name).join(", ")})`);
+    if (!addons.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${addons.map((addon) => addon.name).join(", ")})`);
   }
-  const options = new Map(listed.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
-  // `breacan: { css: false }` leaves the css output out, so another output that asks for it fails naming it.
-  const addons = options.get(builtins.name)!.css === false
-    ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && part.name === "css")) }, ...listed.slice(1)]
-    : listed;
+  const options = new Map(addons.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
   checkPlatforms(config, partsOf({ addons }, "base"));
   const owner = new Map<Holder, string>(addons.flatMap((addon) => holders(addon).map((holder) => [holder, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (holder) => options.get(owner.get(holder)!)! };

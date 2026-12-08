@@ -4,5 +4,6 @@
 
 import material from "@breacan/material";
 import { defineConfig } from "breacan";
+import web from "breacan/web";
 
-export default defineConfig({ addons: [material] });
+export default defineConfig({ addons: [web, material], options: { web: { components: false } } });

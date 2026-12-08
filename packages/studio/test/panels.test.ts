@@ -49,7 +49,7 @@ const odd = defineAddon({ name: "odd", own: true, parts: [
   defineOutput({ name: "probe", write: none, panel: { title: "Probe", page: () => ({ html: "<!doctype html><body><p>probe</p><script>fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'day', table: 'roles', key: 'color.border.strong', value: 'sea' }) })</script></body>" }) } }),
   ${more}
 ] });
-export default defineConfig({ addons: [web, designMd, mealie, odd, studio], options: { breacan: { path: "styles/tokens.css" }, "@breacan/mealie": ${MEALIE} } });
+export default defineConfig({ addons: [web, designMd, mealie, odd, studio], options: { web: { path: "styles" }, "@breacan/mealie": ${MEALIE} } });
 `;
 
 const project = (more = "") => {

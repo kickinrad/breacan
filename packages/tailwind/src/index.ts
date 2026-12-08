@@ -52,7 +52,8 @@ const declare = (token: Token): Declaration[] => {
 };
 
 const write = async ({ theme: { name }, permutations: [{ tokens }], options, output }: OutputContext<{ path: string }>) => {
-  const [stylesheet] = await output("css");
+  // The Web output writes its stylesheet first.
+  const [stylesheet] = await output("web");
   const lines = tokens.flatMap(declare);
   const block = (head: string, inline: boolean) => [head, ...lines.filter(([, , each]) => !!each === inline).map(([variable, value]) => `  --${variable}: ${value};`), "}"];
   const content = [

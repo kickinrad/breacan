@@ -24,12 +24,12 @@ export const ADD_HELP = `usage: breacan add [<addon>] [options]
 With no addon, lists the addons in the index: name, type and description.
 
 <addon> is an official addon's short name, such as tailwind (the package @breacan/tailwind), a community addon's
-package name, such as breacan-foo or @author/breacan-foo, or scheme or dtcg, which the core ships.
+package name, such as breacan-foo or @author/breacan-foo, or scheme, dtcg or web, which the core ships.
 
 ${describeFlags(ADD_FLAGS)}`;
 
 // The addons the core ships; no install needed.
-const CORE = ["scheme", "dtcg"];
+const CORE = ["scheme", "dtcg", "web"];
 
 /** The module an addon is imported from: the core's own, a community package as named, or `@breacan/<name>`. */
 export const addonModule = (name: string) =>

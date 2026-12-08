@@ -53,7 +53,7 @@ The colours come with the base: the css and dtcg outputs write every `md.sys.col
 
 `md-sys` writes the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
 
-The css file needs the css output's variables, which every build writes. In the DTCG file a name a core role carries refers to it. A curly reference stands for a whole role (`{corner.control}`). A JSON Pointer `$ref` stands for one field of a type style (`#/type/body/$value/fontSize`).
+The css file needs the variables of the Web output's stylesheet, so list `breacan/web` in `addons`. In the DTCG file a name a core role carries refers to it. A curly reference stands for a whole role (`{corner.control}`). A JSON Pointer `$ref` stands for one field of a type style (`#/type/body/$value/fontSize`).
 
 The roles are in the same file, so every reference resolves inside it. Any other name holds Material's value. A line height stays a value, since the role holds a ratio and Material a length.
 

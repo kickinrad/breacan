@@ -323,7 +323,7 @@ export const build = async (project: Project) => {
   const held = await addonProblems(project, contextFor, modes, written, isSystemPart);
   for (const line of held.approved) console.log(line);
   if (held.problems.length) throw new Unheld(held.problems.map((each) => each.message).join("\n"), held.problems);
-  // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
+  // A file the last build wrote and this one does not, such as the Web output's stylesheet once the config drops breacan/web,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path), new Set(destinations.values()));
   const edited = stale.filter((each) => each.edited).map((each) => each.path);

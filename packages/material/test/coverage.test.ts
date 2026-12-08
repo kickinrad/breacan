@@ -214,8 +214,9 @@ const built = (edit: (theme: string) => string, config?: string) => {
 // Web at Material's colour, the one part of a blend that harmonizes (docs/blend.md).
 const MATERIAL_COLOUR = `import material from "@breacan/material";
 import { defineConfig } from "breacan";
+import web from "breacan/web";
 
-export default defineConfig({ addons: [material], platforms: { web: "material" } });
+export default defineConfig({ addons: [web, material], options: { web: { components: false } }, platforms: { web: "material" } });
 `;
 
 test("with Material's colour, the Material outputs harmonize Material's status colours toward the theme's primary at the same tone, and every pair holds", () => {
