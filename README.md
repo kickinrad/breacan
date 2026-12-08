@@ -20,11 +20,7 @@ mise run setup
 mise run local-registry
 ```
 
-The last command prints a `registry:` address and keeps running. Open a second terminal outside the clone, and point Bun at that address:
-
-```sh
-export BUN_CONFIG_REGISTRY=<the address>
-```
+The last command prints an `export BUN_CONFIG_REGISTRY=...` line and keeps running. Open a second terminal outside the clone, and run that line there.
 
 ## Usage
 
@@ -32,7 +28,7 @@ In that second terminal, start a theme in an empty folder and open it:
 
 ```sh
 mkdir my-theme && cd my-theme
-bunx breacan init --yes
+bunx breacan@latest init --yes
 bunx breacan studio
 ```
 
@@ -55,7 +51,7 @@ bunx breacan add react-native --yes
 bunx breacan studio
 ```
 
-You get `ports/react-native/tokens.ios.ts` for iOS and `ports/react-native/tokens.android.ts` for Android, and Preview adds a column for each. `--yes` also installs the Apple and Material addons, so iOS follows Apple's design system and Android follows Material's. Use `--no-systems` instead to install neither.
+You get `ports/react-native/tokens.ios.ts` for iOS and `ports/react-native/tokens.android.ts` for Android, and Preview adds a column for each. Each file exports `tokens`, and when your app imports `./tokens` from that folder, React Native's bundler picks [`tokens.ios.ts` on iOS](https://reactnative.dev/docs/platform-specific-code#platform-specific-extensions) and `tokens.android.ts` on Android. `--yes` also installs the Apple and Material addons, so iOS follows Apple's design system and Android follows Material's. Use `--no-systems` instead to install neither.
 
 ### Next
 

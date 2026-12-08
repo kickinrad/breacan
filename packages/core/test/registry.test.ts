@@ -4,15 +4,13 @@
 
 // The first two acceptance checks, run as a user would from an empty folder, against a local registry that holds
 // the workspace packages (scripts/local-registry.mjs). It needs the network once, for Verdaccio and for the
-// packages the core depends on; it never publishes to npm. The studio and design-md packages are still stubs, so
-// init and add wire them but they build no files of their own; tailwind is real.
+// packages the core depends on; it never publishes to npm.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRegistry } from "../../../scripts/local-registry.mjs";
 
-// The registry publishes a package as it is once it has an entry point, and as a stub until then.
 let registry: Awaited<ReturnType<typeof startRegistry>>;
 const dirs: string[] = [];
 beforeAll(async () => { registry = await startRegistry(); }, 240_000);
@@ -221,4 +219,24 @@ test("a refused package kit and a failed website import each leave the folder as
   expect(init.exitCode).toBe(0);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toContain('foundation = "material"\ntheme = "@breacan/acme-kit"');
   expect(breacan(dir, "check").exitCode).toBe(0);
+}, 240_000);
+
+// The script's own output goes to a terminal and often a log, so it holds nothing of the environment it started in.
+test("the script prints its address and the one line that points bun at it, and none of the environment", async () => {
+  // A small environment, so a failure here prints no secret of the machine that runs it.
+  const env = { PATH: process.env.PATH!, HOME: process.env.HOME!, BREACAN_MARKER: "marker-that-must-not-print" };
+  const child = Bun.spawn([process.execPath, join(packages, "../scripts/local-registry.mjs")], { env, stdout: "pipe", stderr: "pipe" });
+  let printed = "";
+  try {
+    for await (const chunk of child.stdout) {
+      printed += new TextDecoder().decode(chunk);
+      if (printed.includes("running until Ctrl-C\n")) break;
+    }
+  } finally {
+    child.kill("SIGINT");
+    await child.exited;
+  }
+  expect(printed).not.toContain("marker-that-must-not-print");
+  const url = printed.match(/^registry: (\S+)$/m)?.[1];
+  expect(printed).toBe(`registry: ${url}\nexport BUN_CONFIG_REGISTRY=${url}\nrunning until Ctrl-C\n`);
 }, 240_000);

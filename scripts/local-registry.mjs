@@ -6,7 +6,8 @@
 // account, publishes every workspace package to it from its packed tarball, and proxies every other package to npm
 // for reading. It never publishes to npm: the packages are published to this registry's URL only.
 //
-//   bun scripts/local-registry.mjs   starts one, prints the environment that points bun at it, and runs until Ctrl-C.
+//   bun scripts/local-registry.mjs   starts one, prints its address and the line that points bun at it, and runs until
+//                                    Ctrl-C. It prints nothing of the environment, which can hold secrets.
 //
 // A test imports `startRegistry` for the same flow. A package that is still a stub, with no entry point yet, is
 // published with an addon that has no parts, so a project can install and wire it, though it builds nothing.
@@ -15,11 +16,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-
-// What each stub can't build until its task lands.
-export const STUBS = {
-  "@breacan/design-md": "DESIGN.md",
-};
 
 /** The registry a `bun publish --dry-run` reports it would publish to. */
 export const destinationOf = (output) => output.match(/^Registry: (\S+)/m)?.[1];
@@ -130,10 +126,9 @@ log: { type: stdout, format: pretty, level: warn }
 };
 
 if (import.meta.main) {
-  const { url, env, stop } = await startRegistry();
+  const { url, stop } = await startRegistry();
   console.log(`registry: ${url}`);
-  console.log(`stubs, published with no parts: ${Object.entries(STUBS).map(([name, builds]) => `${name} (cannot build ${builds})`).join(", ")}`);
-  for (const [key, value] of Object.entries(env)) console.log(`export ${key}=${value}`);
+  console.log(`export BUN_CONFIG_REGISTRY=${url}`);
   console.log("running until Ctrl-C");
   process.on("SIGINT", () => { stop(); process.exit(0); });
   await new Promise(() => {});

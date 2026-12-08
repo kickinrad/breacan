@@ -21,7 +21,7 @@ run = "bun test"
 run = "scripts/pack-smoke.sh"
 
 [tasks.local-registry]
-# Runs a local npm registry with the workspace packages published to it, and prints the environment that points bun at it.
+# Runs a local npm registry with the workspace packages published to it, and prints the export line that points bun at it.
 run = "bun scripts/local-registry.mjs"
 
 [tasks.links]
