@@ -198,9 +198,15 @@ test("a design system's own check gets the settings of the platforms it draws th
 test("a system whose platforms are all off adds nothing to the build, and its family resolves when its renderer is asked", () => {
   // fruit's family does not hold: its black surface puts the theme's text below its contrast floor.
   const broken = FRUIT().replace(/tokens: \(\) => .*\n/, 'tokens: () => ({ tokens: { color: { $type: "color", surface: { default: { $value: "#000000" } } } } }),\n');
-  const off = project({ fruit: broken, config: "addons: [fruit, app], platforms: { ios: false }" });
+  // Its check fails wherever it runs, and it draws iOS alone: with iOS off, neither build nor check runs it.
+  const failing = broken.replace("    render: (context)", '    checks: [{ name: "dim", run: () => [{ message: "too dim" }] }],\n    render: (context)');
+  const off = project({ fruit: failing, config: "addons: [fruit, app], platforms: { ios: false }" });
   expect(breacan(off, "build").stderr).toBe("");
   expect(breacan(off, "check").exitCode).toBe(0);
+  // The same system with iOS on: its check refuses both.
+  const on = project({ fruit: failing, config: 'addons: [fruit, app], platforms: { ios: { follows: "tartan" } }' });
+  expect(breacan(on, "build").stderr).toContain("fruit-system/dim: too dim");
+  expect(breacan(on, "check").stderr).toContain("fruit-system/dim: too dim");
   // iOS is on and follows Tartan, so nothing needs fruit's family until its renderer is asked to draw.
   const elsewhere = project({ fruit: broken, config: 'addons: [fruit, app], platforms: { ios: { follows: "tartan" } }' });
   expect(breacan(elsewhere, "build").stderr).toBe("");

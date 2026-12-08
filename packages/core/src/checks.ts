@@ -34,7 +34,7 @@ export const writable = async (root: string, written: Set<string>, where: string
  */
 export const inProject = async (root: string, written: Set<string>, where: string, path: string): Promise<string> => {
   const named = relative(root, resolve(root, path));
-  const real = relative(await realpath(root), await realLocation(resolve(root, path)));
+  const real = relative(await realpath(root), await realLocation(path, root));
   for (const at of [named, real]) {
     if (at === "" || leaves(at)) throw new Error(`${where} file ${path} ${at === named ? "is" : "leads"} outside the project`);
     if (at === RECEIPT || written.has(at)) throw new Error(`${where} file ${path} ${at === named ? "is" : "leads to"} ${at === RECEIPT ? "the receipt" : "a file the build writes"}`);
@@ -103,11 +103,14 @@ export const addonProblems = async (
   for (const addon of project.addons) {
     // Each part's checks, then an own addon's own (`holders` in project.ts, which this module cannot import).
     for (const part of [...addon.parts, addon].filter(only)) {
+      const own = contextFor(part);
+      // A design system's checks are about the platforms it draws: with every one of them off, there is nothing to hold.
+      if ("kind" in part && part.kind === "base" && part.draws?.length && !Object.keys(own.platforms).length) continue;
       for (const check of part.checks ?? []) {
         const kind = `${addon.name}/${check.name}`;
         const where = `the check ${kind}`;
         // A check runs on every check, so a file it reads is not a build input: its `read` leaves the receipt alone.
-        const context = { ...contextFor(part), read: (path: string) => readFile(resolve(project.root, path), "utf8") };
+        const context = { ...own, read: (path: string) => readFile(resolve(project.root, path), "utf8") };
         const found = await Promise.resolve().then(() => check.run(context)).catch((error) => {
           throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
         });

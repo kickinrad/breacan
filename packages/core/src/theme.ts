@@ -1706,8 +1706,7 @@ export const resolveAll = async (
   for (const name of platforms) {
     const loaded = await loadBases(theme, bases, tokensOf, optionsOf, name).catch((error) => { throw inPlatform(error, name); });
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
-    // Tartan has no tables of its own, so the theme's [tokens] reach its family as they reach the theme's own.
-    const held = name === TARTAN ? [] : loaded.modes.map((mode) => loaded.byMode[mode.name].find((each) => each.name === name)).filter((each) => each !== undefined);
+    const held = loaded.modes.map((mode) => loaded.byMode[mode.name].find((each) => each.name === name)).filter((each) => each !== undefined);
     for (const [table, path] of tokenPaths(theme)) {
       if (held.some((each) => lookup(each!.tree, path))) fail(`${table} ${path} is a token of the design system ${name}; set it under ${table.replace(/tokens$/, "")}system.${name}.roles`);
     }

@@ -265,6 +265,8 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   // Each path an output writes, checked once every output has run, so a file any of them read counts as an input:
   // inside the root, not an input or the receipt, and written by one output only. Nothing is written before then.
   const writers = new Map<string, { name: string; path: string; real: string }>();
+  // Where each path an output writes really is, checked above: the build writes there and nowhere else.
+  const destinations = new Map<string, string>();
   const realRoot = await realpath(project.root);
   for (const output of parts) {
     const own = await files(output);
@@ -273,18 +275,22 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
       const at = relative(project.root, resolve(project.root, path));
       if (at === "" || leaves(at)) throw new Error(`output ${output.name} writes ${path}, which is outside the project`);
       // A link on the way (a folder, or the file itself) that leads out would write outside the project; a pipe or a folder would hold or fail the write.
-      const real = await realInside(realRoot, resolve(project.root, path), `output ${output.name} writes ${path}`);
+      // Read as the filesystem reads it (a link, then `..` from where it leads), and the write goes to the place read.
+      const real = await realInside(realRoot, path, `output ${output.name} writes ${path}`, project.root);
       const there = await stat(real).catch(() => undefined);
       if (there && !there.isFile()) throw new Error(`output ${output.name} writes ${path}, which is not a regular file`);
       if (writers.has(at)) throw new Error(`outputs ${writers.get(at)!.name} and ${output.name} both write ${at}`);
+      const twin = [...writers.values()].find((each) => each.real === relative(realRoot, real));
+      if (twin) throw new Error(`outputs ${twin.name} and ${output.name} both write ${relative(realRoot, real)}, as ${twin.path} and ${path}`);
       writers.set(at, { name: output.name, path, real: relative(realRoot, real) });
+      destinations.set(path, real);
     }
     for (const file of stamp(own, { name: theme.name, version: theme.version }, output.name)) { outputs.push(file); owners.set(file, output.name); }
   }
   // Each input and the receipt, by its name and by where it really is: a link inside the project that leads onto one
   // would have the write replace it.
   const protectedFiles = await Promise.all([...inputs, RECEIPT].map(async (path) => ({
-    named: relative(project.root, resolve(project.root, path)), real: relative(realRoot, await realLocation(resolve(project.root, path))), receipt: path === RECEIPT,
+    named: relative(project.root, resolve(project.root, path)), real: relative(realRoot, await realLocation(path, project.root)), receipt: path === RECEIPT,
   })));
   for (const [at, { name, path, real }] of writers) {
     const named = protectedFiles.find((each) => each.named === at);
@@ -295,7 +301,7 @@ const run = async (project: Project, say: Say, prepared?: Prepared) => {
   for (const each of contrast) say.log(exceptionLine(each));
   const lowered = theme.lowered ?? [];
   for (const { fg, bg, min, from, kit, why } of lowered) say.log(`contrast pair lowered: ${fg} on ${bg} may read ${min}:1, below the ${from}:1 the kit ${kit} requires. Why: ${why}`);
-  return { inputs, outputs, owners, writers: parts.map((output) => output.name), permutations, contrast, lowered, contextFor, modes: theme.modes as ThemeMode[], written: new Set(writers.keys()) };
+  return { inputs, outputs, owners, destinations, writers: parts.map((output) => output.name), permutations, contrast, lowered, contextFor, modes: theme.modes as ThemeMode[], written: new Set(writers.keys()) };
 };
 
 // One [contrast] exception as the build and the check print it: never silent.
@@ -306,7 +312,7 @@ const exceptionLine = ({ name, fg, bg, floor, min, reads, mode, platform, why }:
 const isSystemPart = (holder: Holder) => "kind" in holder && holder.kind === "base" && isDesignSystem(holder);
 
 export const build = async (project: Project) => {
-  const { inputs, outputs, owners, writers, contrast, lowered, contextFor, modes, written } = await run(project, LOUD);
+  const { inputs, outputs, owners, destinations, writers, contrast, lowered, contextFor, modes, written } = await run(project, LOUD);
   // A design system's own checks hold the build as they hold the check: one that finds a problem stops it before it
   // writes anything. Every other addon check is breacan check's alone.
   const held = await addonProblems(project, contextFor, modes, written, isSystemPart);
@@ -320,11 +326,12 @@ export const build = async (project: Project) => {
   // The mark tells a reader that the tree may be half written, and stays if the build stops partway.
   await markBuilding();
   for (const { path, content } of outputs) {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, content);
+    const destination = destinations.get(path)!;
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, content);
   }
-  for (const { path } of stale) {
-    await unlink(path);
+  for (const { path, real } of stale) {
+    await unlink(real);
     console.log(`removed ${path}, which the build no longer writes`);
   }
   await save(await receipt({ engine: pkg.version, inputs, outputs, header: (output: OutputFile) => typeof output.content === "string" && wantsHeader(output.path), owner: (output: OutputFile) => owners.get(output), writers, contrast, lowered }));
@@ -410,7 +417,7 @@ const outputsOf = async (project: Project, again = true): Promise<OutputSummary[
   const root = await realpath(project.root);
   const reasonFor = async (path: string): Promise<string | undefined> => {
     if (leaves(relative(project.root, resolve(project.root, path)))) return "is outside the project";
-    const real = await realLocation(resolve(project.root, path)).catch(() => undefined);
+    const real = await realLocation(path, project.root).catch(() => undefined);
     if (real === undefined) return undefined;
     if (leaves(relative(root, real))) return "leads outside the project";
     const there = await stat(real).catch(() => undefined);

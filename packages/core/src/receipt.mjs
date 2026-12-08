@@ -86,9 +86,9 @@ export const staleOutputs = async (held, written) => {
     // Only a file inside the project, as the path resolves: `src/../../x` is outside it.
     const at = rel(path);
     if (now.has(at) || at === "" || leaves(at)) continue;
-    await realInside(root, resolve(at), `the last build wrote ${at}`);
-    const text = await readOrUndefined(at);
-    if (text !== undefined) stale.push({ path: at, edited: !isMap(entry) || sha(text) !== entry.sha256 });
+    const real = await realInside(root, path, `the last build wrote ${at}`);
+    const text = await readOrUndefined(real);
+    if (text !== undefined) stale.push({ path: at, real, edited: !isMap(entry) || sha(text) !== entry.sha256 });
   }
   return stale;
 };
