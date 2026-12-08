@@ -10,11 +10,25 @@ Breacán builds one theme (your colours, type and shapes, written in `theme.toml
 
 ## Install
 
-You need [Bun](https://bun.sh). The packages are not on npm yet. Until they are, serve them from a clone of this repo: run `mise run setup`, then `mise run local-registry`, and leave it running. It prints a `registry:` address. In a second terminal, run `export BUN_CONFIG_REGISTRY=<that address>`, then the commands below.
+You need [Bun](https://bun.sh) and [mise](https://mise.jdx.dev). The packages are not on npm yet, so serve them from a clone of this repo:
+
+```sh
+git clone https://github.com/kickinrad/breacan
+cd breacan
+mise trust
+mise run setup
+mise run local-registry
+```
+
+The last command prints a `registry:` address and keeps running. Open a second terminal outside the clone, and point Bun at that address:
+
+```sh
+export BUN_CONFIG_REGISTRY=<the address>
+```
 
 ## Usage
 
-Start a theme in an empty folder and open it:
+In that second terminal, start a theme in an empty folder and open it:
 
 ```sh
 mkdir my-theme && cd my-theme
