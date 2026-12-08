@@ -53,7 +53,7 @@ const chrome = () => {
   throw new Error("Chrome not found: set CHROME, or put google-chrome or chromium on the PATH");
 };
 
-// A copy of the fixture as a project that ran `bun add` for breacan, studio, material and apple; `config` replaces
+// A copy of the fixture as a project that ran `bun add` for breacan, studio, material, apple and react-native; `config` replaces
 // its breacan.config.ts.
 export const project = (config?: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-studio-"));
@@ -62,7 +62,7 @@ export const project = (config?: string) => {
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/studio"));
-  for (const addon of ["material", "apple"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
+  for (const addon of ["material", "apple", "react-native"]) symlinkSync(join(here, "../..", addon), join(dir, `node_modules/@breacan/${addon}`));
   if (config) writeFileSync(join(dir, "breacan.config.ts"), config);
   return dir;
 };

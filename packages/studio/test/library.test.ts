@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Library on the fixture and on Tokyo Material, run by the real CLI and driven in Chrome: its panel, filtered by
+// Preview on the fixture and on Tokyo Material, run by the real CLI and driven in Chrome: its panel, filtered by
 // source, and its compare bar, which picks the columns, the mode, the size and the states and variants, all held in
 // the address so a reload restores the view.
 import { expect, test } from "bun:test";
@@ -18,11 +18,11 @@ const columns = (page: Page) => page.$$eval("#frames figure", (list) => list.fil
 // Each shown frame of each column, with its mode, once it has loaded and shows the route.
 const frames = async (page: Page) => {
   const found: { column: string; mode: string; frame: Frame }[] = [];
-  for (const handle of await page.$$("#frames iframe[data-renderer]")) {
+  for (const handle of await page.$$("#frames iframe[data-platform]")) {
     if (!(await handle.evaluate((each) => each.checkVisibility()))) continue;
     const frame = (await handle.contentFrame())!;
     await frame.waitForLoadState("load");
-    found.push({ column: (await handle.getAttribute("data-renderer"))!, mode: (await handle.getAttribute("data-mode"))!, frame });
+    found.push({ column: (await handle.getAttribute("data-platform"))!, mode: (await handle.getAttribute("data-mode"))!, frame });
   }
   return found;
 };
@@ -34,21 +34,21 @@ const drawn = (frame: Frame, component: string) => frame.waitForFunction((compon
 }, component).then((handle) => handle.jsonValue());
 
 // The Library check: three columns ticked, narrowed to one mode and the selected state, the same after a reload.
-const libraryCheck = async (dir: string, { modes, theme }: { modes: string[]; theme: string }) => {
+const libraryCheck = async (dir: string, { modes }: { modes: string[] }) => {
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${url}#view=component&name=switch&cols=web${modes.length > 1 ? "&modes=all" : ""}`);
   await page.waitForSelector("body[data-ready]");
   expect(await columns(page)).toEqual(["web"]);
-  // Tick Material 3 and Apple beside the theme.
-  for (const label of ["Material 3", "Apple"]) await page.click(`#bar-cols label:has-text("${label}")`);
+  // Tick iOS and Android beside Web.
+  for (const label of ["iOS", "Android"]) await page.click(`#bar-cols label:has-text("${label}")`);
   await page.waitForFunction(() => document.querySelectorAll("#frames figure:not([hidden])").length === 3);
-  expect(await columns(page)).toEqual(["web", "material", "apple"]);
-  expect(await page.$$eval("#frames figure:not([hidden]) figcaption strong", (list) => list.map((each) => each.textContent))).toEqual([theme, "Material 3", "Apple"]);
+  expect(await columns(page)).toEqual(["web", "ios", "android"]);
+  expect(await page.$$eval("#frames figure:not([hidden]) figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Web", "iOS", "Android"]);
   if (modes.length > 1) {
     // Both modes: a frame per mode in each column, then the default mode alone.
-    expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web", "material", "apple"].flatMap((column) => modes.map((each) => `${column} ${each}`)));
+    expect((await frames(page)).map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web", "ios", "android"].flatMap((column) => modes.map((each) => `${column} ${each}`)));
     // The header owns the mode; the bar only shows every mode at once.
     await page.click('#bar-modes label:has-text("Both modes")');
     await page.waitForFunction(() => !location.hash.includes("modes="));
@@ -59,7 +59,7 @@ const libraryCheck = async (dir: string, { modes, theme }: { modes: string[]; th
   await page.waitForFunction(() => location.hash.includes("show=selected"));
   const check = async (each: Page) => {
     const shown = await frames(each);
-    expect(shown.map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web", "material", "apple"].map((column) => `${column} ${mode}`));
+    expect(shown.map(({ column, mode }) => `${column} ${mode}`)).toEqual(["web", "ios", "android"].map((column) => `${column} ${mode}`));
     // A theme with one mode leaves the frames' own.
     for (const { column, frame } of shown) expect(await drawn(frame, "switch"), column).toEqual({ theme: modes.length > 1 ? mode : undefined, cases: ["selected"] });
   };
@@ -69,22 +69,22 @@ const libraryCheck = async (dir: string, { modes, theme }: { modes: string[]; th
   await page.reload();
   await page.waitForSelector("body[data-ready]");
   expect(route(page)).toEqual({ view: "component", name: "switch", mode: mode!, show: "selected" });
-  expect(await columns(page)).toEqual(["web", "material", "apple"]);
+  expect(await columns(page)).toEqual(["web", "ios", "android"]);
   await check(page);
-  expect(await page.$$eval('input[name="library-cols"]:checked', (list) => list.map((each) => (each as HTMLInputElement).value))).toEqual(["web", "material", "apple"]);
+  expect(await page.$$eval('input[name="library-cols"]:checked', (list) => list.map((each) => (each as HTMLInputElement).value))).toEqual(["web", "ios", "android"]);
   expect(await page.getAttribute('#bar-cases button[data-case="selected"]', "aria-pressed")).toBe("true");
   expect(await page.getAttribute('#bar-cases button[data-case=""]', "aria-pressed")).toBe("false");
   if (modes.length > 1) expect([await page.isChecked(`input[name="mode"][value="${modes[0]}"]`), await page.isChecked('input[name="library-modes"]')]).toEqual([true, false]);
   await page.close();
 };
 
-test("on the fixture, ticking the theme, Material 3 and Apple shows three columns; Day and the selected state reach all three, and a reload restores them", async () => {
-  await libraryCheck(project(), { modes: ["day", "night"], theme: "harbour" });
+test("on the fixture, ticking Web, iOS and Android shows three columns; Day and the selected state reach all three, and a reload restores them", async () => {
+  await libraryCheck(project(), { modes: ["day", "night"] });
 }, 90_000);
 
-test("on Tokyo Material, ticking the theme, Material 3 and Apple shows three columns; Night and the selected state reach all three, and a reload restores them", async () => {
+test("on Tokyo Material, ticking Web, iOS and Android shows three columns; Night and the selected state reach all three, and a reload restores them", async () => {
   // Tokyo Material has Night and Day, Night first, so the bar offers to show both.
-  await libraryCheck(tokyo(), { modes: ["night", "day"], theme: "tokyo-material" });
+  await libraryCheck(tokyo(), { modes: ["night", "day"] });
 }, 90_000);
 
 test("a theme with one mode hides the mode bar", async () => {
@@ -130,7 +130,7 @@ test("a component's variants are a chip group per axis and its states one more: 
   await page.close();
 });
 
-test("the size draws each frame at a phone's, a tablet's or a desktop's width, scaled to fit down to half, past which the columns stack", async () => {
+test("the size draws the browser at a phone's, a tablet's or a desktop's width, and a phone at a phone's, scaled to fit down to half, past which the columns stack", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
@@ -138,51 +138,51 @@ test("the size draws each frame at a phone's, a tablet's or a desktop's width, s
   // Each frame's inner width, its scale, and whether the columns stack.
   const drawnAt = () => page.evaluate(() => ({
     stacked: document.getElementById("frames")!.hasAttribute("data-stacked"),
-    frames: [...document.querySelectorAll<HTMLIFrameElement>("#frames iframe[data-renderer]")].map((each) => [each.contentWindow!.innerWidth, each.getBoundingClientRect().width / each.offsetWidth >= 0.5]),
+    frames: [...document.querySelectorAll<HTMLIFrameElement>("#frames iframe[data-platform]")].map((each) => [each.contentWindow!.innerWidth, each.getBoundingClientRect().width / each.offsetWidth >= 0.5]),
   }));
   await frames(page);
   expect(await drawnAt()).toEqual({ stacked: false, frames: [[390, true], [390, true], [390, true]] });
   for (const [size, width, stacked] of [["Tablet", 820, true], ["Desktop", 1280, true]] as const) {
     await page.click(`#bar-size label:has-text("${size}")`);
     await page.waitForFunction((size) => location.hash.includes(`size=${size}`), size.toLowerCase());
-    await page.waitForFunction((width) => [...document.querySelectorAll<HTMLIFrameElement>("#frames iframe[data-renderer]")].every((each) => each.contentWindow!.innerWidth === width), width);
-    expect(await drawnAt()).toEqual({ stacked, frames: [[width, true], [width, true], [width, true]] });
+    await page.waitForFunction((width) => document.querySelector<HTMLIFrameElement>('#frames iframe[data-platform="web"]')!.contentWindow!.innerWidth === width, width);
+    expect(await drawnAt()).toEqual({ stacked, frames: [[width, true], [390, true], [390, true]] });
   }
   // Two columns of a tablet fit side by side on a wide screen.
   await page.setViewportSize({ width: 2400, height: 1000 });
-  await page.click('#bar-cols label:has-text("Apple")');
+  await page.click('#bar-cols label:has-text("iOS")');
   await page.click(`#bar-size label:has-text("Tablet")`);
   await page.waitForFunction(() => location.hash.includes("size=tablet") && !document.getElementById("frames")!.hasAttribute("data-stacked"));
   await page.close();
 });
 
-test("the panel filters by source: Shared lists the spec's, an output its own previews, which its column alone shows, and Project the project's", async () => {
+test("the panel filters by source: Shared lists the spec's, a column its own previews, which its column alone shows, and Project the project's", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   const groups = () => page.$$eval("#library-panel .group", (list) => list.filter((each) => !(each as HTMLElement).hidden).map((each) => each.querySelector("h2")!.textContent));
-  expect(await page.$$eval("#library-panel .sources label", (list) => list.map((each) => each.textContent))).toEqual(["All", "Shared", "Material 3", "Project"]);
-  expect(await groups()).toEqual(["Components", "Screens", "Material 3"]);
+  expect(await page.$$eval("#library-panel .sources label", (list) => list.map((each) => each.textContent))).toEqual(["All", "Shared", "Android", "Project"]);
+  expect(await groups()).toEqual(["Components", "Screens", "Android"]);
   await page.click('#library-panel .sources label:has-text("Shared")');
   await page.waitForFunction(() => location.hash.includes("from=shared"));
   expect(await groups()).toEqual(["Components", "Screens"]);
-  await page.click('#library-panel .sources label:has-text("Material 3")');
-  await page.waitForFunction(() => location.hash.includes("from=material"));
-  expect(await groups()).toEqual(["Material 3"]);
-  await page.click('#library-panel a[data-name="material.elevation"]');
+  await page.click('#library-panel .sources label:has-text("Android")');
+  await page.waitForFunction(() => location.hash.includes("from=android"));
+  expect(await groups()).toEqual(["Android"]);
+  await page.click('#library-panel a[data-name="android.elevation"]');
   await page.waitForFunction(() => location.hash.includes("view=preview"));
-  expect(route(page)).toMatchObject({ view: "preview", name: "material.elevation", from: "material" });
-  const material = (await frames(page)).find(({ column }) => column === "material")!.frame;
+  expect(route(page)).toMatchObject({ view: "preview", name: "android.elevation", from: "android" });
+  const material = (await frames(page)).find(({ column }) => column === "android")!.frame;
   await material.waitForFunction(() => document.getElementById("elevation")?.checkVisibility() && !document.querySelector("[data-component]:not([data-variant])")?.checkVisibility());
-  expect(await columns(page)).toEqual(["material"]);
-  expect(await page.textContent("#bar-only")).toBe("Only Material 3 has elevation.");
+  expect(await columns(page)).toEqual(["android"]);
+  expect(await page.textContent("#bar-only")).toBe("Only Android has elevation.");
   expect(await page.isHidden("#bar-cols")).toBe(true);
   // Back on a component, the columns return.
   await page.click('#library-panel .sources label:has-text("All")');
   await page.click('#library-panel a[data-name="button"]');
   await page.waitForFunction(() => document.querySelectorAll("#frames figure:not([hidden])").length === 3);
-  expect(await columns(page)).toEqual(["web", "material", "apple"]);
+  expect(await columns(page)).toEqual(["web", "ios", "android"]);
   // The project's own source lists nothing until the project adds a screen, and says so.
   await page.click('#library-panel .sources label:has-text("Project")');
   await page.waitForFunction(() => location.hash.includes("from=project"));
@@ -195,12 +195,12 @@ test("a link with choices studio lacks says so and shows the rest", async () => 
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=component&name=switch&cols=apple,nope&size=huge&from=elsewhere&modes=some`);
+  const page = await open(`${url}#view=component&name=switch&cols=ios,nope&size=huge&from=elsewhere&modes=some`);
   expect(await page.textContent("#status.problem")).toBe('No column "nope". No mode choice "some". No size "huge". No source "elsewhere". Showing switch.');
-  expect(route(page)).toEqual({ view: "component", name: "switch", cols: "apple", mode: "day" });
-  expect(await columns(page)).toEqual(["apple"]);
+  expect(route(page)).toEqual({ view: "component", name: "switch", cols: "ios", mode: "day" });
+  expect(await columns(page)).toEqual(["ios"]);
   // The last column ticked stays ticked.
-  expect(await page.isDisabled('input[name="library-cols"][value="apple"]')).toBe(true);
+  expect(await page.isDisabled('input[name="library-cols"][value="ios"]')).toBe(true);
   await page.close();
 });
 
@@ -224,13 +224,13 @@ test("at 390 wide the panel is a select, the chips fold, the columns stack, and 
   await page.waitForFunction(() => location.hash.includes("name=slider"));
   await page.goto(`${url}#view=component&name=switch`);
   await page.waitForSelector("body[data-ready]");
-  // Focus the Apple column's box, untick it with Space, and the focus shows.
-  await page.focus('input[name="library-cols"][value="apple"]');
+  // Focus the iOS column's box, untick it with Space, and the focus shows.
+  await page.focus('input[name="library-cols"][value="ios"]');
   await page.keyboard.press("Space");
-  await page.waitForFunction(() => location.hash.includes("cols=web%2Cmaterial") || location.hash.includes("cols=web,material"));
-  expect(await columns(page)).toEqual(["web", "material"]);
-  expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("apple");
-  expect(await page.$eval('input[name="library-cols"][value="apple"] + span', (span) => getComputedStyle(span).outlineStyle)).toBe("solid");
+  await page.waitForFunction(() => location.hash.includes("cols=web%2Candroid") || location.hash.includes("cols=web,android"));
+  expect(await columns(page)).toEqual(["web", "android"]);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("ios");
+  expect(await page.$eval('input[name="library-cols"][value="ios"] + span', (span) => getComputedStyle(span).outlineStyle)).toBe("solid");
   // The fold opens from its summary, and a chip takes Enter.
   await page.focus("#bar-fold summary");
   await page.keyboard.press("Enter");
@@ -246,7 +246,7 @@ test("in both modes, a click on a part in the night frame inspects it in night",
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button&modes=all`);
-  const night = (await frames(page)).find(({ column, mode }) => column === "material" && mode === "night")!.frame;
+  const night = (await frames(page)).find(({ column, mode }) => column === "android" && mode === "night")!.frame;
   await night.click('[data-component="button"][data-variant="emphasis=filled tone=neutral"]');
   await page.waitForFunction(() => location.hash.includes("part=root"));
   expect(route(page)).toMatchObject({ view: "component", name: "button", mode: "night", modes: "all", part: "root" });
@@ -279,8 +279,8 @@ test("crossing 48rem in either direction swaps the panel's lists for its selects
   await page.waitForFunction(() => !(document.getElementById("bar-fold") as HTMLDetailsElement).open);
   expect(await shape()).toEqual(narrow);
   // The source select narrows the page select to that source's pages.
-  await page.selectOption("#library-source", "material");
-  await page.waitForFunction(() => location.hash.includes("from=material"));
+  await page.selectOption("#library-source", "android");
+  await page.waitForFunction(() => location.hash.includes("from=android"));
   expect(await page.$$eval("#library-pick option", (list) => list.map((each) => each.textContent))).toEqual(["elevation"]);
   await page.selectOption("#library-source", "");
   await page.waitForFunction(() => !location.hash.includes("from="));

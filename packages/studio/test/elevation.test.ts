@@ -57,11 +57,12 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   // With Web at Material's colour, the Material outputs' red is Material's, harmonized toward the theme's primary
   // (docs/look.md). Web's one setting reaches tokens.css too, so the theme's comes from a build with Web on the theme.
   const fixture = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8");
-  const config = fixture.replace('setting: "branded"', 'setting: "material"');
+  const config = fixture.replace('platforms: { android: "branded" }', 'platforms: { web: { follows: "material", setting: "material" }, android: "branded" }');
   expect(config).toContain('setting: "material"');
   const dir = project(config);
   expect(breacan(dir, "build").out).toContain("wrote");
-  const plain = project(fixture.replace('web: { follows: "material", setting: "branded" }', 'web: "theme"'));
+  // The fixture as it is: Web follows the foundation, at theme.
+  const plain = project(fixture);
   expect(breacan(plain, "build").out).toContain("wrote");
   const tokens = readFileSync(join(plain, "styles/tokens.css"), "utf8");
   const [components, sys] = ["ports/material/components.css", "ports/md-sys/md-sys.css"].map((path) => readFileSync(join(dir, path), "utf8"));

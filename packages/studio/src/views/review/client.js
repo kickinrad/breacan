@@ -2,17 +2,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Review page: every problem the check finds, each with the ways out it has. Fix sets the value its problem names,
+// The review panel, which the header's check badge opens beside any place: every problem the check finds, each with
+// the ways out it has. Fix sets the value its problem names,
 // Edit says where to change it by hand, and Approve records a reason a person types, so an approval is always theirs. A
 // pending approval, recorded with no reason yet, shows as pending until one is given. Any kind shows, the core's and each
 // addon's check.
 import { kindName, make, plain, region, status } from "/client/dom.js";
+import { go } from "/client/route.js";
 import { openRow } from "/views/values/client.js";
 
 export const order = 16;
-export const pages = () => [{ view: "review", place: "theme", label: "Review" }];
 
 let refresh;
+let route;
 let visible = false;
 let shown;
 
@@ -79,12 +81,16 @@ const item = (problem, index) => {
     answer);
 };
 
+const panel = () => region("review", "side", { "aria-labelledby": "review-heading" });
+const head = () => make("div", { class: "head" }, make("h2", { id: "review-heading", text: "Review" }),
+  make("button", { type: "button", class: "close", text: "Close", onclick: () => go(route, { review: undefined }) }));
+
 const drawList = (problems) => {
-  const section = region("review", "main", { "aria-labelledby": "review-heading" });
+  const section = panel();
   const signature = JSON.stringify(problems);
   if (signature === shown) return;
   shown = signature;
-  section.replaceChildren(make("h2", { id: "review-heading", text: "Review" }),
+  section.replaceChildren(head(),
     problems.length ? make("ul", { class: "problems" }, ...problems.map(item)) : make("p", { class: "none", text: "Nothing to review." }));
 };
 
@@ -98,15 +104,17 @@ const load = async () => {
 
 export const draw = (state, again) => {
   refresh = again;
-  const section = region("review", "main", { "aria-labelledby": "review-heading" });
-  if (!section.childElementCount) section.replaceChildren(make("h2", { id: "review-heading", text: "Review" }));
-  // The list is read again after each build, but only while the page shows, and redrawn only when it changed, so a reason
-  // being typed stays.
+  const section = panel();
+  if (!section.childElementCount) { section.hidden = true; section.replaceChildren(head()); }
+  // The list is read again after each build, but only while the panel shows, and redrawn only when it changed, so a
+  // reason being typed stays.
   if (visible) load();
 };
 
-export const update = (route) => {
-  visible = route.view === "review";
-  region("review", "main").hidden = !visible;
-  if (visible && shown === undefined) load();
+export const update = (next) => {
+  route = next;
+  const opened = route.review === "open" && !visible;
+  visible = route.review === "open";
+  panel().hidden = !visible;
+  if (opened) load();
 };

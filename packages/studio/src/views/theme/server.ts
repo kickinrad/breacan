@@ -14,7 +14,7 @@ import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
 import { blocksOf, guidanceChain, mergeChain } from "breacan/guidance";
-import { languageName, themeLabel } from "../../names.ts";
+import { followedName, languageName, themeLabel } from "../../names.ts";
 import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
@@ -43,7 +43,7 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
 export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined, why = "the check gave no sources") => {
   if (!report) throw new Error(why);
   if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
-  const foundation = languageName(report.theme.foundation);
+  const foundation = followedName(report.theme.foundation);
   const named = [["theme", themeLabel(report.theme.name)], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
   const labels = new Map<string, string>();
   for (const [id, name] of named) {

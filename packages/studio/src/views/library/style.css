@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* The Library: its panel beside the navigator, then the compare bar over the columns of frames. */
+/* Preview: its panel beside the navigator, then the compare bar over the columns of frames. */
 .library { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); overflow: hidden; }
 .library-panel { display: grid; align-content: start; gap: 0.75rem; min-block-size: 0; overflow: auto; padding: 0.75rem 0.75rem 3rem; border-inline-end: 1px solid var(--line); }
 .library-panel ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
@@ -43,23 +43,73 @@ SPDX-License-Identifier: Apache-2.0
 .frame figcaption { display: flex; flex-wrap: wrap; align-content: start; gap: 0.25rem 0.5rem; align-items: center; padding: 0.5rem 0.75rem; }
 .frame .missing, .frame .address { color: var(--ink-2); font-size: 0.75rem; }
 .frame .address { font-family: var(--mono); }
-.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; }
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; padding: 0 0.75rem 0.75rem; }
 .pane + .pane { border-block-start: 1px solid var(--line); }
 .pane .mode { margin: 0; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-2); text-transform: capitalize; }
 .pane .mode:empty { display: none; }
-.viewport { grid-row: 2; position: relative; overflow: auto hidden; }
+.viewport { grid-row: 2; position: relative; min-block-size: 0; overflow: auto hidden; }
+
+/* A column's device, drawn in CSS alone: a browser window for Web, a phone for iOS and Android. */
+.device { grid-row: 2; position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; overflow: hidden; }
+.device[data-device="browser"] { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); }
+.device[data-device="browser"] .chrome { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0.625rem; border-block-end: 1px solid var(--line); background: var(--raise); }
+.device .dots { display: block; inline-size: 2.6rem; block-size: 0.6rem; background: radial-gradient(circle at 0.3rem 50%, var(--line-strong) 0.3rem, transparent 0.32rem), radial-gradient(circle at 1.3rem 50%, var(--line-strong) 0.3rem, transparent 0.32rem), radial-gradient(circle at 2.3rem 50%, var(--line-strong) 0.3rem, transparent 0.32rem); }
+.device .url { flex: 1; max-inline-size: 18rem; block-size: 1.1rem; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.device[data-device="phone"] { justify-self: center; inline-size: 100%; max-inline-size: calc(390px + 1.25rem); border: 0.625rem solid oklch(22% 0.005 70); border-radius: 2.75rem; background: oklch(22% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
+.device[data-device="phone"] .viewport { border-radius: 2.125rem; }
+.device[data-device="phone"] .chrome { position: absolute; z-index: 1; inset-block-start: 0.5rem; inset-inline-start: 50%; translate: -50% 0; pointer-events: none; background: oklch(12% 0 0); }
+.device[data-platform="ios"] .chrome { inline-size: 5.5rem; block-size: 1.5rem; border-radius: 999px; }
+.device[data-platform="android"] .chrome { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; }
+
+/* A column's setting, above its device: the system it follows, then its stops, Fine-tune and See the values. */
+.frame figcaption .setting-slot { flex-basis: 100%; }
+.setting { display: grid; gap: 0.5rem; }
+.setting summary { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; cursor: pointer; }
+.setting .follows { color: var(--ink-2); }
+.setting .stop { color: var(--ink); font-weight: 500; }
+.setting .stops { display: inline-flex; flex-wrap: nowrap; max-inline-size: 100%; justify-self: start; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.setting .stops button { padding: 0.2rem 0.45rem; border: 0; border-inline-start: 1px solid var(--line); background: var(--panel); color: var(--ink-2); font: inherit; font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
+.setting .stops button:first-child { border-inline-start: 0; }
+.setting .stops button[aria-pressed="true"] { background: var(--mark-soft); color: var(--ink); font-weight: 500; }
+.setting .more { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.setting .link { padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.setting .parts { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.setting .parts label { display: flex; align-items: center; gap: 0.5rem; }
+.setting .parts .to { margin-inline-start: auto; color: var(--ink-2); font-size: 0.8125rem; }
+.setting .answer, .setting .problem { margin: 0; color: var(--bad); }
+.setting .answer:empty { display: none; }
+
+/* See the values: the side-by-side table, over the page. */
+.setting-values { inline-size: min(60rem, 92vw); max-block-size: 85vh; padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: var(--shadow); }
+.setting-values::backdrop { background: oklch(20% 0.01 70 / 0.4); }
+.setting-values .head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.setting-values h2 { margin: 0; font-size: 1.25rem; }
+.setting-values h3 { margin: 1rem 0 0.5rem; font-size: 1rem; }
+.setting-values .close { padding: 0.25rem 0.75rem; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+.setting-values .lede { color: var(--ink-2); }
+.setting-values table { inline-size: 100%; table-layout: fixed; border-collapse: collapse; }
+.setting-values th, .setting-values td { padding: 0.4rem 0.6rem; text-align: start; vertical-align: top; border-block-start: 1px solid var(--line); }
+.setting-values thead th { border-block-start: 0; color: var(--ink-3); font-size: 0.8125rem; font-weight: 500; }
+.setting-values tbody th { font-weight: 400; }
+.setting-values .value { display: inline-flex; align-items: center; gap: 0.5rem; }
+.setting-values .swatch { flex: none; inline-size: 1.1rem; block-size: 1.1rem; border: 1px solid var(--line-strong); border-radius: 4px; }
+.setting-values code { overflow-wrap: anywhere; }
+.setting-values .none { color: var(--ink-3); }
+.setting-values .from { display: block; color: var(--ink-3); font-size: 0.75rem; }
+.setting-values .takes { font-weight: 500; }
+.setting-values .problem { color: var(--bad); white-space: pre-wrap; }
 .viewport iframe { position: absolute; inset-block-start: 0; inset-inline-start: 0; border: 0; transform-origin: 0 0; }
 .frame--project .pane { grid-row: span var(--modes, 1); grid-template-rows: minmax(0, 1fr); }
 .frame--project iframe { inline-size: 100%; block-size: 100%; border: 0; }
 /* Columns too narrow for their frames stack as rows, each pane a fixed height. */
 .frames[data-stacked] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-.frames[data-stacked] .viewport { block-size: 70vh; }
+.frames[data-stacked] .device { block-size: 70vh; }
 .none { margin: 0; padding: 1rem; background: var(--bg); }
 
 @media (max-width: 64rem) {
   .library { overflow: visible; }
   .frames { grid-template-rows: none; }
-  .viewport { block-size: 70vh; }
+  .device { block-size: 70vh; }
 }
 @media (max-width: 48rem) {
   .library { grid-template-columns: minmax(0, 1fr); }

@@ -217,7 +217,7 @@ test("a theme with no notes.md says where its guidance goes, and one on Breacán
   const { url } = await studio(dir);
   const page = await open(url);
   await page.waitForSelector("#theme-guidance");
-  expect(await page.textContent("#theme-sources")).toBe("Foundation: Breacán");
+  expect(await page.textContent("#theme-sources")).toBe("Foundation: Default");
   expect(await page.textContent("#theme-guidance p")).toBe("No guidance yet. Write the kit's design rules in notes.md beside theme.toml, and they show here.");
   // The web frame draws the theme as it is, so its sections carry no source and the captions no badge.
   expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/web/", "/frame/web/", "/frame/web/"]);
@@ -303,7 +303,10 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme`);
   await page.waitForSelector("#theme-check");
-  expect(await page.getAttribute("#check", "data-count")).toBe("build");
+  // The theme does not build, but its problems say what to fix, so the badge counts them.
+  const count = String((await (await fetch(new URL("/api/state", url))).json() as { problems: unknown[] }).problems.length);
+  expect(Number(count)).toBeGreaterThan(20);
+  expect([await page.getAttribute("#check", "data-count"), await page.textContent("#check")]).toEqual([count, `${count} problems`]);
   // No build has drawn, so the specimen says so rather than drawing nothing.
   expect(await page.textContent("#theme > p.build")).toBe("Not read while theme.toml does not build.");
   // The build's message says it in one line, not as the wall of pairs.
@@ -331,7 +334,7 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
   // The frames say there is no build to show yet, and why.
   await page.goto(`${url}#view=screen&name=sign-in`);
   await page.reload();
-  const drawn = await (await (await page.waitForSelector('iframe[data-renderer="web"]'))!.contentFrame())!.waitForSelector("body[data-error]");
+  const drawn = await (await (await page.waitForSelector('iframe[data-platform="web"]'))!.contentFrame())!.waitForSelector("body[data-error]");
   expect(await drawn.textContent()).toContain("No build has drawn yet");
   await page.close();
 });
@@ -399,7 +402,7 @@ test("a role links to its row of All values with its field focused, and Rebuild 
   // The build reloads the page's facts, and the check now passes.
   await page.waitForFunction(() => document.getElementById("theme-verdict")?.textContent?.includes("Check passes"));
   expect(breacan(dir, "check").exitCode).toBe(0);
-  await page.waitForSelector('#check[data-count="0"]');
+  await page.waitForSelector('#check[data-count="0"]', { state: "attached" });
   await page.close();
 });
 
@@ -428,7 +431,7 @@ test("studio opens on a theme.toml that does not parse, or names a base that is 
     expect(await page.$("#theme-colours")).toBeNull();
     // Fixed on disk, studio builds it, and the page has facts again.
     writeFileSync(join(dir, "theme.toml"), read(project(CONFIG), "theme.toml"));
-    await page.waitForSelector('#check[data-count="0"]', { timeout: 30_000 });
+    await page.waitForSelector('#check[data-count="0"]', { state: "attached", timeout: 30_000 });
     await page.close();
   }
 }, 90_000);

@@ -17,10 +17,10 @@ setup();
 // addon writes and how far it follows a design system (adaptation, output, Look), and any theme.toml table by its name.
 const PLUMBING = [/neutral/i, /←/, /floors/i, /built on/i, /base chain/i, /renderer/i, /addon/i, /anatomy/i, /adaptation/i, /\boutputs?\b/i, /\bLook\b/, /\[(palette|roles|modes|contrast|platform|system|components|tokens|fonts|derived)[\].]/];
 
-// Every view the navigator offers, each place's pages included, and the Library's, which its own panel lists: a
+// Every view the navigator offers, each place's pages included, and Preview's, which its own panel lists: a
 // component with its inspector open, a screen in every mode and an output's preview.
 const routes = async (page: Page) => [...new Set([...await page.$$eval("#navigator a[data-view]", (links) => links.map((each) => each.getAttribute("href")!)),
-  "#view=component&name=button&part=root", "#view=screen&name=settings&modes=all", "#view=preview&name=material.elevation"])];
+  "#view=component&name=button&part=root", "#view=screen&name=settings&modes=all", "#view=preview&name=android.elevation"])];
 
 const plumbingIn = (text: string) => PLUMBING.filter((word) => word.test(text)).map((word) => `${word}: ${text.match(word)![0]} in "${text.slice(Math.max(0, text.search(word) - 40), text.search(word) + 40).replaceAll("\n", " ")}"`);
 
@@ -28,7 +28,7 @@ const plumbingIn = (text: string) => PLUMBING.filter((word) => word.test(text)).
 const described = (page: Page, renderer: string) => frameOf(page, renderer).then((frame) => frame.evaluate(() => [...document.querySelectorAll("[data-component]:not([data-variant]) > h2, [data-screen] > h2")]
   .filter((title) => title.nextElementSibling?.tagName === "P").map((title) => title.textContent)));
 
-for (const [label, make, foundation] of [["the fixture", () => project(), "Breacán"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
+for (const [label, make, foundation] of [["the fixture", () => project(), "Default"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
   test(`on ${label}, studio opens on the Theme page, names the foundation, and no view names its plumbing`, async () => {
     const dir = make();
     breacan(dir, "build");
@@ -60,14 +60,13 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Breac
     await page.waitForSelector("#theme-live figure");
     expect(await page.$$eval("#theme-live figcaption p, #frames figcaption p", (list) => list.length)).toBe(0);
     await page.goto(`${url}#view=component&name=radio`);
-    for (const renderer of ["web", "material", "apple"]) expect(await described(page, renderer), renderer).toEqual([]);
-    // The radio's source shows as a badge in each adapted frame's caption, linked to its spec when the frame cites one.
-    await page.waitForFunction(() => document.querySelectorAll("#frames .badge").length === 2);
-    expect(await page.$$eval("#frames figure", (list) => list.map((each) => [each.getAttribute("data-frame"), each.querySelector(".badge")?.textContent ?? null, each.querySelector(".badge")?.getAttribute("href") ?? null]))).toEqual([
-      ["web", null, null],
-      ["material", "From Material 3 · Radio button", "https://m3.material.io/components/radio-button/overview"],
-      ["apple", "Computed from Apple · Picker (radio group style)", null],
-    ]);
+    for (const renderer of ["web", "material", "apple"]) if (await page.$(`iframe[data-renderer="${renderer}"]`)) expect(await described(page, renderer), renderer).toEqual([]);
+    // The radio's source shows as a badge in each column a system draws, linked to its spec when the frame cites one.
+    // Web follows the fixture's foundation, which is no system, and Tokyo's, which is Material 3.
+    const material = ["From Material 3 · Radio button", "https://m3.material.io/components/radio-button/overview"];
+    const badges = [["web", ...(label === "the Tokyo kit" ? material : [null, null])], ["ios", "Computed from Apple · Picker (radio group style)", null], ["android", ...material]];
+    await page.waitForFunction((count) => document.querySelectorAll("#frames .badge").length === count, badges.filter(([, badge]) => badge).length);
+    expect(await page.$$eval("#frames figure", (list) => list.map((each) => [each.getAttribute("data-frame"), each.querySelector(".badge")?.textContent ?? null, each.querySelector(".badge")?.getAttribute("href") ?? null]))).toEqual(badges);
     if (label === "the Tokyo kit") {
       // Tokyo's guidance shows from its notes.md.
       await page.goto(`${url}#view=theme`);

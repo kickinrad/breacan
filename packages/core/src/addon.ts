@@ -155,6 +155,12 @@ export interface PlatformState {
   setting: string;
 }
 
+/**
+ * A platform in the snapshot's report: its state, and the output that draws it in studio, as `drawer()` names it, or
+ * under `undrawn` why nothing can, in `drawer()`'s words.
+ */
+export type PlatformDrawn = PlatformState & ({ drawer: string } | { undrawn: string });
+
 /** A platform as the core applied its setting (`OutputContext.platforms`). */
 export interface PlatformLook extends PlatformState {
   /** For each part, true when it takes the system's values (docs/look.md). */
@@ -404,8 +410,11 @@ export interface Snapshot {
   resolved: { permutations: Permutation[]; systems: Record<string, Pick<SystemResolution, "permutations" | "language">>; mappings: Record<string, Mapping> } | Unread;
   /** As `problems()` gives them. */
   problems: Problem[];
-  /** As `report()` gives it; `Unread` when its layers or sources fail and the check does not say why. */
-  report: CheckReport | Unread;
+  /**
+   * As `report()` gives it, with each platform's drawer beside its state, from the same read; `Unread` when its layers
+   * or sources fail and the check does not say why.
+   */
+  report: (Omit<CheckReport, "platforms"> & { platforms?: Partial<Record<Platform, PlatformDrawn>> }) | Unread;
 }
 
 export interface CommandContext<O> {

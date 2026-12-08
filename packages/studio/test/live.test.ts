@@ -14,6 +14,7 @@ import type { CommandContext, Snapshot } from "breacan";
 import { commandContext } from "../../core/src/build.ts";
 import { loadProject } from "../../core/src/project.ts";
 import { openLive } from "../src/live.ts";
+import { serve } from "../src/server.ts";
 import inspector from "../src/views/inspector/server.ts";
 import { frames as panelsView } from "../src/views/project/frames.ts";
 import themeView from "../src/views/theme/server.ts";
@@ -107,6 +108,42 @@ test("a studio refresh reads theme.toml and its kit once each, and the inspector
     expect(now.report?.theme?.sources).toBeDefined();
     expect(Object.keys(now.mappings).length).toBeGreaterThan(0);
   });
+});
+
+test("on Web, iOS and Android, the state reads theme.toml only for its fresh check: each column's drawer comes from the snapshot", async () => {
+  const root = fixture();
+  expect(breacan(root, "build").exitCode).toBe(0);
+  const cwd = process.cwd();
+  process.chdir(root);
+  try {
+    const loaded = await loadProject(root);
+    const context = commandContext(loaded, loaded.addons[0]!.parts[0]!, []) as CommandContext<Record<string, never>>;
+    const server = await serve(context, { port: 0 });
+    const reads = spyOn(files, "readFile");
+    const of = () => reads.mock.calls.filter(([each]) => resolve(String(each)) === join(root, "theme.toml")).length;
+    try {
+      // The fresh check alone: it parses theme.toml, and holds the tree to the receipt by reading it again.
+      await context.problems();
+      const check = of();
+      expect(check).toBe(2);
+      reads.mockClear();
+      const state = await (await fetch(`http://127.0.0.1:${server.port}/api/state`)).json() as { columns: { platform: string; drawer?: string }[] };
+      expect(state.columns.map((each) => [each.platform, each.drawer])).toEqual([["web", "web"], ["ios", "apple"], ["android", "material"]]);
+      // No column reads theme.toml to find what draws it.
+      expect(of()).toBe(check);
+      // A refresh is the snapshot's one read.
+      const live = await openLive(context);
+      reads.mockClear();
+      await live.refresh();
+      expect(of()).toBe(1);
+    } finally {
+      reads.mockRestore();
+      server.stop(true);
+    }
+  } finally {
+    process.chdir(cwd);
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("after only a kit stops parsing, the Theme page's guidance and sources say why, as a fresh read does", async () => {

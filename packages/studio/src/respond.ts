@@ -36,7 +36,7 @@ export interface Studio {
  * adds to /api/state, under keys of its own, and the requests it answers.
  */
 export interface View {
-  state?(): Record<string, unknown>;
+  state?(): Record<string, unknown> | Promise<Record<string, unknown>>;
   /** A response for a request this view owns, or undefined to leave it to the next view. */
   route?(request: Request, url: URL): Response | undefined | Promise<Response | undefined>;
 }
