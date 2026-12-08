@@ -101,7 +101,7 @@ test("a spec with a clashing name, a bad role, prop, override or node fails, nam
     "knob quiet: root.color is not one the part sets",
     "screen one radio-group Pick: no radio has the value c",
     "knob disabled.selected: states are selected, invalid, hover, pressed, focus, disabled, in that order",
-    "knob: platforms.material cites the platform's page",
+    "knob: platforms.material cites the system's page",
     "knob: platforms.apple needs a status (published, derived, kept, none)",
     "knob example: label must be a string",
     "screen one: no component slider",
@@ -305,7 +305,7 @@ test("a bad components or [system.<name>.components] entry fails, naming it", ()
   fails('[roles.comp.chip.root]\nheight = "4px"', "roles comp.chip.root.height is a component token; set it under components");
   fails('[system.plat.components]\n"comp.chip.root.height" = "4px"', "system.plat.components comp.chip.root.height is in the component spec; set it under components");
   fails('[system.plat.components]\n"comp.fab.root.size.big" = "56px"', "system.plat.components comp.fab.root.size.big is not a component token base plat has");
-  fails('[system.neutral.components]\n"comp.fab.root.size" = "56px"', "the platform neutral names a base that is not a design system (systems: plat)");
+  fails('[system.neutral.components]\n"comp.fab.root.size" = "56px"', "the system neutral names a base that is not a design system (systems: plat)");
 });
 
 test("the page shows every component in every combination and state, and every screen", () => {

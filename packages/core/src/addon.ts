@@ -142,7 +142,7 @@ export interface SystemResolution {
 
 /**
  * One setting of the `platforms` map in breacan.config.ts: how far the platform follows its system (`"theme"`,
- * `"branded"`, `"tinted"`, the system's name, then any part that differs, docs/look.md), `false` to switch the
+ * `"branded"`, `"tinted"`, the system's name, then any part that differs, docs/settings.md), `false` to switch the
  * platform off, or `{ follows, setting }` for a platform that follows a system other than its default.
  */
 export type PlatformSetting = string | false | { follows: string; setting?: string };
@@ -163,7 +163,7 @@ export type PlatformDrawn = PlatformState & ({ drawer: string } | { undrawn: str
 
 /** A platform as the core applied its setting (`OutputContext.platforms`). */
 export interface PlatformLook extends PlatformState {
-  /** For each part, true when it takes the system's values (docs/look.md). */
+  /** For each part, true when it takes the system's values (docs/settings.md). */
   parts: Look;
   /** The family of the system it follows with the setting applied, held to the theme's contrast rules in every mode. */
   permutations: Permutation[];

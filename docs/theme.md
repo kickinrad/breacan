@@ -17,7 +17,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
-| `foundation` | The full set the theme stands on: `"breacan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the platform base its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
+| `foundation` | The full set the theme stands on: `"breacan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the design system its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two design systems fails, and so does a `foundation` the chain contradicts. |
 | `theme` | The theme or themes this one brings in: a kit's theme.toml by its path, or an installed package that exports one (see [Kits](theme.md#kits)). A list layers several, later over earlier. A kit is a foundation plus a theme, and `theme` names the theme part: Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. |
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.system.<name>.roles]` and `[modes.<mode>.system.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
@@ -25,7 +25,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `[fonts]` | The theme's faces: `body`, `display` and `mono`, each a family or a list of families with the fallbacks last, and `icon`, the icon set's name (see [Fonts](theme.md#fonts)). |
 | `[derived]` | Colours computed from the palette or the theme's roles, by name (see [Derived colours](theme.md#derived-colours)). |
 | `[contrast]` | Named exceptions to a role pair's contrast floor, each `[contrast.exceptions.<name>]`, and the pairs the theme requires, `[[contrast.pairs]]` (see [Contrast](theme.md#contrast)). |
-| `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared platform's base sets (`[system.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
+| `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared system's base sets (`[system.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
 | `[system.<name>.roles]` | Role paths that design system `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[system.<name>]` table, even an empty one, declares the system: see [Design systems](platforms.md#design-systems). |
 | `[components]` and `[system.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see [Components](components.md)). |
 
@@ -37,9 +37,9 @@ Every mode has a scheme: the one it states, else the one the base chain declares
 
 A theme with no `[modes]` has the chain's modes, each with the query of its scheme. So a theme on `material` builds light and dark, and one on `neutral` builds one mode, `default`, which is light.
 
-A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
+A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A design system's own role set under `[roles]` fails and names the table to use.
 
-A `[system.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a design system the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[system.<name>]` holds only `roles` and `components`.
+A `[system.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a design system the project has. A core role set there fails and points back to `[roles]`. So does a system's name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[system.<name>]` holds only `roles` and `components`.
 
 ### Kits
 
@@ -55,7 +55,7 @@ The kit's tables lie under the theme's own, table by table. Each of the theme's 
 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
 
-A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A platform's [setting](look.md) treats them as the theme's.
+A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A platform's [setting](settings.md) treats them as the theme's.
 
 ### Fonts
 
@@ -68,9 +68,9 @@ mono = ["Cascadia Code", "Cascadia Mono", "monospace"]
 icon = "Material Symbols Outlined"
 ```
 
-The faces join the theme's own set, so every mode and every platform family has them. Each type role's face aliases a font role: `body` moves `type.body`, `type.label` and `type.caption`, and `display` moves the others.
+The faces join the theme's own set, so every mode and every system's family has them. Each type role's face aliases a font role: `body` moves `type.body`, `type.label` and `type.caption`, and `display` moves the others.
 
-A platform's own name that follows a font role follows the theme's face too, such as Material's `md.sys.typescale.*-font`. A theme that sets `body` and not `display` gets `display` aliased to `body`, so one face sets every type role. A face set under `[roles]` fails and names `[fonts]`.
+A design system's own name that follows a font role follows the theme's face too, such as Material's `md.sys.typescale.*-font`. A theme that sets `body` and not `display` gets `display` aliased to `body`, so one face sets every type role. A face set under `[roles]` fails and names `[fonts]`.
 
 ### Text styles
 
@@ -78,7 +78,7 @@ A platform's own name that follows a font role follows the theme's face too, suc
 
 A mode's `[modes.<mode>.roles]` fields add to the theme's own for that mode.
 
-A platform's own text tokens are set under `[system.<name>.roles]` the same way, part by part. A face there also takes `body`, `display` or `mono`, and a weight takes a number.
+A design system's own text tokens are set under `[system.<name>.roles]` the same way, part by part. A face there also takes `body`, `display` or `mono`, and a weight takes a number.
 
 ### Derived colours
 
@@ -111,11 +111,11 @@ min = 4.3
 why = "Day's teal reaches 4.41 with any palette neutral; a filled secondary carries a label, not body text"
 ```
 
-`fg` must be a role with a `contrast`, `bg` one of the roles it reads on, and `min` below the role's ratio. The pair then fails below `min`, in every mode and every platform family. `breacan review --approve` writes this table (see [Review](commands.md#review)).
+`fg` must be a role with a `contrast`, `bg` one of the roles it reads on, and `min` below the role's ratio. The pair then fails below `min`, in every mode and every system's family. `breacan review --approve` writes this table (see [Review](commands.md#review)).
 
 An exception with no `why`, or an empty one, is pending: it lowers nothing, so the pair still fails at its own floor. Its problem says the exception waits for a person's approval, and the check fails until one gives the reason. An exception whose pair reads at its floor or above in every mode and family excepts nothing, and fails.
 
-The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The check of a family with a [Look](look.md) applied takes the exception too.
+The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The check of a platform's family with its [setting](settings.md) applied takes the exception too.
 
 One pair has one exception. Two for the same `fg` and `bg` fail, naming both, whether one file or a kit and its theme gave them. A theme's exception replaces its kit's of the same name, and `drop = true` alone under a kit exception's name removes it.
 
@@ -128,9 +128,9 @@ bg = "color.surface.default"
 min = 4.5
 ```
 
-The build holds it in every mode and family that has both tokens, as it holds the roles' pairs. A pair of a platform's own tokens is checked in that platform's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely.
+The build holds it in every mode and family that has both tokens, as it holds the roles' pairs. A pair of a design system's own tokens is checked in that system's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely.
 
-Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a platform's family with its [setting](look.md) applied holds them too.
+Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a platform's family with its [setting](settings.md) applied holds them too.
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 
@@ -186,20 +186,20 @@ A base chain must give every core role a value; a chain that leaves one unset fa
 
 A base fills each core role in the fill order:
 
-1. **published:** the platform's own value, from its tokens or its spec.
+1. **published:** the design system's own value, from its tokens or its spec.
 2. **derived:** a value computed from published values, or an alias of another role.
-3. **judged:** a value we chose, where the platform has none to derive from.
+3. **judged:** a value we chose, where the system has none to derive from.
 4. **kept:** no value of its own, so the role keeps the value of the base below.
 
 A base returns its mapping table as `mapping`, keyed by path: one row per core role, and optionally rows for the base's own tokens. A row is `{ source, token?, value?, modes?, cite?, note?, symbols? }`:
 
 - `source` is the fill-order step.
-- `token` is the platform's own name for the role. Two rows never share a token, so a platform token stands for one role.
+- `token` is the system's own name for the role. Two rows never share a token, so a system's token stands for one role.
 - `value` is the value the base gives the role, and `modes` maps a mode name to its value when modes differ.
 - `cite` is where the value comes from: a token path or a URL.
-- `note` says why: the derivation, the judgment, or why the platform has no value.
-- `symbols` maps a platform API to its symbol for the role, such as `{ swiftui: "Color(.systemBackground)" }`.
-- `resolved: true` marks a `published` row whose value the platform names but does not publish numerically, such as Apple's semantic colours, which the OS resolves at runtime. It needs a `note` saying what the platform resolves it to, and the row's `value` is our reading of it. Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/color) name its semantic colours and say the system adapts them to appearance and accessibility settings. A coverage count keeps these apart from the numeric published rows.
+- `note` says why: the derivation, the judgment, or why the system has no value.
+- `symbols` maps an API to its symbol for the role, such as `{ swiftui: "Color(.systemBackground)" }`.
+- `resolved: true` marks a `published` row whose value the system names but does not publish numerically, such as Apple's semantic colours, which the OS resolves at runtime. It needs a `note` saying what the system resolves it to, and the row's `value` is our reading of it. Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/color) name its semantic colours and say the system adapts them to appearance and accessibility settings. A coverage count keeps these apart from the numeric published rows.
 
 The core checks the table against the tokens. A row must name a core role or one of the base's own tokens, with one of the four sources. A kept core role must be absent from the base's tokens, and every other row's path must be present. Two rows with the same `token` fail. A base that returns no table passes, and each role it leaves unset is kept.
 

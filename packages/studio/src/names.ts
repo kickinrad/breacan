@@ -6,7 +6,7 @@ import type { Platform } from "breacan";
 
 import { LANGUAGES, languageName } from "breacan/guidance";
 
-// What studio calls each design language a theme can stand on or be adapted to, by its base's name: the core's table,
+// What studio calls each design system a theme can stand on or a platform can follow, by its base's name: the core's table,
 // which DESIGN.md names its foundation from too.
 export { LANGUAGES, languageName };
 

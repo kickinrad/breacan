@@ -96,7 +96,7 @@ ${[...rows].map(([cells, fills]) => `| ${fills.join(", ")} | ${cells} |`).join("
 const RULES = `- Do use a role by its name, such as \`surface-default\`, in place of its value.
 - Don't hand-type a colour, size, radius or duration the theme defines; \`breacan lint\` flags it.`;
 
-// The foundation's guidance is a section of its own, named for its design language, with its sections below it.
+// The foundation's guidance is a section of its own, named for its design system, with its sections below it.
 const fromFoundation = ({ name, guidance }: Layer) => [`## From ${languageName(name!)}`, guidance.lead, ...SECTIONS.flatMap((each) => (guidance.sections.has(each) ? [`### ${each}\n\n${guidance.sections.get(each)}`] : []))].filter(Boolean).join("\n\n");
 
 const body = (chain: Layer[], colors: Record<string, string>) => {

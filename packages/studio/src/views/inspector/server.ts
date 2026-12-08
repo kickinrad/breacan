@@ -97,7 +97,7 @@ export default ({ context, live }: Studio): View => {
     // The theme's [contrast.exceptions] as the kits and theme.toml merge them, from the same read.
     const { exceptions } = build;
     const permutations = platform ? platforms[platform]?.permutations : build.permutations;
-    if (!permutations) throw new Error(`the ${renderer} frame's platform ${platform} has no resolution (platforms: ${Object.keys(platforms).join(", ") || "none"})`);
+    if (!permutations) throw new Error(`the ${renderer} frame's system ${platform} has no resolution (systems: ${Object.keys(platforms).join(", ") || "none"})`);
     const chain = platform ? build.systemBases[platform] ?? [] : build.bases;
     // A role's source: the first base down the chain whose mapping table fills it, rather than keeping the value of
     // the base below; a role every table keeps is the nearest table's `kept`.

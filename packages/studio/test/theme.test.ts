@@ -324,7 +324,7 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
     return block!.match(new RegExp(`^color\\.text\\.muted \\(#\\w+\\) reads ([\\d.]+):1 on color\\.surface\\.${surface} `, "m"))?.[1];
   };
   const surfaceLine = lines.find((line) => line.startsWith("On color.surface.default"))!;
-  for (const [place, label] of [['"day"', "day"], ['"day" of the platform material', "day (material)"], ['"day" of the platform apple', "day (apple)"]]) {
+  for (const [place, label] of [['"day"', "day"], ['"day" of the system material', "day (material)"], ['"day" of the system apple', "day (apple)"]]) {
     expect(surfaceLine, label).toContain(`${label} ${printedRatio(place!, "default")}:1`);
   }
   expect(new Set(["day", "day (material)", "day (apple)"].map((label) => surfaceLine.match(new RegExp(`${label.replace(/[()]/g, "\\$&")} ([\\d.]+):1`))![1])).size).toBeGreaterThan(1);

@@ -61,7 +61,7 @@ export const blocksOf = (text: string): Block[] => {
   return blocks;
 };
 
-/** What studio and DESIGN.md call each design language, by its base's name; one this table does not know shows by its name. */
+/** What studio and DESIGN.md call each design system, by its base's name; one this table does not know shows by its name. */
 // shortcut: names the built-in bases only, upgrade when a base part carries a title of its own.
 export const LANGUAGES: Record<string, string> = { breacan: "Breacán", neutral: "Breacán", material: "Material 3", apple: "Apple" };
 export const languageName = (base: string) => LANGUAGES[base] ?? base;

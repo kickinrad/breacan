@@ -16,7 +16,7 @@ bunx breacan add design-md
 
 ## Usage
 
-The body is the theme's [guidance](../../docs/glossary.md). The foundation's comes first, in a section named for its design language, such as "From Material 3". Then each section holds each kit's `notes.md` (beside its theme.toml, the farthest kit first) and then the theme's own. The sections are Character, Colour use, Type, Layout, Shape, Components, Motion, Writing, and Do and Don't. Breacán adds only the rules it derives from the theme. Colour use gets a table of the colours that pass contrast on each fill, and Do and Don't gets the rules about tokens. The file passes `design.md lint` with no errors or warnings.
+The body is the theme's [guidance](../../docs/glossary.md). The foundation's comes first, in a section named for its design system, such as "From Material 3". Then each section holds each kit's `notes.md` (beside its theme.toml, the farthest kit first) and then the theme's own. The sections are Character, Colour use, Type, Layout, Shape, Components, Motion, Writing, and Do and Don't. Breacán adds only the rules it derives from the theme. Colour use gets a table of the colours that pass contrast on each fill, and Do and Don't gets the rules about tokens. The file passes `design.md lint` with no errors or warnings.
 
 `breacan add design-md` installs it. Options, under `@breacan/design-md` in `breacan.config.ts`:
 
@@ -36,8 +36,6 @@ The body is the theme's [guidance](../../docs/glossary.md). The foundation's com
 The breacan plugin's `make-kit` skill drafts the guidance to the same sections. The `agent-plugin` addon takes the same file as its `notes` option.
 
 The file is generated whole, so guidance goes in `notes.md`, not in `DESIGN.md`. The generated header is a YAML comment inside the front matter, since a DESIGN.md reader needs the front matter on line 1. The fill of `color.accent.default` is named `primary`, the colour the format asks for.
-
-Its panel shows the generated `DESIGN.md` in studio, rendered, in the mode the header shows.
 
 ## Contributing
 

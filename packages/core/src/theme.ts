@@ -669,9 +669,9 @@ export const chainFor = (name: string | string[], bases: BasePart[], platform?: 
 export const foundationOf = (theme: Theme, bases: BasePart[]): string => {
   const platforms = chain(theme.base, bases).filter((base) => base.system).map((base) => base.name);
   const through = theme.kits?.length ? ` (the themes it starts from included: ${theme.kits.join(", ")})` : "";
-  if (platforms.length > 1) fail(`the theme starts from the platform bases ${platforms.join(" and ")}${through}, but a theme has one foundation; keep one`);
+  if (platforms.length > 1) fail(`the theme starts from the design systems ${platforms.join(" and ")}${through}, but a theme has one foundation; keep one`);
   const found = platforms[0] ?? theme.foundation ?? theme.inherited ?? BREACAN;
-  if (theme.foundation !== undefined && theme.foundation !== found) fail(`foundation is "${theme.foundation}", but the theme starts from the platform base ${found}${through}; a theme has one foundation`);
+  if (theme.foundation !== undefined && theme.foundation !== found) fail(`foundation is "${theme.foundation}", but the theme starts from the design system ${found}${through}; a theme has one foundation`);
   return found;
 };
 
@@ -786,7 +786,7 @@ export const platformsOf = (theme: Theme, bases: BasePart[]): string[] => {
   const names = [theme.platform, theme.platformComponents ?? {}, ...Object.values(theme.modes ?? {}).flatMap((mode) => [mode.platform, mode.platformComponents ?? {}])]
     .flatMap((table) => Object.keys(table));
   const declared = [...new Set(names)];
-  for (const name of declared) platformBase(name, bases, `the platform ${name}`);
+  for (const name of declared) platformBase(name, bases, `the system ${name}`);
   return declared;
 };
 
@@ -1053,7 +1053,7 @@ const checkBase = (base: string, tree: TokenTree, mapping: Mapping | undefined) 
     if (!roleAt(path) && !sets) throw new Error(`base ${base}: its mapping names ${path}, which is neither a core role nor one of the base's tokens`);
     if ((row.source === "kept") === sets) throw new Error(`base ${base}: its mapping says ${path} is ${row.source}, but the base ${sets ? "sets" : "does not set"} it`);
     if (row.resolved !== undefined && (row.resolved !== true || row.source !== "published" || !row.note)) {
-      throw new Error(`base ${base}: its mapping gives ${path} resolved, which is \`resolved: true\` on a published row with a note saying what the platform resolves it to`);
+      throw new Error(`base ${base}: its mapping gives ${path} resolved, which is \`resolved: true\` on a published row with a note saying what the system resolves it to`);
     }
     if (row.token === undefined) continue;
     if (tokens.has(row.token)) throw new Error(`base ${base}: its mapping gives ${tokens.get(row.token)} and ${path} the same token ${row.token}; alias one role to the other instead`);
@@ -1597,7 +1597,7 @@ export const apply = (document: ResolverDocument, modes: ThemeMode[], platform?:
       ids.add(id);
       return [{ id, ...placed }];
     });
-    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the platform ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, covering(broken), broken));
+    if (broken.length) failing.push(new Unheld(`the mode "${mode.name}"${platform ? ` of the system ${platform}` : ""} does not hold:\n${broken.map((each) => each.message).join("\n")}`, covering(broken), broken));
     return permutation;
   };
   // Every mode is checked before any fails, so the error lists each mode's problems.
@@ -1622,8 +1622,8 @@ export const permutationsOf = (theme: Theme, loaded: LoadedBases, inputs: { name
 // An error inside a platform's family says which platform, unless it already does.
 const inPlatform = (error: unknown, platform: string | undefined) => {
   const message = (error as Error).message;
-  if (platform === undefined || message.includes(`the platform ${platform}`)) return error;
-  return new Error(`in the platform ${platform}: ${message}`, { cause: error });
+  if (platform === undefined || message.includes(`the system ${platform}`)) return error;
+  return new Error(`in the system ${platform}: ${message}`, { cause: error });
 };
 
 // The theme with none of its own values: its name, chain and modes only, so it resolves to its bases alone.
@@ -1705,7 +1705,7 @@ export const resolveAll = async (
     // A path the platform's base sets is the platform's to set, in its own tables: [tokens] is for the theme's own tokens.
     const held = loaded.modes.map((mode) => loaded.byMode[mode.name].find((each) => each.name === name)).filter((each) => each !== undefined);
     for (const [table, path] of tokenPaths(theme)) {
-      if (held.some((each) => lookup(each!.tree, path))) fail(`${table} ${path} is a token of the platform base ${name}; set it under ${table.replace(/tokens$/, "")}system.${name}.roles`);
+      if (held.some((each) => lookup(each!.tree, path))) fail(`${table} ${path} is a token of the design system ${name}; set it under ${table.replace(/tokens$/, "")}system.${name}.roles`);
     }
     Object.assign(resolved.mappings, loaded.mappings);
     // The language alone: the platform base's own chain, in the theme's modes, with none of the theme's bases or tables.
@@ -1734,7 +1734,7 @@ export const resolveAll = async (
   // A required pair must name tokens some resolution has, or it checks nothing.
   for (const { fg, bg } of theme.pairs ?? []) {
     const found = families.some(([, permutations]) => permutations.some(({ tokens, components }) => [fg, bg].every((path) => [...tokens, ...components].some((token) => token.path === path))));
-    if (!found) fail(`the required pair ${fg} on ${bg} names a token no mode or platform family has, so it checks nothing`);
+    if (!found) fail(`the required pair ${fg} on ${bg} names a token no mode or system's family has, so it checks nothing`);
   }
   return resolved;
 };

@@ -282,7 +282,7 @@ test("[[contrast.pairs]] holds a pair the kit requires in every mode and family,
   const pair = (fg: string, bg: string, min: number) => `\n[[contrast.pairs]]\nfg = "${fg}"\nbg = "${bg}"\nmin = ${min}\nwhy = "teal text on the page"\n`;
   expect(breacan(tokyo(pair("palette.teal", "palette.crust", 3)), "build").stderr).toBe("");
   expect(breacan(tokyo(pair("palette.teal", "palette.crust", 4.5)), "build").stderr).toContain("palette.teal (#118c74) reads 4.18:1 on palette.crust (#ffffff), below the 4.5:1 that the required pair needs");
-  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("the required pair palette.nothing on palette.crust names a token no mode or platform family has, so it checks nothing");
+  expect(breacan(tokyo(pair("palette.nothing", "palette.crust", 3)), "build").stderr).toContain("the required pair palette.nothing on palette.crust names a token no mode or system's family has, so it checks nothing");
   const twice = pair("palette.teal", "palette.crust", 3) + pair("palette.teal", "palette.crust", 4);
   expect(breacan(tokyo(twice), "build").stderr).toContain("required pairs 1 and 2 both require palette.teal on palette.crust; keep one");
   // A theme's pair replaces its kit's for the same colours.

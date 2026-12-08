@@ -6,7 +6,7 @@
     "url": "https://github.com/kickinrad"
   },
   "metadata": {
-    "description": "Breacán, one look on every platform: the skills to make a kit and build with it, and the platform language plugins",
+    "description": "Breacán, one theme on every platform: the skills to make a kit and build with it",
     "pluginRoot": "./plugins"
   },
   "plugins": [
@@ -14,18 +14,6 @@
       "name": "breacan",
       "source": "./plugins/breacan",
       "description": "Design tokens and kits with Breacán: make a kit from seeds, a scheme or a brand, and build apps on its outputs, rules and lint.",
-      "category": "design"
-    },
-    {
-      "name": "breacan-material",
-      "source": "./plugins/breacan-material",
-      "description": "Material 3, Breacán's Android language: answer from Material's own tokens and guidance.",
-      "category": "design"
-    },
-    {
-      "name": "breacan-apple",
-      "source": "./plugins/breacan-apple",
-      "description": "Apple's iOS language: answer from Apple's Human Interface Guidelines and Breacán's foundation tokens.",
       "category": "design"
     }
   ]

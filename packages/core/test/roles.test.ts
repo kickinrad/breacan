@@ -87,7 +87,7 @@ test("a mapping row may be resolved: published, named by the platform, with a no
   const row = (extra: object) => ({ "color.focus": { source: "published", ...extra } });
   const base = (mapping: object) => [defineBase({ name: "named", base: "neutral", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }) })];
   await expect(load(theme("named"), base(row({ resolved: true, note: "the system colour, resolved by the OS", symbols: { swiftui: "Color.accentColor" } })))).resolves.toHaveProperty("modes");
-  const said = "its mapping gives color.focus resolved, which is `resolved: true` on a published row with a note saying what the platform resolves it to";
+  const said = "its mapping gives color.focus resolved, which is `resolved: true` on a published row with a note saying what the system resolves it to";
   await expect(load(theme("named"), base(row({ resolved: true })))).rejects.toThrow(said);
   await expect(load(theme("named"), base({ "color.focus": { source: "judged", resolved: true, note: "x" } }))).rejects.toThrow(said);
   await expect(load(theme("named"), base(row({ resolved: "yes", note: "x" })))).rejects.toThrow(said);

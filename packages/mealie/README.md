@@ -18,8 +18,6 @@ bunx breacan add mealie
 
 The options name the palette colours. They are the seven slots, the overlay's own `overlay-<slot>` where it differs, the `stars`, and the five surface layers with the two text colours. A mode's colour is the palette entry named `<mode>-<colour>`. The modes are `night` (Mealie's dark theme) and `day` (its light one) unless the `dark` and `light` options say otherwise.
 
-Its panel shows Mealie's theme on a sample recipe page in studio, in the mode the header shows. That is Mealie's dark theme for the `dark` mode and its light one for the `light` mode.
-
 ## Contributing
 
 See [CONTRIBUTING.md](../../CONTRIBUTING.md).

@@ -56,7 +56,7 @@ const roleLink = (role, mode, text = role) => make("a", { href: `#${new URLSearc
 const partLink = (target, text) => (target ? make("a", { href: `#${new URLSearchParams(target)}` }, ...breakable(text)) : text);
 
 // The build's own message, less the wall of pairs that the groups below hold.
-const lead = (message, grouped) => (grouped ? message.split("\n")[0].replace(/: the mode "[^"]*"( of the platform \S+)? does not hold:$/, ".") : message);
+const lead = (message, grouped) => (grouped ? message.split("\n")[0].replace(/: the mode "[^"]*"( of the system \S+)? does not hold:$/, ".") : message);
 const places = (where) => where.map((each) => `${each.at} ${each.reads}:1`).join(", ");
 const contrastRows = (roles) => make("div", { "data-kind": "contrast" }, make("h4", { text: "Contrast" }),
   ...roles.map((each) => make("details", { class: "contrast", "data-role": each.role },

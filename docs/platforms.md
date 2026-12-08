@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Bases and platforms
+# Design systems and their bases
 
 The Material and Apple design systems, and how a theme sets a system's own values.
 
@@ -16,7 +16,7 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 
 - A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
 - A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
-- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose platform's [setting](look.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
+- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose platform's [setting](settings.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
 - A kept row leaves the role to `neutral`.
 
 The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
@@ -47,7 +47,7 @@ Each section has the spec's Apple row as data: `data-source` and, for a `publish
 
 It shows the component's states and axes like the web page does, then the 4 screens. They are static specimens: no script, no tab roles, no `aria-pressed` and no dead links. It honours `data-theme` for every mode.
 
-The page draws the theme at iOS's [setting](look.md). Each value the setting took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
+The page draws the theme at iOS's [setting](settings.md). Each value the setting took from Apple appears on the page with its old value, Apple's value and Apple's symbol.
 
 The page follows iOS's accessibility settings through their media queries:
 
@@ -60,7 +60,7 @@ The page follows iOS's accessibility settings through their media queries:
 
 ## Design systems
 
-A design system is a base marked `system: true`, such as `material` and `apple`. Its `defaultFor` names the platforms it is the default for: Apple names `ios`, and Material names `android`. Each platform follows one system, which [Settings](look.md#platforms) describes.
+A design system is a base marked `system: true`, such as `material` and `apple`. Its `defaultFor` names the platforms it is the default for: Apple names `ios`, and Material names `android`. Each platform follows one system, which [Settings](settings.md#platforms) describes.
 
 A theme.toml with `[system.<name>.roles]` or `[system.<name>.components]` (in a mode's tables too) declares the system `<name>`, which must be a design system the project has.
 
@@ -72,9 +72,9 @@ That chain leaves out every other design system, so a theme that starts from `ma
 
 A theme that starts from `material` and declares it gets a system resolution identical to its own.
 
-Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A system's base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every system's family, whatever modes the base could build. A contrast or scheme failure in a family names the system (`the mode "light" of the platform apple does not hold:`), and so does any other error inside one (`in the platform apple: Missing token alias ...`).
+Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A system's base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every system's family, whatever modes the base could build. A contrast or scheme failure in a family names the system (`the mode "light" of the system apple does not hold:`), and so does any other error inside one (`in the system apple: Missing token alias ...`).
 
-The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](look.md) applied.
+The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](settings.md) applied.
 
 The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the family of each of iOS and Android that is on to its own file.
 

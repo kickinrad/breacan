@@ -56,7 +56,7 @@ iOS has no checkbox or radio button, so the checkbox is a selection circle and t
 
 ## iOS's setting
 
-The `apple` base is the default design system for iOS, and the `apple` output runs on iOS. iOS's [setting](../../docs/look.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan look ios colour=apple` sets one part from the command line. Each value the setting took from Apple appears on the page with Apple's symbol.
+The `apple` base is the default design system for iOS, and the `apple` output runs on iOS. iOS's [setting](../../docs/settings.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan look ios colour=apple` sets one part from the command line. Each value the setting took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 

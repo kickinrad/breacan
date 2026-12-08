@@ -19,7 +19,7 @@ export const make = (tag, attributes = {}, ...children) => {
 };
 
 /**
- * What a column, a tab or a group is called for an adaptation: its design language's name from `languages` (the
+ * What a column, a tab or a group is called for a design system: its name from `languages` (the
  * state's), or "Your theme" for a frame that draws the theme as it is.
  */
 export const layerName = (platform, languages = {}) => (platform ? languages[platform] ?? platform : "Your theme");

@@ -133,11 +133,11 @@ test("an error inside a platform's family names the platform, whatever the error
   const needy = `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns, { name: "needy", contract: 2, parts: [{ kind: "output", name: "needy", system: "mint", write: () => [] }] }] });\n`;
   writeFileSync(join(dir, "breacan.config.ts"), needy);
   // The theme's own family has fruit's tint, so the build gets through it; mint's family has no such token.
-  expect(breacan(dir, "build").stderr).toContain("in the platform mint: Missing token alias fruit.tint");
+  expect(breacan(dir, "build").stderr).toContain("in the system mint: Missing token alias fruit.tint");
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[system.fruit.roles]", "[system.pear.roles]"))).toContain("the platform pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
+  expect(says(BOTH.replace("[system.fruit.roles]", "[system.pear.roles]"))).toContain("the system pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
   expect(Object.keys(dump(project('name = "bare"\n\n[system.mint]\n')).platforms)).toEqual(["mint"]);
@@ -274,10 +274,10 @@ test("each token's setBy names where its value came from, an alias's included, a
 });
 
 test("a tokens path that a declared platform's base sets is the platform's: refused, pointing to its table", () => {
-  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the platform base fruit; set it under system.fruit.roles');
-  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the platform base mint; set it under modes.dark.system.mint.roles');
+  expect(says(`${BOTH}\n[tokens]\n"fruit.tint" = "#223344"\n`)).toContain('tokens fruit.tint is a token of the design system fruit; set it under system.fruit.roles');
+  expect(says(`${BOTH}\n[modes.dark.tokens]\n"mint.tint" = "#223344"\n`)).toContain('modes.dark.tokens mint.tint is a token of the design system mint; set it under modes.dark.system.mint.roles');
   // A platform token the base sets in one mode only is still the platform's, whichever mode comes first.
-  expect(says(`${BOTH}\n[system.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the platform base late; set it under system.late.roles");
+  expect(says(`${BOTH}\n[system.late]\n\n[tokens]\n"late.x" = 2\n`)).toContain("tokens late.x is a token of the design system late; set it under system.late.roles");
   // A kit base's own token stays the theme's to set, and a platform the theme does not declare holds nothing back.
   expect(says('name = "t"\nfoundation = "kitbase"\n\n[tokens]\n"kit.gap" = "8px"\n"fruit.tint" = "#223344"\n')).toBe("");
 });
@@ -304,7 +304,7 @@ test("an output that needs a platform gets its family with no table, and one tha
 
 test("a contrast failure in a platform's family names the platform and keeps the cause", () => {
   const said = says('name = "p"\n\n[system.badplat]\n');
-  expect(said).toContain('the mode "default" of the platform badplat does not hold:');
+  expect(said).toContain('the mode "default" of the system badplat does not hold:');
   expect(said).toMatch(/color\.text\.default \(#[0-9a-f]{6}\) reads [\d.]+:1 on color\.surface\.raised \(#303030\), below the 4\.5:1 it needs/);
   // The theme's own resolutions, which do not have that base, are fine.
   expect(says('name = "p"\n')).toBe("");
