@@ -103,7 +103,7 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
   - Rename built-in base/foundation to `tartan` (default when `foundation` is omitted); fail loudly on `foundation = "breacan"` pointing to `"tartan"`. Update display names to `Tartan`, `Material 3`, `Apple HIG`, `Fluent 2` and retire `language` in public docs/glossary (`docs/glossary.md`, `docs/theme.md`, `docs/platforms.md`).
   - `Demo:` `bun test` in `packages/core` passes, including tests asserting omitted `foundation` resolves to `tartan` and `foundation = "breacan"` fails with an upgrade hint.
 
-- [ ] **T1.2 — Separate design-system renderers/layers from outputs, move fallback renderer to core, and lift dummy-output requirement for project addons**
+- [x] **T1.2 — Separate design-system renderers/layers from outputs, move fallback renderer to core, and lift dummy-output requirement for project addons**
   - `Route:` `implementation-hard`
   - `Blocked by:` T1.1
   - `Files (shared):` `packages/core/src/addon.ts`, `packages/core/src/project.ts`, `packages/core/src/platforms.ts`, `packages/core/src/build.ts`, `packages/core/src/web.ts`
@@ -201,3 +201,4 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 
 - 2026-12-08: plan recorded and claimed. The coordinator works here; each task runs as a child in its own worktree.
 - 2026-12-08: T1.1 done (`6fb1cc8`, implementation-hard): the built-in system is `tartan`; `foundation = "breacan"` and `"neutral"` fail with the line to write. Demo passed first try: core 312 pass, full suite 646 pass, no golden moved. The dotfiles leftover merged as kickinrad/dotfiles#268.
+- 2026-12-08: T1.2 done (`9aae15d`, `ffd2ddf`, implementation-hard): a base draws and adds its layer and files through `render`, `draws`, `webLayer`, `webFiles` and `dtcgFiles`; an output asks through `layer(platform)`; an `own: true` addon carries screens, panels, checks, rules and actions with no output. One fix round after the worker's own review. 653 pass, no golden moved. Tartan stays without `system: true`: marking it put two design systems in every chain. For PR 2: `breacan/web` no longer renders, and `drawer()` names `tartan`.
