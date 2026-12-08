@@ -159,7 +159,7 @@ test("a value with no native form fails, naming the token", () => {
 // stand-in base with a token of its own for the theme to set, and `fluent` a system no platform follows.
 const APPLE = `import { defineAddon, defineBase } from "breacan";
 const platform = (name, defaultFor) => defineBase({
-  name, base: "neutral", system: true, defaultFor,
+  name, base: "tartan", system: true, defaultFor,
   tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: scheme === "dark" ? "#0a84ff" : "#007aff" } } } }),
 });
 export default defineAddon({ name: "apple-stand-in", parts: [platform("apple", ["ios"]), platform("fluent", [])] });
@@ -244,7 +244,7 @@ test("a theme's [tokens] reach the file: the kit's own spacing, durations and ea
   expect(module.tokens.default.kit.easing.land).toEqual([0.25, 1, 0.5, 1]);
 });
 
-test("each platform's file takes its own setting: Android's colour takes Material's accent, and the default keeps the theme's", async () => {
+test("each platform's file takes its own blend: Android's colour takes Material's accent, and the default keeps the theme's", async () => {
   const theme = `${TWO_PLATFORMS}\n[roles]\ncolor.accent.default = "#1d4ed8"\ncolor.on-accent.default = "#ffffff"\n\n[modes.dark.roles]\ncolor.accent.default = "#93c5fd"\ncolor.on-accent.default = "#000000"\n`;
   const built = async (platforms: string) => {
     const dir = platformProject(theme);
@@ -263,9 +263,9 @@ test("each platform's file takes its own setting: Android's colour takes Materia
   expect(material.ios.tokens.light.color.accent.default).toBe("#1d4ed8");
 });
 
-test("an old iosLook or androidLook fails, saying to set the platform's setting instead", () => {
+test("an old iosLook or androidLook fails, saying to set the platform's blend instead", () => {
   const ios = breacan(project('{ iosLook: "tinted" }'), "build");
   expect(ios.exitCode).toBe(1);
-  expect(ios.stderr).toContain(`the option "iosLook" is gone; set ios's setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded`);
-  expect(breacan(project('{ androidLook: "theme" }'), "build").stderr).toContain('the option "androidLook" is gone; set android\'s setting instead');
+  expect(ios.stderr).toContain(`the option "iosLook" is gone; set ios's blend instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan blend ios branded`);
+  expect(breacan(project('{ androidLook: "theme" }'), "build").stderr).toContain('the option "androidLook" is gone; set android\'s blend instead');
 });

@@ -91,12 +91,6 @@ export const familiesOf = (tokens: Token[]): string[] => [...new Set(tokens
   .filter((token) => (token.type === "fontFamily" && token.path.startsWith("font.")) || token.path === "icon.set")
   .flatMap((token) => [token.value as string | string[]].flat()))];
 
-/** The import line for a stylesheet in the folder `from`: fonts.css in `path`, relative to it. */
-export const importLine = ({ path, from }: { path: string; from: string }) => {
-  const at = relative(from, join(path, "fonts.css")).replaceAll("\\", "/");
-  return `@import "${at.startsWith("../") ? at : `./${at}`}";`;
-};
-
 /**
  * What a build writes for the faces `tokens` name: `fonts.css` and the font files in `path`, and each package's OFL
  * notice in `path/licenses/`, which the stylesheet names. Nothing when no served face is named.

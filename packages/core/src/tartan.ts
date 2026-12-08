@@ -2,17 +2,17 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The neutral base: a value for every core role, so any chain resolves them all. It is the root a platform base
-// starts from, and what a role keeps when that base has no value of its own. Its mapping table (neutral.json) holds
-// each value: the colours after GitHub Primer's light theme, the touch target from WCAG 2.2, and our own judgment for
-// the rest. The optional accent families, the focus ring and the accent and danger text alias other roles, so a
+// The tartan base, Tartan's values: a value for every core role, so any chain resolves them all. It is the root a
+// platform base starts from, and what a role keeps when that base has no value of its own. Its mapping table
+// (tartan.json) holds each value: the colours after GitHub Primer's light theme, the touch target from WCAG 2.2, and
+// our own judgment for the rest. The optional accent families, the focus ring and the accent and danger text alias other roles, so a
 // theme's accent fills them too.
 import type { Mapping, Scheme, TokenTree } from "./addon.ts";
 import { srgb } from "./color.mjs";
-import table from "./neutral.json" with { type: "json" };
+import table from "./tartan.json" with { type: "json" };
 import { roleAt } from "./roles.ts";
 
-/** neutral.json's rows, by role path. */
+/** tartan.json's rows, by role path. */
 export const mapping = table.roles as Mapping;
 
 // A #rrggbb or #rrggbbaa hex as a DTCG colour, its alpha before the hex, where the 0.x dtcg output writes it.
@@ -29,8 +29,8 @@ const put = (tree: TokenTree, path: string, token: unknown) => {
   node[parts.at(-1)!] = token;
 };
 
-/** The neutral base's tokens for a scheme: the light values, or the dark values a colour row gives under `modes.dark`. */
-export const neutralTokens = (scheme: Scheme): TokenTree => {
+/** The tartan base's tokens for a scheme: the light values, or the dark values a colour row gives under `modes.dark`. */
+export const tartanTokens = (scheme: Scheme): TokenTree => {
   const tree: TokenTree = {};
   for (const [path, row] of Object.entries(mapping)) {
     const { type } = roleAt(path)!;
@@ -41,4 +41,4 @@ export const neutralTokens = (scheme: Scheme): TokenTree => {
   return tree;
 };
 
-export const neutral: TokenTree = neutralTokens("light");
+export const tartan: TokenTree = tartanTokens("light");

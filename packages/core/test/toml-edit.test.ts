@@ -20,7 +20,7 @@ media = "(prefers-color-scheme: dark)" # dark rooms
 ink = "#101418" # the ground
 blue = "#7aa2f7"
 
-# Roles, as the neutral base names them.
+# Roles, as the tartan base names them.
 [roles]
 "color.surface.default" = "ink"
 "corner.control" = "6px"

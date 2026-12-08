@@ -53,12 +53,12 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
 });
 
 test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
-  // The fixture starts from neutral, so its tokens.css with Web on the theme has no --md-sys-color-shadow and its own red.
+  // The fixture starts from tartan, so its tokens.css with Web on the theme has no --md-sys-color-shadow and its own red.
   // With Web at Material's colour, the Material outputs' red is Material's, harmonized toward the theme's primary
-  // (docs/settings.md). Web's one setting reaches tokens.css too, so the theme's comes from a build with Web on the theme.
+  // (docs/blend.md). Web's one blend reaches tokens.css too, so the theme's comes from a build with Web on the theme.
   const fixture = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8");
-  const config = fixture.replace('platforms: { android: "branded" }', 'platforms: { web: { follows: "material", setting: "material" }, android: "branded" }');
-  expect(config).toContain('setting: "material"');
+  const config = fixture.replace('platforms: { android: "branded" }', 'platforms: { web: { follows: "material", blend: "material" }, android: "branded" }');
+  expect(config).toContain('blend: "material"');
   const dir = project(config);
   expect(breacan(dir, "build").out).toContain("wrote");
   // The fixture as it is: Web follows the foundation, at theme.
@@ -87,7 +87,7 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   const normal = await drawn();
   expect(normal.button).toBe(red);
   expect(normal.error).toBe(root("md-sys-color-error")!);
-  // Material's shadow, black at 30% and 15%, at level 1: the neutral base's raised height is 1px.
+  // Material's shadow, black at 30% and 15%, at level 1: the tartan base's raised height is 1px.
   expect(normal.card).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 2px 0px, color(srgb 0 0 0 / 0.15) 0px 1px 3px 1px");
   expect(normal.duration).not.toMatch(/^0s/);
   await page.emulateMedia({ reducedMotion: "reduce" });

@@ -4,8 +4,8 @@
 
 // React Native / Expo output: one typed TypeScript file for each of iOS and Android that is on, `tokens.ios.ts` and
 // `tokens.android.ts`, both exporting `tokens` and `textStyles` by mode. A file holds the family of the design system
-// its platform follows, or of the foundation, with the platform's setting applied (`platforms.ios` in the config;
-// docs/settings.md).
+// its platform follows, or of the foundation, with the platform's blend applied (`platforms.ios` in the config;
+// docs/blend.md).
 // CSS-only shadows and Material's component defaults stay out; the rest keep their DTCG path as a nested object.
 import { posix } from "node:path";
 import { defineAddon, defineOutput, type OutputContext, type Permutation, type Token } from "breacan";
@@ -14,7 +14,7 @@ import { cssTypography, cssValue } from "breacan/css";
 const options = {
   path: { type: "string", description: "The folder for tokens.ios.ts and tokens.android.ts, from the project root.", default: "ports/react-native" },
 } as const;
-const moved = (platform: string) => `set ${platform}'s setting instead, under platforms in breacan.config.ts: platforms: { ${platform}: "branded" }, or run breacan look ${platform} branded (docs/settings.md)`;
+const moved = (platform: string) => `set ${platform}'s blend instead, under platforms in breacan.config.ts: platforms: { ${platform}: "branded" }, or run breacan blend ${platform} branded (docs/blend.md)`;
 const removed = { iosLook: moved("ios"), androidLook: moved("android") };
 
 // A rem is the web's root font size, 16px by default; em and % depend on a parent React Native does not have.

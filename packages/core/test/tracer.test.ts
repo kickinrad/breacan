@@ -54,7 +54,7 @@ test("the loader finds the project from a subfolder and gives each part its addo
   expect(findRoot(join(dir, "deep/er"))).toBe(dir);
   const loaded = await loadProject(join(dir, "deep/er"));
   expect(loaded.configFile).toBe("breacan.config.ts");
-  for (const part of builtins.parts) expect(loaded.optionsFor(part)).toEqual({ path: "styles/tokens.css", css: true, fonts: "src/styles/fonts", fontsFrom: "src/styles" });
+  for (const part of builtins.parts) expect(loaded.optionsFor(part)).toEqual({ path: "styles/tokens.css", css: true, fonts: "src/styles/fonts" });
 });
 
 test("with no config the project runs the built-ins with their defaults", async () => {
@@ -63,7 +63,7 @@ test("with no config the project runs the built-ins with their defaults", async 
   const loaded = await loadProject(dir);
   expect(loaded.configFile).toBeUndefined();
   expect(loaded.addons).toEqual([builtins]);
-  expect(loaded.optionsFor(builtins.parts[0])).toEqual({ path: "src/styles/tokens.css", css: true, fonts: "src/styles/fonts", fontsFrom: "src/styles" });
+  expect(loaded.optionsFor(builtins.parts[0])).toEqual({ path: "src/styles/tokens.css", css: true, fonts: "src/styles/fonts" });
 });
 
 test("a config with an unknown key or a part of an unknown kind fails naming it", async () => {
@@ -82,7 +82,7 @@ test("options are keyed by addon name, checked by type, and a part name belongs 
 
 test("one addon may give a base and an output one name; the same name across addons, or twice in one kind, is refused", async () => {
   const addon = (...parts: string[]) => `export default { addons: [{ name: "pair", contract: 2, parts: [${parts.join(", ")}] }] };\n`;
-  const base = '{ kind: "base", name: "apple", base: "neutral", tokens: () => ({ tokens: {} }) }';
+  const base = '{ kind: "base", name: "apple", base: "tartan", tokens: () => ({ tokens: {} }) }';
   const output = '{ kind: "output", name: "apple", write: () => [] }';
   const project_ = await loadProject(project(addon(base, output)));
   expect(partsOf(project_, "base").map((part) => part.name)).toContain("apple");
@@ -116,6 +116,149 @@ test("an output may not write an input, the receipt or outside the project, and 
   }
 });
 
+test("an output may not write an input or the receipt through a link inside the project, and nothing is written when one tries", () => {
+  const cases: [string, (dir: string) => void, string][] = [
+    ["skin.css", (dir) => symlinkSync("theme.toml", join(dir, "skin.css")), "which leads to an input of the build"],
+    ["seal.json", (dir) => symlinkSync("breacan.receipt.json", join(dir, "seal.json")), "which leads to the receipt"],
+    ["here/theme.toml", (dir) => symlinkSync(".", join(dir, "here")), "which leads to an input of the build"],
+  ];
+  for (const [path, link, message] of cases) {
+    const dir = project(withAddon(writes(path)));
+    link(dir);
+    const theme = readFileSync(join(dir, "theme.toml"), "utf8");
+    const result = breacan(dir, "build");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(`output out writes ${path}, ${message}`);
+    expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(theme);
+    expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
+    expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+  }
+});
+
+// `nest/l` leads to `sub`, beside nest: the filesystem reads `nest/l/..` as the project's root, though the name reads as nest.
+const linkThenUp = (dir: string) => {
+  mkdirSync(join(dir, "nest"));
+  mkdirSync(join(dir, "sub"));
+  symlinkSync("../sub", join(dir, "nest/l"));
+};
+
+test("a path an output writes may not hold .., through a link or a file, and nothing is written when it does", () => {
+  const cases: [string, (dir: string) => void][] = [
+    ["nest/l/../theme.toml", linkThenUp], ["nest/l/../breacan.receipt.json", linkThenUp], ["nest/l/../made.txt", linkThenUp],
+    ["ordinary/../made.txt", (dir) => writeFileSync(join(dir, "ordinary"), "a file, not a folder")],
+  ];
+  for (const [path, make] of cases) {
+    const dir = project(withAddon(writes(path)));
+    make(dir);
+    const theme = readFileSync(join(dir, "theme.toml"), "utf8");
+    const result = breacan(dir, "build");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(`output out writes ${path}, which holds ".."; give the path without it`);
+    expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(theme);
+    for (const file of ["made.txt", "nest/made.txt", "src/styles/tokens.css", "breacan.receipt.json"]) expect(existsSync(join(dir, file))).toBe(false);
+  }
+});
+
+test("an output may not write an input through another name for the folder the build read it from", () => {
+  // The input is read as nest/l/../input.txt, which the reader opens as nest/input.txt; the output writes alias/input.txt, alias being nest.
+  const reads = '{ kind: "input", name: "in", load: async ({ read }) => { await read("nest/l/../input.txt"); return {}; } }';
+  const dir = project(withAddon(`${reads}, ${writes("alias/input.txt")}`));
+  linkThenUp(dir);
+  writeFileSync(join(dir, "nest/input.txt"), "the input");
+  symlinkSync("nest", join(dir, "alias"));
+  const result = breacan(dir, "build");
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("output out writes alias/input.txt, which leads to an input of the build");
+  expect(readFileSync(join(dir, "nest/input.txt"), "utf8")).toBe("the input");
+  expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+});
+
+test("a first build writes into folders that are not there yet, and one through a linked folder passes check straight after", () => {
+  const dir = project(withAddon(writes("deep/new/made.txt")));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(readFileSync(join(dir, "deep/new/made.txt"), "utf8")).toBe("x");
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  const linked = project(withAddon(writes("linked/made.txt")));
+  mkdirSync(join(linked, "real"));
+  symlinkSync("real", join(linked, "linked"));
+  const built = breacan(linked, "build");
+  expect(built.stderr).toBe("");
+  expect(built.exitCode).toBe(0);
+  expect(readFileSync(join(linked, "real/made.txt"), "utf8")).toBe("x");
+  const checked = breacan(linked, "check");
+  expect(checked.stderr).toBe("");
+  expect(checked.exitCode).toBe(0);
+});
+
+test("a link to nothing yet whose own text climbs through a linked folder writes where the filesystem leads, and check passes", () => {
+  // alias.txt -> nested/hop/../made.txt, and nested/hop -> ../other/sub: the `..` steps up from other/sub, not from nested/hop.
+  const dir = project(withAddon(writes("alias.txt")));
+  mkdirSync(join(dir, "nested"));
+  mkdirSync(join(dir, "other/sub"), { recursive: true });
+  symlinkSync("../other/sub", join(dir, "nested/hop"));
+  symlinkSync("nested/hop/../made.txt", join(dir, "alias.txt"));
+  const built = breacan(dir, "build");
+  expect(built.stderr).toBe("");
+  expect(built.exitCode).toBe(0);
+  expect(readFileSync(join(dir, "other/made.txt"), "utf8")).toBe("x");
+  expect(existsSync(join(dir, "nested/made.txt"))).toBe(false);
+  const checked = breacan(dir, "check");
+  expect(checked.stderr).toBe("");
+  expect(checked.exitCode).toBe(0);
+});
+
+test("an output may not write the theme a config names from the root with a leading slash", () => {
+  const dir = project(`export default { paths: { theme: "/design/theme.toml" }, addons: [{ name: "extra", contract: 2, parts: [${writes("design/theme.toml")}] }] };\n`);
+  mkdirSync(join(dir, "design"));
+  cpSync(join(dir, "theme.toml"), join(dir, "design/theme.toml"));
+  rmSync(join(dir, "theme.toml"));
+  const theme = readFileSync(join(dir, "design/theme.toml"), "utf8");
+  const result = breacan(dir, "build");
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("output out writes design/theme.toml, which is an input of the build");
+  expect(readFileSync(join(dir, "design/theme.toml"), "utf8")).toBe(theme);
+  expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+});
+
+test("the receipt holds the theme a config names from the root with a leading slash", () => {
+  const dir = project('export default { paths: { theme: "/design/theme.toml" } };\n');
+  mkdirSync(join(dir, "design"));
+  cpSync(join(dir, "theme.toml"), join(dir, "design/theme.toml"));
+  rmSync(join(dir, "theme.toml"));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const held = JSON.parse(readFileSync(join(dir, "breacan.receipt.json"), "utf8")) as { inputs: { path: string }[] };
+  expect(held.inputs.map((each) => each.path)).toContain("design/theme.toml");
+  appendFileSync(join(dir, "design/theme.toml"), "\n# edited\n");
+  const checked = breacan(dir, "check");
+  expect(checked.exitCode).toBe(1);
+  expect(checked.stderr).toContain("design/theme.toml changed since the last build");
+});
+
+test("a stale output that is a link onto a file this build writes is not removed through the link", () => {
+  const dir = project(withAddon(writes("alias.txt")));
+  symlinkSync("made.txt", join(dir, "alias.txt"));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(readFileSync(join(dir, "made.txt"), "utf8")).toBe("x");
+  writeFileSync(join(dir, "breacan.config.ts"), withAddon(writes("made.txt")));
+  const rebuilt = breacan(dir, "build");
+  expect(rebuilt.stderr).toBe("");
+  expect(rebuilt.exitCode).toBe(0);
+  expect(readFileSync(join(dir, "made.txt"), "utf8")).toBe("x");
+  const checked = breacan(dir, "check");
+  expect(checked.stderr).toBe("");
+  expect(checked.exitCode).toBe(0);
+});
+
+test("two outputs whose paths lead to one file fail naming both", () => {
+  const dir = project(withAddon(writes("alias/styles/tokens.css")));
+  mkdirSync(join(dir, "src"));
+  symlinkSync("src", join(dir, "alias"));
+  const result = breacan(dir, "build");
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("outputs css and out both write src/styles/tokens.css, as src/styles/tokens.css and alias/styles/tokens.css");
+  expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
+});
+
 test("two outputs writing one path fail naming both", () => {
   const result = breacan(project(withAddon(writes("src/styles/tokens.css"))), "build");
   expect(result.exitCode).toBe(1);
@@ -129,7 +272,7 @@ test("the base fills each role the theme leaves, and a chained base starts from 
   expect(value(tokens, "color.on-accent.default")).toBe("#ffffff");
   expect(value(tokens, "corner.control")).toBe("4px");
 
-  const warm = defineBase({ name: "warm", base: "neutral", tokens: () => ({ tokens: { color: { "on-accent": { default: { $type: "color", $value: "#fff8e7" } } } } }) });
+  const warm = defineBase({ name: "warm", base: "tartan", tokens: () => ({ tokens: { color: { "on-accent": { default: { $type: "color", $value: "#fff8e7" } } } } }) });
   const chained = await resolved({ ...theme, base: "warm" }, [warm]);
   expect(value(chained, "color.on-accent.default")).toBe("#fff8e7");
   expect(value(chained, "color.text.default")).toBe("#2b2118");

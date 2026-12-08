@@ -25,7 +25,7 @@ const project = () => {
   writeFileSync(join(root, "theme.toml"), 'name = "disk"\n');
   return root;
 };
-const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "breacan", exceptions: [] };
+const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "tartan", exceptions: [] };
 // A stand-in core whose snapshot read `text`, and whose check gives `report`.
 const context = (root: string, report: () => Promise<unknown>, text: Snapshot["text"] = 'name = "read"\n') => ({
   root,
@@ -40,7 +40,7 @@ const context = (root: string, report: () => Promise<unknown>, text: Snapshot["t
   }),
   reload: async () => {},
 }) as unknown as CommandContext<Record<string, never>>;
-const passes = async () => ({ ok: true, problems: [], theme: { name: "read", foundation: "breacan", kits: [], sources: {} } });
+const passes = async () => ({ ok: true, problems: [], theme: { name: "read", foundation: "tartan", kits: [], sources: {} } });
 
 // A copy of the fixture whose theme.toml starts from the fixture's theme as a kit, built, with the cwd at its root as
 // the CLI starts a command; `run` gets its command context, and the folder goes after.
@@ -61,7 +61,7 @@ const local = defineAddon({ name: "local", parts: [
 export default defineConfig({
   addons: [web, material, apple, studio, local],
   options: { breacan: { path: "styles/tokens.css" } },
-  platforms: { web: { follows: "material", setting: "branded" } },
+  platforms: { web: { follows: "material", blend: "branded" } },
 });
 `;
 
@@ -128,7 +128,7 @@ test("on Web, iOS and Android, the state reads theme.toml only for its fresh che
       expect(check).toBe(2);
       reads.mockClear();
       const state = await (await fetch(`http://127.0.0.1:${server.port}/api/state`)).json() as { columns: { platform: string; drawer?: string }[] };
-      expect(state.columns.map((each) => [each.platform, each.drawer])).toEqual([["web", "web"], ["ios", "apple"], ["android", "material"]]);
+      expect(state.columns.map((each) => [each.platform, each.drawer])).toEqual([["web", "tartan"], ["ios", "apple"], ["android", "material"]]);
       // No column reads theme.toml to find what draws it.
       expect(of()).toBe(check);
       // A refresh is the snapshot's one read.

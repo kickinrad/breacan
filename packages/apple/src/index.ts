@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The apple addon: Apple's values as the core's roles (the `apple` base, starting from `neutral`) and a renderer that
+// The apple addon: Apple's values as the core's roles (the `apple` base, starting from `tartan`) and a renderer that
 // draws the component spec as iOS controls (the `apple` output, which writes no files). mapping.json is the base's mapping
 // table, and values.ts holds the numbers behind its rows.
 import { defineAddon, defineBase, defineOutput, type Mapping, type TokenTree } from "breacan";
@@ -44,7 +44,7 @@ export const appleTokens = (dark: boolean) => {
 export default defineAddon({
   name: "@breacan/apple",
   parts: [
-    defineBase({ name: "apple", base: "neutral", system: true, defaultFor: ["ios"], guidance: GUIDANCE, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
+    defineBase({ name: "apple", base: "tartan", system: true, defaultFor: ["ios"], guidance: GUIDANCE, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => appleTokens(scheme === "dark") }),
     defineOutput({ name: "apple", title: "Apple preview", group: "apps", summary: "The theme as iOS controls, drawn in studio. It writes no files.", platforms: ["ios"], draws: ["ios"], system: "apple", removed: REMOVED, write, render }),
   ],
 });

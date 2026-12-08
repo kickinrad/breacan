@@ -114,7 +114,7 @@ const chained = (guidance: string) => {
   const dir = project();
   writeFileSync(join(dir, "breacan.config.ts"), `import { defineAddon, defineBase, defineConfig } from "breacan";
 import designMd from "@breacan/design-md";
-const material = defineAddon({ name: "own-foundation", parts: [defineBase({ name: "material", base: "neutral", system: true, guidance: ${guidance}, tokens: () => ({ tokens: {} }) })] });
+const material = defineAddon({ name: "own-foundation", parts: [defineBase({ name: "material", base: "tartan", system: true, guidance: ${guidance}, tokens: () => ({ tokens: {} }) })] });
 export default defineConfig({ addons: [designMd, material], options: { "@breacan/design-md": { notes: "notes.md" } } });
 `);
   mkdirSync(join(dir, "kit"));

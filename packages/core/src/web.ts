@@ -7,11 +7,11 @@
 // `--comp-button-root-background`, so a theme's [components] reach it. The second applies each token
 // to its part by the property table. The third is each component's structure: layout that no token names. The
 // fourth is the interaction states, drawn the same for every component from the `state.*` roles and `color.focus`.
-// The `web` output writes the stylesheet, and its renderer draws a static page that shows every component in every
-// state and the spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
+// The `web` output writes the stylesheet, and Tartan's renderer (`renderTartan`, on the core's tartan base) draws a
+// static page that shows every component in every state and the spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
 import { join } from "node:path";
-import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderContext, type RenderedPage, type Token } from "./addon.ts";
+import { defineAddon, defineOutput, type AnatomyTable, type OutputContext, type OutputFile, type RenderedPage, type SystemContext, type Token } from "./addon.ts";
 import { axes, casesOf, children, componentTokens, instanceMarks, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { anatomySelector, cssFont, cssValue, cssVar, stylesheet, withTracking } from "./css.ts";
 
@@ -445,25 +445,29 @@ export const iconSet = (tokens: Token[]): string | undefined => {
   return typeof set === "string" ? set : undefined;
 };
 
-// The page inlines the stylesheet the css output writes from the same family, so it opens by itself. It draws its
-// icons in the theme's icon set, whose face studio loads. Studio draws it; no build writes it.
-// The renderer draws the platform it is told, Web by default, in that platform's family with its setting applied; so,
-// standing in for iOS, it draws iOS's values.
-const html = (context: RenderContext<{ path: string }>): RenderedPage => {
-  const { theme: { name }, platforms, platform = "web" } = context;
+// Tartan's renderer, on the core's tartan base (builtins.ts): the page inlines the stylesheet the css output writes from
+// the same family, so it opens by itself. It draws its icons in the theme's icon set, whose face studio loads. Studio
+// draws it; no build writes it. It draws the platform it is told in that platform's family with its blend applied;
+// so, standing in for iOS, it draws iOS's values.
+export const renderTartan = (context: SystemContext<unknown>): RenderedPage => {
+  const { theme: { name }, platforms, platform } = context;
   const permutations = platforms[platform]!.permutations;
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   return { html: page({ name, variables: stylesheet(permutations), components, modes, icons: iconSet(permutations[0]!.tokens) }), anatomy: anatomyTable() };
 };
 
-// components.css, from Web's family with Web's setting applied, as the css output writes it.
-const write = ({ options, platforms }: OutputContext<{ path: string }>): OutputFile[] => {
-  const permutations = platforms.web!.permutations;
+/** Tartan's web layer: components.css from the platform's family with its blend applied. */
+export const tartanLayer = ({ platforms, platform }: SystemContext<unknown>): string => {
+  const permutations = platforms[platform]!.permutations;
   const [{ components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-  return [{ path: join(options.path, "components.css"), content: componentCss(components, SPEC, modes) }];
+  return componentCss(components, SPEC, modes);
 };
 
+// components.css: the layer of the design system Web follows, Tartan's unless that system gives its own.
+const write = async ({ options, layer }: OutputContext<{ path: string }>): Promise<OutputFile[]> =>
+  [{ path: join(options.path, "components.css"), content: await layer("web").webLayer() }];
+
 /** The web addon: `addons: [web]` in breacan.config.ts. */
-export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", title: "Web preview", group: "apps", summary: "The components' stylesheet in plain CSS, which studio draws as a gallery of every component and screen.", platforms: ["web"], draws: ["web", "ios", "android"], options, write, render: html })] });
+export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", title: "Web preview", group: "apps", summary: "The components' stylesheet in plain CSS, in the style of the design system Web follows.", platforms: ["web"], options, write })] });

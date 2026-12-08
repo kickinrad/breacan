@@ -7,7 +7,7 @@
 // (tinted-theming's YAML) or an iTerm2 `.itermcolors` plist: base00 to base07 are the neutral ramp, the accents
 // fill the roles, and the sixteen ANSI colours map as tinted-theming's shell templates map them. A file scheme also
 // writes its palette and ANSI colours as `scheme.palette.*` and `scheme.ansi.*`. Everything else comes from the
-// base it starts from, `neutral`.
+// base it starts from, `tartan`.
 import { Hct, SchemeTonalSpot, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
 import { defineAddon, defineBase, type BaseContext, type Mapping, type MappingRow, type TokenTree } from "./addon.ts";
 import { bestOn, luminance, mix, srgb, textSafe } from "./color.mjs";
@@ -88,7 +88,7 @@ const fromSeed = (seed: string, dark: boolean): TokenTree => {
   return roles(hex(scheme.surface), hex(scheme.onSurface), hex(scheme.primary), hex(scheme.onPrimary));
 };
 
-// The mapping table: the four roles the scheme sets, and every other core role kept from neutral.
+// The mapping table: the four roles the scheme sets, and every other core role kept from tartan.
 const UTILITIES = "https://github.com/material-foundation/material-color-utilities";
 const mappingOf = (set: Record<string, MappingRow>): Mapping => Object.fromEntries(ROLES.map(({ path }) =>
   [path, set[path] ?? { source: "kept", note: "the scheme sets four roles" }]));
@@ -119,5 +119,5 @@ const tokens = async ({ options, scheme, read, warn }: BaseContext<{ seed?: stri
 /** The scheme addon: `addons: [scheme]` in breacan.config.ts, and a theme with no foundation of its own builds on it. */
 export default defineAddon({
   name: "scheme",
-  parts: [defineBase({ name: "scheme", base: "neutral", modes: ({ dark }) => ({ default: dark ? "dark" : "light" }), options, tokens })],
+  parts: [defineBase({ name: "scheme", base: "tartan", modes: ({ dark }) => ({ default: dark ? "dark" : "light" }), options, tokens })],
 });

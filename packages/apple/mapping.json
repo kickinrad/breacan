@@ -294,47 +294,47 @@
     "color.scrim": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/sheets",
-      "note": "Apple publishes no scrim value, so the role keeps the neutral base's."
+      "note": "Apple publishes no scrim value, so the role keeps the tartan base's."
     },
     "color.accent-2.default": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the tartan base."
     },
     "color.on-accent-2.default": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Follows color.on-accent.* as in the neutral base."
+      "note": "Follows color.on-accent.* as in the tartan base."
     },
     "color.accent-2.muted": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the tartan base."
     },
     "color.on-accent-2.muted": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Follows color.on-accent.* as in the neutral base."
+      "note": "Follows color.on-accent.* as in the tartan base."
     },
     "color.accent-3.default": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the tartan base."
     },
     "color.on-accent-3.default": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Follows color.on-accent.* as in the neutral base."
+      "note": "Follows color.on-accent.* as in the tartan base."
     },
     "color.accent-3.muted": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the neutral base."
+      "note": "Apple has one tint, so the optional accents follow color.accent.* as in the tartan base."
     },
     "color.on-accent-3.muted": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/color",
-      "note": "Follows color.on-accent.* as in the neutral base."
+      "note": "Follows color.on-accent.* as in the tartan base."
     },
     "type.display": {
       "source": "published",
@@ -479,47 +479,47 @@
     "space.3xs": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.2xs": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.xs": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.sm": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.md": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.lg": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.xl": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.2xl": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "space.3xl": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/layout",
-      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the neutral base's 4 pt grid."
+      "note": "Apple publishes no spacing scale for the core's steps, so the role keeps the tartan base's 4 pt grid."
     },
     "density": {
       "source": "kept",
@@ -529,62 +529,62 @@
     "elevation.raised": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/materials",
-      "note": "Apple separates layers with materials and shadows it does not publish as heights, so the role keeps the neutral base's."
+      "note": "Apple separates layers with materials and shadows it does not publish as heights, so the role keeps the tartan base's."
     },
     "elevation.overlay": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/materials",
-      "note": "Apple separates layers with materials and shadows it does not publish as heights, so the role keeps the neutral base's."
+      "note": "Apple separates layers with materials and shadows it does not publish as heights, so the role keeps the tartan base's."
     },
     "motion.duration.short": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
-      "note": "Apple publishes no durations, so the role keeps the neutral base's."
+      "note": "Apple publishes no durations, so the role keeps the tartan base's."
     },
     "motion.duration.medium": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
-      "note": "Apple publishes no durations, so the role keeps the neutral base's."
+      "note": "Apple publishes no durations, so the role keeps the tartan base's."
     },
     "motion.duration.long": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
-      "note": "Apple publishes no durations, so the role keeps the neutral base's."
+      "note": "Apple publishes no durations, so the role keeps the tartan base's."
     },
     "motion.easing.standard": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
-      "note": "Apple publishes no curves, so the role keeps the neutral base's."
+      "note": "Apple publishes no curves, so the role keeps the tartan base's."
     },
     "motion.easing.enter": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
-      "note": "Apple publishes no curves, so the role keeps the neutral base's."
+      "note": "Apple publishes no curves, so the role keeps the tartan base's."
     },
     "motion.easing.exit": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/motion",
-      "note": "Apple publishes no curves, so the role keeps the neutral base's."
+      "note": "Apple publishes no curves, so the role keeps the tartan base's."
     },
     "state.hover": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
-      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+      "note": "Apple publishes no state opacities, so the role keeps the tartan base's."
     },
     "state.pressed": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
-      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+      "note": "Apple publishes no state opacities, so the role keeps the tartan base's."
     },
     "state.focus": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
-      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+      "note": "Apple publishes no state opacities, so the role keeps the tartan base's."
     },
     "state.disabled": {
       "source": "kept",
       "cite": "https://developer.apple.com/design/human-interface-guidelines/foundations",
-      "note": "Apple publishes no state opacities, so the role keeps the neutral base's."
+      "note": "Apple publishes no state opacities, so the role keeps the tartan base's."
     }
   }
 }

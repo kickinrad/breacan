@@ -19,7 +19,7 @@ const rows = (page: Page) => page.$$eval("#values .token", (list) => list.map((e
 const pressed = (page: Page, group: string) => page.$$eval(`#${group} button[aria-pressed="true"]`, (list) => list.map((each) => each.getAttribute("data-value")));
 const pick = async (page: Page, group: string, value: string) => { await page.click(`#${group} button[data-value="${value}"]`); await page.waitForSelector(`#${group} button[data-value="${value}"][aria-pressed="true"]`); };
 
-for (const [label, make, foundation] of [["the fixture", () => project(), "Default"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
+for (const [label, make, foundation] of [["the fixture", () => project(), "Tartan"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
   test(`on ${label}, every token shows one source and the kind and source filters narrow the list`, async () => {
     const dir = make();
     expect(breacan(dir, "build").exitCode).toBe(0);

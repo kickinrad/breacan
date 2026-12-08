@@ -14,7 +14,7 @@ import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
 import { facesOf } from "breacan/fonts";
 import { blocksOf, guidanceChain, mergeChain } from "breacan/guidance";
-import { followedName, languageName, themeLabel } from "../../names.ts";
+import { languageName, themeLabel } from "../../names.ts";
 import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
@@ -43,7 +43,7 @@ export const attempt = async <T>(work: () => Promise<T>): Promise<T | { error: s
 export const sourceWords = (report: Awaited<ReturnType<Studio["context"]["report"]>> | undefined, why = "the check gave no sources") => {
   if (!report) throw new Error(why);
   if (!report.theme?.sources) throw new Error(report.problems[0]?.message ?? "the check gave no sources");
-  const foundation = followedName(report.theme.foundation);
+  const foundation = languageName(report.theme.foundation);
   const named = [["theme", themeLabel(report.theme.name)], ["foundation", foundation], ...report.theme.kits.map((kit) => [`kit:${kit.file}`, kit.name] as const)];
   const labels = new Map<string, string>();
   for (const [id, name] of named) {
@@ -150,14 +150,15 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return faceSheet(families, fonts.from, fonts.also);
   };
 
-  // The frame the live components draw in: the output that draws the theme on its foundation, else the one that
-  // draws it as it is, else the first.
+  // The frame the live components draw in: the foundation's own renderer, else the output that draws the theme on its
+  // foundation, else one that draws it as it is, else the first.
   const liveFrame = () => {
     const renderers = context.renderers();
     const foundation = live.current().foundation;
+    const own = context.parts("base").some((base) => base.name === foundation && renderers.includes(base.name)) ? foundation : undefined;
     const outputs = context.parts("output").filter((output) => renderers.includes(output.name));
-    const chosen = outputs.find((output) => output.system && output.system === foundation) ?? outputs.find((output) => !output.system) ?? outputs[0];
-    return chosen && { renderer: chosen.name, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
+    const chosen = own ?? (outputs.find((output) => output.system && output.system === foundation) ?? outputs.find((output) => !output.system))?.name ?? renderers[0];
+    return chosen && { renderer: chosen, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
   };
 
   // The real path of a file inside the project, or undefined: a path that leads out of it, by `..` or by a link, opens nothing.

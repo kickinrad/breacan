@@ -27,7 +27,7 @@ foundation = "material"
 
 ## The `material` base
 
-It starts from `neutral` and gives every core role Material 3's baseline value, light or dark by the mode's scheme. `mapping.json` is its mapping table: a row per core role with its source (published, derived, judged or kept), its Material token, a citation and a note. [The core's reference](../../docs/platforms.md#the-material-base) describes it.
+It starts from `tartan`, Tartan's base, and gives every core role Material 3's baseline value, light or dark by the mode's scheme. `mapping.json` is its mapping table: a row per core role with its source (published, derived, judged or kept), its Material token, a citation and a note. [The core's reference](../../docs/platforms.md#the-material-base) describes it.
 
 The base is a design system (`system: true`) and the default for Android, so a theme sets Material-only roles under `[system.material.roles]`. It also sets every `md.sys.color.*` role, and the component tokens Material publishes for the core's component spec.
 
@@ -49,7 +49,7 @@ It writes the `md.sys.*` names Material consumers read, as the 0.x CLI wrote the
 | --- | --- | --- |
 | `sysPath` | `ports/md-sys` | `md-sys.css` (`--md-sys-*`) and `md-sys.tokens.json` (`md.sys.*`, DTCG 2025.10) |
 
-The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them itself, in each mode, harmonized when Web's setting takes Material's colour.
+The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them itself, in each mode, harmonized when Web's blend takes Material's colour.
 
 `md-sys` writes the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
 
@@ -69,7 +69,7 @@ It holds one value per name, so it fails, naming the name and the mode, when a r
 
 Both outputs run on the web and write only where Web follows Material: on a Material foundation, or with `follows: "material"` under `platforms`. Elsewhere they write nothing, and no web file holds a `--md-sys-*` name.
 
-Both name the `material` system. So the core resolves Material's family for them (the theme's resolutions over Material's own base), even when the theme starts from another base. When Web follows Material, they draw at Web's [setting](../../docs/settings.md), set under `platforms` in `breacan.config.ts`: `platforms: { web: "branded" }` on a Material foundation, or `platforms: { web: { follows: "material", setting: "branded" } }` on another. A theme's own roles win in each part the setting keeps as the theme's. The old `sysLook` and `webLook` options fail the build and say what to write instead.
+Both name the `material` system. So the core resolves Material's family for them (the theme's resolutions over Material's own base), even when the theme starts from another base. When Web follows Material, they draw at Web's [blend](../../docs/blend.md), set under `platforms` in `breacan.config.ts`: `platforms: { web: "branded" }` on a Material foundation, or `platforms: { web: { follows: "material", blend: "branded" } }` on another. A theme's own roles win in each part the blend keeps as the theme's. The old `sysLook` and `webLook` options fail the build and say what to write instead.
 
 The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is that page, which studio draws and no build writes. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
 
@@ -77,13 +77,13 @@ It reuses the core's web renderer for the markup and the token rules, since the 
 
 A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels.
 
-Where Web's setting takes Material's motion, transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one. Under `prefers-reduced-motion: reduce` every change lands at once, and the thumb drops its overshoot.
+Where Web's blend takes Material's motion, transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one. Under `prefers-reduced-motion: reduce` every change lands at once, and the thumb drops its overshoot.
 
 The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too. `components.css` sets `--md-sys-color-shadow` from the Material family in each mode, so the shadows draw beside a theme on any base.
 
 The Material outputs own the harmonized status colours, and the theme's own `tokens.css` keeps its colours. So `components.css` also sets each harmonized status colour, and every token it moves, in each mode. Load `md-sys.css` and `components.css` after `tokens.css`, so they win, and every Material file draws the same red.
 
-Where Web's setting takes Material's colour, each output harmonizes Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized.
+Where Web's blend takes Material's colour, each output harmonizes Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized.
 
 The status colours are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities).
 

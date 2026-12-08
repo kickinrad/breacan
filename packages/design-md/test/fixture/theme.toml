@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# The design-md fixture: one mode on the neutral base, with a warm accent. Its guidance is notes.md.
+# The design-md fixture: one mode on the tartan base, with a warm accent. Its guidance is notes.md.
 name = "ember"
 
 [palette]

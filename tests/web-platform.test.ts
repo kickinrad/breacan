@@ -51,11 +51,28 @@ test("the web renderer writes components.css from Web's resolution, so a value o
   const dir = project(CONFIG('{ web: "branded" }'));
   // A system that sets a component token of its own: a 73px button border no other resolution holds.
   writeFileSync(join(dir, "wide.ts"), `import { defineAddon, defineBase } from "breacan";
-export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", base: "neutral", system: true, tokens: () => ({ tokens: { comp: { button: { root: { "border-width": { $type: "dimension", $value: { value: 73, unit: "px" } } } } } } }) })] });
+export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", base: "tartan", system: true, tokens: () => ({ tokens: { comp: { button: { root: { "border-width": { $type: "dimension", $value: { value: 73, unit: "px" } } } } } } }) })] });
 `);
-  writeFileSync(join(dir, "breacan.config.ts"), CONFIG('{ web: { follows: "wide", setting: "branded" } }').replace('import web from "breacan/web";', 'import web from "breacan/web";\nimport wide from "./wide.ts";').replace("addons: [web,", "addons: [wide, web,"));
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG('{ web: { follows: "wide", blend: "branded" } }').replace('import web from "breacan/web";', 'import web from "breacan/web";\nimport wide from "./wide.ts";').replace("addons: [web,", "addons: [wide, web,"));
   writeFileSync(join(dir, "theme.toml"), 'name = "wide"\n');
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
   expect(read(dir, "ports/web/components.css")).toContain("73px");
+});
+
+test("Web follows Tartan by name on Tokyo Material, a theme founded on Material, and takes Tartan's family", () => {
+  const material = project(CONFIG("{}"));
+  expect(breacan(material, "build").stderr).toBe("");
+  // Following Material, Web's stylesheet carries Material's own values: its type and its md-sys roles.
+  expect(read(material, "src/styles/tokens.css")).toContain("--font-body: Roboto, sans-serif;");
+  expect(read(material, "src/styles/tokens.css")).toContain("--md-sys-color-primary:");
+  const tartan = project(CONFIG('{ web: { follows: "tartan" } }'));
+  expect(breacan(tartan, "build").stderr).toBe("");
+  expect(breacan(tartan, "check").exitCode).toBe(0);
+  const css = read(tartan, "src/styles/tokens.css");
+  // Tartan's family with the theme over it: the theme's surface stays, and none of Material's own values comes in.
+  expect(css).not.toContain("Roboto");
+  expect(css).not.toContain("--md-sys-");
+  expect(css).toContain("--color-surface-default: #ebebeb");
+  expect(JSON.parse(breacan(tartan, "check", "--json").stdout).platforms.web).toEqual({ follows: "tartan", blend: "theme" });
 });

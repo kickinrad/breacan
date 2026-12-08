@@ -204,6 +204,18 @@ test("a store reached through a link is checked where it leads: out of the proje
   expect(report(dir).problems[0]!.message).toBe("the check app/brand's approval file approvals.toml leads to a file the build writes");
 });
 
+test("a store named with .. is refused before anything is written, since the reader and the writer would take it apart", () => {
+  const dir = project();
+  mkdirSync(join(dir, "nest"));
+  mkdirSync(join(dir, "sub"));
+  symlinkSync("../sub", join(dir, "nest/l"));
+  const addon = join(dir, "design/addon.ts");
+  writeFileSync(addon, readFileSync(addon, "utf8").replace('approve: { file: "brand.toml"', 'approve: { file: "nest/l/../approvals.toml"'));
+  expect(report(dir).problems[0]!.message).toBe(`the check app/brand's approval file nest/l/../approvals.toml holds ".."; give the path without it`);
+  expect(breacan(dir, "review", "--approve", ACCENT, "--reason", REASON).exitCode).toBe(1);
+  for (const file of ["approvals.toml", "nest/approvals.toml", "sub/approvals.toml"]) expect(existsSync(join(dir, file))).toBe(false);
+});
+
 test("an approval stored as a bare value, not a table, fails naming its file and key", () => {
   const dir = project();
   writeFileSync(join(dir, "brand.toml"), `${brand(dir)}\n[approvals]\naccent = "yes"\n`);

@@ -7,9 +7,9 @@
 // addon never decides that a problem is approved.
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
-import type { Finding, OptionsOf, OptionsSchema, OutputContext, Part, Problem, ThemeMode } from "./addon.ts";
-import { leaves, realLocation } from "./paths.mjs";
-import type { Project } from "./project.ts";
+import type { Finding, OptionsOf, OptionsSchema, OutputContext, Problem, ThemeMode } from "./addon.ts";
+import { climbs, leaves, realDestination } from "./paths.mjs";
+import type { Holder, Project } from "./project.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { problemId } from "./theme.ts";
 
@@ -29,12 +29,15 @@ export const writable = async (root: string, written: Set<string>, where: string
 };
 
 /**
- * `path`, once it and where it really is (every link on the way followed) are both inside the project, and neither is
- * the receipt or a file the build writes (`written`). It fails naming `where` otherwise.
+ * `path`, once it holds no `..` and it and where it really is (every link on the way followed) are both inside the
+ * project, and neither is the receipt or a file the build writes (`written`). It fails naming `where` otherwise. The real
+ * path is taken of the path the readers and writers open, `resolve(root, path)`.
  */
 export const inProject = async (root: string, written: Set<string>, where: string, path: string): Promise<string> => {
   const named = relative(root, resolve(root, path));
-  const real = relative(await realpath(root), await realLocation(resolve(root, path)));
+  if (named === "" || leaves(named)) throw new Error(`${where} file ${path} is outside the project`);
+  if (climbs(path)) throw new Error(`${where} file ${path} holds ".."; give the path without it`);
+  const real = relative(await realpath(root), await realDestination(resolve(root, path)));
   for (const at of [named, real]) {
     if (at === "" || leaves(at)) throw new Error(`${where} file ${path} ${at === named ? "is" : "leads"} outside the project`);
     if (at === RECEIPT || written.has(at)) throw new Error(`${where} file ${path} ${at === named ? "is" : "leads to"} ${at === RECEIPT ? "the receipt" : "a file the build writes"}`);
@@ -90,22 +93,27 @@ const read = async (finding: unknown, where: string, modes: ThemeMode[], root: s
 };
 
 /**
- * Every addon check's problems, in addon and part order, and a line for each approved one, which the check names and
- * clears. A check that throws fails the check, naming it. Findings of one check that share a store (file and key) share
- * one approval, which lists every problem it clears.
+ * Every addon check's problems, or those of each part `only` keeps, in addon and part order, and a line for each
+ * approved one, which the check names and clears. A check that throws fails the check, naming it. Findings of one check
+ * that share a store (file and key) share one approval, which lists every problem it clears.
  */
 export const addonProblems = async (
-  project: Project, contextFor: (part: Part) => OutputContext<OptionsOf<OptionsSchema>>, modes: ThemeMode[], written: Set<string>,
+  project: Project, contextFor: (holder: Holder) => OutputContext<OptionsOf<OptionsSchema>>, modes: ThemeMode[], written: Set<string>,
+  only: (holder: Holder) => boolean = () => true,
 ): Promise<{ problems: Problem[]; approved: string[] }> => {
   const problems: Problem[] = [];
   const approved: string[] = [];
   for (const addon of project.addons) {
-    for (const part of addon.parts) {
+    // Each part's checks, then an own addon's own (`holders` in project.ts, which this module cannot import).
+    for (const part of [...addon.parts, addon].filter(only)) {
+      const own = contextFor(part);
+      // A design system's checks are about the platforms it draws: with every one of them off, there is nothing to hold.
+      if ("kind" in part && part.kind === "base" && part.draws?.length && !Object.keys(own.platforms).length) continue;
       for (const check of part.checks ?? []) {
         const kind = `${addon.name}/${check.name}`;
         const where = `the check ${kind}`;
         // A check runs on every check, so a file it reads is not a build input: its `read` leaves the receipt alone.
-        const context = { ...contextFor(part), read: (path: string) => readFile(resolve(project.root, path), "utf8") };
+        const context = { ...own, read: (path: string) => readFile(resolve(project.root, path), "utf8") };
         const found = await Promise.resolve().then(() => check.run(context)).catch((error) => {
           throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
         });

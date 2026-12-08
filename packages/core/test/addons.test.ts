@@ -13,7 +13,7 @@ import { text } from "../src/header.mjs";
 import dtcg from "../src/dtcg.ts";
 import { apply, compile, loadBases, loadInputs, readTheme, permutationsOf } from "../src/theme.ts";
 import { builtins } from "../src/builtins.ts";
-import { neutral } from "../src/neutral.ts";
+import { tartan } from "../src/tartan.ts";
 import scheme from "../src/scheme.ts";
 import type { BasePart, InputPart, OutputPart } from "../src/addon.ts";
 
@@ -134,7 +134,7 @@ test("an option no part declares fails naming the addon and listing the known op
   const typo = breacan(project(configWith('{ scheme: { sed: "#3b5bdb" } }')), "build");
   expect(typo.exitCode).toBe(1);
   expect(typo.stderr).toBe('breacan: scheme: unknown option "sed"; the known options are seed, file, dark\n');
-  expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; the known options are path, css, fonts, fontsFrom\n');
+  expect(breacan(project(configWith('{ breacan: { pth: "x.css" } }')), "build").stderr).toBe('breacan: breacan: unknown option "pth"; the known options are path, css, fonts\n');
   const bare = `export default { addons: [{ name: "extra", contract: 2, parts: [] }], options: { extra: { x: 1 } } };\n`;
   expect(breacan(project(bare), "build").stderr).toContain('extra: unknown option "x"; this addon takes no options');
 });
@@ -235,15 +235,15 @@ test("an addon imports the colour helpers from breacan/color", () => {
 test("an input runs before the bases: its palette sits under the theme's own, and its tokens are a set of its own", async () => {
   const order: string[] = [];
   const input: InputPart = { kind: "input", name: "source", load: () => { order.push("input"); return { palette: { found: "#112233", mine: "#000000" }, tokens: { extra: { $type: "number", one: { $value: 1 } } } }; } };
-  const base: BasePart = { kind: "base", name: "neutral", modes: { default: "light" }, tokens: () => { order.push("base"); return { tokens: neutral }; } };
+  const base: BasePart = { kind: "base", name: "tartan", modes: { default: "light" }, tokens: () => { order.push("base"); return { tokens: tartan }; } };
   const loaded = await loadInputs([input], (each) => each.load({} as never));
-  const bases = await loadBases({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, [base], (each) => each.tokens({} as never));
+  const bases = await loadBases({ file: "theme.toml", name: "t", base: "tartan", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, [base], (each) => each.tokens({} as never));
   expect(order).toEqual(["input", "base"]);
-  const document = compile({ file: "theme.toml", name: "t", base: "neutral", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, bases, loaded);
+  const document = compile({ file: "theme.toml", name: "t", base: "tartan", palette: { mine: "#445566" }, roles: { "color.accent.default": "found" }, platform: {} }, bases, loaded);
   const tokens = Object.fromEntries(apply(document, bases.modes)[0].tokens.map((token) => [token.path, token]));
   expect(tokens["color.accent.default"]).toMatchObject({ alias: "palette.found", value: { hex: "#112233" } });
   expect(tokens["palette.mine"].value).toMatchObject({ hex: "#445566" });
   expect(tokens["extra.one"].value).toBe(1);
   await expect(loadInputs([{ ...input, name: "theme" }], (each) => each.load({} as never))).rejects.toThrow('an input cannot be named "theme"');
-  expect(() => compile({ file: "theme.toml", name: "t", base: "neutral", palette: {}, roles: {}, platform: {} }, bases, [{ name: "neutral", result: { tokens: {} } }])).toThrow('input "neutral" has the name of a base');
+  expect(() => compile({ file: "theme.toml", name: "t", base: "tartan", palette: {}, roles: {}, platform: {} }, bases, [{ name: "tartan", result: { tokens: {} } }])).toThrow('input "tartan" has the name of a base');
 });

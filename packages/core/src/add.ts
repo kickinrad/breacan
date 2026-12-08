@@ -109,7 +109,7 @@ export const listIndex = () => {
 export const ownSystems = (platforms: string[], flags: { systems?: boolean; "no-systems"?: boolean; yes?: boolean }, asker = ask) => {
   if (flags.systems && flags["no-systems"]) throw new Error("add: give --systems or --no-systems, not both");
   if (flags.systems || flags["no-systems"]) return flags.systems === true;
-  const answer = asker(`It runs on ${platforms.join(" and ")}. Use each platform's own design system, such as Apple's look on iOS and Material's on Android? (yes or no)`, "yes", flags.yes ?? false);
+  const answer = asker(`It runs on ${platforms.join(" and ")}. Use each platform's own design system, such as Apple's on iOS and Material's on Android? (yes or no)`, "yes", flags.yes ?? false);
   if (/^y(es)?$/i.test(answer)) return true;
   if (/^no?$/i.test(answer)) return false;
   throw new Error(`add: answer yes or no, not ${JSON.stringify(answer)}; or give --systems or --no-systems`);

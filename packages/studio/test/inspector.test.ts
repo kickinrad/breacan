@@ -70,7 +70,7 @@ test("a click on the button's root in the Material frame opens the inspector wit
 });
 
 test("each frame's part shows that frame's own value and its base's source", async () => {
-  // The Apple frame draws the theme through iOS's setting, so it can draw another value than its resolution gives.
+  // The Apple frame draws the theme through iOS's blend, so it can draw another value than its resolution gives.
   const config = read(project(), "breacan.config.ts").replace('platforms: { android:', 'platforms: { ios: "apple", android:');
   expect(config).toContain('ios: "apple"');
   const dir = project(config);
@@ -82,10 +82,10 @@ test("each frame's part shows that frame's own value and its base's source", asy
   // The frame's own fill, as #rrggbb.
   const drawn = (frame: import("playwright-core").Frame) => frame.$eval(tonal, (each) => `#${getComputedStyle(each).backgroundColor.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`);
   const seen: Record<string, string[]> = {};
-  for (const renderer of ["web", "material", "apple"]) {
+  for (const renderer of ["tartan", "material", "apple"]) {
     const frame = await frameOf(page, renderer);
     await frame.click(tonal);
-    await page.waitForSelector(`#inspector .where:text("${{ web: "In your theme's web frame", material: "In the Material 3 frame", apple: "In the Apple frame" }[renderer]}")`);
+    await page.waitForSelector(`#inspector .where:text("${{ tartan: "In the Tartan frame", material: "In the Material 3 frame", apple: "In the Apple HIG frame" }[renderer]}")`);
     expect(await text(page, `${background} dd.role`)).toBe("color.accent.muted");
     // The theme sets no muted accent, so each frame's value is its own chain's, as the frame draws it.
     const value = (await text(page, `${background} .value`))!;
@@ -93,17 +93,17 @@ test("each frame's part shows that frame's own value and its base's source", asy
     seen[renderer] = [value, (await text(page, `${background} .source`))!];
   }
   // The tonal fill is Apple's own in both, so the Apple frame draws what its resolution gives. The filled fill is the
-  // theme's accent, which the Apple Look replaces, so the inspector names the resolution's value beside what the frame draws.
+  // theme's accent, which the Apple blend replaces, so the inspector names the resolution's value beside what the frame draws.
   expect(await page.$(`${background} .platform-value`)).toBeNull();
   const apple = await frameOf(page, "apple");
   const filled = '[data-component="button"][data-variant="emphasis=filled tone=neutral"]';
   await apple.click(filled);
   await page.waitForSelector(`${background} .platform-value`);
   expect(await text(page, `${background} .value`)).toBe("#0088ff");
-  expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #0b5cad. The frame draws another.");
+  expect(await text(page, `${background} .platform-value`)).toBe("The Apple HIG resolution's own value is #0b5cad. The frame draws another.");
   expect(seen.material![1]).toBe("From Material 3, as md.sys.color.primary-container");
   expect(seen.apple![1]).toBe("Computed");
-  expect(seen.web![1]).toBe("Our pick");
+  expect(seen.tartan![1]).toBe("Our pick");
   expect(new Set(Object.values(seen).map(([value]) => value)).size).toBeGreaterThan(1);
   await page.close();
 });
@@ -157,10 +157,10 @@ test("a click on another variant names its own token; a spot with several parts 
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
-  await (await frameOf(page, "web")).click('[data-component="button"][data-variant="emphasis=outlined tone=danger"]');
+  await (await frameOf(page, "tartan")).click('[data-component="button"][data-variant="emphasis=outlined tone=danger"]');
   await page.waitForFunction(() => location.hash.includes("part=outlined.danger.root"));
   await page.waitForSelector("#inspect-heading");
-  expect(await text(page, "#inspector .where")).toBe("outlined, danger. In your theme's web frame, in the day mode.");
+  expect(await text(page, "#inspector .where")).toBe("outlined, danger. In the Tartan frame, in the day mode.");
   expect(await text(page, '#inspector [data-property="border-color"] dd code')).toBe("comp.button.outlined.danger.root.border-color");
   expect(await text(page, '#inspector [data-property="border-color"] dd.role')).toBe("color.status.danger.default");
   // The parts list marks the variant's part as the one shown.
@@ -168,7 +168,7 @@ test("a click on another variant names its own token; a spot with several parts 
   // The slider's input draws its track, fill and thumb: a click there asks which.
   await page.click('#library-panel a[data-name="slider"]');
   await page.waitForFunction(() => location.hash.includes("name=slider") && !location.hash.includes("part="));
-  await (await frameOf(page, "web")).click('[data-component="slider"][data-variant] .bc-slider__input');
+  await (await frameOf(page, "tartan")).click('[data-component="slider"][data-variant] .bc-slider__input');
   await page.waitForSelector("#inspector .choices");
   expect(await text(page, "#inspector .choices p")).toBe("This spot holds 3 parts. Pick one.");
   expect(await page.$$eval("#inspector .choices button", (buttons) => buttons.map((each) => each.textContent))).toEqual(["track", "fill", "thumb"]);
@@ -242,7 +242,7 @@ test("an edit says the table and mode it writes and how many parts use the role;
   // One line, at the end of night's table.
   expect(read(dir, "theme.toml").replace('color.accent.default = "#5ba4ef"\n', "")).toBe(before);
   expect(read(dir, "theme.toml")).toContain('[modes.night.roles]\ncolor.on-accent.default = "ink"\ncolor.accent.default = "#5ba4ef"\n');
-  const web = await frameOf(page, "web");
+  const web = await frameOf(page, "tartan");
   await web.waitForFunction(() => document.documentElement.dataset.theme === "night" && getComputedStyle(document.documentElement).getPropertyValue("--color-accent-default").trim() === "#5ba4ef");
   expect(breacan(dir, "check").exitCode).toBe(0);
   await page.waitForFunction((at) => document.querySelector(`${at} .value`)?.textContent === "#5ba4ef", background);
@@ -324,7 +324,7 @@ test("on a narrow screen a click on a part scrolls the inspector into view, with
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.goto(`${url}#view=component&name=button`);
   await page.waitForSelector("body[data-ready]");
-  await (await frameOf(page, "web")).click('[data-component="button"][data-variant="emphasis=filled tone=neutral"]');
+  await (await frameOf(page, "tartan")).click('[data-component="button"][data-variant="emphasis=filled tone=neutral"]');
   await page.waitForSelector("#inspect-heading");
   await page.waitForFunction(() => document.activeElement?.id === "inspect-heading");
   const box = await page.$eval("#inspect-heading", (each) => { const { top, bottom } = each.getBoundingClientRect(); return { top, bottom, height: innerHeight }; });
@@ -422,7 +422,7 @@ test("when a frame's parts cannot be read, the inspector says its outlines are u
   // The web frame's corner, or nothing while the frame reloads and has no root yet.
   await page.evaluate(() => {
     (window as unknown as { webCorner: () => string | undefined }).webCorner = () => {
-      const root = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="web"]')?.contentDocument?.documentElement;
+      const root = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="tartan"]')?.contentDocument?.documentElement;
       return root ? getComputedStyle(root).getPropertyValue("--corner-control").trim() : undefined;
     };
   });

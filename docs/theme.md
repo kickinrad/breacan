@@ -17,7 +17,7 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | Key | Holds |
 | --- | --- |
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
-| `foundation` | The full set the theme stands on: `"breacan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the design system its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two design systems fails, and so does a `foundation` the chain contradicts. |
+| `foundation` | The [foundation](glossary.md#what-a-theme-is-made-of) the theme stands on: `"tartan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the design system its chain holds, the chains of the themes it uses included, or on Tartan when there is none. A chain with two design systems fails, and so does a `foundation` the chain contradicts. `"breacan"` and `"neutral"`, Tartan's old names, fail and give the line to write: `foundation = "tartan"`. |
 | `theme` | The theme or themes this one brings in: a kit's theme.toml by its path, or an installed package that exports one (see [Kits](theme.md#kits)). A list layers several, later over earlier. A kit is a foundation plus a theme, and `theme` names the theme part: Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. |
 | `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.system.<name>.roles]` and `[modes.<mode>.system.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
@@ -35,7 +35,7 @@ The default mode has one home: the plain `[palette]`, `[roles]`, `[components]` 
 
 Every mode has a scheme: the one it states, else the one the base chain declares for a mode of that name (Material declares `light` and `dark`). A mode with neither fails and names the theme's modes and the chain's. The build also checks a mode's scheme against its colours. A light mode whose `color.surface.default` is darker than its `color.text.default` (or a dark one lighter) fails, naming the mode and the `scheme` line to add.
 
-A theme with no `[modes]` has the chain's modes, each with the query of its scheme. So a theme on `material` builds light and dark, and one on `neutral` builds one mode, `default`, which is light.
+A theme with no `[modes]` has the chain's modes, each with the query of its scheme. So a theme on `material` builds light and dark, and one on `tartan` builds one mode, `default`, which is light.
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A design system's own role set under `[roles]` fails and names the table to use.
 
@@ -55,7 +55,7 @@ The kit's tables lie under the theme's own, table by table. Each of the theme's 
 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
 
-A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A platform's [setting](settings.md) treats them as the theme's.
+A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A platform's [blend](blend.md) treats them as the theme's.
 
 ### Fonts
 
@@ -115,7 +115,7 @@ why = "Day's teal reaches 4.41 with any palette neutral; a filled secondary carr
 
 An exception with no `why`, or an empty one, is pending: it lowers nothing, so the pair still fails at its own floor. Its problem says the exception waits for a person's approval, and the check fails until one gives the reason. An exception whose pair reads at its floor or above in every mode and family excepts nothing, and fails.
 
-The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The check of a platform's family with its [setting](settings.md) applied takes the exception too.
+The exception lowers the floor of a drawn component pair of the same roles only while its tokens resolve to the roles' own colours. A component token that draws another colour is held to the role's own ratio, and its failure names the exception it falls outside. The check of a platform's family with its [blend](blend.md) applied takes the exception too.
 
 One pair has one exception. Two for the same `fg` and `bg` fail, naming both, whether one file or a kit and its theme gave them. A theme's exception replaces its kit's of the same name, and `drop = true` alone under a kit exception's name removes it.
 
@@ -130,16 +130,17 @@ min = 4.5
 
 The build holds it in every mode and family that has both tokens, as it holds the roles' pairs. A pair of a design system's own tokens is checked in that system's family. A pair that no mode or family has fails, and so does a second entry for the same `fg` and `bg` in one file. A theme's pair replaces its kit's for the same `fg` and `bg`. It may raise the kit's `min` freely.
 
-Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a platform's family with its [setting](settings.md) applied holds them too.
+Lowering it needs a `why`, and the build and check print a line for it, as for an exception, and the receipt lists it under `lowered`. An output gets the pairs as `ctx.theme.pairs`. The check of a platform's family with its [blend](blend.md) applied holds them too.
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 
-`breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options })`:
+`breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options, platforms })`:
 
 - `addons` lists the addons beyond the built-ins, in order.
 - `paths.theme` moves `theme.toml`.
 - `paths.version` names the kit's version file, such as `VERSION`. It holds one semantic version, which every generated header names (`from tokyo-mono 0.7.0`), and the receipt holds the file. With no `paths.version` the build reads no version file and the headers name none. A path that cannot be read, or a file with no semantic version, fails and names it.
 - `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`. `{ breacan: { css: false } }` leaves the css output out, for a project whose outputs need no stylesheet; an output that asks for it then fails naming it, unless it asks with [`ifPresent`](addons.md).
+- `platforms` sets each platform's blend and the design system it follows, Tartan included. It also switches a platform on or off: see [Blend](blend.md#platforms).
 
 
 ## Roles
@@ -178,9 +179,9 @@ The contrast pairs follow [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 1.4.3 and 1.
 | each `color.on-*` role | its fill | 4.5:1 |
 | `color.border.strong`, `color.focus` | the four surfaces below inverse | 3:1 |
 
-The optional families alias `color.accent.*` and `color.on-accent.*` in the neutral base, so a theme's accent fills them until a base or the theme sets them. `color.focus` and `color.text.accent` alias `color.accent.default` there too. Each type role's face aliases a font role, so a theme's font moves every type role that uses it.
+The optional families alias `color.accent.*` and `color.on-accent.*` in the tartan base, so a theme's accent fills them until a base or the theme sets them. `color.focus` and `color.text.accent` alias `color.accent.default` there too. Each type role's face aliases a font role, so a theme's font moves every type role that uses it.
 
-A base chain must give every core role a value; a chain that leaves one unset fails and lists the roles. A base that gives a core role another type fails and names the role. The neutral base gives every role a value, so a chain rooted at `neutral` always passes.
+A base chain must give every core role a value; a chain that leaves one unset fails and lists the roles. A base that gives a core role another type fails and names the role. The tartan base gives every role a value, so a chain rooted at `tartan` always passes.
 
 ### Fill order and mapping tables
 
@@ -203,4 +204,4 @@ A base returns its mapping table as `mapping`, keyed by path: one row per core r
 
 The core checks the table against the tokens. A row must name a core role or one of the base's own tokens, with one of the four sources. A kept core role must be absent from the base's tokens, and every other row's path must be present. Two rows with the same `token` fail. A base that returns no table passes, and each role it leaves unset is kept.
 
-The neutral base's table is `packages/core/src/neutral.json`, and the base builds its tokens from the rows' values. The `scheme` base returns a table too.
+The tartan base's table is `packages/core/src/tartan.json`, and the base builds its tokens from the rows' values. The `scheme` base returns a table too.

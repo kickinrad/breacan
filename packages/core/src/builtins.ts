@@ -2,19 +2,20 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The core's own addon, the same shape as any other: the neutral base, the css output, and the build and check
-// commands. Every project has it, first, and its options block in the config is `breacan`.
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+// The core's own addon, the same shape as any other: the tartan base (Tartan, the built-in design system, with its
+// renderer and web layer), the css
+// output, and the build and check commands. Every project has it, first, and its options block in the config is
+// `breacan`.
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
 import { add, ADD_HELP } from "./add.ts";
 import { stylesheet } from "./css.ts";
-import { fontFiles, importLine } from "./fonts.ts";
+import { fontFiles } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
-import { look, LOOK_HELP } from "./look.ts";
-import { mapping, neutralTokens } from "./neutral.ts";
+import { blend, BLEND_HELP } from "./blend.ts";
+import { mapping, tartanTokens } from "./tartan.ts";
+import { renderTartan, tartanLayer } from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { review, REVIEW_HELP } from "./review.ts";
 import { loadRules } from "./rules.ts";
@@ -34,7 +35,9 @@ const LINT_FLAGS = {
 export const builtins = defineAddon({
   name: "breacan",
   parts: [
-    defineBase({ name: "neutral", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: neutralTokens(scheme), mapping }) }),
+    // Tartan is the root every design system starts from, not a system a theme declares (`system` stays unset), and it
+    // draws every platform, so a platform whose system has no renderer of its own is drawn, and no output need be installed.
+    defineBase({ name: "tartan", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme), mapping }), draws: ["web", "ios", "android"], render: renderTartan, webLayer: tartanLayer }),
     defineOutput({
       name: "css",
       title: "Web CSS",
@@ -45,12 +48,10 @@ export const builtins = defineAddon({
         path: { type: "string", description: "The css output's stylesheet, from the project root.", default: "src/styles/tokens.css" },
         css: { type: "boolean", description: "Whether the project has the css output; false leaves it out, for a project whose outputs need no stylesheet.", default: true },
         fonts: { type: "string", description: "The folder the css output's fonts.css, font files and licences go in, from the project root.", default: "src/styles/fonts" },
-        fontsFrom: { type: "string", description: "The folder of the stylesheet that imports fonts.css, from the project root, for the usage snippet.", default: "src/styles" },
       },
-      // It writes the stylesheet of Web's family (`stylesheet`), with Web's setting applied. After the stylesheet, which comes first, it writes the files of
+      removed: { fontsFrom: 'it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";' },
+      // It writes the stylesheet of Web's family (`stylesheet`), with Web's blend applied. After the stylesheet, which comes first, it writes the files of
       // each served face the theme names (./fonts.ts).
-      // Only when a build wrote fonts.css: the theme may name no served face, and then there is nothing to import.
-      snippet: ({ fonts, fontsFrom }) => existsSync(join(process.cwd(), fonts, "fonts.css")) ? importLine({ path: fonts, from: fontsFrom }) : "",
       write: ({ platforms, options, warn }) => {
         const resolved = platforms.web!.permutations;
         const faces = fontFiles(resolved.flatMap((each) => each.tokens), options.fonts, process.cwd(), warn);
@@ -117,18 +118,18 @@ export const builtins = defineAddon({
       },
     }),
     defineCommand({
-      name: "look",
-      summary: "Show each platform's setting, or set how far it follows its design system.",
-      help: LOOK_HELP,
-      run: look,
+      name: "blend",
+      summary: "Show each platform's blend, or set how much of its design system it mixes in.",
+      help: BLEND_HELP,
+      run: blend,
     }),
     defineCommand({
       name: "lint",
       summary: "Flag a hand-typed value the theme defines in the files or folders given (default: here).",
       help: `breacan lint [<path>…] [--rules <file>…]\n\n${describeFlags(LINT_FLAGS)}`,
-      run: ({ args, parts }) => {
+      run: ({ args, rules: addonRules }) => {
         const { flags, positionals } = readFlags("lint", args, LINT_FLAGS);
-        const rules = [...(["base", "output", "command"] as const).flatMap((kind) => parts(kind).flatMap((part) => part.rules ?? [])), ...(flags.rules ?? []).flatMap(loadRules)];
+        const rules = [...addonRules(), ...(flags.rules ?? []).flatMap(loadRules)];
         const found = lint(positionals.length ? positionals : ["."], rules);
         if (found.length) {
           console.log(found.join("\n"));

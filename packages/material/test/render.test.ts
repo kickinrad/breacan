@@ -92,7 +92,7 @@ test("the renderer draws Material's values for a theme that does not start from 
   const result = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: plain, stderr: "pipe" });
   expect(result.stderr.toString()).toBe("");
   const html = pageOf(plain);
-  // Material's primary and its published switch track, though the theme's own base is neutral.
+  // Material's primary and its published switch track, though the theme's own base is tartan.
   expect(html).toContain("--color-accent-default: #6750a4;");
   expect(html).toContain("--comp-switch-track-width: 52px;");
   expect(html).toContain("--md-sys-shape-corner-small: var(--corner-control);");
@@ -133,11 +133,11 @@ test("the package carries what it reads: its vendored copy equals material/, and
   }
 });
 
-test("the Material outputs follow Web's setting: the springs only with Material's motion, and Material's accent only with its colour", () => {
-  const looked = (setting: string) => {
-    const at = scratch("breacan-material-look-");
+test("the Material outputs follow Web's blend: the springs only with Material's motion, and Material's accent only with its colour", () => {
+  const blended = (blend: string) => {
+    const at = scratch("breacan-material-blend-");
     cpSync(join(import.meta.dir, "fixtures/tokyo-material"), at, { recursive: true });
-    writeFileSync(join(at, "breacan.config.ts"), `import material from "@breacan/material";\nimport { defineConfig } from "breacan";\nexport default defineConfig({ addons: [material], platforms: { web: ${JSON.stringify(setting)} } });\n`);
+    writeFileSync(join(at, "breacan.config.ts"), `import material from "@breacan/material";\nimport { defineConfig } from "breacan";\nexport default defineConfig({ addons: [material], platforms: { web: ${JSON.stringify(blend)} } });\n`);
     mkdirSync(join(at, "node_modules/@breacan"), { recursive: true });
     symlinkSync(core, join(at, "node_modules/breacan"));
     symlinkSync(join(import.meta.dir, ".."), join(at, "node_modules/@breacan/material"));
@@ -147,11 +147,11 @@ test("the Material outputs follow Web's setting: the springs only with Material'
   };
   const springs = `--motion-easing-standard: ${springEasing(1, 1600)}`;
   // Theme keeps the theme's motion: no spring in the stylesheet or the page.
-  const own = looked("theme");
+  const own = blended("theme");
   expect(own.sheet).not.toContain(springs);
   expect(own.html).not.toContain(springs);
   // Material's colour replaces the theme's accent (Tokyo blue ink) with Material's primary in the page.
-  const material = looked("material");
+  const material = blended("material");
   expect(material.html).toContain(springs);
   expect(own.html).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
   expect(material.html).toMatch(/:root \{[^}]*--color-accent-default: #(?!7ea6fb)[0-9a-f]{6};/);

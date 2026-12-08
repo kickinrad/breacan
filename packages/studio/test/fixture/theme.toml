@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# The studio fixture: two modes on the neutral base, a palette and a few roles.
+# The studio fixture: two modes on the tartan base, a palette and a few roles.
 name = "harbour"
 
 [modes]

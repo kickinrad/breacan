@@ -7,7 +7,7 @@
 // Material's own values for those tokens (components.json), so the shapes, sizes, states and motion are Material's.
 // This file adds what a token cannot say, Material 3's anatomy, as one stylesheet layer: the pressed shape morph,
 // the filter chip's check, the checkbox and radio halos, the outlined field's notched label and focus border, and
-// the primary tab's indicator, the two-layer elevation shadows, and the Expressive springs where the Look takes Material's motion. Each rule cites the Material 3 token or page it follows. Each component's section
+// the primary tab's indicator, the two-layer elevation shadows, and the Expressive springs where the blend takes Material's motion. Each rule cites the Material 3 token or page it follows. Each component's section
 // carries its row in the spec's coverage table as data: published, derived from Material's pieces, or kept (Material
 // has none, so the spec's own design is drawn in Material's tokens).
 import { SPEC, componentTokens } from "breacan/components";
@@ -61,7 +61,7 @@ export const LAYER = `/* Material 3 anatomy */
 ${raised.join("\n")}
 `;
 
-/** The Expressive springs, which replace the theme's motion in every component: only where the Look takes Material's motion. */
+/** The Expressive springs, which replace the theme's motion in every component: only where the blend takes Material's motion. */
 export const SPRINGS = `/* Transitions take M3 Expressive's springs (ExpressiveMotionTokens.kt): a colour change the default effects spring, md.sys.motion.spring.expressive.default.effects; the switch's thumb the fast spatial one, md.sys.motion.spring.expressive.fast.spatial. */
 :where([class^="bc-"], [class*=" bc-"]) { ${spring("md.sys.motion.spring.expressive.default.effects")} }
 .bc-switch__track::before { ${spring("md.sys.motion.spring.expressive.fast.spatial")} }

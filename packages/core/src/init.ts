@@ -14,13 +14,13 @@ import dtcg from "./dtcg.ts";
 import web from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
-import { foundationOf, readTheme, THEME } from "./theme.ts";
+import { foundationOf, readTheme, TARTAN, THEME } from "./theme.ts";
 import { CONFIG, STARTER, wire } from "./wire.ts";
 
 const DEFAULT_ADDONS = "studio,design-md";
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const IMAGE = /\.(png|jpe?g|webp|gif|avif|bmp|tiff?)$/i;
-const FOUNDATIONS = ["breacan", "material", "apple"];
+const FOUNDATIONS = [TARTAN, "material", "apple"];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const NOTES = "notes.md";
 const SNAPSHOT = "design/site.json";
@@ -31,8 +31,8 @@ const WEB = "breacan/web";
 
 export const INIT_FLAGS = {
   name: { type: "string", value: "name", description: "The theme's name. Default: the folder's name." },
-  from: { type: "string", value: "source", description: "What the theme starts from: a colour such as #3b5bdb (Material's tonal-spot scheme grows the theme's colours from it), an image file in the project, a website's address, or a kit (the path to its theme.toml, or its npm package). Default: none, so the theme starts from neutral." },
-  foundation: { type: "string", value: "name", description: `What the theme stands on: ${FOUNDATIONS.join(", ")}. A kit brings its own, so with --from <kit> this defaults to the kit's and any other fails. Default: breacan.` },
+  from: { type: "string", value: "source", description: "What the theme starts from: a colour such as #3b5bdb (Material's tonal-spot scheme grows the theme's colours from it), an image file in the project, a website's address, or a kit (the path to its theme.toml, or its npm package). Default: none, so the theme starts from Tartan's values." },
+  foundation: { type: "string", value: "name", description: `What the theme stands on: ${FOUNDATIONS.join(", ")}. A kit brings its own, so with --from <kit> this defaults to the kit's and any other fails. Default: ${TARTAN}.` },
   addons: { type: "string", value: "list", description: `The addons to install, comma-separated, or none. Default: ${DEFAULT_ADDONS}.` },
   yes: { type: "boolean", description: "Take each default without asking." },
 } satisfies Record<string, FlagSpec>;
@@ -72,15 +72,14 @@ export const sourceOf = (root: string, from: string): Source => {
   return { kind: "kit", ref: from };
 };
 
-// The bases a project of init's has, to read a kit's chain with the core's own reader. `material` and `apple` are the
-// design systems, which is what makes a kit's foundation.
-const known = (name: string): BasePart => ({ kind: "base", name, ...(name === "neutral" ? {} : { base: "neutral" }), ...(FOUNDATIONS.includes(name) && { system: true }) } as BasePart);
-const KNOWN = ["neutral", ...FOUNDATIONS.filter((each) => each !== "breacan")];
+// The bases a project of init's has, to read a kit's chain with the core's own reader: `tartan` roots each chain, and
+// `material` and `apple` are the design systems, which is what makes a kit's foundation.
+const known = (name: string): BasePart => ({ kind: "base", name, ...(name !== TARTAN && { base: TARTAN, system: true }) } as BasePart);
 
 // The foundation a kit stands on, read as the build reads it: its own `foundation`, else the design system its chain
 // holds, through the kits it starts from. `file` is the kit's theme.toml from `root`.
 const kitFoundation = async (root: string, file: string) => {
-  try { return foundationOf(await readTheme(root, file, KNOWN), KNOWN.map(known)); }
+  try { return foundationOf(await readTheme(root, file, FOUNDATIONS), FOUNDATIONS.map(known)); }
   catch (error) { throw new Error(`init: cannot read the kit ${file} (${(error as Error).message})`, { cause: error }); }
 };
 
@@ -94,10 +93,10 @@ const kitFile = (root: string, ref: string) => {
   return ref;
 };
 
-// A kit brings its foundation, so any `--foundation` that is not the kit's is refused, one of breacan included.
+// A kit brings its foundation, so any `--foundation` that is not the kit's is refused, one of tartan included.
 const foundationFor = (ref: string, kit: string, given: string | undefined) => {
   if (given === undefined || given === kit) return kit;
-  const why = kit === "breacan" ? "a kit on breacan takes no design system" : `${given} would give the theme two design systems (${kit} and ${given}), and a theme has one foundation`;
+  const why = kit === TARTAN ? `a kit on ${TARTAN} takes no other design system` : `${given} would give the theme two design systems (${kit} and ${given}), and a theme has one foundation`;
   throw new Error(`init: the kit ${ref} stands on ${kit}, so --foundation ${given} does not fit it: ${why}; drop --foundation, or use --foundation ${kit}`);
 };
 
@@ -192,7 +191,7 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
   // A kit stands on a foundation of its own. A kit by path is read in full, in place, before anything is installed, so a
   // package kit it starts from must already be installed there; to start from a package kit, give --from <package>,
   // which is installed to be read.
-  let foundation = flags.foundation ?? "breacan";
+  let foundation = flags.foundation ?? TARTAN;
   const kitPackage = source.kind === "kit" && !isPath(source.ref) ? [source.ref] : [];
   if (source.kind === "kit") {
     if (!kitPackage.length) foundation = foundationFor(source.ref, await kitFoundation(root, kitFile(root, source.ref)), flags.foundation);
@@ -204,7 +203,7 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
       foundation = foundationFor(source.ref, await kitFoundation(stage, file), flags.foundation);
     }
   }
-  const platform = foundation === "breacan" ? [] : [addonModule(foundation)];
+  const platform = foundation === TARTAN ? [] : [addonModule(foundation)];
   const input = source.kind === "image" || source.kind === "website" ? [addonModule(source.kind)] : [];
   const packages = [...new Set(["breacan", ...kitPackage, ...[...input, ...platform, ...addons].filter(installable)])];
   install(stage, packages, true);
@@ -219,7 +218,7 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
   };
   const themeOf = (kit?: string) => [
     `name = ${JSON.stringify(name)}`,
-    ...(foundation === "breacan" ? [] : [`foundation = ${JSON.stringify(foundation)}`]),
+    ...(foundation === TARTAN ? [] : [`foundation = ${JSON.stringify(foundation)}`]),
     ...(kit ? [`theme = ${JSON.stringify(kit)}`] : []),
   ].join("\n") + "\n";
 

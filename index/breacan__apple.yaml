@@ -1,6 +1,6 @@
 name: "@breacan/apple"
 type: official
-description: "Apple base and iOS output: Apple's values as the core roles, iOS's setting and the iOS component renderer."
+description: "Apple base and iOS output: Apple's values as the core roles, iOS's blend and the iOS component renderer."
 repository: https://github.com/kickinrad/breacan
 parts:
   - base:apple

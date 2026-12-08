@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // A project that seeds its colours on the Material foundation: the seed reaches the build, so two seeds give two sets
-// of colours, as they do on Breacán's own foundation.
+// of colours, as they do on Tartan.
 import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

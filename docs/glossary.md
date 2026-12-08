@@ -26,17 +26,18 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | theme | What you bring: your colours, type and shapes, written in `theme.toml`. Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. `theme = ` in theme.toml names the themes a theme brings in. See [Kits](theme.md#kits). | look; base (for a kit) |
 | palette | A theme's named raw colours. | |
 | role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
-| foundation | The design system a theme is built on, if it has one, such as Material 3 or Apple. With none, Breacán's plain values fill what the theme leaves out, `theme.toml` calls that `"breacan"`, and studio shows "Default". A kit is never a foundation. See [theme.toml](theme.md#project-files). | built on |
+| foundation | The design system a theme is built on: Tartan unless the theme names another, such as Material 3 or Apple HIG. Its values fill what the theme leaves out. A kit is never a foundation. See [theme.toml](theme.md#project-files). | built on |
+| Tartan | Breacán's built-in design system: a value for every role, its colours after GitHub Primer's. A theme that names no other foundation stands on it, and `theme.toml` calls it `"tartan"`. | Default, `breacan`, `neutral` |
 | source | Who supplied a value, following aliases to the table that writes it: the theme (the project's own theme.toml or an input it runs), a kit, or the foundation. | |
-| base | A part a foundation's chain is built from. Bases chain. A theme.toml never names one but through `foundation`. | extends, include, builtin |
-| design system | Material 3, Apple or another published system. Each comes as an addon, whose base is marked `system: true`. A platform follows one. See [Design systems](platforms.md#design-systems). | design language, platform base |
+| base | The addon part that supplies one design system's values, such as `tartan` for Tartan or `material` for Material 3. Each base starts from another, and `tartan` roots every chain. A theme.toml names a base only through `foundation`. | extends, include, builtin |
+| design system | A full set of values and rules a theme can stand on: Tartan, Material 3, Apple HIG or another published system. Tartan is built in. Each other one comes as an addon, whose base is marked `system: true`. A platform follows one. See [Design systems](platforms.md#design-systems). | design language, platform base |
 | kit | The design system you make with Breacán: your theme on its foundation. Other projects can use it. | |
 | guidance | The design rules a foundation, each kit and the theme give, read in that order: a base's `guidance` field, then each `notes.md`. See [DESIGN.md](../packages/design-md/README.md#notesmd). | |
 | input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
-| platform | Where an app runs: Web (`web`), iOS (`ios`) or Android (`android`). You never add one: it appears when you add an output that runs on it. See [Settings](settings.md#platforms). | adaptation |
-| setting | How far one platform follows its design system, in four stops: theme, branded, tinted, then the system's name. Seven parts fine-tune it. See [Settings](settings.md). | Look |
-| `platforms` map | The `platforms` entry in `breacan.config.ts`. It holds each platform's setting, switches a platform off, or names the system it follows. | |
+| platform | Where an app runs: Web (`web`), iOS (`ios`) or Android (`android`). One is on when you add an output that runs on it, or name it in `breacan.config.ts`. See [Blend](blend.md#platforms). | adaptation |
+| blend | How much of its design system one platform mixes over the theme, in four stops: theme, branded, tinted, then the system's name. Seven parts fine-tune it. See [Blend](blend.md). | setting; Look |
+| `platforms` map | The `platforms` entry in `breacan.config.ts`. It holds each platform's blend, switches a platform off, or names the system it follows. | |
 | `[system.<name>]` | The theme.toml table that declares the design system `<name>` and holds the values used in that system's family. See [Design systems](platforms.md#design-systems). | `[platform.<name>]` |
 
 ## Components and screens
@@ -52,7 +53,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | Term | Meaning | Old names |
 | --- | --- | --- |
 | output | A part for one thing Breacán writes for, such as CSS, Tailwind, React Native or DTCG tokens. It may only draw a preview, as Apple's does. Studio shows each by its own name ([Files](studio.md)). | target |
-| extension | An addon on npm, or a project's own addon file, with the same shape: an output or project adds previews, panels, checks, a usage snippet and actions. See [Addons](addons.md#addons-and-parts). | plugin (that word means a Claude Code plugin) |
+| extension | An addon on npm, or a project's own addon file, with the same shape: an output or project adds previews, panels, checks and actions. See [Addons](addons.md#addons-and-parts). | plugin (that word means a Claude Code plugin) |
 | renderer | The part of an output that draws a page for studio. | |
 | studio | The preview and editor, from the `studio` addon. See [Studio](studio.md). | playground, edit, dev |
 | receipt | `breacan.receipt.json`, the digest of every file a build wrote. `breacan check` holds the tree to it. See [The build](build.md). | |
@@ -68,7 +69,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 ## Commands
 
-`init`, `add`, `build`, `check`, `review`, `action`, `look` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the engine's old binary name.
+`init`, `add`, `build`, `check`, `review`, `action`, `blend` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the engine's old binary name.
 
 ## theme.toml sections
 

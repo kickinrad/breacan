@@ -10,16 +10,16 @@ How an addon adds parts to the core, how a project adds its own, and which parts
 
 ## Addons and parts
 
-An addon is `{ name, contract, parts }`. `defineAddon` stamps `contract: 2`, and the core refuses an addon written for another contract, naming it. An addon with no `contract` reads as 1.
+An addon is `{ name, contract, parts }`, and a project's own may carry more (see [A project's own addon](addons.md#a-projects-own-addon)). `defineAddon` stamps `contract: 2`, and the core refuses an addon written for another contract, naming it. An addon with no `contract` reads as 1.
 
 Each part has a `kind` and a `name`. A part's name is unique across the project's addons, whatever the kind. It is also unique within an addon among parts of one kind. An addon may give a base and an output the same name, as a design-system addon does for its base and its output. Write a part with `defineInput`, `defineBase`, `defineOutput` or `defineCommand` to get its options typed from its schema.
 
 | Kind | Method | Gets | Returns |
 | --- | --- | --- | --- |
 | `input` | `load` | `options` and the helpers `read`, `log` and `warn` | `{ palette?, tokens? }` |
-| `base` | `tokens` | `options`, `scheme`, and the helpers `read`, `log` and `warn` | `{ tokens, mapping? }`, `mapping` being its mapping table |
-| `output` | `write`, and optionally `render`, `panel` and `snippet` | `theme: { name, version?, modes, contrast, pairs, foundation, kits, layers }`, `permutations`, `systems`, `platforms`, `options`, the helpers, and `output(name)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page, `panel` a panel's page, and `snippet` a usage line |
-| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `systems()`, `platforms()`, `drawer(platform)`, `mappings()`, `snapshot()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `render(name, platform?)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
+| `base` | `tokens`, and on a design system optionally `render`, `webLayer`, `webFiles` and `dtcgFiles` | `options`, `scheme`, and the helpers `read`, `log` and `warn`; the others get a system's context | `{ tokens, mapping? }`, `mapping` being its mapping table; the others a page, a stylesheet or files |
+| `output` | `write`, and optionally `render` and `panel` | `theme: { name, version?, modes, contrast, pairs, foundation, kits, layers }`, `permutations`, `systems`, `platforms`, `options`, the helpers, `output(name)` and `layer(platform)` | The files to write, as `{ path, content }`, `content` text or bytes; `render` returns an HTML page and `panel` a panel's page |
+| `command` | `run` | `root`, `args`, `options`, `build()`, `check()`, `problems()`, `report()`, `tokens()`, `theme()`, `systems()`, `platforms()`, `drawer(platform)`, `mappings()`, `snapshot()`, `outputs()`, `reload()`, `parts(kind)`, `renderers()`, `rules()`, `render(name, platform?)`, `panels()`, `panel(name, mode?)`, `screens()`, `screen(name, mode?)`, `actions()` and `act(name, confirm)` | Nothing; it throws to fail |
 
 An input reads a starting point from outside the theme, such as an image or a live site. Every input of the project runs first, before the bases. Its `palette` is named `#rrggbb` colours that join the theme's `[palette]` beneath its own. A role can name them (`"color.accent.default" = "image-1"`), and the theme's own name wins a clash.
 
@@ -27,7 +27,7 @@ Its `tokens` are a token tree of primitives that join the resolution as a set na
 
 Any part may also carry `rules`, which `breacan lint` adds to its own (see [Lint](commands.md#lint)), `checks`, which `breacan check` adds to its own (see [Checks](addons.md#checks)), and `actions` (see [Actions](addons.md#actions)). A base's `base` names the base it starts from in turn. A command has a one-line `summary` for `--help`.
 
-An output's `title` is its name as a person reads it, such as "Web CSS", which studio shows in place of `name`; with none, studio shows the name. An output's `summary` is one line, in plain words, saying what it is for. Neither holds a line break, and a value that does fails when the project loads, naming the output. An output's `group` (`apps`, `themes` for app themes, `tools` or `agents`) says where studio's Files page lists it; a value outside those four fails when the project loads, naming the output. Both are optional, and an output with no `group` lists under Other. An output's `snippet(options)` returns how an app uses what the output writes, such as the line that imports its stylesheet. It gets the output's options as `outputs()` lists them, so the paths it names are the project's own.
+An output's `title` is its name as a person reads it, such as "Web CSS", which studio shows in place of `name`; with none, studio shows the name. An output's `summary` is one line, in plain words, saying what it is for. Neither holds a line break, and a value that does fails when the project loads, naming the output. An output's `group` (`apps`, `themes` for app themes, `tools` or `agents`) says where studio's Files page lists it; a value outside those four fails when the project loads, naming the output. Both are optional, and an output with no `group` lists under Other.
 
 A file an output writes holds text or bytes (`Uint8Array`), such as a font. Only a text file gets the generated header, and the receipt holds both kinds by their sha256. A `content` that is neither fails the build, naming the output and the file.
 
@@ -35,23 +35,34 @@ A base declares the modes it builds, each with its scheme, as `modes` on the par
 
 A base can carry `guidance`, its design rules as Markdown in the format of [`notes.md`](../packages/design-md/README.md#notesmd). Only the foundation's is read.
 
-A base marked `system: true` is a design system, such as Material 3 or Apple. Its `defaultFor` lists the platforms (`web`, `ios`, `android`) it is the default system for: Apple names `ios`, Material names `android`. An output lists the platforms its files run on as `platforms`, and may name the design system it needs as `system`. An output with a renderer lists the platforms the renderer draws as `draws`, which never makes a platform appear (see [Who draws a platform](platforms.md#who-draws-a-platform)). Addon contract 2 replaced a base's `platform: true` and an output's `platform` and `looks`; each fails when the project loads, saying what to write.
+A base marked `system: true` is a design system, such as Material 3 or Apple. Its `defaultFor` lists the platforms (`web`, `ios`, `android`) it is the default system for: Apple names `ios`, Material names `android`. An output lists the platforms its files run on as `platforms`, and may name the design system it needs as `system`. An output with a renderer lists the platforms the renderer draws as `draws`, which never makes a platform appear (see [Who draws a platform](platforms.md#who-draws-a-platform)).
 
-`systems` holds the resolutions of each design system the theme declares, an output needs or a platform follows (see [Design systems](platforms.md#design-systems)), by the system's base name. Each is `{ permutations, mapping, language }`, and each resolution is marked with its `platform`, the system's name. `language` is the system's chain alone, resolved in the theme's modes with none of the theme's tables. `permutations` is always the theme's own, without a system.
+A design system writes no files of its own, so its base carries what an output would otherwise carry for it. These fields belong to a base marked `system: true`, or to `tartan`, the core's own base. Any other base that has one fails when the project loads, naming the base and the field.
 
-`platforms` holds each platform the output runs on that is on, by name: `{ follows, setting, parts, permutations, changes }`. `follows` is the system the platform follows and `setting` its [setting](settings.md). `permutations` is the platform's family with the setting applied and held to the theme's contrast rules, and `changes` each value the setting changed. A platform that follows a foundation that is no design system, such as Breacán's, has the theme's own permutations.
+- `render(context)` and `draws` are the system's [renderer](addons.md#renderers) and the platforms it draws, given together. The renderer keeps every rule of an output's, and `context.platform` is always set.
+- `webLayer(context)` returns the text of the `components.css` a Web output writes where Web follows the system.
+- `webFiles(context)` returns files a Web output writes beside its stylesheet, such as Material's `md-sys.css`.
+- `dtcgFiles(context)` returns files a DTCG output writes, such as Material's `md-sys.tokens.json`.
+
+Each hook gets an output's context with its own addon's options, and `platform`, the platform it draws or writes for. Its `output()` and `layer()` fail, naming the system: an output asks for the hook, and a layer is the hook itself, so either would wait on itself. A file's path is from the asking output's folder; an absolute path, even one inside the project, or one that leaves the folder, fails the build, naming the system. A base's renderer and an output's renderer of one addon cannot share a name.
+
+An output reaches a platform's hooks through `context.layer(platform)`. It returns `{ system, webLayer(), webFiles(), dtcgFiles() }`, where `system` is the system the platform follows. Each call runs the hook of the nearest base in that system's chain that has it, from the system down to `tartan`, and Tartan's after a standalone system's chain. `webLayer()` is Tartan's plain stylesheet when the system has none of its own, and `webFiles()` and `dtcgFiles()` are then empty. It fails for a platform that is off, and for a hook that throws or returns the wrong shape, naming the system. Tartan stays unmarked: it is the root every design system starts from, not a system a theme declares in `[system.<name>]`. Addon contract 2 replaced a base's `platform: true` and an output's `platform` and `looks`; each fails when the project loads, saying what to write.
+
+`systems` holds the resolutions of each design system the theme declares, an output that runs needs or a platform that is on follows, and a system's own when its renderer draws (see [Design systems](platforms.md#design-systems)), by the system's base name. Each is `{ permutations, mapping, language }`, and each resolution is marked with its `platform`, the system's name. `language` is the system's chain alone, resolved in the theme's modes with none of the theme's tables. `permutations` is always the theme's own, without a system.
+
+`platforms` holds each platform the output runs on that is on, by name: `{ follows, blend, parts, permutations, changes }`. `follows` is the system the platform follows and `blend` its [blend](blend.md). `permutations` is the platform's family with the blend applied and held to the theme's contrast rules, and `changes` each value the blend changed. Tartan is Breacán's own design system, and the foundation when the theme names none. A platform that follows Tartan on a theme founded on Tartan has the theme's own permutations; on a theme founded on another system, such as Material 3, it has Tartan's family, the theme's tables over Tartan's base with no other system's values.
 
 An output's `theme.foundation` is `{ name, guidance? }`, and `theme.kits` lists the kits nearest first, each `{ file, name }`. `theme.layers` lists the same kits in the order their tables lie, each over the ones before. `breacan/guidance` resolves `foundation` and `layers`, with the theme's own notes, into the chain.
 
 Each token also says where its value came from, as `setBy`. Its value is `"theme"` (the theme's tables, a mode's included), `"base"` (the base chain, and the component spec's defaults) or `"input"`. It also has `set`, the name of the set that holds it (`theme`, `theme.<mode>`, a base's, an input's, `comp`).
 
-An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. A platform's setting can still take the system's value over one the theme set ([Settings](settings.md)). A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
+An alias reports the token it resolves to, not its own set. A base's `color.text.accent` that follows `color.accent.default` is the theme's when the theme set the accent. A platform's blend can still take the system's value over one the theme set ([Blend](blend.md)). A composite value (a typography token) is the origin of the token itself, whatever its fields alias.
 
-A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`, and the same kits in the order their tables lie (`layers`). It gives the base chain as resolved (`bases`), so `["material", "neutral"]` for a theme on Material. `systemBases` gives each design system's chain by system, so `systemBases.apple` is `["apple", "neutral"]` for that theme. Every list but `layers` runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`. `exceptions` lists the theme's `[contrast.exceptions]` as the kits and theme.toml merge them, each `{ name, fg, bg, min }`.
+A command's `theme()` gives theme.toml's path from the root (`file`), its `foundation`, and the kits it starts from (`kits`), each `{ file, name }`, and the same kits in the order their tables lie (`layers`). It gives the base chain as resolved (`bases`), so `["material", "tartan"]` for a theme on Material. `systemBases` gives each design system's chain by system, so `systemBases.apple` is `["apple", "tartan"]` for that theme. Every list but `layers` runs nearest first. `statesModes` says whether the theme or a kit has `[modes]`. `exceptions` lists the theme's `[contrast.exceptions]` as the kits and theme.toml merge them, each `{ name, fg, bg, min }`.
 
 A command's `theme()` reads theme.toml and the project's parts and runs no base, so it answers while a base fails.
 
-A command's `systems()` gives what an output's `systems` holds, less the mapping table: each system's permutations and its language alone (`language`: the system's own values, with none of the theme's), by the system's name. A command's `platforms()` gives each platform that is on, by name, as `{ follows, setting }`, which `breacan check --json` reports too. A command's `drawer(platform)` names the output that draws the platform in studio: the renderer of the system it follows that names it in `draws`, else the core's `web` renderer, and it fails when neither is installed. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each system's, a system base's parents included. A base that returns no table has no entry.
+A command's `systems()` gives what an output's `systems` holds, less the mapping table: each system's permutations and its own values alone (`language`, with none of the theme's), by the system's name. A command's `platforms()` gives each platform that is on, by name, as `{ follows, blend }`, which `breacan check --json` reports too. A command's `drawer(platform)` names the renderer that draws the platform in studio, as [Who draws a platform](platforms.md#who-draws-a-platform) picks it. A command's `mappings()` gives the mapping table of every base in any chain the build loads, by base name, for the default mode. That is the theme's own chain and each system's, a system base's parents included. A base that returns no table has no entry.
 
 To find the table that gives a role its source, walk `bases` or `systemBases` from `theme()`. Both resolve the theme on each call, so they follow an edit to any input, and they fail when it does not hold, as `tokens()` does.
 
@@ -80,6 +91,8 @@ A command's `report()` gives what [`breacan check --json`](commands.md#check---j
 `permutations` lists each resolution of the theme's resolver document, as `{ input, mode, tokens, components }`. `mode` is that resolution's `{ name, scheme, media? }`. A theme with one mode has one resolution, with an empty `input`. Otherwise there is one per mode, the default first, each with `input: { mode }`.
 
 `components` holds the component tokens (`comp.*`, see [Components](components.md)) apart from `tokens`, so an output that draws no components never sees them, and the renderers read them there. Each token has a `path`, `segments`, a `type` and a `value` typed by that type, with every alias resolved. The `breacan/css` export turns a token into CSS: `cssVar(token)` gives `--color-surface-default`, and `cssValue(token)` gives `#fbf7f0`, and `cssTypography(value)` gives a text style's fields as CSS (`fontSize` `16px`, `lineHeight` `1.5`).
+
+An output that writes a stylesheet of its own uses the same export, so there is one serializer. `stylesheet(permutations)` writes a family's mode blocks as the `css` output does: `:root` for the default mode, then a `@media` block and a `[data-theme]` pin for the others. `modeStylesheet(modes)` writes the same blocks for custom properties that are not tokens, each mode as `{ mode, declarations }`, a map of name to value. Both take `{ colorScheme: false }` to leave `color-scheme` out, and `{ whole: true }` to repeat every property in every mode block, for a sheet nested in a query over another.
 
 ### Problems
 
@@ -125,7 +138,9 @@ A pair one check measures twice in one place, such as a component part drawn in 
 
 ### Checks
 
-Any part may carry `checks`, each `{ name, run(context) }`. `breacan check` runs every check once the theme holds and the outputs have run, in addon and part order. A check gets the context an output's `write` gets. Its `read(path)` is not a build input, since a check runs on every check and the receipt has nothing to hold. `breacan build` runs no check.
+Any part may carry `checks`, each `{ name, run(context) }`. `breacan check` runs every check once the theme holds and the outputs have run, in addon and part order. A check gets the context an output's `write` gets. Its `read(path)` is not a build input, since a check runs on every check and the receipt has nothing to hold. `breacan build` runs no check but a design system's own.
+
+A design system's base (`system: true`) may carry `checks` of its own, such as a contrast check the system's guidelines ask for. Its context's `platforms` holds the blend of each platform the base `draws` that is on. A failing one stops `breacan build` before it writes anything, and fails `breacan check`, each listing its problems as any check's.
 
 `run` returns what it finds, an empty list when it passes. Each finding is `{ message, token?, file?, mode?, platform?, bg?, at?, fix?, approve? }`. The core places it as a problem:
 
@@ -136,7 +151,7 @@ Any part may carry `checks`, each `{ name, run(context) }`. `breacan check` runs
 
 A finding with a field outside that list fails the check as a `build` problem, naming the check and the field. So does a field of the wrong type, and a `mode` the theme lacks.
 
-A `fix` or `approve` file fails the same way unless it is a TOML file in the project. It cannot be the receipt or a file an output writes, by its name or through a link. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
+A `fix` or `approve` file fails the same way unless it is a TOML file in the project, named with no `..` segment. It cannot be the receipt or a file an output writes, by its name or through a link. A check that throws fails the check the same way, naming it. A check's name is letters, digits and `-`, and unique within its addon.
 
 ### Actions
 
@@ -157,13 +172,25 @@ import app from "./design/addon.ts";
 export default defineConfig({ addons: [app] });
 ```
 
-Its parts, checks, actions and options work as any addon's do. It sets `own: true` on the addon, so studio shows its screens, panels and actions under Project. Its output parts may carry a `screen`, `{ title, page(context) }`: a page of the app drawn with the theme, which follows every rule of a [panel](addons.md#panels). `screens()` and `screen(name, mode?)` on a command's context list and draw them as `panels()` and `panel()` do, and `panels()`, `screens()` and `actions()` mark an entry `own: true` when the project's own addon supplies it. Checks and actions sit on a part. A project with nothing to write still needs one, such as an output that writes the app's own constants.
+Its parts, checks, actions and options work as any addon's do. It sets `own: true` on the addon, so studio shows its screens, panels and actions under Project. Its output parts may carry a `screen`, `{ title, page(context) }`: a page of the app drawn with the theme, which follows every rule of a [panel](addons.md#panels). `screens()` and `screen(name, mode?)` on a command's context list and draw them as `panels()` and `panel()` do, and `panels()`, `screens()` and `actions()` mark an entry `own: true` when the project's own addon supplies it.
+
+A project with nothing to write needs no output. Its own addon may carry `screens`, `panels`, `checks`, `rules` and `actions` on the addon itself, with `parts: []`:
+
+```ts
+export default defineAddon({
+  name: "my-app", own: true, parts: [],
+  screens: [{ name: "home", title: "Home", page: ({ mode }) => ({ html: `<p>${mode.name}</p>` }) }],
+  checks: [{ name: "brand", run: () => [] }],
+});
+```
+
+Each screen and panel there is `{ name, title, page }`, and `screen(name)` and `panel(name)` find it by its `name`. That name is unique among the project's screens, or panels, an output's included. Its pages and checks get an output's context with every platform that is on. Such an addon adds nothing to `outputs()`. Only an addon with `own: true` carries these itself; any other fails when the project loads and says to put them on a part.
 
 ### Renderers
 
 An output may also carry `render(context)`, which returns `{ html, files?, anatomy }`. `html` is the page studio frames for it, and `anatomy` is the page's anatomy table. `files` holds any files the page needs beside it (an icon font, images) as `{ path, content }`. The path is from the page's own folder, not the project root. A page names its faces and ships no font files: studio loads each face the core serves (see [Build](build.md#limits)).
 
-The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and each platform's [setting](settings.md) applies in the page as it does in its files. A renderer also gets `platform`, the platform it draws, one its output names in `draws`; `platforms` then holds that platform too, with its setting applied. A renderer whose output names no `draws` gets no `platform`. The contract a page keeps:
+The context is the one `write` gets, built from the project as `build` builds it. Its page therefore matches what the output would write. It gets the output's real `options` and `output(name)`, and each platform's [blend](blend.md) applies in the page as it does in its files. A renderer also gets `platform`, the platform it draws, one its output names in `draws`; `platforms` then holds that platform too, with its blend applied. A renderer whose output names no `draws` gets no `platform`. The contract a page keeps:
 
 - It opens by itself, with its styles inline, and draws static specimens. It has no script, no `tablist`, `tab`, `tabpanel`, `aria-pressed` or dead `href="#"`. A specimen that looks interactive but ignores the keyboard is worse than a picture.
 - It honours `data-theme="<mode>"` on its root element for every mode of the theme (`ctx.theme.modes`), so studio shows a mode by setting the attribute. A one-mode theme needs no pin.
@@ -183,13 +210,13 @@ A state that one part carries, such as the selected tab, goes in `data-state` on
 
 A part has one entry per browser engine when each draws its own pseudo-element (`::-webkit-slider-thumb`, `::-moz-range-thumb`). Every part has an entry that Chromium can show. Chromium paints the slider's fill in the track's gradient, so the fill is found on the input itself.
 
-`anatomySelector(selector)` in `breacan/css` splits a selector at its `::`. `anatomyTable()` in `breacan/web` is the web renderer's table, which Material reuses.
+`anatomySelector(selector)` in `breacan/css` splits a selector at its `::`. `anatomyTable()` in `breacan/web` is Tartan's renderer's table, which Material reuses.
 
-A command reaches renderers through its context. `renderers()` lists the names of the outputs that have one. `parts("output")` has each part's `render`, so a part's own check is `typeof part.render === "function"`. `render(name, platform?)` returns that output's page, drawing `platform`, or with none the first platform the output draws that is on. Given a platform, it draws an installed output whose own platforms are all off, as `drawer(platform)` may name one. It fails for an unknown output, for one with no renderer, naming the ones that have, for a platform that is off, and for one the output does not draw.
+A command reaches renderers through its context. `renderers()` lists their names: each design system's base that has one, `tartan` first, then each output that runs and has one. `parts("base")` and `parts("output")` have each part's `render`. `render(name, platform?)` returns that renderer's page, drawing `platform`, or with none the first platform it draws that is on. Given a platform, it draws an installed output whose own platforms are all off, as `drawer(platform)` may name one. It fails for an unknown name, naming the renderers there are, and `render("web")` says to write `render("tartan")`, since Tartan draws Web now. It fails for an output with no renderer, for a platform that is off, and for one the renderer does not draw. A system's renderer that draws no platform that is on fails too, naming the system.
 
 `render(name)` fails for a renderer that returns a bare string, naming the output. It fails for an anatomy table with no selector for a part, or with `::` in a selector, naming the output, the component and the part. It fails for a page with a component that no instance marks, or with an instance that lacks `data-variant` or `data-state`, naming the output and the component.
 
-`web` is the core's own renderer (see [Components](components.md)); the design-system addons add theirs.
+Tartan's renderer, on the core's `tartan` base, draws every platform (see [Components](components.md)). The design-system addons add theirs.
 
 ### Panels
 
@@ -225,11 +252,11 @@ A value of the wrong type fails, naming the addon and the option. So does an opt
 
 ### Reserved names
 
-The verbs `init`, `add`, `build`, `check`, `review`, `action`, `look` and `lint` belong to the core. `studio` belongs to `@breacan/studio`. A command part of another addon with one of these names fails.
+The verbs `init`, `add`, `build`, `check`, `review`, `action`, `blend` and `lint` belong to the core. `studio` belongs to `@breacan/studio`. A command part of another addon with one of these names fails.
 
 ### The built-ins
 
-The built-ins are the `neutral` base, the `css` output and the core's commands. The `neutral` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It also takes `fonts` (default `src/styles/fonts`) and `fontsFrom` (default `src/styles`), for the font files it writes beside the stylesheet: see [Build](build.md#limits). Its stylesheet is the first file it writes, and the rest are font files, so an output that reads `output("css")` takes the first. It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
+The built-ins are the `tartan` base (Tartan, the built-in design system), the `css` output and the core's commands. The `tartan` base gives every core role a value, light or dark by the scheme it is asked for. The `css` output takes the option `path` (default `src/styles/tokens.css`) and `css` (default `true`). It also takes `fonts` (default `src/styles/fonts`), for the font files it writes beside the stylesheet: see [Build](build.md#limits). Its stylesheet is the first file it writes, and the rest are font files, so an output that reads `output("css")` takes the first. It writes each text style as one `font` shorthand, `--type-body`, and its tracking beside it as `--type-body-tracking`, since the shorthand cannot carry letter-spacing. `cssFont("type.body")` in `breacan/css` writes the two declarations that set a style on an element.
 
 ### Colour helpers
 
@@ -241,13 +268,13 @@ The built-ins are the `neutral` base, the `css` output and the core's commands. 
 
 Three addons live in the core and a project lists them, as it lists any addon: `import scheme from "breacan/scheme"`, `import dtcg from "breacan/dtcg"` and `import web from "breacan/web"`.
 
-- `scheme` is a base that starts from `neutral`. Its options are `seed`, `file` and `dark`. `seed` is a hex that Material's tonal-spot scheme grows the four colour roles from. `file` is a Base16, Base24 or iTerm2 scheme file; give it or a seed. `dark`, with a seed, makes the dark scheme. A file also writes `scheme.palette.base00` to `base17` and `scheme.ansi.0` to `15`.
+- `scheme` is a base that starts from `tartan`. Its options are `seed`, `file` and `dark`. `seed` is a hex that Material's tonal-spot scheme grows the four colour roles from. `file` is a Base16, Base24 or iTerm2 scheme file; give it or a seed. `dark`, with a seed, makes the dark scheme. A file also writes `scheme.palette.base00` to `base17` and `scheme.ansi.0` to `15`.
 - `dtcg` is an output with the option `path`, default `ports/tokens`. It writes `<name>.tokens.json`, the resolved tokens as DTCG 2025.10, and `<name>.resolver.json`, a resolver over it. The bytes match the 0.x dtcg output's for the same tokens.
-- `web` is the web renderer, an output with the option `path`, default `ports/web` (see [Components](components.md)).
+- `web` is an output with the option `path`, default `ports/web`. It writes `components.css`, the web layer of the system Web follows (see [Components](components.md)).
 
 Two inputs ship as separate packages. `@breacan/image` takes `file` and gives the palette names `image-1` to `image-3`. `@breacan/website` takes `url` and `snapshot` (default `design/site.json`), gives `site-1` to `site-3` and the `site.*` primitives, and adds the command `breacan site`. An addon's options are keyed by its package name, such as `options: { "@breacan/image": { file: "logo.png" } }`.
 
 Two outputs ship as separate packages, each with the option `path`:
 
 - `@breacan/tailwind` writes Tailwind v4 theme variables in two blocks (default `src/styles/tailwind.css`) and names the `css` output's stylesheet in its header. A colour keeps its runtime name, `--color-surface-default`, which is already Tailwind's, and holds the value in `@theme`. A variable that named itself would loop. The utility reads the same variable the stylesheet overrides per mode and per `[data-theme]` pin. Every other role points at the runtime variable in `@theme inline`: `--radius-control: var(--corner-control)`, `--spacing-*`, `--font-sans` (the body face), `--ease-*`, and the default transition's duration and timing. Inline makes the utility read `var(--corner-control)` itself, so a nested `[data-theme]` reaches it; a plain `@theme` would resolve the pointer once, at the root. `--font-display` and `--font-mono` hold their values, being named as their runtime variables are. A text style is written out as `--text-<role>` with its `--line-height`, `--letter-spacing` and `--font-weight`, since the runtime variable is one shorthand, so it does not change with a mode. Breakpoints and shadows stay Tailwind's. A test compiles the file with Tailwind's own compiler and reads each utility's rule.
-- `@breacan/react-native` writes typed TypeScript into a folder (default `ports/react-native`; a path that names a `.ts` file fails). It runs on iOS and Android, and each one that is on gets its file, `tokens.ios.ts` or `tokens.android.ts`. Both export `tokens` and `textStyles`, by mode. A file holds the family of the [design system](platforms.md#design-systems) its platform follows, or of the foundation, with the platform's [setting](settings.md) applied. So a system's own tokens, such as `md.sys.*`, are only in the file of a platform that follows it. Dimensions become points (a rem is 16), durations milliseconds, families their first face, and a unitless line height a number, in points. Shadows, typography and `md.comp.*` tokens stay out of `tokens`; the `type.*` roles become `textStyles`.
+- `@breacan/react-native` writes typed TypeScript into a folder (default `ports/react-native`; a path that names a `.ts` file fails). It runs on iOS and Android, and each one that is on gets its file, `tokens.ios.ts` or `tokens.android.ts`. Both export `tokens` and `textStyles`, by mode. A file holds the family of the [design system](platforms.md#design-systems) its platform follows, or of the foundation, with the platform's [blend](blend.md) applied. So a system's own tokens, such as `md.sys.*`, are only in the file of a platform that follows it. Dimensions become points (a rem is 16), durations milliseconds, families their first face, and a unitless line height a number, in points. Shadows, typography and `md.comp.*` tokens stay out of `tokens`; the `type.*` roles become `textStyles`.

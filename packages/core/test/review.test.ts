@@ -185,7 +185,7 @@ test("in a platform's family the pair is a problem of its own, the approval cove
 test("a fix for a system's own colour is written under its [system.<name>.roles] table", () => {
   const dir = project(`\n[system.mint.roles]\nmint.ink = "#f4f4f4"\n\n[[contrast.pairs]]\nfg = "mint.ink"\nbg = "color.surface.default"\nmin = 4.5\n`);
   writeFileSync(join(dir, "mint.ts"), `import { defineAddon, defineBase } from "breacan";
-export default defineAddon({ name: "mint", parts: [defineBase({ name: "mint", base: "neutral", system: true, tokens: () => ({ tokens: { mint: { $type: "color", ink: { $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000000" } } } } }) })] });
+export default defineAddon({ name: "mint", parts: [defineBase({ name: "mint", base: "tartan", system: true, tokens: () => ({ tokens: { mint: { $type: "color", ink: { $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000000" } } } } }) })] });
 `);
   writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport mint from "./mint.ts";\n\nexport default defineConfig({ addons: [mint], options: { breacan: { path: "styles/tokens.css" } } });\n');
   const problem = report(dir).problems.find((each) => each.token === "mint.ink")!;

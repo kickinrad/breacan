@@ -2,13 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The platforms: where an app runs (web, ios, android). A platform is never added: it appears when an installed output
-// runs on it (`OutputPart.platforms`). Each one that is on follows one design system, its default when that is
-// installed (`BasePart.defaultFor`) and else the foundation, and has one setting: how far it follows that system. The
-// config's `platforms` map holds the setting, switches a platform off with `false`, and names the system it follows when
-// that is not its default (docs/settings.md).
+// The platforms: where an app runs (web, ios, android). A platform is on when an installed output runs on it
+// (`OutputPart.platforms`) or the config's `platforms` map names it. Each one that is on follows one design system, its default when that is
+// installed (`BasePart.defaultFor`) and else the foundation, and has one blend: how far it follows that system. The
+// config's `platforms` map holds the blend, switches a platform off with `false`, and names the system it follows when
+// that is not its default (docs/blend.md).
 import { PLATFORMS, type Addon, type BasePart, type Config, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
-import { LOOK_DEFAULT } from "./look.ts";
+import { BLEND_DEFAULT } from "./blend.ts";
+import { chain, TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
 /**
@@ -29,24 +30,28 @@ export const outputsOn = <O extends Pick<OutputPart, "platforms">>(config: Confi
   outputs.filter((output) => !output.platforms?.length || output.platforms.some((platform) => config.platforms?.[platform] !== false));
 
 /**
- * Checks the config's `platforms` map against the project's parts: each key a platform an output here runs on, and
- * each value a setting, `false`, or `{ follows, setting }` whose `follows` is a design system here. A bad
- * entry fails, naming it. A setting's own words are read when the build applies it.
+ * Checks the config's `platforms` map: each key a platform, whether or not an output here runs on it, and
+ * each value a blend, `false`, or `{ follows, blend }` whose `follows` is a design system here. A bad
+ * entry fails, naming it. A blend's own words are read when the build applies it.
  */
-export const checkPlatforms = (config: Config, outputs: OutputPart[], bases: BasePart[]) => {
+export const checkPlatforms = (config: Config, bases: BasePart[]) => {
   const given = config.platforms;
   if (given === undefined) return;
-  if (!isTable(given)) throw new Error(`${CONFIG}: platforms must map each platform (${PLATFORMS.join(", ")}) to its setting, such as { web: "branded" }`);
-  const here = appearing(outputs);
-  const systems = bases.filter((base) => base.system).map((base) => base.name);
+  if (!isTable(given)) throw new Error(`${CONFIG}: platforms must map each platform (${PLATFORMS.join(", ")}) to its blend, such as { web: "branded" }`);
+  // Tartan is a design system too, the core's own, so any platform may follow it by name.
+  const systems = bases.filter(isDesignSystem).map((base) => base.name);
   for (const [platform, value] of Object.entries(given)) {
     const at = `${CONFIG}: platforms.${platform}`;
     if (!(PLATFORMS as readonly string[]).includes(platform)) throw new Error(`${CONFIG}: platforms names "${platform}", which is not a platform (platforms: ${PLATFORMS.join(", ")})`);
-    if (!here.includes(platform as Platform)) throw new Error(`${at}: no output here runs on ${platform} (platforms here: ${here.join(", ") || "none"}); remove it`);
     if (value === false) continue;
-    if (typeof value === "string") { if (!value.trim()) throw new Error(`${at} is empty; give a setting such as "theme" or "branded"`); continue; }
-    if (!isTable(value) || typeof value.follows !== "string" || (value.setting !== undefined && (typeof value.setting !== "string" || !value.setting.trim())) || Object.keys(value).some((key) => key !== "follows" && key !== "setting")) {
-      throw new Error(`${at} must be a setting such as "branded", false to switch ${platform} off, or { follows: "<system>", setting: "<setting>" }, not ${JSON.stringify(value)}`);
+    if (typeof value === "string") { if (!value.trim()) throw new Error(`${at} is empty; give a blend such as "theme" or "branded"`); continue; }
+    // `setting` was the blend's old key: the entry fails with the line to write in its place.
+    if (isTable(value) && Object.hasOwn(value, "setting")) {
+      const line = Object.entries(value).map(([key, each]) => `${key === "setting" ? "blend" : key}: ${JSON.stringify(each)}`).join(", ");
+      throw new Error(`${at}: the key "setting" is gone, renamed to blend; write ${platform}: { ${line} }`);
+    }
+    if (!isTable(value) || typeof value.follows !== "string" || (value.blend !== undefined && (typeof value.blend !== "string" || !value.blend.trim())) || Object.keys(value).some((key) => key !== "follows" && key !== "blend")) {
+      throw new Error(`${at} must be a blend such as "branded", false to switch ${platform} off, or { follows: "<system>", blend: "<blend>" }, not ${JSON.stringify(value)}`);
     }
     if (!systems.includes(value.follows)) throw new Error(`${at} follows "${value.follows}", which is not a design system here (systems: ${systems.join(", ") || "none"})`);
   }
@@ -60,27 +65,45 @@ const defaultSystem = (platform: Platform, bases: BasePart[]) => {
 };
 
 /**
- * Each platform that is on, in the order of PLATFORMS, with the system it follows and its setting: the system the
- * config names, else its default system when installed, else `foundation`; and the config's setting, else "theme".
+ * Each platform that is on (an output runs on it or the config names it, and not with `false`), in the order of
+ * PLATFORMS, with the system it follows and its blend: the system the
+ * config names, else its default system when installed, else `foundation`; and the config's blend, else "theme".
  */
 export const platformStates = (config: Config, outputs: OutputPart[], bases: BasePart[], foundation: string): Partial<Record<Platform, PlatformState>> =>
-  Object.fromEntries(appearing(outputs).flatMap((platform) => {
+  Object.fromEntries(PLATFORMS.filter((platform) => config.platforms?.[platform] !== undefined || appearing(outputs).includes(platform)).flatMap((platform) => {
     const given = config.platforms?.[platform];
     if (given === false) return [];
     const follows = (isTable(given) ? given.follows : undefined) ?? defaultSystem(platform, bases) ?? foundation;
-    const setting = (typeof given === "string" ? given : given?.setting) ?? LOOK_DEFAULT;
-    return [[platform, { follows, setting }]];
+    const blend = (typeof given === "string" ? given : given?.blend) ?? BLEND_DEFAULT;
+    return [[platform, { follows, blend }]];
   }));
 
+/** Whether a base is a design system's: one marked `system: true`, or `tartan`, the core's own, which every system starts from. */
+export const isDesignSystem = (base: BasePart): boolean => base.system === true || base.name === TARTAN;
+
 /**
- * The output that draws `platform` in studio, following `follows`: the renderer of the system's own addon that names the
- * platform in `draws`, else the core's web renderer (`breacan/web`'s `web` output). It fails when neither is installed.
+ * The bases of a system's chain, nearest first: the system's own base, then the one each names in `base`, down to the
+ * root. It is the theme's own chain walk (`chain` in theme.ts), so a name no base has, or a chain that comes back to a
+ * base, fails, naming the base.
+ */
+export const systemChain = (bases: BasePart[], system: string): BasePart[] => chain(system, bases).reverse();
+
+/**
+ * The renderer that draws `platform` in studio, following the system `follows`: walking the system's chain from the
+ * system down to `tartan`, and `tartan` after a chain that does not hold it, the first base whose own renderer names
+ * the platform in `draws`, or whose addon has an output renderer that does. `tartan`'s renderer draws every platform,
+ * so only a list of addons without the core's has no drawer, and that fails, naming the system.
  */
 export const drawerOf = (addons: Addon[], platform: Platform, follows: string): string => {
-  const draws = (part: Addon["parts"][number]): part is OutputPart => part.kind === "output" && typeof part.render === "function";
-  const owner = addons.find((addon) => addon.parts.some((part) => part.kind === "base" && part.name === follows && part.system));
-  const own = owner?.parts.find((part) => draws(part) && part.draws?.includes(platform));
-  if (own) return own.name;
-  if (addons.some((addon) => addon.parts.some((part) => draws(part) && part.name === "web"))) return "web";
-  throw new Error(`nothing draws ${platform}: ${follows} has no renderer for it, and the web renderer is not installed; add breacan/web to addons in ${CONFIG}`);
+  const bases = addons.flatMap((addon) => addon.parts.filter((part): part is BasePart => part.kind === "base"));
+  // The system's chain, then Tartan when the chain does not hold it: Tartan's renderer is the root of every one.
+  const chained = systemChain(bases, follows);
+  for (const base of [...chained, ...bases.filter((each) => each.name === TARTAN && !chained.includes(each))]) {
+    if (!isDesignSystem(base)) continue;
+    if (typeof base.render === "function" && base.draws?.includes(platform)) return base.name;
+    const owner = addons.find((addon) => addon.parts.includes(base))!;
+    const own = owner.parts.find((part): part is OutputPart => part.kind === "output" && typeof part.render === "function" && part.draws?.includes(platform) === true);
+    if (own) return own.name;
+  }
+  throw new Error(`nothing draws ${platform}: no design system in ${follows}'s chain (${chained.map((base) => base.name).join(" → ") || "none"}) has a renderer for it, and ${TARTAN} is not installed`);
 };

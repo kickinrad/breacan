@@ -57,7 +57,7 @@ You get `ports/react-native/tokens.ios.ts` for iOS and `ports/react-native/token
 
 - After you edit `theme.toml` by hand, run `bunx breacan build`. `bunx breacan check` fails when a file no longer matches.
 - Add another output, such as Tailwind: `bunx breacan add tailwind`. `bunx breacan add` lists the addons.
-- Set how far a platform follows its design system in [Settings](docs/settings.md).
+- Set how much of its design system each platform blends over your theme in [Blend](docs/blend.md).
 - Learn what each word means in the [glossary](docs/glossary.md).
 - Read how `theme.toml` works in the [reference](docs/core.md).
 - Build apps on a kit with the [breacan plugin](plugins/breacan/README.md) for Claude Code and Codex.

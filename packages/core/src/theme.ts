@@ -25,11 +25,12 @@ import { resolve } from "./resolve.mjs";
 import { ROLES, roleAt } from "./roles.ts";
 
 export const THEME = "theme.toml";
-export const DEFAULT_BASE = "neutral";
-/** The seeded Breacán base, which a project with the scheme addon builds its foundation on instead of `neutral`. */
+/** The built-in design system: the foundation of a theme whose chain holds no platform base, and the base that roots every chain. */
+export const TARTAN = "tartan";
+/** The seeded Tartan base, which a project with the scheme addon builds its foundation on instead of `tartan`. */
 const SEEDED_BASE = "scheme";
-/** The foundation of a theme whose chain holds no platform base: Breacán's own. */
-export const BREACAN = "breacan";
+/** The foundation names Tartan had before, each refused with the line to write instead. */
+const RETIRED_FOUNDATIONS = ["breacan", "neutral"];
 const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "system"];
 const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "system"];
 // [fonts]: each face and the role it sets. A face is a family or a list of them, the fallbacks after it.
@@ -57,9 +58,9 @@ export interface Theme {
   name: string;
   /** Whether theme.toml states its `name`; `name` is `theme` when it does not. */
   named?: boolean;
-  /** `foundation`, as this file states it: "breacan" or a base part's name. A kit's lies in its own file. */
+  /** `foundation`, as this file states it: "tartan" or a base part's name. A kit's lies in its own file. */
   foundation?: string;
-  /** A foundation the kits it starts from declare, other than "breacan": the one that stands when the theme names none and its chain holds no platform base. */
+  /** A foundation the kits it starts from declare, other than "tartan": the one that stands when the theme names none and its chain holds no platform base. */
   inherited?: string;
   /** The base parts the theme starts from, in order, later over earlier: its foundation's, then each theme's (a kit's) own. */
   base: string | string[];
@@ -211,7 +212,7 @@ const kitOf = (root: string, file: string, base: string, scope: string[], bases?
     if (!scope.some((dir) => inside(realpathSync(path), dir))) fail(`theme names the kit ${base}, which lies outside ${scope.length > 1 ? "the project and its git repository" : "its package"} (${realpathSync(path)}); a kit from elsewhere is an installed package`);
     return { path: fromRoot(path), scope };
   }
-  if (bases?.includes(base)) fail(`theme names "${base}", which is a foundation, not a kit: write foundation = "${base === DEFAULT_BASE ? BREACAN : base}", and name a kit with theme = "../design/theme.toml"`);
+  if (bases?.includes(base)) fail(`theme names "${base}", which is a foundation, not a kit: write foundation = "${base}", and name a kit with theme = "../design/theme.toml"`);
   let path: string;
   try { path = Bun.resolveSync(`${base}/theme.toml`, from); }
   catch { return fail(`theme "${base}" is not a kit this project has: name a kit by its theme.toml's path, such as "../design/theme.toml", or by an installed package that exports "./theme.toml"`); }
@@ -252,7 +253,7 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
       };
     }
   } else modes = kit.modes;
-  const inherited = [own.foundation, own.inherited, kit.foundation, kit.inherited].find((each) => each !== undefined && each !== BREACAN);
+  const inherited = [own.foundation, own.inherited, kit.foundation, kit.inherited].find((each) => each !== undefined && each !== TARTAN);
   return {
     file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }), ...(inherited !== undefined && { inherited }),
     palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
@@ -314,16 +315,16 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   try { toml = Bun.TOML.parse(text); }
   catch (error) { return fail(`not valid TOML (${(error as Error).message})`); }
   if (!isTable(toml)) return fail("not a table");
-  if (toml.base !== undefined) fail('base is gone: name the foundation with foundation = "breacan", "material" or another base the project has, and the kit with theme = "../design/theme.toml" (a list layers several)');
+  if (toml.base !== undefined) fail('base is gone: name the foundation with foundation = "tartan", "material" or another base the project has, and the kit with theme = "../design/theme.toml" (a list layers several)');
   refuseOldTable("", toml.platform);
   for (const key of Object.keys(toml)) if (!KEYS.includes(key)) fail(`unknown key "${key}" (expected ${KEYS.join(", ")})`);
   const name = toml.name ?? "theme";
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const foundation = readFoundation(toml.foundation, bases);
   // The foundation's base part roots the chain, and each theme (a kit) lies over it. A project that seeds its colours
-  // (the scheme addon) lays the seeded base over its foundation, as Breacán's own foundation or a platform's.
-  const parts = [...(foundation !== undefined && foundation !== BREACAN ? [foundation] : []), ...(bases?.includes(SEEDED_BASE) ? [SEEDED_BASE] : [])];
-  if (!parts.length) parts.push(DEFAULT_BASE);
+  // (the scheme addon) lays the seeded base over its foundation, as Tartan or a platform's.
+  const parts = [...(foundation !== undefined && foundation !== TARTAN ? [foundation] : []), ...(bases?.includes(SEEDED_BASE) ? [SEEDED_BASE] : [])];
+  if (!parts.length) parts.push(TARTAN);
   const given = toml.theme;
   const stated = given === undefined ? [] : Array.isArray(given) ? given : [given];
   if (given !== undefined && (!stated.length || stated.some((each) => typeof each !== "string" || !each))) fail('theme must name a kit by its theme.toml\'s path or an installed package, or list them in order, such as ["../brand/theme.toml", "../app/theme.toml"]');
@@ -341,13 +342,14 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   return { theme, entries, ...(read?.first !== undefined && { first: read.first }) };
 };
 
-// `foundation`: "breacan", or the name of a base part. Whether that part is a platform base is checked once the parts
+// `foundation`: "tartan", or the name of a base part. Whether that part is a platform base is checked once the parts
 // are known (foundationOf), since a theme read without them takes any name that is not a path as a base part.
 const readFoundation = (value: unknown, bases?: string[]) => {
   if (value === undefined) return undefined;
-  if (typeof value !== "string" || !value) fail(`foundation must name one, "${BREACAN}" or a base such as "material", not ${JSON.stringify(value)}`);
-  if (value === DEFAULT_BASE || value === SEEDED_BASE) fail(`foundation "${value}" is Breacán's own base; write foundation = "${BREACAN}"`);
-  if (value !== BREACAN && bases && !bases.includes(value as string)) fail(`foundation "${value}" is not one this project has; name "${BREACAN}", or add the addon that gives "${value}"`);
+  if (typeof value !== "string" || !value) fail(`foundation must name one, "${TARTAN}" or a base such as "material", not ${JSON.stringify(value)}`);
+  if (RETIRED_FOUNDATIONS.includes(value)) fail(`foundation "${value}" is gone: the built-in design system is Tartan now; write foundation = "${TARTAN}"`);
+  if (value === SEEDED_BASE) fail(`foundation "${value}" is Tartan's seeded base, not a foundation; write foundation = "${TARTAN}"`);
+  if (value !== TARTAN && bases && !bases.includes(value as string)) fail(`foundation "${value}" is not one this project has; name "${TARTAN}", or add the addon that gives "${value}"`);
   return value as string;
 };
 
@@ -637,7 +639,7 @@ const readRoles = (table: string, value: unknown) => {
 
 // The base chain from the theme's base down to its root, returned root first.
 export const chain = (name: string | string[], bases: BasePart[]): BasePart[] => {
-  // A list chains each name's chain in order, later over earlier, each base once at its first place: neutral roots them all.
+  // A list chains each name's chain in order, later over earlier, each base once at its first place: tartan roots them all.
   if (Array.isArray(name)) return [...new Set(name.flatMap((each) => chain(each, bases)))];
   const found: BasePart[] = [];
   for (let next: string | undefined = name; next !== undefined; next = found.at(-1)!.base) {
@@ -664,13 +666,13 @@ export const chainFor = (name: string | string[], bases: BasePart[], platform?: 
 
 /**
  * The theme's foundation: the platform base in its chain, kits' chains included, else the `foundation` it names, or
- * "breacan" when there is none. A chain with two design systems fails, as does a `foundation` the chain does not have.
+ * "tartan" when there is none. A chain with two design systems fails, as does a `foundation` the chain does not have.
  */
 export const foundationOf = (theme: Theme, bases: BasePart[]): string => {
   const platforms = chain(theme.base, bases).filter((base) => base.system).map((base) => base.name);
   const through = theme.kits?.length ? ` (the themes it starts from included: ${theme.kits.join(", ")})` : "";
   if (platforms.length > 1) fail(`the theme starts from the design systems ${platforms.join(" and ")}${through}, but a theme has one foundation; keep one`);
-  const found = platforms[0] ?? theme.foundation ?? theme.inherited ?? BREACAN;
+  const found = platforms[0] ?? theme.foundation ?? theme.inherited ?? TARTAN;
   if (theme.foundation !== undefined && theme.foundation !== found) fail(`foundation is "${theme.foundation}", but the theme starts from the design system ${found}${through}; a theme has one foundation`);
   return found;
 };
@@ -775,7 +777,8 @@ export interface Needed { by: string; system: string }
 export const platformsFor = (theme: Theme, bases: BasePart[], needed: Needed[] = []): string[] => {
   const platforms = platformsOf(theme, bases);
   for (const { by, system } of needed) {
-    platformBase(system, bases, `${by} needs the system ${system}, which`);
+    // Tartan is the core's own design system: a platform may follow it with no `system` mark.
+    if (system !== TARTAN) platformBase(system, bases, `${by} needs the system ${system}, which`);
     if (!platforms.includes(system)) platforms.push(system);
   }
   return platforms;
@@ -1633,7 +1636,7 @@ const bare = (theme: Theme): Theme => ({
 });
 
 /**
- * The problems of resolutions an output adapted, such as a family with a Look applied, held to the theme's own checks
+ * The problems of resolutions an output adapted, such as a family with a blend applied, held to the theme's own checks
  * (its approved exceptions and required pairs) as the build holds the theme's own resolutions. Each names its mode.
  */
 export const adaptedProblems = (theme: Theme, permutations: Permutation[], platform?: string) => {
@@ -1676,7 +1679,7 @@ const tokenPaths = (theme: Theme): [string, string][] => [
  * platform's base under the theme's chain and the theme's tables over both, and that platform's own tables
  * (`[system.<name>.*]`, a mode's too) applied to it alone. Platforms are separate documents, not a second modifier: a
  * modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme, which it
- * is asked for and nothing else. A Look applies over them, per mode (look.ts).
+ * is asked for and nothing else. A blend applies over them, per mode (blend.ts).
  */
 export const resolveAll = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,
@@ -1694,10 +1697,10 @@ export const resolveAll = async (
   };
   const resolved: Resolved = { modes: own.modes, permutations: holding(() => permutationsOf(theme, own, inputs)), platforms: {}, mappings: { ...own.mappings }, contrast: [], pairs: theme.pairs ?? [], lowered: theme.lowered ?? [] };
   // A platform that follows a foundation that is no design system takes that foundation's values alone: its base's chain,
-  // or the default base's for Breacán's own.
+  // Tartan's included.
   if (foundationLanguage) {
     const standing = foundationOf(theme, bases);
-    const alone = new Set(chain(standing === BREACAN ? DEFAULT_BASE : standing, bases).map((base) => base.name));
+    const alone = new Set(chain(standing, bases).map((base) => base.name));
     resolved.language = permutationsOf(bare(theme), { ...own, byMode: Object.fromEntries(Object.entries(own.byMode).map(([mode, list]) => [mode, list.filter((each) => alone.has(each.name))])) });
   }
   for (const name of platforms) {

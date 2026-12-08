@@ -238,7 +238,7 @@ document.addEventListener("focusin", (event) => {
 const ORIGIN = {
   theme: () => state.theme,
   kit: () => (state.kits.length === 1 ? state.kits[0] : "A kit your theme uses"),
-  // A base's set is named for its mode, as `neutral.day`.
+  // A base's set is named for its mode, as `tartan.day`.
   base: (set) => layerName(set.split(".")[0], state.languages),
   input: () => state.theme,
   spec: () => "The component's default",
@@ -310,7 +310,7 @@ const editor = (row) => {
 };
 
 // The value the frame draws a role with: its custom property on the frame's root, which the renderer may set from
-// more than the platform's resolution, as an output's Look does. None when the frame sets no such property.
+// more than the platform's resolution, as a platform's blend does. None when the frame sets no such property.
 const drawnIn = (role) => {
   const doc = role && docOf(details.frame, details.mode);
   const value = doc?.documentElement && doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue(`--${role.replaceAll(".", "-")}`).trim();
