@@ -96,7 +96,7 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 
 *Core-only PR so subsequent addon PRs never conflict on `packages/core`.*
 
-- [ ] **T1.1 — Rename built-in design system to Tartan and retire `language` synonym**
+- [x] **T1.1 — Rename built-in design system to Tartan and retire `language` synonym**
   - `Route:` `implementation-hard`
   - `Blocked by:` none
   - `Files (shared):` `packages/core/src/theme.ts`, `packages/core/src/guidance.ts`, `packages/core/src/init.ts`, `packages/core/src/neutral.ts`
@@ -200,3 +200,4 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 ## Run log
 
 - 2026-12-08: plan recorded and claimed. The coordinator works here; each task runs as a child in its own worktree.
+- 2026-12-08: T1.1 done (`6fb1cc8`, implementation-hard): the built-in system is `tartan`; `foundation = "breacan"` and `"neutral"` fail with the line to write. Demo passed first try: core 312 pass, full suite 646 pass, no golden moved. The dotfiles leftover merged as kickinrad/dotfiles#268.
