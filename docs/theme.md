@@ -134,12 +134,13 @@ Lowering it needs a `why`, and the build and check print a line for it, as for a
 
 An exception is never silent. `breacan build` and `breacan check` each print a line per exception, with the floor, the `min`, the lowest ratio the pair reads and where it reads it. The receipt lists each one under `contrast`, and an output gets them as `ctx.theme.contrast`.
 
-`breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options })`:
+`breacan.config.ts` is optional. It exports `defineConfig({ addons, paths, options, platforms })`:
 
 - `addons` lists the addons beyond the built-ins, in order.
 - `paths.theme` moves `theme.toml`.
 - `paths.version` names the kit's version file, such as `VERSION`. It holds one semantic version, which every generated header names (`from tokyo-mono 0.7.0`), and the receipt holds the file. With no `paths.version` the build reads no version file and the headers name none. A path that cannot be read, or a file with no semantic version, fails and names it.
 - `options` maps an addon's name to its options, such as `{ breacan: { path: "styles/tokens.css" } }`. The core's built-ins are the addon `breacan`. `{ breacan: { css: false } }` leaves the css output out, for a project whose outputs need no stylesheet; an output that asks for it then fails naming it, unless it asks with [`ifPresent`](addons.md).
+- `platforms` sets each platform's setting and the design system it follows, Tartan included. It also switches a platform on or off: see [Settings](settings.md#platforms).
 
 
 ## Roles

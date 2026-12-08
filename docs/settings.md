@@ -12,7 +12,9 @@ Each platform a project builds for has one setting. The setting says, part by pa
 
 The platforms are `web`, `ios` and `android`. A platform is on when an installed output runs on it or `breacan.config.ts` names it. The `css` output runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`. To switch on a platform no output runs on, name it: `platforms: { ios: "theme", android: "theme" }`. Studio then previews it, and no file is written for it.
 
-A platform follows a design system (see [Design systems](platforms.md#design-systems)). It follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
+A platform follows a design system (see [Design systems](platforms.md#design-systems)). Tartan is Breacán's own, always installed, and the foundation when the theme names none. A platform follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
+
+Any platform can follow any installed system by name, Tartan included. On a theme founded on Material 3, `{ follows: "tartan" }` gives that platform Tartan's values under your theme, with none of Material's.
 
 `breacan.config.ts` sets the platforms in one map, `platforms`, a plain object. Each value is one of these:
 
@@ -45,7 +47,7 @@ A setting has seven parts. Each part is a switch: it takes the system's values o
 | elevation | `elevation` |
 | icons | `icon` |
 
-The theme is the platform's family: your theme's tables, kits and inputs over the system's base. A part set to the system takes the system's own value, even where your theme set its own. The system's value comes from its base's own chain, resolved in your theme's modes. None of your tables, kits or other bases reach it. On a foundation that is no design system, such as Breacán's, it comes from the foundation's own chain.
+The theme is the platform's family: your theme's tables, kits and inputs over the system's base. A part set to the system takes the system's own value, even where your theme set its own. The system's value comes from its base's own chain, resolved in your theme's modes. None of your tables, kits or other bases reach it. Following Tartan, it comes from Tartan's own values.
 
 A part moves whole values. A text style is one value, so the type part takes the system's size, weight, line height, tracking and face together. Your theme can set one field of a style, such as `type.body.tracking`, and the type part still takes the whole style. A token outside every part, such as `md.sys.color.primary` or a component token, follows the token it aliases.
 
