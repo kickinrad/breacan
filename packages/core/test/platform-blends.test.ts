@@ -177,10 +177,11 @@ test("the old setting key fails with the line to write, and breacan look fails n
   expect(built.exitCode).toBe(1);
   expect(built.stderr).toBe('breacan: breacan.config.ts: platforms.android: the key "setting" is gone, renamed to blend; write android: { follows: "fruit", blend: "fruit, colour=theme" }\n');
   expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
-  for (const args of [[], ["ios"], ["ios", "colour=fruit"]]) {
+  // The line echoes no arguments, so one with spaces in it is never shown without its quotes.
+  for (const args of [[], ["ios"], ["ios", "colour=fruit"], ["web", " colour = theme "]]) {
     const looked = breacan(dir, "look", ...args);
     expect(looked.exitCode).toBe(1);
-    expect(looked.stderr).toBe(`breacan: the command "look" is gone, renamed to blend; run ${["breacan", "blend", ...args].join(" ")}\n`);
+    expect(looked.stderr).toBe('breacan: the command "look" is gone, renamed to blend; run breacan blend with the same arguments\n');
   }
   expect(read(dir, "breacan.config.ts")).toContain('android: { follows: "fruit", setting: "fruit, colour=theme" }');
 });

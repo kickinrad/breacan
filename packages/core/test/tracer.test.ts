@@ -142,41 +142,76 @@ const linkThenUp = (dir: string) => {
   symlinkSync("../sub", join(dir, "nest/l"));
 };
 
-test("a path through a link and then .. is held to where the filesystem takes it, and nothing is written when it is refused", () => {
-  const cases = [
-    ["nest/l/../theme.toml", "which leads to an input of the build"],
-    ["nest/l/../breacan.receipt.json", "which leads to the receipt"],
+test("a path an output writes may not hold .., through a link or a file, and nothing is written when it does", () => {
+  const cases: [string, (dir: string) => void][] = [
+    ["nest/l/../theme.toml", linkThenUp], ["nest/l/../breacan.receipt.json", linkThenUp], ["nest/l/../made.txt", linkThenUp],
+    ["ordinary/../made.txt", (dir) => writeFileSync(join(dir, "ordinary"), "a file, not a folder")],
   ];
-  for (const [path, message] of cases) {
+  for (const [path, make] of cases) {
     const dir = project(withAddon(writes(path)));
-    linkThenUp(dir);
+    make(dir);
     const theme = readFileSync(join(dir, "theme.toml"), "utf8");
     const result = breacan(dir, "build");
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(`output out writes ${path}, ${message}`);
+    expect(result.stderr).toContain(`output out writes ${path}, which holds ".."; give the path without it`);
     expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(theme);
-    expect(existsSync(join(dir, "nest/theme.toml"))).toBe(false);
-    expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
-    expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+    for (const file of ["made.txt", "nest/made.txt", "src/styles/tokens.css", "breacan.receipt.json"]) expect(existsSync(join(dir, file))).toBe(false);
   }
 });
 
-test("a path through a link and then .. is written where it was checked", () => {
-  const dir = project(withAddon(writes("nest/l/../made.txt")));
+test("an output may not write an input through another name for the folder the build read it from", () => {
+  // The input is read as nest/l/../input.txt, which the reader opens as nest/input.txt; the output writes alias/input.txt, alias being nest.
+  const reads = '{ kind: "input", name: "in", load: async ({ read }) => { await read("nest/l/../input.txt"); return {}; } }';
+  const dir = project(withAddon(`${reads}, ${writes("alias/input.txt")}`));
   linkThenUp(dir);
+  writeFileSync(join(dir, "nest/input.txt"), "the input");
+  symlinkSync("nest", join(dir, "alias"));
   const result = breacan(dir, "build");
-  expect(result.stderr).toBe("");
-  expect(result.exitCode).toBe(0);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("output out writes alias/input.txt, which leads to an input of the build");
+  expect(readFileSync(join(dir, "nest/input.txt"), "utf8")).toBe("the input");
+  expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+});
+
+test("a first build writes into folders that are not there yet, and one through a linked folder passes check straight after", () => {
+  const dir = project(withAddon(writes("deep/new/made.txt")));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(readFileSync(join(dir, "deep/new/made.txt"), "utf8")).toBe("x");
+  expect(breacan(dir, "check").exitCode).toBe(0);
+  const linked = project(withAddon(writes("linked/made.txt")));
+  mkdirSync(join(linked, "real"));
+  symlinkSync("real", join(linked, "linked"));
+  const built = breacan(linked, "build");
+  expect(built.stderr).toBe("");
+  expect(built.exitCode).toBe(0);
+  expect(readFileSync(join(linked, "real/made.txt"), "utf8")).toBe("x");
+  const checked = breacan(linked, "check");
+  expect(checked.stderr).toBe("");
+  expect(checked.exitCode).toBe(0);
+});
+
+test("a stale output that is a link onto a file this build writes is not removed through the link", () => {
+  const dir = project(withAddon(writes("alias.txt")));
+  symlinkSync("made.txt", join(dir, "alias.txt"));
+  expect(breacan(dir, "build").exitCode).toBe(0);
   expect(readFileSync(join(dir, "made.txt"), "utf8")).toBe("x");
-  expect(existsSync(join(dir, "nest/made.txt"))).toBe(false);
+  writeFileSync(join(dir, "breacan.config.ts"), withAddon(writes("made.txt")));
+  const rebuilt = breacan(dir, "build");
+  expect(rebuilt.stderr).toBe("");
+  expect(rebuilt.exitCode).toBe(0);
+  expect(readFileSync(join(dir, "made.txt"), "utf8")).toBe("x");
+  const checked = breacan(dir, "check");
+  expect(checked.stderr).toBe("");
+  expect(checked.exitCode).toBe(0);
 });
 
 test("two outputs whose paths lead to one file fail naming both", () => {
-  const dir = project(withAddon(writes("nest/l/../src/styles/tokens.css")));
-  linkThenUp(dir);
+  const dir = project(withAddon(writes("alias/styles/tokens.css")));
+  mkdirSync(join(dir, "src"));
+  symlinkSync("src", join(dir, "alias"));
   const result = breacan(dir, "build");
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("outputs css and out both write src/styles/tokens.css, as src/styles/tokens.css and nest/l/../src/styles/tokens.css");
+  expect(result.stderr).toContain("outputs css and out both write src/styles/tokens.css, as src/styles/tokens.css and alias/styles/tokens.css");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
 });
 
