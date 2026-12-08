@@ -67,8 +67,8 @@ SPDX-License-Identifier: Apache-2.0
 .setting summary { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; cursor: pointer; }
 .setting .follows { color: var(--ink-2); }
 .setting .stop { color: var(--ink); font-weight: 500; }
-.setting .stops { display: inline-flex; flex-wrap: wrap; justify-self: start; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
-.setting .stops button { padding: 0.2rem 0.5rem; font-size: 0.8125rem; border: 0; border-inline-start: 1px solid var(--line); background: var(--panel); color: var(--ink-2); font: inherit; cursor: pointer; }
+.setting .stops { display: inline-flex; flex-wrap: nowrap; max-inline-size: 100%; justify-self: start; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.setting .stops button { padding: 0.2rem 0.45rem; border: 0; border-inline-start: 1px solid var(--line); background: var(--panel); color: var(--ink-2); font: inherit; font-size: 0.8125rem; white-space: nowrap; cursor: pointer; }
 .setting .stops button:first-child { border-inline-start: 0; }
 .setting .stops button[aria-pressed="true"] { background: var(--mark-soft); color: var(--ink); font-weight: 500; }
 .setting .more { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }

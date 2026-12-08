@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import type { CommandContext } from "breacan";
 import { openLive } from "./live.ts";
-import { LANGUAGES, languageName, themeLabel } from "./names.ts";
+import { followedName, LANGUAGES, themeLabel } from "./names.ts";
 import { esc, html, json, NO_STORE, type Studio, type View } from "./respond.ts";
 
 export interface StudioOptions { port: number; dev?: string }
@@ -46,7 +46,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       // What the theme's own values are called: its name, the source badges and the Look's switch say it.
       theme: themeLabel(current.named ? current.name : undefined),
       // The foundation and the kits by name, for the header; none while theme.toml does not read.
-      ...(current.foundation !== undefined && { foundation: { base: current.foundation, name: languageName(current.foundation) } }),
+      ...(current.foundation !== undefined && { foundation: { base: current.foundation, name: followedName(current.foundation) } }),
       kits: current.kits.map((kit) => kit.name),
       languages: LANGUAGES,
       problems,

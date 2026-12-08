@@ -40,6 +40,13 @@ test("moving iOS from Branded to the Apple stop changes its column's accent, wri
   expect(await page.$$eval("#frames .setting .follows", (list) => list.map((each) => each.textContent))).toEqual(["Follows Default", "Follows Apple", "Follows Material 3"]);
   expect(await page.$eval('.setting[data-platform="ios"]', (each) => (each as HTMLDetailsElement).open)).toBe(true);
   expect(await page.$eval('.setting[data-platform="android"]', (each) => (each as HTMLDetailsElement).open)).toBe(false);
+  // The header names the foundation as the web column does.
+  expect(await page.textContent("#foundation")).toBe("Foundation: Default");
+  // Opened, each column's four stops sit on one line, the longest system name included.
+  await page.click('.setting[data-platform="android"] summary');
+  for (const platform of ["ios", "android"]) {
+    expect(await page.$$eval(`.setting[data-platform="${platform}"] .stops button`, (list) => new Set(list.map((each) => each.getBoundingClientRect().top)).size), platform).toBe(1);
+  }
   expect(await page.$$eval('.setting[data-platform="ios"] .stops button', (list) => list.map((each) => [each.textContent, each.getAttribute("aria-pressed")]))).toEqual([
     ["Theme", "false"], ["Branded", "true"], ["Tinted", "false"], ["Apple", "false"],
   ]);

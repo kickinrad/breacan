@@ -372,7 +372,7 @@ const change = async (column, settings, answer, undo) => {
   }
 };
 const settingOf = (column) => {
-  const follows = make("span", { class: "follows", text: `Follows ${column.system ?? "Default"}` });
+  const follows = make("span", { class: "follows", text: `Follows ${column.name}` });
   if (!column.setting) return make("div", { class: "setting", "data-platform": column.platform }, follows);
   const { setting } = column;
   if (setting.error) return make("div", { class: "setting", "data-platform": column.platform }, follows, make("div", { class: "problem", role: "alert", text: setting.error }));

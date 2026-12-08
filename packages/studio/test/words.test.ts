@@ -28,7 +28,7 @@ const plumbingIn = (text: string) => PLUMBING.filter((word) => word.test(text)).
 const described = (page: Page, renderer: string) => frameOf(page, renderer).then((frame) => frame.evaluate(() => [...document.querySelectorAll("[data-component]:not([data-variant]) > h2, [data-screen] > h2")]
   .filter((title) => title.nextElementSibling?.tagName === "P").map((title) => title.textContent)));
 
-for (const [label, make, foundation] of [["the fixture", () => project(), "Breacán"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
+for (const [label, make, foundation] of [["the fixture", () => project(), "Default"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
   test(`on ${label}, studio opens on the Theme page, names the foundation, and no view names its plumbing`, async () => {
     const dir = make();
     breacan(dir, "build");

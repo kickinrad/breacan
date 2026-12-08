@@ -8,7 +8,7 @@ SPDX-License-Identifier: Apache-2.0
 
 `@breacan/studio`, a default addon `init` installs, adds the command `breacan studio [--port <n>] [--dev <url>]`. It serves a page on 127.0.0.1 (port 4400 by default; `0` picks a free one) and prints its address.
 
-The page has a header, a navigator and the views. The header shows the theme's name, its foundation ("Foundation: Material 3") and the kits it uses by name, the mode switch, and a check badge. The badge shows only when something fails. It counts the problems `breacan check` finds, or says the build fails when the check stops at the build, and opens the review panel on the place that shows (see [Review](#review)). Studio's own chrome takes the scheme of the mode the header shows.
+The page has a header, a navigator and the views. The header shows the theme's name, its foundation ("Foundation: Material 3", or "Foundation: Default" on Breacán's own, which is no system) and the kits it uses by name, the mode switch, and a check badge. The badge shows only when something fails. It counts the problems `breacan check` finds, or says the build fails when the check stops at the build, and opens the review panel on the place that shows (see [Review](#review)). Studio's own chrome takes the scheme of the mode the header shows.
 
 The navigator lists three places: Theme, Preview and Files. A fourth, Project, shows only when the project's own addon adds a screen, a panel or an action. Each place's link opens its first page. While a place is open, its other pages show under it: All values under Theme, and the project's own screens, panels and actions under Project. Preview lists its own pages in its panel.
 

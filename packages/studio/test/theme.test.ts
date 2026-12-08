@@ -217,7 +217,7 @@ test("a theme with no notes.md says where its guidance goes, and one on Breacán
   const { url } = await studio(dir);
   const page = await open(url);
   await page.waitForSelector("#theme-guidance");
-  expect(await page.textContent("#theme-sources")).toBe("Foundation: Breacán");
+  expect(await page.textContent("#theme-sources")).toBe("Foundation: Default");
   expect(await page.textContent("#theme-guidance p")).toBe("No guidance yet. Write the kit's design rules in notes.md beside theme.toml, and they show here.");
   // The web frame draws the theme as it is, so its sections carry no source and the captions no badge.
   expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/web/", "/frame/web/", "/frame/web/"]);
