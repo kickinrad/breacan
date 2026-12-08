@@ -219,6 +219,8 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
         // since relative() would strip the root of one inside the working folder.
         const at = isAbsolute(path) ? path : relative(".", normalize(path));
         if (isAbsolute(path) || at === "" || /[\\/]$/.test(path) || leaves(at)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which is not inside the output's folder; give a path from it, such as "md-sys.css"`);
+        // A `..` that stays inside is still gone once the output joins the path to its folder, so it is refused as the hook gave it.
+        if (climbs(path)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which holds ".."; give the path without it`);
       }
       return got.result as OutputFile[];
     };
