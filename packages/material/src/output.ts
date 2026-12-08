@@ -19,7 +19,7 @@ const onWeb = ({ platforms }: OutputContext<unknown>) => platforms.web?.follows 
 // An addon's parts share one options block, so each output names its folder option apart.
 const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" } } as const;
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" } } as const;
-const moved = (option: string) => ({ [option]: `set Web's setting instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", setting: "branded" } }, or platforms: { web: "branded" } on a Material foundation (docs/look.md)` });
+const moved = (option: string) => ({ [option]: `set Web's setting instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", setting: "branded" } }, or platforms: { web: "branded" } on a Material foundation (docs/settings.md)` });
 
 // A platform's setting, Web's unless another is named, where that platform follows Material; else Material's family
 // with every part the theme's.

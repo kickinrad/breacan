@@ -83,7 +83,7 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
     }
   }
   expect(Object.keys(differ).sort()).toEqual(Object.keys(differences).sort());
-  // The md-sys output's Look keeps the kit's colour (branded), so nothing is harmonized (docs/look.md).
+  // The md-sys output's Look keeps the kit's colour (branded), so nothing is harmonized (docs/settings.md).
   expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast"]));
   // A face differs because the fixture states none, so the name is a font and the value is a family list.
   for (const [name, reason] of Object.entries(differences)) if (reason === "faces") expect(name).toMatch(/^--md-sys-typescale-[a-z-]+-font$/);

@@ -211,7 +211,7 @@ const built = (edit: (theme: string) => string, config?: string) => {
   return { dir, exitCode: run.exitCode, stderr: run.stderr.toString() };
 };
 
-// Web at Material's colour, the one part of a setting that harmonizes (docs/look.md).
+// Web at Material's colour, the one part of a setting that harmonizes (docs/settings.md).
 const MATERIAL_COLOUR = `import material from "@breacan/material";
 import { defineConfig } from "breacan";
 

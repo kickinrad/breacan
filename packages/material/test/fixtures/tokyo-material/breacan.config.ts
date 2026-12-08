@@ -8,7 +8,7 @@ import dtcg from "breacan/dtcg";
 
 export default defineConfig({
   addons: [material, dtcg],
-  // Web follows Material at branded, so the renderer takes Material's motion and spacing, so its springs and elevation show (docs/look.md).
+  // Web follows Material at branded, so the renderer takes Material's motion and spacing, so its springs and elevation show (docs/settings.md).
   options: { breacan: { path: "docs/playground/tokyo-material.css" } },
   platforms: { web: "branded" },
 });

@@ -9,7 +9,7 @@
 // https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors
 // https://github.com/material-foundation/material-color-utilities/blob/main/typescript/blend/blend.ts
 //
-// It runs only where the output's Look takes Material's colour (docs/look.md): Material's own status colours turn toward
+// It runs only where the output's Look takes Material's colour (docs/settings.md): Material's own status colours turn toward
 // the primary of the theme's family, before the Look. Where the Look keeps your colour, nothing is harmonized.
 //
 // Harmonizing is polish, so it never fails a theme that passes. The core held the family to its contrast rules

@@ -243,7 +243,7 @@ test("the recheck holds the theme's required pairs where the Look's tokens have 
   expect(pairProblems(tokens, "light", "look apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, look apple)"]);
 });
 
-// The Look (docs/look.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
+// The Look (docs/settings.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
 // accent of its own, for the Look's colour part.
 const BLUE = `name = "harbour"
 

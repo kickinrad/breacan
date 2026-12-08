@@ -4,7 +4,7 @@
 
 // The apple output: it draws the component spec as iOS controls (render.ts) on the theme's roles as iOS's setting adapts
 // them, and returns the page to studio (`render`). It writes no files. The setting (`platforms.ios` in the config,
-// docs/look.md) says, part by part, whether the page takes Apple's values or keeps the theme's; the core applies it and
+// docs/settings.md) says, part by part, whether the page takes Apple's values or keeps the theme's; the core applies it and
 // hands the result over (`context.platforms.ios`). The core's resolver document has one modifier, the mode, and the
 // resolver spec bars a modifier from reading another's, so a setting is applied over each mode's resolved tokens rather
 // than as resolver sets.
@@ -17,10 +17,10 @@ import { anatomyTable, page, type Change } from "./render.ts";
 /** The options this output no longer takes, each with what to write instead. */
 export const REMOVED = {
   path: "the apple output writes no files, since studio draws its page; remove path",
-  look: 'set iOS\'s setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded (docs/look.md)',
-  dial: 'set iOS\'s setting instead, under platforms in breacan.config.ts: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/look.md)',
-  keep: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as theme: platforms: { ios: "apple, type=theme" } (docs/look.md)',
-  take: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as apple: platforms: { ios: "theme, type=apple" } (docs/look.md)',
+  look: 'set iOS\'s setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded (docs/settings.md)',
+  dial: 'set iOS\'s setting instead, under platforms in breacan.config.ts: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/settings.md)',
+  keep: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as theme: platforms: { ios: "apple, type=theme" } (docs/settings.md)',
+  take: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as apple: platforms: { ios: "theme, type=apple" } (docs/settings.md)',
 };
 
 const solid = (token: Token | undefined, role: string, mode: string) => {

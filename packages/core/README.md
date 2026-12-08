@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # breacan
 
-The Breacán core: it builds DTCG design tokens into each platform's native theme files. Addons in the `@breacan` scope add the targets.
+The Breacán core: it builds a theme, over DTCG design tokens, into files for your app. Addons in the `@breacan` scope add outputs.
 
 ## Install
 
@@ -18,7 +18,7 @@ bunx breacan init
 
 ## Usage
 
-The core is being built; see [the Plan](../../plans/breacan-addons.md).
+See the [README](../../README.md) to start, and [the reference](../../docs/core.md).
 
 ## Contributing
 

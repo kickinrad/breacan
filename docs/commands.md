@@ -20,7 +20,7 @@ The core's command line and its lint rules.
 | `check` | Fails when a file differs from the receipt, or an addon's check finds a problem (see [Checks](addons.md#checks)). `--json` prints the result as data (see [check --json](commands.md#check---json)). |
 | `review` | Lists each problem the check finds with its ways out, and fixes or approves one (see [Review](commands.md#review)). |
 | `action [<name>]` | Lists the project's actions, or runs one once a person says yes (see [Action](commands.md#action)). |
-| `look [<platform>] [<setting>…]` | Shows each platform's setting, or sets which parts take its design system's values, then builds (see [Settings](look.md#set-a-setting)). |
+| `look [<platform>] [<setting>…]` | Shows each platform's setting, or sets which parts take its design system's values, then builds (see [Settings](settings.md#set-a-setting)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--from`, `--foundation`, `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
@@ -31,7 +31,7 @@ The core's command line and its lint rules.
 
 Init changes the folder only when it succeeds. It refuses a `notes.md` or `design/site.json` that already exists, and does the install, the page read and the first build in a staging folder first. Only then does it install into the project and write its files. With `design-md` among the addons, init copies its template as `notes.md` and points the output at it, so a person fills in the kit's guidance. Init ends with the next steps, `breacan studio` first, and says that `breacan check` runs the addons' checks, which `build` does not.
 
-It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write. Those are the receipt, the css file, the two DTCG files and the web renderer's page and stylesheet. It names each, before it installs anything.
+It refuses a folder that already holds `theme.toml` or `breacan.config.ts`, or a file its first build would write. Those are the receipt, the css file, the two DTCG files and the web renderer's stylesheet. It names each, before it installs anything.
 
 It prints a line for each file it writes, `package.json` and the lockfile included. It installs `breacan` and the addons as dev dependencies with `bun add`, which makes a `package.json` where there is none. It writes `theme.toml` and a `breacan.config.ts` that lists `scheme` (with a seed), `dtcg`, the core's web renderer (`breacan/web`, which studio draws the web platform with) and the addons, then builds in a new process, so it needs no more than `breacan check` does.
 
@@ -75,7 +75,7 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 | `theme.name` | The `name` in theme.toml, or `theme` when it gives none. |
 | `theme.foundation` | `"breacan"`, or the design system the theme stands on (see [theme.toml](theme.md#project-files)). |
 | `theme.kits` | Each theme the project brings in with `theme`, a kit's, as `{ file, name }`, nearest first: its theme.toml from the project root, and the `name` it gives itself. |
-| `platforms` | Each platform that is on, by name, as `{ follows, setting }`: the design system it follows and its [setting](look.md). A platform switched off with `false` is left out. |
+| `platforms` | Each platform that is on, by name, as `{ follows, setting }`: the design system it follows and its [setting](settings.md). A platform switched off with `false` is left out. |
 | `theme.sources` | By mode, then by token path, the source of each token and component token in the theme's own family that the foundation did not supply. |
 
 A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `theme` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.

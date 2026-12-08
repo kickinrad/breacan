@@ -5,7 +5,7 @@
 // A platform's setting: how far it follows its design system (Apple, Material 3), part by part: which parts of the look
 // take the system's own values and which keep the theme's. Each of the seven parts is a switch, and four stops name the
 // common settings. The config's `platforms` map holds each platform's (platforms.ts), and the core hands each output
-// the family of each platform it runs on with the setting applied (`context.platforms`). docs/look.md has the model.
+// the family of each platform it runs on with the setting applied (`context.platforms`). docs/settings.md has the model.
 import { existsSync } from "node:fs";
 import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";

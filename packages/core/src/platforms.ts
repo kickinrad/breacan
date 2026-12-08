@@ -6,7 +6,7 @@
 // runs on it (`OutputPart.platforms`). Each one that is on follows one design system, its default when that is
 // installed (`BasePart.defaultFor`) and else the foundation, and has one setting: how far it follows that system. The
 // config's `platforms` map holds the setting, switches a platform off with `false`, and names the system it follows when
-// that is not its default (docs/look.md).
+// that is not its default (docs/settings.md).
 import { PLATFORMS, type Addon, type BasePart, type Config, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
 import { LOOK_DEFAULT } from "./look.ts";
 import { CONFIG } from "./wire.ts";

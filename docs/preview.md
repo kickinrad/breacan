@@ -31,6 +31,8 @@ Point each package at its tarball in `package.json`. Override the same names, so
 }
 ```
 
+`breacan init` and `breacan add` install packages by name from the npm registry, so both fail until the packages are on npm, even with these overrides. Write `theme.toml` and `breacan.config.ts` by hand.
+
 An asset's name is the package name without `@`, with `/` as `-`: `@breacan/tailwind` is `breacan-tailwind.tgz`. Then run `bun install`, and commit `bun.lock`.
 
 ## Take a newer preview

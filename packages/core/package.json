@@ -1,7 +1,7 @@
 {
   "name": "breacan",
   "version": "0.0.0",
-  "description": "Build one look into each platform's native theme files from DTCG design tokens.",
+  "description": "Build one theme into files for each platform from DTCG design tokens.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",

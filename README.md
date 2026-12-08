@@ -6,43 +6,48 @@ SPDX-License-Identifier: Apache-2.0
 
 # Breacán
 
-Breacán turns one design look, written once in `theme.toml`, into ready-to-use files for every platform: CSS, a Tailwind theme, a React Native module, `DESIGN.md` and more.
+Breacán builds one theme (your colours, type and shapes, written in `theme.toml`) into files for your app: CSS, a Tailwind theme, React Native files, `DESIGN.md` and more.
 
 ## Install
 
-You need [Bun](https://bun.sh). In an empty folder, run:
-
-```sh
-bunx breacan init
-```
-
-`init` asks for a name, what to start from (a colour such as `#3b5bdb`, an image, a website or a kit; leave it empty to start from the neutral look) and the addons to install. Press Enter, or run `bunx breacan init --yes`, to take each default: the folder's name, nothing to start from, and the `studio` and `design-md` addons.
-
-It writes `theme.toml`, which holds your decisions, and `breacan.config.ts`, which lists the addons. Then it builds: CSS in `src/styles/`, DTCG tokens in `ports/tokens/`, `DESIGN.md`, and `breacan.receipt.json`, the record of every file written.
-
-Until the packages are on npm, add them to a project from the [preview release](docs/preview.md) instead.
+You need [Bun](https://bun.sh). The packages are not on npm yet. Until they are, these commands work only against a local registry: in a clone of this repo, run `mise run setup`, then `mise run local-registry`.
 
 ## Usage
 
-Preview the theme on each platform and edit its colours:
+Start a theme in an empty folder and open it:
 
 ```sh
+mkdir my-theme && cd my-theme
+bunx breacan init --yes
 bunx breacan studio
 ```
 
-It prints a local address, such as `http://127.0.0.1:4400/`, to open in a browser, and runs until you press Ctrl-C.
+`init` writes the files you edit:
 
-Check that every file still matches the receipt:
+- `theme.toml`: your theme.
+- `breacan.config.ts`: the addons the project uses, and their options.
+- `notes.md`: your design rules, in words.
+
+It also builds the files your app reads. They are `src/styles/tokens.css`, `ports/web/components.css`, `DESIGN.md`, and two [DTCG](https://www.designtokens.org) token files in `ports/tokens/`. `breacan.receipt.json` records each built file. Without `--yes`, `init` asks for a name, a starting point such as a colour, and the addons.
+
+`studio` prints a local address to open in a browser, and runs until you press Ctrl-C. Its Preview shows your theme on a web page, and you can edit the theme there.
+
+### Add React Native
+
+Stop `studio`, then add the output:
 
 ```sh
-bunx breacan check
+bunx breacan add react-native --yes
+bunx breacan studio
 ```
 
-It prints nothing and exits 0 when every file matches. After you edit `theme.toml` by hand, run `bunx breacan build` to write the files again.
+You get `ports/react-native/tokens.ios.ts` for iOS and `ports/react-native/tokens.android.ts` for Android, and Preview adds a column for each. `--yes` also installs the Apple and Material addons, so iOS follows Apple's design system and Android follows Material's. Use `--no-systems` instead to install neither.
 
-## Next
+### Next
 
-- Add an output, such as Tailwind: `bunx breacan add tailwind`. Run `bunx breacan add` to list them all.
+- After you edit `theme.toml` by hand, run `bunx breacan build`. `bunx breacan check` fails when a file no longer matches.
+- Add another output, such as Tailwind: `bunx breacan add tailwind`. `bunx breacan add` lists the addons.
+- Set how far a platform follows its design system in [Settings](docs/settings.md).
 - Learn what each word means in the [glossary](docs/glossary.md).
 - Read how `theme.toml` works in the [reference](docs/core.md).
 - Build apps on a kit with the [breacan plugin](plugins/breacan/README.md) for Claude Code and Codex.

@@ -234,7 +234,7 @@ document.addEventListener("focusin", (event) => {
 });
 
 // Who set a property's value, in the words studio's sources use: the theme's own file or an input it runs is the theme's name, a
-// kit by its name, a base by its design language's name, and a value no role gives is the component's own default.
+// kit by its name, a base by its design system's name, and a value no role gives is the component's own default.
 const ORIGIN = {
   theme: () => state.theme,
   kit: () => (state.kits.length === 1 ? state.kits[0] : "A kit your theme uses"),
@@ -329,7 +329,7 @@ const property = (row) => {
     make("dt", { text: "Value" }), make("dd", { class: "value" }, drawn && HEX.test(drawn) && make("span", { class: "swatch", style: `background: ${drawn}`, "aria-hidden": "true" }), make("code", { text: drawn ?? "Not a single value" })),
     own && make("dd", { class: "platform-value" }, `${frameName(details.frame).replace(/^the /, "The ")} resolution's own value is `, make("code", { text: own }), ". The frame draws another."),
     make("dt", { text: "Set by" }), make("dd", { "data-origin": row.origin, text: ORIGIN[row.origin](row.set) }),
-    // The frame's design language's own source for the role: published, derived, judged or kept.
+    // The frame's design system's own source for the role: published, derived, judged or kept.
     row.source && make("dt", { text: "Source" }),
     row.source && make("dd", { class: "source", "data-source": row.source.source, title: row.source.note },
       SOURCE[row.source.source](row.source.base), row.source.token && ", as ", row.source.token && make("code", { text: row.source.token }))),

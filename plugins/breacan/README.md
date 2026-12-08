@@ -4,7 +4,7 @@ Agent skills for Breacán: `make-kit` makes or changes a kit, and `use-kit` puts
 
 ## Install
 
-Install from the Breacán market in this repo: `claude plugin marketplace add kickinrad/breacan`, then `claude plugin install breacan@breacan`. In Codex, use `codex plugin add`. The engine itself installs with `mise use github:kickinrad/breacan`.
+Install from the Breacán market in this repo: `claude plugin marketplace add kickinrad/breacan`, then `claude plugin install breacan@breacan`. In Codex, use `codex plugin add`. Breacán itself is an npm package: `bunx breacan init` starts a project with it (see the [README](../../README.md)).
 
 ## Usage
 
