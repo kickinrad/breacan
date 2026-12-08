@@ -117,7 +117,7 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
   - Allow `platforms` in `breacan.config.ts` to enable any known platform (`web`, `ios`, `android`) even without an output targeting it; still fail on unknown platform names. Remove `OutputPart.snippet` and `fontsFrom` (fail loudly via `removed`). Export any helper needed from `packages/core/src/css.ts` so Material and Apple can reuse `stylesheet()`. Update `docs/addons.md` and `docs/settings.md`.
   - `Demo:` Unit tests prove `platforms: { ios: "theme", android: "theme" }` activates iOS and Android on a Web-only project, unknown platform names still fail, and `fontsFrom` fails loudly with an upgrade message.
 
-- [ ] **T1.4 — Rename a platform's "setting" to Blend**
+- [x] **T1.4 — Rename a platform's "setting" to Blend**
   - `Route:` `implementation-hard`
   - `Blocked by:` T1.3
   - `Files (shared):` `packages/core/src/look.ts`, `packages/core/src/platforms.ts`, `packages/core/src/builtins.ts`, `packages/core/bin/breacan.mjs`, `docs/settings.md`
@@ -213,3 +213,5 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 - 2026-12-08: PR 1 is kickinrad/breacan#313. Review round 1 failed (reviewer and Codex): layer path safety, a hook that calls itself, a dropped mode override in `stylesheet()`, `follows: "tartan"` refused, and a design system's own check. Eleven items fixed in `258c598`, `d61c06b`, `e2a52bb`; 663 pass. Round 2 closed nine and left two: the write must use the validated destination, and a system's check must not run with its platforms off.
 - 2026-12-08: owner decision: a platform's "setting" and `breacan look` become Blend. It is task T1.4 on PR 1, with decisions 1 and 6 reworded. AGY relayed it and the owner confirmed it here.
 - 2026-12-08: the AGY session's read of PR 1 timed out after 30 min (its composer was not ready). No fit read yet.
+- 2026-12-08: T1.4 done (`c8c7c70`, implementation-hard): `blend` in the config, `breacan blend` in the CLI and Studio; `setting` and `breacan look` fail with the line to write. Demo passed first try.
+- 2026-12-08: PR 1 merged (#313, `20d9354`) after four review rounds. Rounds 2 to 4 were path safety: a hand-written link walk was replaced by a rule that a written path holds no `..`, with real destinations compared before any write. 674 pass, no golden moved. Issue #314 holds one path note. Lesson: path hardening widened each round past the Acceptance; from round 4 the reviewer was told what counts as a blocker, and the round after was checked against the reproductions only.
