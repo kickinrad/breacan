@@ -44,3 +44,31 @@ test("whole gives every mode block every property, through stylesheet too", () =
 test("a second mode with no media query is refused by name", () => {
   expect(() => modeStylesheet([of(day, { "--a": "1" }), of({ name: "dusk", scheme: "dark" }, { "--a": "2" })])).toThrow("css: the mode dusk has no media query");
 });
+
+test("two token paths that give one custom property name stay apart, each in its place in every mode block", () => {
+  // probe.one.two and probe.one-two both write --probe-one-two. Each keeps its own declaration, in token order, so the
+  // later one wins in :root, and the night block still carries the one that differs. The expected text is what the
+  // stylesheet gave before mode blocks were shared with modeStylesheet (origin/main at 428def8).
+  const token = (path: string, value: number) => ({ path, segments: path.split("."), type: "dimension" as const, value: { value, unit: "px" as const } });
+  const modes = [[day, 2], [night, 3]].map(([mode, px]) => ({ mode, tokens: [token("probe.one.two", px as number), token("probe.one-two", 1)] })) as unknown as Permutation[];
+  expect(stylesheet(modes)).toBe(`:root {
+  color-scheme: light;
+  --probe-one-two: 2px;
+  --probe-one-two: 1px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --probe-one-two: 3px;
+  }
+}
+[data-theme="day"] {
+  color-scheme: light;
+  --probe-one-two: 2px;
+}
+[data-theme="night"] {
+  color-scheme: dark;
+  --probe-one-two: 3px;
+}
+`);
+});

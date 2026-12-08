@@ -6,7 +6,7 @@
 // gives its layers with no output of its addon installed, and an own addon lists screens, panels, checks, rules and
 // actions with none. Each runs through the real CLI on a project in a temp folder.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -67,7 +67,8 @@ const project = ({ fruit = FRUIT(), app = APP, config = "addons: [fruit, app]" }
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
-  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
+  // A run that never returns (a hook that waits on itself) is killed, so the test fails rather than hangs.
+  const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir, timeout: 60_000 });
   return { exitCode, stdout: stdout.toString(), stderr: stderr.toString() };
 };
 const probe = (dir: string, ...args: string[]) => JSON.parse(breacan(dir, "probe", ...args).stdout);
@@ -107,6 +108,10 @@ test("a system's renderer that draws no platform that is on, throws, breaks the 
   expect(probe(bare, "render", "fruit", "ios").error).toBe('the renderer of the system "fruit" gives no selector for button\'s root in its anatomy table');
   const asks = project({ fruit: FRUIT(undefined, 'render: ({ output }) => output("app"),') });
   expect(probe(asks, "render", "fruit", "ios").error).toBe('the renderer of the system "fruit" failed: the system fruit asks for the output "app": a design system\'s renderer and layers cannot ask for an output');
+  const layers = project({ fruit: FRUIT(undefined, 'render: ({ layer }) => layer("ios"),') });
+  expect(probe(layers, "render", "fruit", "ios").error).toBe('the renderer of the system "fruit" failed: the system fruit asks for layer("ios"): a design system\'s renderer and layers cannot ask for a layer');
+  // Web's renderer is Tartan's now: asking for the old name says which to write.
+  expect(probe(layers, "render", "web").error).toBe('there is no renderer "web": Tartan draws Web now, so write render("tartan") (renderers: tartan, fruit)');
 });
 
 test("an output gets the layers of the system a platform follows, each from the nearest base in its chain that has it", () => {
@@ -137,9 +142,13 @@ test("a layer hook that throws, gives the wrong shape, leaves the output's folde
   expect(fails('webFiles: () => "fruit.css",')).toContain("the webFiles of the system fruit must return a list of { path, content }: path is a string, and content is a string or bytes");
   expect(fails('dtcgFiles: () => [{ path: "../out.json", content: "{}" }],')).toContain('the dtcgFiles of the system fruit gives the path "../out.json", which is not inside the output\'s folder; give a path from it, such as "md-sys.css"');
   expect(fails('webFiles: () => [{ path: "/etc/x.css", content: "" }],')).toContain('the webFiles of the system fruit gives the path "/etc/x.css", which is not inside the output\'s folder');
+  // An absolute path is refused even when it lies inside the project, since it names no place in the output's folder.
+  expect(fails('webFiles: () => [{ path: process.cwd() + "/inside.css", content: "" }],')).toMatch(/the webFiles of the system fruit gives the path "\/[^"]*\/inside\.css", which is not inside the output's folder/);
   expect(fails('webFiles: () => [{ path: "a/..", content: "" }],')).toContain('the webFiles of the system fruit gives the path "a/..", which is not inside the output\'s folder');
   expect(fails('webFiles: () => [{ path: "./", content: "" }],')).toContain('the webFiles of the system fruit gives the path "./", which is not inside the output\'s folder');
   expect(fails('webFiles: () => [{ path: "sys/", content: "" }],')).toContain('the webFiles of the system fruit gives the path "sys/", which is not inside the output\'s folder');
+  // A hook that asks for a layer would ask for itself and never return: it is refused by name.
+  expect(fails('webLayer: ({ layer }) => layer("web").webLayer(),')).toContain('the webLayer of the system fruit failed: the system fruit asks for layer("web"): a design system\'s renderer and layers cannot ask for a layer');
   expect(fails('webFiles: ({ output }) => output("app"),')).toContain('the webFiles of the system fruit failed: the system fruit asks for the output "app": a design system\'s renderer and layers cannot ask for an output');
   // A platform that is off has no layer.
   const off = project({ app: APP.replace('const web = layer("web");', 'const web = layer("android");') });
@@ -164,6 +173,41 @@ test("a base's renderer and layers belong to a design system's base, with draws 
   expect(fails(FRUIT().replace('draws: ["ios"]', 'draws: ["tv"]'))).toContain('fruit-system: the draws of the base "fruit" must list platforms, each once (platforms: web, ios, android), not ["tv"]');
   const twin = FRUIT().replace("  }),\n] });", '  }),\n  defineOutput({ name: "fruit", write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n] });').replace("import { defineAddon, defineBase }", "import { defineAddon, defineBase, defineOutput }");
   expect(fails(twin)).toContain('fruit-system: the base "fruit" and the output "fruit" both have a renderer, and render(name) finds one by its name; keep one');
+});
+
+test("a design system's own check gets the settings of the platforms it draws that are on, and a failing one refuses build before it writes, and check", () => {
+  // fruit's check fails while dim.txt is there, naming each platform it was given with its setting.
+  const checked = FRUIT().replace("    render: (context)", '    checks: [{ name: "dim", run: async ({ platforms, read }) => (await read("dim.txt").then(() => true, () => false)) ? [{ message: "too dim on " + Object.entries(platforms).map(([name, each]) => name + " at " + each.setting).join(", ") }] : [] }],\n    render: (context)');
+  const dir = project({ fruit: checked, config: 'addons: [fruit, app], platforms: { ios: "branded" }' });
+  expect(breacan(dir, "build").stderr).toBe("");
+  const receipt = read(dir, "breacan.receipt.json");
+  unlinkSync(join(dir, "app/layer.css"));
+  writeFileSync(join(dir, "dim.txt"), "");
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(1);
+  // Web is on too, but fruit draws iOS alone, so its check gets iOS's setting and no other.
+  expect(built.stderr).toContain("fruit-system/dim: too dim on ios at branded");
+  // Refused before anything is written: the file it removed is not back, and the receipt is the last build's.
+  expect(existsSync(join(dir, "app/layer.css"))).toBe(false);
+  expect(read(dir, "breacan.receipt.json")).toBe(receipt);
+  const checkedRun = breacan(dir, "check");
+  expect(checkedRun.exitCode).toBe(1);
+  expect(checkedRun.stderr).toContain("fruit-system/dim: too dim on ios at branded");
+});
+
+test("a system whose platforms are all off adds nothing to the build, and its family resolves when its renderer is asked", () => {
+  // fruit's values do not hold: a build that resolves its family fails.
+  const broken = FRUIT().replace(/tokens: \(\) => .*\n/, 'tokens: () => ({ tokens: { space: { $type: "dimension", md: { $value: "wide" } } } }),\n');
+  const off = project({ fruit: broken, config: "addons: [fruit, app], platforms: { ios: false }" });
+  expect(breacan(off, "build").stderr).toBe("");
+  expect(breacan(off, "check").exitCode).toBe(0);
+  // iOS is on and follows Tartan, so nothing needs fruit's family until its renderer is asked to draw.
+  const elsewhere = project({ fruit: broken, config: 'addons: [fruit, app], platforms: { ios: { follows: "tartan" } }' });
+  expect(breacan(elsewhere, "build").stderr).toBe("");
+  expect(probe(elsewhere, "render", "fruit", "ios").error).toContain("fruit");
+  const drawn = FRUIT(undefined, "render: (context) => { const page = renderTartan(context); return { ...page, html: page.html.replace(\"<body\", `<body data-systems=\"${Object.keys(context.systems).join(\",\")}\"`) }; },");
+  const lazy = project({ fruit: drawn, config: 'addons: [fruit, app], platforms: { ios: { follows: "tartan" } }' });
+  expect(probe(lazy, "render", "fruit", "ios").html).toContain('data-systems="tartan,fruit"');
 });
 
 // A project's own addon with no part at all: a screen, a panel, a check, a lint rule and an action, on the addon itself.
@@ -229,6 +273,14 @@ test("only a project's own addon carries screens, panels, checks, rules and acti
   expect(fails(OWN.replace('summary: "Wave at the theme.", ', ""))).toContain('my-app: an action of the addon my-app must be { name, summary, run }');
   expect(fails(OWN.replace(/checks: \[.*\],\n/, 'checks: { name: "brand" },\n'))).toContain("my-app: the checks of the addon my-app must be a list of { name, run }");
   expect(fails(OWN.replace(/actions: \[.*\],\n/, 'actions: "wave",\n'))).toContain("my-app: the actions of the addon my-app must be a list of { name, summary, run }");
+  // A check or an action of the own addon's that an output already has is refused: its name keys it.
+  const output = (field: string) => OWN.replace("parts: [],", `parts: [defineOutput({ name: "site", write: () => [], ${field} })],`).replace("import { defineAddon, defineCommand }", "import { defineAddon, defineCommand, defineOutput }");
+  expect(fails(output('checks: [{ name: "brand", run: () => [] }]'))).toContain('my-app has two checks named "brand", and a check\'s name is its problems\' kind, my-app/brand');
+  expect(fails(output('actions: [{ name: "wave", summary: "Wave.", run: () => {} }]'))).toContain('my-app has two actions named "wave"');
+  const waves = own();
+  writeFileSync(join(waves, "late.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "late", parts: [defineOutput({ name: "site", write: () => [], actions: [{ name: "wave", summary: "Wave.", run: () => {} }] })] });\n');
+  writeFileSync(join(waves, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport mine, { probe } from "./own.ts";\nimport late from "./late.ts";\nexport default defineConfig({ addons: [mine, probe, late] });\n');
+  expect(breacan(waves, "build").stderr).toContain('late and my-app both provide an action named "wave"');
   // An own entry takes a name an output's panel already has: panel(name) could not tell them apart.
   const clash = OWN.replace("parts: [],", 'parts: [defineOutput({ name: "notes", write: () => [], panel: { title: "Notes", page: () => ({ html: "" }) } })],').replace("import { defineAddon, defineCommand }", "import { defineAddon, defineCommand, defineOutput }");
   expect(fails(clash)).toContain('my-app: two panels are named "notes", and panel(name) finds one by its name');

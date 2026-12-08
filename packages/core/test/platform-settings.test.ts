@@ -165,15 +165,39 @@ test("one function picks who draws a platform: the nearest renderer in its syste
   expect(() => drawerOf([alone], "android", "fruit")).toThrow("nothing draws android: no design system in fruit's chain (fruit) has a renderer for it, and tartan is not installed");
   // A chain that comes back to a base fails, naming the loop, rather than walk forever.
   const loop: Addon = { name: "fruit", parts: [{ ...fruitBase, base: "pip" }, { kind: "base", name: "pip", base: "fruit", tokens: () => ({ tokens: {} }) }] };
-  expect(() => drawerOf([builtins, loop], "android", "fruit")).toThrow("the base fruit starts from itself through fruit → pip");
+  expect(() => drawerOf([builtins, loop], "android", "fruit")).toThrow('base "fruit" starts from itself (fruit → pip → fruit)');
+  // A base the chain names that no addon has ends nothing silently: it fails, naming the missing base.
+  const orphan: Addon = { name: "fruit", parts: [{ ...fruitBase, base: "pip" }] };
+  expect(() => drawerOf([builtins, orphan], "android", "fruit")).toThrow('base "pip" is not one this project has (bases: tartan, fruit)');
 });
 
 test("a platforms map that is not a table, an empty setting and following the foundation by name each fail", () => {
   const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
   expect(fails('"branded"')).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
   expect(fails('{ ios: " " }')).toContain('breacan.config.ts: platforms.ios is empty; give a setting such as "theme" or "branded"');
-  // Breacán's foundation is no design system, so a platform follows it only by having no system of its own.
-  expect(fails('{ ios: { follows: "tartan" } }')).toContain('breacan.config.ts: platforms.ios follows "tartan", which is not a design system here (systems: fruit, mint)');
+});
+
+test("a platform follows Tartan by name, and takes Tartan's family on a theme founded on another system", () => {
+  // The theme's foundation is fruit, a design system, as a theme on Material has it: its own family holds fruit's values.
+  const dir = project('{ web: { follows: "tartan" }, ios: { follows: "tartan", setting: "branded" } }');
+  writeFileSync(join(dir, "theme.toml"), `name = "p"\nfoundation = "fruit"\n\n[roles]\nspace.md = "99px"\n`);
+  expect(breacan(dir, "build").stderr).toBe("");
+  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", setting: "theme" }, ios: { follows: "tartan", setting: "branded" }, android: { follows: "mint", setting: "theme" } });
+  // Web's stylesheet is Tartan's family with the theme over it: the theme's spacing, and none of fruit's own tokens.
+  const css = read(dir, "src/styles/tokens.css");
+  expect(css).toContain("--space-md: 99px;");
+  expect(css).not.toContain("--fruit-gap");
+  // iOS at branded takes Tartan's spacing, not fruit's 11px or the theme's 99px.
+  const ios = JSON.parse(read(dir, "app.json")).ios;
+  expect(ios.follows).toBe("tartan");
+  expect([11, 99]).not.toContain(ios.md.value);
+  expect(ios.gap).toBeUndefined();
+  // Following the foundation by its name is the same as following it by default.
+  const named = project('{ web: { follows: "tartan" } }');
+  const plain = project();
+  expect(breacan(named, "build").stderr).toBe("");
+  expect(breacan(plain, "build").stderr).toBe("");
+  expect(read(named, "src/styles/tokens.css")).toBe(read(plain, "src/styles/tokens.css"));
 });
 
 test("an output's old platform, a base's defaultFor without system, and a malformed system fail when the project loads", () => {

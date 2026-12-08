@@ -116,6 +116,25 @@ test("an output may not write an input, the receipt or outside the project, and 
   }
 });
 
+test("an output may not write an input or the receipt through a link inside the project, and nothing is written when one tries", () => {
+  const cases: [string, (dir: string) => void, string][] = [
+    ["skin.css", (dir) => symlinkSync("theme.toml", join(dir, "skin.css")), "which leads to an input of the build"],
+    ["seal.json", (dir) => symlinkSync("breacan.receipt.json", join(dir, "seal.json")), "which leads to the receipt"],
+    ["here/theme.toml", (dir) => symlinkSync(".", join(dir, "here")), "which leads to an input of the build"],
+  ];
+  for (const [path, link, message] of cases) {
+    const dir = project(withAddon(writes(path)));
+    link(dir);
+    const theme = readFileSync(join(dir, "theme.toml"), "utf8");
+    const result = breacan(dir, "build");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(`output out writes ${path}, ${message}`);
+    expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(theme);
+    expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
+    expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+  }
+});
+
 test("two outputs writing one path fail naming both", () => {
   const result = breacan(project(withAddon(writes("src/styles/tokens.css"))), "build");
   expect(result.exitCode).toBe(1);
