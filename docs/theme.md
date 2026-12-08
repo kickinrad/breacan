@@ -19,19 +19,19 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
 | `foundation` | The full set the theme stands on: `"breacan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the platform base its chain holds, the chains of the themes it uses included, or on Breacán when there is none. A chain with two platform bases fails, and so does a `foundation` the chain contradicts. |
 | `theme` | The theme or themes this one brings in: a kit's theme.toml by its path, or an installed package that exports one (see [Kits](theme.md#kits)). A list layers several, later over earlier. A kit is a foundation plus a theme, and `theme` names the theme part: Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. |
-| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.platform.<name>.roles]` and `[modes.<mode>.platform.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
+| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.system.<name>.roles]` and `[modes.<mode>.system.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
 | `[fonts]` | The theme's faces: `body`, `display` and `mono`, each a family or a list of families with the fallbacks last, and `icon`, the icon set's name (see [Fonts](theme.md#fonts)). |
 | `[derived]` | Colours computed from the palette or the theme's roles, by name (see [Derived colours](theme.md#derived-colours)). |
 | `[contrast]` | Named exceptions to a role pair's contrast floor, each `[contrast.exceptions.<name>]`, and the pairs the theme requires, `[[contrast.pairs]]` (see [Contrast](theme.md#contrast)). |
-| `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared platform's base sets (`[platform.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
-| `[system.<name>.roles]` | Role paths that design system `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[system.<name>]` table, even an empty one, declares the system: see [Design systems](platforms.md#design-systems). `[platform.<name>.*]`, the older name, reads the same; a path set under both fails. |
+| `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared platform's base sets (`[system.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
+| `[system.<name>.roles]` | Role paths that design system `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[system.<name>]` table, even an empty one, declares the system: see [Design systems](platforms.md#design-systems). |
 | `[components]` and `[system.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see [Components](components.md)). |
 
 An old `base` key fails and says to write `foundation` and `theme`.
 
-The default mode has one home: the plain `[palette]`, `[roles]`, `[components]` and `[platform.<name>.*]` tables. A mode's tables add to them, so it states only what differs: `[modes.day.palette]` gives day's `ground`, and `[modes.day.roles]` sets the roles that change. A role value `day.ground` is the colour `ground` has in the mode `day`, in every mode (a document cannot alias across its modes). So a snackbar can take the other mode's surface. A `[components]` value with a dot is a known token path first, else another mode's palette colour in the same form.
+The default mode has one home: the plain `[palette]`, `[roles]`, `[components]` and `[system.<name>.*]` tables. A mode's tables add to them, so it states only what differs: `[modes.day.palette]` gives day's `ground`, and `[modes.day.roles]` sets the roles that change. A role value `day.ground` is the colour `ground` has in the mode `day`, in every mode (a document cannot alias across its modes). So a snackbar can take the other mode's surface. A `[components]` value with a dot is a known token path first, else another mode's palette colour in the same form.
 
 Every mode has a scheme: the one it states, else the one the base chain declares for a mode of that name (Material declares `light` and `dark`). A mode with neither fails and names the theme's modes and the chain's. The build also checks a mode's scheme against its colours. A light mode whose `color.surface.default` is darker than its `color.text.default` (or a dark one lighter) fails, naming the mode and the `scheme` line to add.
 
@@ -39,7 +39,7 @@ A theme with no `[modes]` has the chain's modes, each with the query of its sche
 
 A `[roles]` path must be a core role, and each value must have the role's type. A misspelled role, or a colour given to a corner, fails and names the role. A platform's own role set under `[roles]` fails and names the table to use.
 
-A `[platform.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a design system the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[platform.<name>]` holds only `roles` and `components`.
+A `[system.<name>.roles]` path must be one that base `<name>` sets outside the core roles, and `<name>` must be a design system the project has. A core role set there fails and points back to `[roles]`. So does a platform name that aliases a core role, such as `md.sys.color.surface`, and the error names the core role to set. `[system.<name>]` holds only `roles` and `components`.
 
 ### Kits
 
@@ -78,7 +78,7 @@ A platform's own name that follows a font role follows the theme's face too, suc
 
 A mode's `[modes.<mode>.roles]` fields add to the theme's own for that mode.
 
-A platform's own text tokens are set under `[platform.<name>.roles]` the same way, part by part. A face there also takes `body`, `display` or `mono`, and a weight takes a number.
+A platform's own text tokens are set under `[system.<name>.roles]` the same way, part by part. A face there also takes `body`, `display` or `mono`, and a weight takes a number.
 
 ### Derived colours
 
@@ -91,7 +91,7 @@ A platform's own text tokens are set under `[platform.<name>.roles]` the same wa
 | `{ best = ["<colour>", …], on = "<colour>" }` | The colour of `best` with the highest contrast on `on`. With a list in `on`, the one whose lowest contrast across them is highest. |
 | `{ text = "<colour>", toward = "<colour>", on = ["<colour>", …], ratio = 4.5 }` | `text`, mixed toward `toward` in 1% steps until it reads at `ratio` (default 4.5) on every colour of `on`. A mix that never reaches it fails. |
 
-A rule reads a palette name, a derived name, `<mode>.<name>` (that colour in another mode) or a hex. It also reads a role path the theme sets in `[roles]` or `[platform.<name>.roles]`, as the mode sets it. So `tint = "color.accent.default"` follows the theme's accent in each mode.
+A rule reads a palette name, a derived name, `<mode>.<name>` (that colour in another mode) or a hex. It also reads a role path the theme sets in `[roles]` or `[system.<name>.roles]`, as the mode sets it. So `tint = "color.accent.default"` follows the theme's accent in each mode.
 
 The build computes each entry after every entry it reads, and otherwise in the table's order, each in every mode before the next. So an entry may read another in any mode (`day.primary-container`), and a kit's entry may read one its theme adds. Entries that read each other fail, naming the cycle.
 

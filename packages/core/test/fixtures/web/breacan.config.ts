@@ -5,7 +5,7 @@
 import { defineAddon, defineBase, defineCommand, defineConfig } from "breacan";
 import web from "breacan/web";
 
-// A stand-in platform base with one component token of its own, for the [platform.<name>.components] checks.
+// A stand-in platform base with one component token of its own, for the [system.<name>.components] checks.
 const plat = defineAddon({ name: "plat-addon", parts: [defineBase({
   name: "plat", base: "neutral", system: true,
   tokens: () => ({ tokens: { comp: { fab: { root: { size: { $type: "dimension", $value: { value: 56, unit: "px" } } } } } } }),

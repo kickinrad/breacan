@@ -61,7 +61,7 @@ test("check --json reports the foundation, the kits and who supplied each value,
   expect(light["corner.control"]).toBeUndefined();
   expect(light["color.surface.default"]).toBeUndefined();
   expect(new Set(Object.values(light).map((each) => each.source))).toEqual(new Set(["theme", "kit"]));
-  // The platform's own tokens: one the theme sets in [platform.plat.roles], one it leaves.
+  // The platform's own tokens: one the theme sets in [system.plat.roles], one it leaves.
   expect(light["plat.radius"]).toEqual({ source: "theme" });
   expect(light["plat.gap"]).toBeUndefined();
   // An input's palette colour and its own token are the theme's, as is the display face, which follows the body face the

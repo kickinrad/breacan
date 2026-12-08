@@ -292,7 +292,7 @@ test("a mode's [modes.<name>.components] reaches the stylesheet as a @media bloc
   expect(fails('[modes]\ndefault = "night"\nscheme = "light"\n[modes.day]\nmedia = "(x)"\nscheme = "light"\n[modes.day.components]\n"comp.card.root.background" = "dusk.paper"')).toContain("modes.day.components comp.card.root.background");
 });
 
-test("a bad components or [platform.<name>.components] entry fails, naming it", () => {
+test("a bad components or [system.<name>.components] entry fails, naming it", () => {
   const fails = (theme: string, message: string) => {
     const { exitCode, out } = breacan(project(theme), "build");
     expect(exitCode).not.toBe(0);
@@ -303,9 +303,9 @@ test("a bad components or [platform.<name>.components] entry fails, naming it", 
   fails('[components]\n"comp.chip.root.background" = "corner.full"', "components comp.chip.root.background is a color, but corner.full is a dimension");
   fails('[components]\n"comp.chip.root.background" = "4px"', "components comp.chip.root.background is a color, not a dimension");
   fails('[roles.comp.chip.root]\nheight = "4px"', "roles comp.chip.root.height is a component token; set it under components");
-  fails('[platform.plat.components]\n"comp.chip.root.height" = "4px"', "platform.plat.components comp.chip.root.height is in the component spec; set it under components");
-  fails('[platform.plat.components]\n"comp.fab.root.size.big" = "56px"', "platform.plat.components comp.fab.root.size.big is not a component token base plat has");
-  fails('[platform.neutral.components]\n"comp.fab.root.size" = "56px"', "the platform neutral names a base that is not a design system (systems: plat)");
+  fails('[system.plat.components]\n"comp.chip.root.height" = "4px"', "system.plat.components comp.chip.root.height is in the component spec; set it under components");
+  fails('[system.plat.components]\n"comp.fab.root.size.big" = "56px"', "system.plat.components comp.fab.root.size.big is not a component token base plat has");
+  fails('[system.neutral.components]\n"comp.fab.root.size" = "56px"', "the platform neutral names a base that is not a design system (systems: plat)");
 });
 
 test("the page shows every component in every combination and state, and every screen", () => {
@@ -345,7 +345,7 @@ test("every control has a name and every id is unique", () => {
   expect(ids.length).toBe(new Set(ids).size);
 });
 
-test("[platform.<name>.components] sets a component token the platform base has of its own", async () => {
+test("[system.<name>.components] sets a component token the platform base has of its own", async () => {
   const fab = defineBase({ name: "fabbed", base: "neutral", tokens: () => ({ tokens: { comp: { fab: { root: { size: { $type: "dimension", $value: { value: 56, unit: "px" } } } } } } }) });
   const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), fab];
   const theme: Theme = { file: "theme.toml", name: "t", base: "fabbed", palette: {}, roles: {}, platform: {}, platformComponents: { fabbed: { "comp.fab.root.size": "64px" } } };
