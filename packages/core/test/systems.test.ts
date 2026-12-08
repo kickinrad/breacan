@@ -141,6 +141,8 @@ test("a layer hook that throws, gives the wrong shape, leaves the output's folde
   expect(fails("webLayer: () => 42,")).toContain("the webLayer of the system fruit must return the stylesheet's text, not 42");
   expect(fails('webFiles: () => "fruit.css",')).toContain("the webFiles of the system fruit must return a list of { path, content }: path is a string, and content is a string or bytes");
   expect(fails('dtcgFiles: () => [{ path: "../out.json", content: "{}" }],')).toContain('the dtcgFiles of the system fruit gives the path "../out.json", which is not inside the output\'s folder; give a path from it, such as "md-sys.css"');
+  // A `..` that a join would make vanish is still refused, before any join reads it.
+  expect(fails('webFiles: () => [{ path: "ordinary/../made.txt", content: "" }],')).toContain('the webFiles of the system fruit gives the path "ordinary/../made.txt", which holds ".."; give the path without it');
   expect(fails('webFiles: () => [{ path: "/etc/x.css", content: "" }],')).toContain('the webFiles of the system fruit gives the path "/etc/x.css", which is not inside the output\'s folder');
   // An absolute path is refused even when it lies inside the project, since it names no place in the output's folder.
   expect(fails('webFiles: () => [{ path: process.cwd() + "/inside.css", content: "" }],')).toMatch(/the webFiles of the system fruit gives the path "\/[^"]*\/inside\.css", which is not inside the output's folder/);

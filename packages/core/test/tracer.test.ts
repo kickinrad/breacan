@@ -190,6 +190,50 @@ test("a first build writes into folders that are not there yet, and one through 
   expect(checked.exitCode).toBe(0);
 });
 
+test("a link to nothing yet whose own text climbs through a linked folder writes where the filesystem leads, and check passes", () => {
+  // alias.txt -> nested/hop/../made.txt, and nested/hop -> ../other/sub: the `..` steps up from other/sub, not from nested/hop.
+  const dir = project(withAddon(writes("alias.txt")));
+  mkdirSync(join(dir, "nested"));
+  mkdirSync(join(dir, "other/sub"), { recursive: true });
+  symlinkSync("../other/sub", join(dir, "nested/hop"));
+  symlinkSync("nested/hop/../made.txt", join(dir, "alias.txt"));
+  const built = breacan(dir, "build");
+  expect(built.stderr).toBe("");
+  expect(built.exitCode).toBe(0);
+  expect(readFileSync(join(dir, "other/made.txt"), "utf8")).toBe("x");
+  expect(existsSync(join(dir, "nested/made.txt"))).toBe(false);
+  const checked = breacan(dir, "check");
+  expect(checked.stderr).toBe("");
+  expect(checked.exitCode).toBe(0);
+});
+
+test("an output may not write the theme a config names from the root with a leading slash", () => {
+  const dir = project(`export default { paths: { theme: "/design/theme.toml" }, addons: [{ name: "extra", contract: 2, parts: [${writes("design/theme.toml")}] }] };\n`);
+  mkdirSync(join(dir, "design"));
+  cpSync(join(dir, "theme.toml"), join(dir, "design/theme.toml"));
+  rmSync(join(dir, "theme.toml"));
+  const theme = readFileSync(join(dir, "design/theme.toml"), "utf8");
+  const result = breacan(dir, "build");
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("output out writes design/theme.toml, which is an input of the build");
+  expect(readFileSync(join(dir, "design/theme.toml"), "utf8")).toBe(theme);
+  expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+});
+
+test("the receipt holds the theme a config names from the root with a leading slash", () => {
+  const dir = project('export default { paths: { theme: "/design/theme.toml" } };\n');
+  mkdirSync(join(dir, "design"));
+  cpSync(join(dir, "theme.toml"), join(dir, "design/theme.toml"));
+  rmSync(join(dir, "theme.toml"));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const held = JSON.parse(readFileSync(join(dir, "breacan.receipt.json"), "utf8")) as { inputs: { path: string }[] };
+  expect(held.inputs.map((each) => each.path)).toContain("design/theme.toml");
+  appendFileSync(join(dir, "design/theme.toml"), "\n# edited\n");
+  const checked = breacan(dir, "check");
+  expect(checked.exitCode).toBe(1);
+  expect(checked.stderr).toContain("design/theme.toml changed since the last build");
+});
+
 test("a stale output that is a link onto a file this build writes is not removed through the link", () => {
   const dir = project(withAddon(writes("alias.txt")));
   symlinkSync("made.txt", join(dir, "alias.txt"));
