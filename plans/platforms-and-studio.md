@@ -2,7 +2,7 @@
 title: "Platforms, frameworks and a three-place studio"
 slug: platforms-and-studio
 type: plan
-status: in-progress
+status: done
 priority: high
 project: breacan
 run: here
@@ -116,20 +116,20 @@ Wide changes go as expand, migrate, contract. The build reads `[system.*]` besid
 
 Each check fails at today's main (75370b8).
 
-- [ ] In an empty folder, `breacan init --yes` then `breacan studio` shows a button in Preview inside a browser mockup. The terminal's first next step is `breacan studio`.
-- [ ] Studio's nav holds exactly Theme, Preview and Files. No visible text on any place contains adaptation, output or Look, and the studio-prose script passes.
+- [x] In an empty folder, `breacan init --yes` then `breacan studio` shows a button in Preview inside a browser mockup. The terminal's first next step is `breacan studio`.
+- [x] Studio's nav holds exactly Theme, Preview and Files. No visible text on any place contains adaptation, output or Look, and the studio-prose script passes.
 - [ ] Boombox's Files place shows a CSS card and a React Native card under Your apps, and the React Native card names iOS and Android beside its two files. Its build writes `tokens.ios.ts` and `tokens.android.ts` and no preview `index.html`.
 - [ ] In Boombox's Preview, moving the iOS setting from Branded to Apple changes the iOS column's accent. The change is written under `platforms` in `breacan.config.ts`, and `breacan check` passes.
-- [ ] Tokyo Material's config holds no Look option and its Files place shows one CSS card under Your apps. A kit with no foundation shows "Default" and builds web files with no `--md-sys-` name in them.
-- [ ] Editing a row in Theme's "All values" writes `theme.toml`, and the new value appears in that row.
-- [ ] On a fixture with a failing pair, the badge reads "1 problem" on every place and opens the panel there. Fix clears it.
-- [ ] A test counts one read of the kit for each studio refresh.
-- [ ] The DESIGN.md of a kit on Material 3 has a "From Material 3" section. Its skill folder holds Material's reference. Its build writes a manifest for each agent named, and `agy plugin validate` passes on the result.
-- [ ] A kit with no action, screen or panel of its own shows no Project place.
-- [ ] On a fixture with Material and React Native, setting iOS to follow Material draws the iOS column in Material's components and writes Material's values to `tokens.ios.ts`. Setting `android: false` writes no `tokens.android.ts` and shows no Android column.
-- [ ] In a fresh project, `breacan add react-native --yes` installs Apple and Material, and the flag for no installs neither and leaves both platforms following the foundation.
-- [ ] Guard, not red: a kit at the default setting keeps its CSS bytes, apart from moves the PR names.
-- [ ] Outside proof: a fresh agent with only the README goes from an empty folder to naming its iOS file, with no question asked.
+- [x] Tokyo Material's config holds no Look option and its Files place shows one CSS card under Your apps. A kit with no foundation shows "Default" and builds web files with no `--md-sys-` name in them.
+- [x] Editing a row in Theme's "All values" writes `theme.toml`, and the new value appears in that row.
+- [x] On a fixture with a failing pair, the badge reads "1 problem" on every place and opens the panel there. Fix clears it.
+- [x] A test counts one read of the kit for each studio refresh.
+- [x] The DESIGN.md of a kit on Material 3 has a "From Material 3" section. Its skill folder holds Material's reference. Its build writes a manifest for each agent named, and `agy plugin validate` passes on the result.
+- [x] A kit with no action, screen or panel of its own shows no Project place.
+- [x] On a fixture with Material and React Native, setting iOS to follow Material draws the iOS column in Material's components and writes Material's values to `tokens.ios.ts`. Setting `android: false` writes no `tokens.android.ts` and shows no Android column.
+- [x] In a fresh project, `breacan add react-native --yes` installs Apple and Material, and the flag for no installs neither and leaves both platforms following the foundation.
+- [x] Guard, not red: a kit at the default setting keeps its CSS bytes, apart from moves the PR names.
+- [x] Outside proof: a fresh agent with only the README goes from an empty folder to naming its iOS file, with no question asked.
 
 ## Tasks
 
@@ -146,7 +146,7 @@ Fewer, larger tasks than the last plan, with one owner for each shared file. Sha
 - [x] 9. Studio's shell, Theme and Files: three places, "All values" with Edit, one mode, a card for each output in its four groups, and Project hidden when empty. Shared: `client/navigator.js`, `studio.test.ts`. Route: implementation-hard. Demo: the Acceptance nav, edit, Files and Project checks. Blocked by: 4.
 - [x] 10. Studio's Preview and Review: platform columns in device mockups for Web, iOS and Android, the system each follows and the setting above each column, Fine-tune, See the values, and the check badge's panel. Shared: `client/navigator.js`, `studio.test.ts`. Route: implementation-hard. Demo: the Boombox setting and the badge Acceptance checks. Blocked by: 5, 6, 7, 9.
 - [x] 11. Migrate the kits: Tokyo Mono and Tokyo Material here, and Boombox as a PR for the owner, with a note to Dex on the React Native import. Then make `[platform.*]` fail by name. Shared: `theme.ts`, `tests/golden.ts`. Route: implementation. Demo: each kit builds on the new names, and an old table fails with the new name in the message. Blocked by: 5, 6, 7, 8.
-- [ ] 12. Close out. Remove the old views and the two reference plugins, sweep the docs and the glossary, and run the newcomer proof. Route: docs-sweep. Demo: every Acceptance check passes. Blocked by: 10, 11.
+- [x] 12. Close out. Remove the old views and the two reference plugins, sweep the docs and the glossary, and run the newcomer proof. Route: docs-sweep. Demo: every Acceptance check passes. Blocked by: 10, 11.
 
 ## Run
 
@@ -179,6 +179,10 @@ Lane: here. This session orchestrates.
 - 2026-12-07: task 10 done with its second half merged (#304, implementation-hard): Preview's platform columns in CSS devices, the setting above each, Fine-tune, See the values, and the problems badge opening Review as a panel. Two reviews passed the demo; one fix round kept three of ten findings. The snapshot gained each platform's `drawer`. A state request reads the theme twice, from its own fresh check, as page loads did on main. Issue #305 holds the values table being per system. A platform that follows no system shows "Follows Default" and no stops.
 - 2026-12-07: found while starting the real kits: the `preview` release is rebuilt on every merge to main, and Tokyo Mono moved onto it on 2026-12-03. The kits need `bun update` and this migration together.
 - 2026-12-07: task 11 done. Tokyo Mono and Tokyo Material moved in kickinrad/tokyo-mono#133, merged with the owner's approval; no version bumped and no release cut. Three written pages are gone there, the gallery included, and Claude Design's files moved to `plugins/tokyo-material/claude-design/`. Boombox's kit is rva-boombox/boombox-design#32, open for the owner; a note on the app's token copy went to Dex. Issue #306 asks whether studio's Web column matches what an app gets.
+- 2026-12-07: task 12 merged (#307, docs-sweep): the README, glossary, docs and plugin skills match the code; the two reference plugins are gone; `docs/look.md` is `docs/settings.md`; the local registry script prints only its address (closes #309). The vault's Breacan system note holds the new model. Issues #308 and #310 came from the sweep.
+- 2026-12-07: evidence on main at e2c2d17: `mise run test` 646 pass, 0 fail, 4 skip; `mise run typecheck` clean; `bun test tests/kits.test.ts` 12 pass, 4 skip (Boombox's private kit, `BOOMBOX_DESIGN` unset); `bun scripts/studio-prose.mjs` passes. Each Acceptance line has a test through the real CLI or a real browser, named in its PR. The two Boombox lines stay open: they are proven on fixtures with React Native, Apple and Material, and on Boombox itself in rva-boombox/boombox-design#32, which waits for the owner.
+- 2026-12-07: outside proof: a fresh agent with only the README went from an empty folder to `ports/react-native/tokens.ios.ts` and asked no question. It ran from a clone with the local registry, since nothing is on npm. It needed one guess, `bunx breacan@latest`, because an old binary was on the PATH; the README now says that.
+- retro: (1) Hold every review to the task's Demo and to regressions against main, and say so in the review prompt: after task 2's three failed rounds, no later PR took more than one fix round. (2) A second read from another model family earned its cost on the contract and on Preview, where it found what the first reader missed (a second Material base, Fine-tune closing). (3) Large tasks that grew were split before launch (10 and 11), not during review. (4) Two workers used `rm -rf` on their own scratch files: a child's brief must state the red lines, since a child does not inherit them. (5) The local registry printed the shell environment and put a live key into a model session; a newcomer proof found it. Run that proof before the last task, not as its last step. (6) Check live state before trusting the vault on what a consumer installs: the kits had already moved to the preview release.
 
 ## Verification
 
