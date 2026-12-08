@@ -18,7 +18,7 @@ const CONFIG_KEYS = ["addons", "paths", "options", "platforms"];
 const PATH_KEYS = ["theme", "version"];
 const KINDS = ["input", "base", "output", "command"];
 // The core's verbs, and the one addon each may come from.
-const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, review: builtins.name, action: builtins.name, lint: builtins.name, look: builtins.name, studio: "@breacan/studio" };
+const RESERVED: Record<string, string> = { init: builtins.name, add: builtins.name, build: builtins.name, check: builtins.name, review: builtins.name, action: builtins.name, lint: builtins.name, blend: builtins.name, studio: "@breacan/studio" };
 // A check's or an action's name: it is a word of a problem's kind, or of the command line.
 const WORD = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 
@@ -102,7 +102,7 @@ const checkAddons = (addons: Addon[]) => {
       if (held) held.kinds.add(part.kind); else owners.set(part.name, { addon: addon.name, kinds: new Set([part.kind]) });
       if (part.kind === "command" && Object.hasOwn(RESERVED, part.name) && RESERVED[part.name] !== addon.name) throw new Error(`${addon.name}: "${part.name}" is a core verb, which only ${RESERVED[part.name]} provides`);
       // Contract 1's fields, renamed or gone in 2, fail by name rather than be read as nothing.
-      const renamed: Record<string, string> = part.kind === "base" ? { platform: "system: true, with defaultFor naming the platforms it is the default for" } : part.kind === "output" ? { platform: "system, the design system it needs", looks: "platforms, the platforms it runs on; each platform's setting is in the config's platforms map" } : {};
+      const renamed: Record<string, string> = part.kind === "base" ? { platform: "system: true, with defaultFor naming the platforms it is the default for" } : part.kind === "output" ? { platform: "system, the design system it needs", looks: "platforms, the platforms it runs on; each platform's blend is in the config's platforms map" } : {};
       for (const [field, now] of Object.entries(renamed)) if (Object.hasOwn(part, field)) throw new Error(`${addon.name}: the ${part.kind} "${part.name}" has ${field}, which addon contract ${CONTRACT} replaced: write ${now}`);
       // A platform list names known platforms, each once: an output's are where it runs and what its renderer draws, a
       // system's where it is the default.

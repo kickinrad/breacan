@@ -70,7 +70,7 @@ test("a click on the button's root in the Material frame opens the inspector wit
 });
 
 test("each frame's part shows that frame's own value and its base's source", async () => {
-  // The Apple frame draws the theme through iOS's setting, so it can draw another value than its resolution gives.
+  // The Apple frame draws the theme through iOS's blend, so it can draw another value than its resolution gives.
   const config = read(project(), "breacan.config.ts").replace('platforms: { android:', 'platforms: { ios: "apple", android:');
   expect(config).toContain('ios: "apple"');
   const dir = project(config);
@@ -93,7 +93,7 @@ test("each frame's part shows that frame's own value and its base's source", asy
     seen[renderer] = [value, (await text(page, `${background} .source`))!];
   }
   // The tonal fill is Apple's own in both, so the Apple frame draws what its resolution gives. The filled fill is the
-  // theme's accent, which the Apple Look replaces, so the inspector names the resolution's value beside what the frame draws.
+  // theme's accent, which the Apple blend replaces, so the inspector names the resolution's value beside what the frame draws.
   expect(await page.$(`${background} .platform-value`)).toBeNull();
   const apple = await frameOf(page, "apple");
   const filled = '[data-component="button"][data-variant="emphasis=filled tone=neutral"]';

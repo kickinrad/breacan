@@ -6,7 +6,7 @@
 // The Material outputs: `md-sys`, Material's own names, and `material`, the stylesheet and studio's rendering of the
 // component spec (render.ts).
 import { join } from "node:path";
-import { defineOutput, type Look, type OutputContext, type OutputFile, type Permutation, type Platform, type RenderContext, type RenderedPage } from "breacan";
+import { defineOutput, type BlendSwitches, type OutputContext, type OutputFile, type Permutation, type Platform, type RenderContext, type RenderedPage } from "breacan";
 import { iconSet } from "breacan/web";
 import { anatomyTable, componentCss, page, variables } from "./render.ts";
 import { harmonize, harmonizedPaths } from "./harmonize.ts";
@@ -19,25 +19,25 @@ const onWeb = ({ platforms }: OutputContext<unknown>) => platforms.web?.follows 
 // An addon's parts share one options block, so each output names its folder option apart.
 const sysOptions = { sysPath: { type: "string", description: "The folder the md.sys files go in, from the project root.", default: "ports/md-sys" } } as const;
 const webOptions = { webPath: { type: "string", description: "The folder the Material renderer's files go in, from the project root.", default: "ports/material" } } as const;
-const moved = (option: string) => ({ [option]: `set Web's setting instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", setting: "branded" } }, or platforms: { web: "branded" } on a Material foundation (docs/settings.md)` });
+const moved = (option: string) => ({ [option]: `set Web's blend instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", blend: "branded" } }, or platforms: { web: "branded" } on a Material foundation (docs/blend.md)` });
 
-// A platform's setting, Web's unless another is named, where that platform follows Material; else Material's family
+// A platform's blend, Web's unless another is named, where that platform follows Material; else Material's family
 // with every part the theme's.
-const NONE: Look = { colour: false, type: false, shape: false, spacing: false, motion: false, elevation: false, icons: false };
-const lookOf = ({ platforms, systems }: OutputContext<unknown>, platform: Platform = "web"): { parts: Look; permutations: Permutation[] } =>
+const NONE: BlendSwitches = { colour: false, type: false, shape: false, spacing: false, motion: false, elevation: false, icons: false };
+const blendOf = ({ platforms, systems }: OutputContext<unknown>, platform: Platform = "web"): { parts: BlendSwitches; permutations: Permutation[] } =>
   platforms[platform]?.follows === "material" ? platforms[platform]! : { parts: NONE, permutations: systems.material!.permutations };
 
-// The Material family of the project in a platform's setting, Web's unless another is named: the theme's resolutions over Material's own base, which the core
-// builds for an output that names the system, with each part's values Material's or the theme's as the setting says.
-// Where the setting takes Material's colour, Material's status colours are harmonized to the theme's primary, as
+// The Material family of the project in a platform's blend, Web's unless another is named: the theme's resolutions over Material's own base, which the core
+// builds for an output that names the system, with each part's values Material's or the theme's as the blend says.
+// Where the blend takes Material's colour, Material's status colours are harmonized to the theme's primary, as
 // Material does on Android, wherever the theme's contrast rules still hold.
 const family = (context: OutputContext<unknown>, platform?: Platform): Permutation[] => {
-  const { parts, permutations } = lookOf(context, platform);
+  const { parts, permutations } = blendOf(context, platform);
   return parts.colour ? harmonize(permutations, context.systems.material!.permutations, context.theme, context.warn) : permutations;
 };
 
 // The variables components.css carries from the Material family, by mode, so the page and the stylesheet draw the same
-// values: every token the setting or the harmonized status colours move, which win over the theme's own tokens.css loaded
+// values: every token the blend or the harmonized status colours move, which win over the theme's own tokens.css loaded
 // before it, and the shadow colour the Material layer draws in, which a theme on another base lacks.
 const SHADOW = "md.sys.color.shadow";
 const ownVariables = (context: OutputContext<unknown>, permutations: Permutation[]) => {
@@ -78,12 +78,12 @@ export const mdSysOutput = defineOutput({
 
 // The page studio frames, never written to disk. It inlines the role variables and the md.sys ones, and draws its icons in
 // its icon set (Material Symbols, unless the theme sets another), whose face studio loads. It draws the platform it is
-// told, in that platform's setting where it follows Material, and else Material's family at the theme's setting.
+// told, in that platform's blend where it follows Material, and else Material's family at the theme's blend.
 const html = (context: RenderContext<{ webPath: string }>): RenderedPage => {
   const permutations = family(context, context.platform);
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
   const styles = [variables(permutations), sysCssByMode(sysModesOf(permutations))].join("\n");
-  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: iconSet(permutations[0]!.tokens), springs: lookOf(context, context.platform).parts.motion }), anatomy: anatomyTable() };
+  return { html: page({ name: context.theme.name, variables: styles, components: permutations[0]!.components, modes, icons: iconSet(permutations[0]!.tokens), springs: blendOf(context, context.platform).parts.motion }), anatomy: anatomyTable() };
 };
 
 export const materialWebOutput = defineOutput({
@@ -101,6 +101,6 @@ export const materialWebOutput = defineOutput({
     if (!onWeb(context)) return [];
     const permutations = family(context);
     const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));
-    return [{ path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes, lookOf(context).parts.motion)}` }];
+    return [{ path: join(context.options.webPath, "components.css"), content: `${ownVariables(context, permutations)}\n${componentCss(permutations[0]!.components, modes, blendOf(context).parts.motion)}` }];
   },
 });

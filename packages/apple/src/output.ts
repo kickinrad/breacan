@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The apple output: it draws the component spec as iOS controls (render.ts) on the theme's roles as iOS's setting adapts
-// them, and returns the page to studio (`render`). It writes no files. The setting (`platforms.ios` in the config,
-// docs/settings.md) says, part by part, whether the page takes Apple's values or keeps the theme's; the core applies it and
+// The apple output: it draws the component spec as iOS controls (render.ts) on the theme's roles as iOS's blend adapts
+// them, and returns the page to studio (`render`). It writes no files. The blend (`platforms.ios` in the config,
+// docs/blend.md) says, part by part, whether the page takes Apple's values or keeps the theme's; the core applies it and
 // hands the result over (`context.platforms.ios`). The core's resolver document has one modifier, the mode, and the
-// resolver spec bars a modifier from reading another's, so a setting is applied over each mode's resolved tokens rather
+// resolver spec bars a modifier from reading another's, so a blend is applied over each mode's resolved tokens rather
 // than as resolver sets.
 import { ROLES, type ContrastException, type ContrastPair, type OutputContext, type OutputFile, type Permutation, type RenderedPage, type Token, type TokenValues } from "breacan";
 import { contrast } from "breacan/color";
@@ -17,10 +17,10 @@ import { anatomyTable, page, type Change } from "./render.ts";
 /** The options this output no longer takes, each with what to write instead. */
 export const REMOVED = {
   path: "the apple output writes no files, since studio draws its page; remove path",
-  look: 'set iOS\'s setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded (docs/settings.md)',
-  dial: 'set iOS\'s setting instead, under platforms in breacan.config.ts: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/settings.md)',
-  keep: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as theme: platforms: { ios: "apple, type=theme" } (docs/settings.md)',
-  take: 'set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as apple: platforms: { ios: "theme, type=apple" } (docs/settings.md)',
+  look: 'set iOS\'s blend instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan blend ios branded (docs/blend.md)',
+  dial: 'set iOS\'s blend instead, under platforms in breacan.config.ts: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/blend.md)',
+  keep: 'set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as theme: platforms: { ios: "apple, type=theme" } (docs/blend.md)',
+  take: 'set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as apple: platforms: { ios: "theme, type=apple" } (docs/blend.md)',
 };
 
 const solid = (token: Token | undefined, role: string, mode: string) => {
@@ -29,7 +29,7 @@ const solid = (token: Token | undefined, role: string, mode: string) => {
   return css;
 };
 
-/** The theme's required pairs, held on the Look's tokens where they have both. */
+/** The theme's required pairs, held on the blend's tokens where they have both. */
 export const pairProblems = (tokens: Token[], mode: string, at: string, pairs: ContrastPair[]): string[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   return pairs.filter(({ fg, bg }) => byPath.has(fg) && byPath.has(bg)).flatMap(({ fg, bg, min }) => {
@@ -39,9 +39,9 @@ export const pairProblems = (tokens: Token[], mode: string, at: string, pairs: C
 };
 
 /**
- * The roles' contrast pairs, held on the Look's tokens: the page draws text on Apple's surfaces with the theme's tint.
+ * The roles' contrast pairs, held on the blend's tokens: the page draws text on Apple's surfaces with the theme's tint.
  * A theme's [contrast] exception lowers its pair's floor here as in the core's own check, and the pairs it requires
- * (its kit's included) hold here too, where the Look's tokens have both.
+ * (its kit's included) hold here too, where the blend's tokens have both.
  */
 export const readsProblems = (tokens: Token[], mode: string, at: string, exceptions: ContrastException[] = [], pairs: ContrastPair[] = []): string[] => {
   const byPath = new Map(tokens.map((token) => [token.path, token]));
@@ -83,16 +83,16 @@ const withStandIn = (tokens: Token[]): Token[] => tokens.map((token): Token => {
 
 type Context = OutputContext<{}>;
 
-// Each mode's tokens as iOS's setting gives them, with what it changed. The output runs only while iOS is on.
+// Each mode's tokens as iOS's blend gives them, with what it changed. The output runs only while iOS is on.
 const adapted = ({ systems, platforms }: Context) => {
   const family = systems.apple ?? fail("the apple system's resolution is missing from the output's context");
-  const ios = platforms.ios ?? fail("the core gave this output no iOS setting");
+  const ios = platforms.ios ?? fail("the core gave this output no iOS blend");
   const symbol = (path: string) => family.mapping[path]?.symbols?.swiftui;
   const modes = ios.permutations.map((permutation) => ({ permutation, tokens: permutation.tokens }));
-  return { modes, at: `ios ${ios.setting}`, changes: ios.changes.map((each) => ({ ...each, symbol: symbol(each.path) })) };
+  return { modes, at: `ios ${ios.blend}`, changes: ios.changes.map((each) => ({ ...each, symbol: symbol(each.path) })) };
 };
 
-/** The page: the gallery and the screens in the Look, with the list of what it changed. */
+/** The page: the gallery and the screens in the blend, with the list of what it changed. */
 const html = (context: Context): RenderedPage => {
   const { theme } = context;
   const { modes, at, changes } = adapted(context);

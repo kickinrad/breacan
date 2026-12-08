@@ -35,9 +35,9 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | guidance | The design rules a foundation, each kit and the theme give, read in that order: a base's `guidance` field, then each `notes.md`. See [DESIGN.md](../packages/design-md/README.md#notesmd). | |
 | input | A part that reads a starting point, such as a seed colour or a website. | |
 | mode | A variant that a media query selects, such as night and day. | media, scheme, variant, context |
-| platform | Where an app runs: Web (`web`), iOS (`ios`) or Android (`android`). One is on when you add an output that runs on it, or name it in `breacan.config.ts`. See [Settings](settings.md#platforms). | adaptation |
-| setting | How far one platform follows its design system, in four stops: theme, branded, tinted, then the system's name. Seven parts fine-tune it. See [Settings](settings.md). | Look |
-| `platforms` map | The `platforms` entry in `breacan.config.ts`. It holds each platform's setting, switches a platform off, or names the system it follows. | |
+| platform | Where an app runs: Web (`web`), iOS (`ios`) or Android (`android`). One is on when you add an output that runs on it, or name it in `breacan.config.ts`. See [Blend](blend.md#platforms). | adaptation |
+| blend | How much of its design system one platform mixes over the theme, in four stops: theme, branded, tinted, then the system's name. Seven parts fine-tune it. See [Blend](blend.md). | setting; Look |
+| `platforms` map | The `platforms` entry in `breacan.config.ts`. It holds each platform's blend, switches a platform off, or names the system it follows. | |
 | `[system.<name>]` | The theme.toml table that declares the design system `<name>` and holds the values used in that system's family. See [Design systems](platforms.md#design-systems). | `[platform.<name>]` |
 
 ## Components and screens
@@ -69,7 +69,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 ## Commands
 
-`init`, `add`, `build`, `check`, `review`, `action`, `look` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the engine's old binary name.
+`init`, `add`, `build`, `check`, `review`, `action`, `blend` and `lint` belong to the core, and `studio` to its addon. See [Commands and lint](commands.md). The commands `new`, `edit`, `audit`, `dev` and `--check` are retired, and so is the engine's old binary name.
 
 ## theme.toml sections
 

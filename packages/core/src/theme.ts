@@ -1636,7 +1636,7 @@ const bare = (theme: Theme): Theme => ({
 });
 
 /**
- * The problems of resolutions an output adapted, such as a family with a Look applied, held to the theme's own checks
+ * The problems of resolutions an output adapted, such as a family with a blend applied, held to the theme's own checks
  * (its approved exceptions and required pairs) as the build holds the theme's own resolutions. Each names its mode.
  */
 export const adaptedProblems = (theme: Theme, permutations: Permutation[], platform?: string) => {
@@ -1679,7 +1679,7 @@ const tokenPaths = (theme: Theme): [string, string][] => [
  * platform's base under the theme's chain and the theme's tables over both, and that platform's own tables
  * (`[system.<name>.*]`, a mode's too) applied to it alone. Platforms are separate documents, not a second modifier: a
  * modifier cannot read another's contexts (§4.1.5.1), and a platform base's values depend on the mode's scheme, which it
- * is asked for and nothing else. A Look applies over them, per mode (look.ts).
+ * is asked for and nothing else. A blend applies over them, per mode (blend.ts).
  */
 export const resolveAll = async (
   theme: Theme, bases: BasePart[], tokensOf: (base: BasePart, mode: ThemeMode) => ReturnType<BasePart["tokens"]>,

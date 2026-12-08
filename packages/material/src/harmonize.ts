@@ -9,11 +9,11 @@
 // https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors
 // https://github.com/material-foundation/material-color-utilities/blob/main/typescript/blend/blend.ts
 //
-// It runs only where the output's Look takes Material's colour (docs/settings.md): Material's own status colours turn toward
-// the primary of the theme's family, before the Look. Where the Look keeps your colour, nothing is harmonized.
+// It runs only where the output's blend takes Material's colour (docs/blend.md): Material's own status colours turn toward
+// the primary of the theme's family, before the blend. Where the blend keeps your colour, nothing is harmonized.
 //
 // Harmonizing is polish, so it never fails a theme that passes. The core held the family to its contrast rules
-// (problemsIn) once the Look applied. A status whose harmonized colours would break any of them in a mode keeps
+// (problemsIn) once the blend applied. A status whose harmonized colours would break any of them in a mode keeps
 // Material's own colours there, and the build says so.
 import { Blend, argbFromHex, hexFromArgb } from "@material/material-color-utilities";
 import { problemsIn, type ContrastException, type ContrastPair, type Permutation, type Token } from "breacan";
@@ -69,13 +69,13 @@ const harmonized = (each: Permutation, theme: Permutation, { contrast, pairs }: 
 };
 
 // Each build's family, harmonized once: the md-sys and material outputs and studio's render all read it. Two outputs
-// with different Looks harmonize apart, and each warning is said once a build all the same.
+// with different blends harmonize apart, and each warning is said once a build all the same.
 const done = new WeakMap<Permutation[], Permutation[]>();
 const said = new WeakMap<Permutation[], Set<string>>();
 
 /**
  * Each resolution with its status colours harmonized to the primary of the same mode in `theme` (the family before the
- * Look), wherever the theme's contrast rules hold.
+ * blend), wherever the theme's contrast rules hold.
  */
 export const harmonize = (permutations: Permutation[], theme: Permutation[], checks: Checks, warn: (message: string) => void): Permutation[] => {
   const cached = done.get(permutations);

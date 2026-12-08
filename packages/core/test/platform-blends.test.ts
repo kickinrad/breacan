@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The platforms and their one setting, through the real CLI on a fixture: which platforms appear, the system each
-// follows, `breacan look <platform>`, `false` and `follows` in the config's platforms map, and each way a bad entry fails.
+// The platforms and their one blend, through the real CLI on a fixture: which platforms appear, the system each
+// follows, `breacan blend <platform>`, `false` and `follows` in the config's platforms map, and each way a bad entry fails.
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Addon, Platform } from "../src/addon.ts";
@@ -22,12 +22,12 @@ const ADDON = `import { defineAddon, defineBase, defineOutput } from "breacan";
 const system = (name, platform, px) => defineBase({ name, base: "tartan", system: true, defaultFor: [platform], tokens: () => ({ tokens: { space: { $type: "dimension", md: { $value: { value: px, unit: "px" } } }, [name]: { $type: "dimension", gap: { $value: { value: px, unit: "px" } } } } }) });
 export default defineAddon({ name: "stand-ins", parts: [
   system("fruit", "ios", 11), system("mint", "android", 22),
-  defineOutput({ name: "app", platforms: ["ios", "android"], write: ({ platforms }) => [{ path: "app.json", content: JSON.stringify(Object.fromEntries(Object.entries(platforms).map(([name, each]) => [name, { follows: each.follows, setting: each.setting, md: each.permutations[0].tokens.find((token) => token.path === "space.md").value, gap: each.permutations[0].tokens.find((token) => token.path === each.follows + ".gap")?.value }]))) }] }),
+  defineOutput({ name: "app", platforms: ["ios", "android"], write: ({ platforms }) => [{ path: "app.json", content: JSON.stringify(Object.fromEntries(Object.entries(platforms).map(([name, each]) => [name, { follows: each.follows, blend: each.blend, md: each.permutations[0].tokens.find((token) => token.path === "space.md").value, gap: each.permutations[0].tokens.find((token) => token.path === each.follows + ".gap")?.value }]))) }] }),
 ] });
 `;
 const THEME = 'name = "p"\n\n[roles]\nspace.md = "99px"\n';
 const project = (platforms?: string) => {
-  const dir = mkdtempSync(join(tmpdir(), "breacan-platform-settings-"));
+  const dir = mkdtempSync(join(tmpdir(), "breacan-platform-blends-"));
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules"));
   symlinkSync(core, join(dir, "node_modules/breacan"));
@@ -46,36 +46,36 @@ const report = (dir: string) => JSON.parse(breacan(dir, "check", "--json").stdou
 test("each platform an output runs on appears, following its default system when installed and else the foundation", () => {
   const dir = project();
   expect(breacan(dir, "build").stderr).toBe("");
-  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", setting: "theme" }, ios: { follows: "fruit", setting: "theme" }, android: { follows: "mint", setting: "theme" } });
+  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", blend: "theme" }, ios: { follows: "fruit", blend: "theme" }, android: { follows: "mint", blend: "theme" } });
   // At theme, each platform's family keeps the theme's own value.
-  expect(JSON.parse(read(dir, "app.json"))).toEqual({ ios: { follows: "fruit", setting: "theme", md: { value: 99, unit: "px" }, gap: { value: 11, unit: "px" } }, android: { follows: "mint", setting: "theme", md: { value: 99, unit: "px" }, gap: { value: 22, unit: "px" } } });
+  expect(JSON.parse(read(dir, "app.json"))).toEqual({ ios: { follows: "fruit", blend: "theme", md: { value: 99, unit: "px" }, gap: { value: 11, unit: "px" } }, android: { follows: "mint", blend: "theme", md: { value: 99, unit: "px" }, gap: { value: 22, unit: "px" } } });
 });
 
-test("breacan look web branded rewrites the config and the CSS, and check --json reports the new setting", () => {
+test("breacan blend web branded rewrites the config and the CSS, and check --json reports the new blend", () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(read(dir, "src/styles/tokens.css")).toContain("--space-md: 99px;");
-  expect(breacan(dir, "look").stdout).toBe("web  follows tartan: theme\nios  follows fruit: theme\nandroid  follows mint: theme\n");
-  const set = breacan(dir, "look", "web", "branded");
+  expect(breacan(dir, "blend").stdout).toBe("web  follows tartan: theme\nios  follows fruit: theme\nandroid  follows mint: theme\n");
+  const set = breacan(dir, "blend", "web", "branded");
   expect(set.stderr).toBe("");
   expect(set.stdout).toContain('set web to "branded" under platforms in breacan.config.ts');
   expect(read(dir, "breacan.config.ts")).toContain('platforms: {\n    web: "branded"');
   // Branded takes spacing from the system Web follows: Tartan's base, with none of the theme's values.
   expect(read(dir, "src/styles/tokens.css")).not.toContain("--space-md: 99px;");
-  expect(report(dir)).toMatchObject({ ok: true, platforms: { web: { follows: "tartan", setting: "branded" } } });
-  expect(breacan(dir, "look", "web").stdout).toContain("  spacing   tartan\n");
+  expect(report(dir)).toMatchObject({ ok: true, platforms: { web: { follows: "tartan", blend: "branded" } } });
+  expect(breacan(dir, "blend", "web").stdout).toContain("  spacing   tartan\n");
 });
 
-test("the setting applies once per platform, and follows names another system", () => {
-  const dir = project('{ ios: "branded", android: { follows: "fruit", setting: "fruit" } }');
+test("the blend applies once per platform, and follows names another system", () => {
+  const dir = project('{ ios: "branded", android: { follows: "fruit", blend: "fruit" } }');
   expect(breacan(dir, "build").stderr).toBe("");
   expect(JSON.parse(read(dir, "app.json"))).toEqual({
-    ios: { follows: "fruit", setting: "branded", md: { value: 11, unit: "px" }, gap: { value: 11, unit: "px" } },
-    android: { follows: "fruit", setting: "fruit", md: { value: 11, unit: "px" }, gap: { value: 11, unit: "px" } },
+    ios: { follows: "fruit", blend: "branded", md: { value: 11, unit: "px" }, gap: { value: 11, unit: "px" } },
+    android: { follows: "fruit", blend: "fruit", md: { value: 11, unit: "px" }, gap: { value: 11, unit: "px" } },
   });
-  // Setting a platform that follows another system keeps that system in the config.
-  expect(breacan(dir, "look", "android", "theme").exitCode).toBe(0);
-  expect(read(dir, "breacan.config.ts")).toContain('android: { follows: "fruit", setting: "theme" }');
+  // A new blend for a platform that follows another system keeps that system in the config.
+  expect(breacan(dir, "blend", "android", "theme").exitCode).toBe(0);
+  expect(read(dir, "breacan.config.ts")).toContain('android: { follows: "fruit", blend: "theme" }');
 });
 
 test("false switches a platform off: it leaves the report and the outputs' platforms, and an output with none on does not run", () => {
@@ -88,15 +88,15 @@ test("false switches a platform off: it leaves the report and the outputs' platf
   expect(Object.keys(report(dir).platforms)).toEqual(["web"]);
 });
 
-test("a setting for an unknown platform, an unknown follows and a bad setting each fail by name", () => {
+test("a blend for an unknown platform, an unknown follows and a bad blend each fail by name", () => {
   const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
   expect(fails('{ tv: "branded" }')).toContain('breacan.config.ts: platforms names "tv", which is not a platform (platforms: web, ios, android)');
   expect(fails('{ ios: { follows: "pear" } }')).toContain('breacan.config.ts: platforms.ios follows "pear", which is not a design system here (systems: tartan, fruit, mint)');
-  expect(fails('{ ios: { follow: "mint" } }')).toContain("breacan.config.ts: platforms.ios must be a setting such as \"branded\", false to switch ios off, or { follows: \"<system>\", setting: \"<setting>\" }");
+  expect(fails('{ ios: { follow: "mint" } }')).toContain("breacan.config.ts: platforms.ios must be a blend such as \"branded\", false to switch ios off, or { follows: \"<system>\", blend: \"<blend>\" }");
   expect(fails('{ ios: "tinted, colur=fruit" }')).toContain('breacan.config.ts: platforms.ios: "colur=fruit" is not a preset (fruit, tinted, branded, theme)');
   expect(fails('{ ios: "mint" }')).toContain('breacan.config.ts: platforms.ios: "mint" starts with "mint", which is not a preset');
   const off = project("{ android: false }");
-  expect(breacan(off, "look", "android", "branded").stderr).toContain('look: "android" is not a platform that is on here (platforms: web, ios)');
+  expect(breacan(off, "blend", "android", "branded").stderr).toContain('blend: "android" is not a platform that is on here (platforms: web, ios)');
 });
 
 // A project with the core's css output alone, which runs on Web only.
@@ -112,13 +112,13 @@ test("the config switches on a platform no output runs on, in a Web-only project
   expect(Object.keys(report(plain).platforms)).toEqual(["web"]);
   const dir = webOnly('{ platforms: { ios: "theme", android: "theme" } }');
   expect(breacan(dir, "build").stderr).toBe("");
-  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", setting: "theme" }, ios: { follows: "tartan", setting: "theme" }, android: { follows: "tartan", setting: "theme" } });
-  expect(breacan(dir, "look").stdout).toBe("web  follows tartan: theme\nios  follows tartan: theme\nandroid  follows tartan: theme\n");
-  expect(breacan(dir, "look", "ios", "branded").stderr).toBe("");
-  expect(report(dir).platforms.ios).toEqual({ follows: "tartan", setting: "branded" });
+  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", blend: "theme" }, ios: { follows: "tartan", blend: "theme" }, android: { follows: "tartan", blend: "theme" } });
+  expect(breacan(dir, "blend").stdout).toBe("web  follows tartan: theme\nios  follows tartan: theme\nandroid  follows tartan: theme\n");
+  expect(breacan(dir, "blend", "ios", "branded").stderr).toBe("");
+  expect(report(dir).platforms.ios).toEqual({ follows: "tartan", blend: "branded" });
 });
 
-test("a platform only the config switches on still fails on a bad setting or an unknown name, and false leaves it off", () => {
+test("a platform only the config switches on still fails on a bad blend or an unknown name, and false leaves it off", () => {
   const fails = (platforms: string) => breacan(webOnly(`{ platforms: ${platforms} }`), "build").stderr;
   expect(fails('{ ios: "brnded" }')).toContain('breacan.config.ts: platforms.ios: "brnded" starts with "brnded", which is not a preset');
   expect(fails('{ ios: "theme", tv: "theme" }')).toContain('breacan.config.ts: platforms names "tv", which is not a platform (platforms: web, ios, android)');
@@ -126,7 +126,7 @@ test("a platform only the config switches on still fails on a bad setting or an 
   expect(breacan(off, "build").stderr).toBe("");
   expect(Object.keys(report(off).platforms)).toEqual(["web"]);
   const none = webOnly("{ options: { breacan: { css: false } } }");
-  expect(breacan(none, "look").stdout).toBe("no platform is on here; add an output that runs on one, such as the css output for web, or name one under platforms in breacan.config.ts\n");
+  expect(breacan(none, "blend").stdout).toBe("no platform is on here; add an output that runs on one, such as the css output for web, or name one under platforms in breacan.config.ts\n");
 });
 
 test("a contract 1 field fails by name, saying what replaced it", () => {
@@ -171,18 +171,32 @@ test("one function picks who draws a platform: the nearest renderer in its syste
   expect(() => drawerOf([builtins, orphan], "android", "fruit")).toThrow('base "pip" is not one this project has (bases: tartan, fruit)');
 });
 
-test("a platforms map that is not a table, an empty setting and following the foundation by name each fail", () => {
+test("the old setting key fails with the line to write, and breacan look fails naming breacan blend, before any write", () => {
+  const dir = project('{ ios: "branded", android: { follows: "fruit", setting: "fruit, colour=theme" } }');
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(1);
+  expect(built.stderr).toBe('breacan: breacan.config.ts: platforms.android: the key "setting" is gone, renamed to blend; write android: { follows: "fruit", blend: "fruit, colour=theme" }\n');
+  expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
+  for (const args of [[], ["ios"], ["ios", "colour=fruit"]]) {
+    const looked = breacan(dir, "look", ...args);
+    expect(looked.exitCode).toBe(1);
+    expect(looked.stderr).toBe(`breacan: the command "look" is gone, renamed to blend; run ${["breacan", "blend", ...args].join(" ")}\n`);
+  }
+  expect(read(dir, "breacan.config.ts")).toContain('android: { follows: "fruit", setting: "fruit, colour=theme" }');
+});
+
+test("a platforms map that is not a table, an empty blend and following the foundation by name each fail", () => {
   const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
-  expect(fails('"branded"')).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
-  expect(fails('{ ios: " " }')).toContain('breacan.config.ts: platforms.ios is empty; give a setting such as "theme" or "branded"');
+  expect(fails('"branded"')).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its blend, such as { web: "branded" }');
+  expect(fails('{ ios: " " }')).toContain('breacan.config.ts: platforms.ios is empty; give a blend such as "theme" or "branded"');
 });
 
 test("a platform follows Tartan by name, and takes Tartan's family on a theme founded on another system", () => {
   // The theme's foundation is fruit, a design system, as a theme on Material has it: its own family holds fruit's values.
-  const dir = project('{ web: { follows: "tartan" }, ios: { follows: "tartan", setting: "branded" } }');
+  const dir = project('{ web: { follows: "tartan" }, ios: { follows: "tartan", blend: "branded" } }');
   writeFileSync(join(dir, "theme.toml"), `name = "p"\nfoundation = "fruit"\n\n[roles]\nspace.md = "99px"\n`);
   expect(breacan(dir, "build").stderr).toBe("");
-  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", setting: "theme" }, ios: { follows: "tartan", setting: "branded" }, android: { follows: "mint", setting: "theme" } });
+  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", blend: "theme" }, ios: { follows: "tartan", blend: "branded" }, android: { follows: "mint", blend: "theme" } });
   // Web's stylesheet is Tartan's family with the theme over it: the theme's spacing, and none of fruit's own tokens.
   const css = read(dir, "src/styles/tokens.css");
   expect(css).toContain("--space-md: 99px;");
@@ -249,10 +263,10 @@ test("a kit with an old [platform.<name>] table fails the theme that starts from
   expect(done.stderr).toContain("the kit kit/theme.toml: [platform.material.roles] is now [system.material.roles]");
 });
 
-test("look with no platform on says so", () => {
+test("blend with no platform on says so", () => {
   const dir = project();
   writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ options: { breacan: { css: false } } });\n');
-  expect(breacan(dir, "look").stdout).toContain("no platform is on here; add an output that runs on one, such as the css output for web");
+  expect(breacan(dir, "blend").stdout).toContain("no platform is on here; add an output that runs on one, such as the css output for web");
 });
 
 test("web: false leaves out every web output, the web renderer with the stylesheet it draws on", () => {
@@ -265,7 +279,7 @@ test("web: false leaves out every web output, the web renderer with the styleshe
   expect(Object.keys(report(dir).platforms)).toEqual(["ios", "android"]);
 });
 
-test("look edits platforms only in a plain object literal, refusing a spread, a computed key or a name before it writes, and naming the line", () => {
+test("blend edits platforms only in a plain object literal, refusing a spread, a computed key or a name before it writes, and naming the line", () => {
   const dir = project();
   const top = 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\n';
   for (const [config, line] of [
@@ -275,7 +289,7 @@ test("look edits platforms only in a plain object literal, refusing a spread, a 
     [`${top}const mine = { android: false };\nexport default defineConfig({\n  addons: [standIns],\n  platforms: mine,\n});\n`, 6],
   ] as const) {
     writeFileSync(join(dir, "breacan.config.ts"), config);
-    const set = breacan(dir, "look", "ios", "branded");
+    const set = breacan(dir, "blend", "ios", "branded");
     expect(set.exitCode).toBe(1);
     expect(set.stderr).toContain(`breacan.config.ts:${line}: breacan sets platforms only in a plain object literal with plain keys; set platforms.ios to "branded" on this line by hand`);
     expect(read(dir, "breacan.config.ts")).toBe(config);
@@ -283,7 +297,7 @@ test("look edits platforms only in a plain object literal, refusing a spread, a 
 });
 
 test("a platforms map that is a Map, not a plain record, fails by name", () => {
-  expect(breacan(project("new Map([[\"ios\", \"branded\"]])"), "build").stderr).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
+  expect(breacan(project("new Map([[\"ios\", \"branded\"]])"), "build").stderr).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its blend, such as { web: "branded" }');
 });
 
 // A command that renders a platform, beside the stand-ins: Tartan's renderer is the core's own.

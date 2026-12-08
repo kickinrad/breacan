@@ -61,7 +61,7 @@ const local = defineAddon({ name: "local", parts: [
 export default defineConfig({
   addons: [web, material, apple, studio, local],
   options: { breacan: { path: "styles/tokens.css" } },
-  platforms: { web: { follows: "material", setting: "branded" } },
+  platforms: { web: { follows: "material", blend: "branded" } },
 });
 `;
 

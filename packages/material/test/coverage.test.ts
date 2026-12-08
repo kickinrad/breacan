@@ -211,7 +211,7 @@ const built = (edit: (theme: string) => string, config?: string) => {
   return { dir, exitCode: run.exitCode, stderr: run.stderr.toString() };
 };
 
-// Web at Material's colour, the one part of a setting that harmonizes (docs/settings.md).
+// Web at Material's colour, the one part of a blend that harmonizes (docs/blend.md).
 const MATERIAL_COLOUR = `import material from "@breacan/material";
 import { defineConfig } from "breacan";
 
@@ -222,8 +222,8 @@ test("with Material's colour, the Material outputs harmonize Material's status c
   const { dir, exitCode, stderr } = built((theme) => theme, MATERIAL_COLOUR);
   expect(exitCode, stderr).toBe(0);
   expect(stderr).toBe("");
-  // The fixture starts from Material and sets no status, so its stylesheet at Web's default setting holds Material's
-  // status colours as they are. Web's one setting reaches every web output, so the same theme at theme gives them.
+  // The fixture starts from Material and sets no status, so its stylesheet at Web's default blend holds Material's
+  // status colours as they are. Web's one blend reaches every web output, so the same theme at theme gives them.
   const plain = built((theme) => theme);
   expect(plain.stderr).toBe("");
   const theme = pageColours(readFileSync(join(plain.dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
@@ -250,7 +250,7 @@ test("with Material's colour, the Material outputs harmonize Material's status c
       expect(tokens.md.sys.color[name!].$value.hex, `md-sys tokens ${name} in ${mode}`).toBe(page[mode]!.get(variable(path!)));
     }
     expect(sys[mode]!.get("md-sys-color-error")).not.toBe(theme[mode]!.get("md-sys-color-error"));
-    // Only the Material outputs harmonize: the stylesheet at the same setting keeps Material's own.
+    // Only the Material outputs harmonize: the stylesheet at the same blend keeps Material's own.
     expect(page[mode]!.get("color-status-success-default")).not.toBe(pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), [mode])[mode]!.get("color-status-success-default"));
     for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
       const [fg, bg] = [page[mode]!.get(variable(path)), page[mode]!.get(variable(on))];
@@ -318,7 +318,7 @@ import { defineAddon, defineBase, defineConfig } from "breacan";
 // An accent as an sRGB colour with no hex, as DTCG 2025.10 allows: #9c3a15.
 const rust = defineBase({ name: "rust", base: "tartan", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0.6118, 0.2275, 0.0824] } } } } } }) });
 
-export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], platforms: { web: { follows: "material", setting: "material" } } });
+export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], platforms: { web: { follows: "material", blend: "material" } } });
 `;
   const { dir, stderr } = built(() => 'name = "rusty"\nfoundation = "rust"\n', config);
   expect(stderr).toBe("");

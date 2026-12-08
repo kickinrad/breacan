@@ -8,16 +8,16 @@
 // component's gallery cases, named as every renderer's gallery names them (`data-case`).
 //
 // A column is a platform that is on, from the snapshot studio holds (`report.platforms`): the system it follows, its
-// setting, and the output whose renderer draws it (`drawer`). Its frame is that renderer's page for the platform, at
+// blend, and the output whose renderer draws it (`drawer`). Its frame is that renderer's page for the platform, at
 // /frame/<platform>/, with the files it names beside it under that folder, with the faces it names loaded (`withFaces`
 // from breacan/fonts). When theme.toml stops building, a frame keeps the last page that drew, so Preview still shows the
 // last good build.
 //
-// POST /api/setting moves one platform's setting, a stop or a part, through the core's `writeLook`, the function
-// `breacan look` calls, and rebuilds. GET /api/setting?platform=<platform> gives the side-by-side table: for each role the
+// POST /api/blend moves one platform's blend, a stop or a part, through the core's `writeBlend`, the function
+// `breacan blend` calls, and rebuilds. GET /api/blend?platform=<platform> gives the side-by-side table: for each role the
 // system sets, the theme's value, the system's value and where the system's value comes from, by mode.
 import { extname } from "node:path";
-import { buildFreshAsync, LOOK_PARTS, lookPartOf, lookPresets, lookValue, PLATFORMS, readLook, ROLES, writeLook, type Mapping, type MappingRow, type Platform, type PlatformState, type RenderedPage, type Token } from "breacan";
+import { buildFreshAsync, BLEND_PARTS, blendPartOf, blendPresets, blendValue, PLATFORMS, readBlend, ROLES, writeBlend, type Mapping, type MappingRow, type Platform, type PlatformState, type RenderedPage, type Token } from "breacan";
 import { axes, casesOf, combos, SPEC } from "breacan/components";
 import { cssValue } from "breacan/css";
 import { withFaces } from "breacan/fonts";
@@ -41,8 +41,8 @@ const previewsIn = (page: string) => [...page.matchAll(SECTION)]
   .filter(([, attributes]) => !/\bdata-(component|screen)=/.test(attributes!))
   .flatMap(([, attributes, title]) => { const id = attributes!.match(/\bid="([^"]+)"/)?.[1]; return id ? [{ id, title: title!.trim() || id }] : []; });
 
-/** The parts of a setting, in the order Fine-tune lists them. */
-const PART_NAMES = Object.keys(LOOK_PARTS);
+/** The parts of a blend, in the order Fine-tune lists them. */
+const PART_NAMES = Object.keys(BLEND_PARTS);
 
 /** What the system's value is, in studio's words: the system's own, computed from its values, or our own pick. */
 const SOURCE: Record<MappingRow["source"], (system: string) => string | undefined> = {
@@ -56,17 +56,17 @@ const failure = (error: unknown) => (error instanceof Error ? error.message : St
 const isPlatform = (value: unknown): value is Platform => (PLATFORMS as readonly unknown[]).includes(value);
 
 /**
- * A platform's setting as studio shows it: its four stops, theme first and the system's own name last, the stop it is
- * nearest (`stop`), whether parts differ from that stop, and each part's side. A setting that does not read says why.
+ * A platform's blend as studio shows it: its four stops, theme first and the system's own name last, the stop it is
+ * nearest (`stop`), whether parts differ from that stop, and each part's side. A blend that does not read says why.
  */
-export const settingOf = (platform: Platform, { follows, setting }: PlatformState) => {
+export const blendOf = (platform: Platform, { follows, blend }: PlatformState) => {
   try {
-    const parts = readLook(setting, follows, `platforms.${platform}`);
-    const value = lookValue(parts, follows);
+    const parts = readBlend(blend, follows, `platforms.${platform}`);
+    const value = blendValue(parts, follows);
     const [stop, ...tuned] = value.split(",").map((each) => each.trim());
-    return { value, stops: lookPresets(follows).reverse(), stop, tuned: tuned.length > 0, parts: Object.fromEntries(PART_NAMES.map((part) => [part, parts[part as keyof typeof parts]])) };
+    return { value, stops: blendPresets(follows).reverse(), stop, tuned: tuned.length > 0, parts: Object.fromEntries(PART_NAMES.map((part) => [part, parts[part as keyof typeof parts]])) };
   } catch (error) {
-    return { value: setting, error: failure(error) };
+    return { value: blend, error: failure(error) };
   }
 };
 
@@ -110,7 +110,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
   const first = await states().catch(() => ({}));
   await Promise.all((Object.keys(first) as Platform[]).map((platform) => page(platform).catch(() => undefined)));
 
-  // A column: the platform, the system it follows (none, for a foundation that is no system), its setting and the
+  // A column: the platform, the system it follows (none, for a foundation that is no system), its blend and the
   // output that draws it, or why nothing does.
   const drawers = new Map<string, string>();
   const columns = async () => {
@@ -120,7 +120,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       // While theme.toml does not build, a column keeps the output that drew its last good page.
       const drawer = await drawerFor(platform as Platform).then((name) => { drawers.set(platform, name); return { drawer: name }; },
         (error) => (live.problem() !== undefined && drawers.has(platform) ? { drawer: drawers.get(platform)! } : { drawError: failure(error) }));
-      return { platform, title: PLATFORM_NAMES[platform as Platform], follows: state.follows, name: languageName(state.follows), ...(system && { system: languageName(state.follows), setting: settingOf(platform as Platform, state) }), ...drawer };
+      return { platform, title: PLATFORM_NAMES[platform as Platform], follows: state.follows, name: languageName(state.follows), ...(system && { system: languageName(state.follows), blend: blendOf(platform as Platform, state) }), ...drawer };
     }));
   };
   const previews = (platforms: string[]) => platforms.flatMap((platform) => previewsIn(lastGood.get(`platform/${platform}`)?.html ?? "").map(({ id, title }) => ({ name: `${platform}.${id}`, column: platform, id, title })));
@@ -142,7 +142,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
     const alone = new Map((build.systems[follows]?.language ?? []).map(({ mode, tokens }) => [mode.name, byPath(tokens)]));
     const byMode = build.permutations.map(({ mode, tokens }) => ({ mode, tokens: byPath(tokens) }));
     const rows = ROLES.flatMap((role) => {
-      const part = lookPartOf(role.path);
+      const part = blendPartOf(role.path);
       // The system's row for the role: the first table down its chain that fills it rather than keeping the value below.
       const row = chain.map((base) => mappings[base]?.[role.path]).find((each) => each && each.source !== "kept");
       const source = row && SOURCE[row.source](system);
@@ -157,8 +157,8 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
     return { parts: PART_NAMES.map((part) => ({ part, rows: rows.filter((row) => row.part === part) })).filter((group) => group.rows.length), ...(sourcesError && { sourcesError }) };
   };
 
-  // GET: the side-by-side table of the system a platform follows. POST: one platform's setting moved, then a build.
-  const setting = async (request: Request, url: URL) => {
+  // GET: the side-by-side table of the system a platform follows. POST: one platform's blend moved, then a build.
+  const blend = async (request: Request, url: URL) => {
     if (request.method === "GET") {
       const platform = url.searchParams.get("platform");
       try {
@@ -169,23 +169,23 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       } catch (error) { return json({ error: failure(error) }, 400); }
     }
     if (request.method !== "POST") return undefined;
-    if (!fromPage(request)) return json({ error: "A setting is changed from a page this server serves" }, 403);
+    if (!fromPage(request)) return json({ error: "A blend is changed from a page this server serves" }, 403);
     let body: unknown;
     try { body = await request.json(); } catch { return json({ error: "The request is not JSON" }, 400); }
-    const shape = "A setting change names a platform and a list of settings";
+    const shape = "A blend change names a platform and a list of changes";
     if (body === null || typeof body !== "object" || Array.isArray(body)) return json({ error: shape }, 400);
-    const { platform, settings } = body as { platform?: unknown; settings?: unknown };
-    // An empty list would write the setting the platform already has, or theme where it has none: it is no change.
-    if (typeof platform !== "string" || !Array.isArray(settings) || settings.length === 0 || !settings.every((each) => typeof each === "string")) return json({ error: shape }, 400);
+    const { platform, changes } = body as { platform?: unknown; changes?: unknown };
+    // An empty list would write the blend the platform already has, or theme where it has none: it is no change.
+    if (typeof platform !== "string" || !Array.isArray(changes) || changes.length === 0 || !changes.every((each) => typeof each === "string")) return json({ error: shape }, 400);
     try {
       // One change at a time, like an edit of theme.toml: the config, the build and the state move together.
       const value = await live.serial(async () => {
         await live.fresh();
-        // The setting as the config holds it now, not as the last build read it.
+        // The blend as the config holds it now, not as the last build read it.
         const state = (await context.platforms())[platform as Platform];
         if (!state) throw new Error(`${JSON.stringify(platform)} is not a platform that is on here`);
         // The build runs in a new process that studio awaits, and it is the only build: studio then reads its result.
-        const { value } = await writeLook(context.root, platform as Platform, state, settings as string[], buildFreshAsync);
+        const { value } = await writeBlend(context.root, platform as Platform, state, changes as string[], buildFreshAsync);
         await live.refresh();
         return value;
       });
@@ -217,7 +217,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       };
     },
     async route(request, url) {
-      if (url.pathname === "/api/setting") return setting(request, url);
+      if (url.pathname === "/api/blend") return blend(request, url);
       const framed = url.pathname.match(/^\/(platform|frame)\/([^/]+)\/(.*)$/);
       if (!framed) return undefined;
       const name = decodeURIComponent(framed[2]!);

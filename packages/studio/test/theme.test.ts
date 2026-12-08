@@ -14,7 +14,7 @@ import { breacan, browser, here, open, project, read, route, setup, studio } fro
 
 setup();
 
-// The fixture's config with the apple output's Look set, so the page has one to show.
+// The fixture's config with iOS's blend set, so the page has one to show.
 const CONFIG = `import { defineConfig } from "breacan";
 import web from "breacan/web";
 import material from "@breacan/material";

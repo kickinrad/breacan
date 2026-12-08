@@ -13,7 +13,7 @@ import { fontFiles } from "./fonts.ts";
 import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
-import { look, LOOK_HELP } from "./look.ts";
+import { blend, BLEND_HELP } from "./blend.ts";
 import { mapping, tartanTokens } from "./tartan.ts";
 import { renderTartan, tartanLayer } from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
@@ -50,7 +50,7 @@ export const builtins = defineAddon({
         fonts: { type: "string", description: "The folder the css output's fonts.css, font files and licences go in, from the project root.", default: "src/styles/fonts" },
       },
       removed: { fontsFrom: 'it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";' },
-      // It writes the stylesheet of Web's family (`stylesheet`), with Web's setting applied. After the stylesheet, which comes first, it writes the files of
+      // It writes the stylesheet of Web's family (`stylesheet`), with Web's blend applied. After the stylesheet, which comes first, it writes the files of
       // each served face the theme names (./fonts.ts).
       write: ({ platforms, options, warn }) => {
         const resolved = platforms.web!.permutations;
@@ -118,10 +118,10 @@ export const builtins = defineAddon({
       },
     }),
     defineCommand({
-      name: "look",
-      summary: "Show each platform's setting, or set how far it follows its design system.",
-      help: LOOK_HELP,
-      run: look,
+      name: "blend",
+      summary: "Show each platform's blend, or set how much of its design system it mixes in.",
+      help: BLEND_HELP,
+      run: blend,
     }),
     defineCommand({
       name: "lint",

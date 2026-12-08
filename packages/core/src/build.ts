@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, normalize, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformLook, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformBlend, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
@@ -18,7 +18,7 @@ import { CONFIG, type Holder, holders, isTable, loadProject, partsOf, type Proje
 import { leaves, realInside, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, TARTAN, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
-import { applyLook, readLook } from "./look.ts";
+import { applyBlend, readBlend } from "./blend.ts";
 import { drawerOf, isDesignSystem, outputsOn, platformStates, systemChain } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -47,14 +47,14 @@ const systemRenderers = (project: Project) => partsOf(project, "base").filter((b
 // Every renderer's name: the systems' first, then each output that runs and has one.
 const rendererNames = (project: Project) => [...systemRenderers(project), ...running(project).filter((output) => typeof output.render === "function")].map((each) => each.name);
 
-// Each platform that is on, with the system it follows and its setting, on the theme's foundation.
+// Each platform that is on, with the system it follows and its blend, on the theme's foundation.
 const statesOf = (project: Project, foundation: string) => platformStates(project.config, running(project), partsOf(project, "base"), foundation);
 
 // The systems the build resolves beyond the theme's own tables: each an output that runs needs, each a platform that is
 // on follows, and `extra`, such as a system whose renderer is asked to draw. A system nothing here needs is not resolved,
 // so one whose platforms are all off adds nothing to the build. A platform that follows Tartan on a theme founded on
 // another system takes Tartan's family; one that follows a foundation that is no design system takes the theme's own
-// family, and needs the foundation's values alone (`language`) to apply its setting.
+// family, and needs the foundation's values alone (`language`) to apply its blend.
 const neededSystems = (project: Project, theme: Theme, extra: Needed[] = []): { needed: Needed[]; language: boolean } => {
   const bases = partsOf(project, "base");
   const standing = foundationOf(theme, bases);
@@ -139,12 +139,12 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
   };
   const bases = partsOf(project, "base");
   const standing = foundationOf(raw, bases);
-  // Each platform's setting, applied once however many outputs run on it.
+  // Each platform's blend, applied once however many outputs run on it.
   const states = statesOf(project, standing);
-  const applied = new Map<Platform, PlatformLook>();
+  const applied = new Map<Platform, PlatformBlend>();
   const platformOf = (platform: Platform) => {
     const { follows } = states[platform]!;
-    if (!applied.has(platform)) applied.set(platform, applySetting(platform, states[platform]!, systems[follows] ? { ...systems[follows]!, system: follows } : { permutations, language: language! }, (each, system) => adaptedProblems(raw, each, system)));
+    if (!applied.has(platform)) applied.set(platform, blendPlatform(platform, states[platform]!, systems[follows] ? { ...systems[follows]!, system: follows } : { permutations, language: language! }, (each, system) => adaptedProblems(raw, each, system)));
     return applied.get(platform)!;
   };
   const guidance = bases.find((base) => base.name === standing)?.guidance;
@@ -154,7 +154,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
   const ownPlatforms = (holder: Holder): Platform[] => ("kind" in holder
     ? (holder.kind === "output" ? holder.platforms ?? [] : holder.kind === "base" && isDesignSystem(holder) ? holder.draws ?? [] : [])
     : PLATFORMS.filter((platform) => states[platform]));
-  // A renderer drawing `drawn` gets that platform's setting beside its own platforms'.
+  // A renderer drawing `drawn` gets that platform's blend beside its own platforms'.
   const contextFor = (output: Holder, drawn?: Platform) => ({
     theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
     permutations,
@@ -237,27 +237,27 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
 
 const notOn = (platform: Platform) => `${platform} is not on here: no output runs on it and ${CONFIG} does not name it, or ${CONFIG} switches it off`;
 
-// A platform's setting read (a bad one fails, naming the platform), applied to the family of the system it follows, and
-// the result held to the theme's contrast rules, which the build refuses to break. A setting that takes no part from
+// A platform's blend read (a bad one fails, naming the platform), applied to the family of the system it follows, and
+// the result held to the theme's contrast rules, which the build refuses to break. A blend that takes no part from
 // the system is the family itself.
-const applySetting = (
-  platform: Platform, { follows, setting }: { follows: string; setting: string }, family: { permutations: Permutation[]; language: Permutation[]; system?: string },
-  problems: (looked: Permutation[], system: string | undefined) => { message: string; mode?: string }[],
-): PlatformLook => {
+const blendPlatform = (
+  platform: Platform, { follows, blend }: { follows: string; blend: string }, family: { permutations: Permutation[]; language: Permutation[]; system?: string },
+  problems: (blended: Permutation[], system: string | undefined) => { message: string; mode?: string }[],
+): PlatformBlend => {
   const where = `${CONFIG}: platforms.${platform}`;
-  const parts = readLook(setting, follows, where);
-  if (!Object.values(parts).some(Boolean)) return { follows, setting, parts, permutations: family.permutations, changes: [] };
-  const { permutations, changes } = applyLook(family.permutations, family.language, parts);
+  const parts = readBlend(blend, follows, where);
+  if (!Object.values(parts).some(Boolean)) return { follows, blend, parts, permutations: family.permutations, changes: [] };
+  const { permutations, changes } = applyBlend(family.permutations, family.language, parts);
   const broken = problems(permutations, family.system);
   if (broken.length) {
-    throw new Error(`${where}: the setting ${JSON.stringify(setting)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on ${follows}'s.`);
+    throw new Error(`${where}: the blend ${JSON.stringify(blend)} does not hold:\n${broken.map((each) => `${each.message} (mode ${each.mode})`).join("\n")}\nSet the part that breaks to theme, or set the theme's colours to read on ${follows}'s.`);
   }
-  return { follows, setting, parts, permutations, changes };
+  return { follows, blend, parts, permutations, changes };
 };
 
 const run = async (project: Project, say: Say, prepared?: Prepared) => {
   const { theme, inputs, permutations, parts, files, contrast, contextFor, states, platformOf } = await machine(project, say, prepared);
-  // Every platform's setting is read, so a bad one fails the build even where no output runs on the platform.
+  // Every platform's blend is read, so a bad one fails the build even where no output runs on the platform.
   for (const platform of Object.keys(states) as Platform[]) platformOf(platform);
   const outputs: OutputFile[] = [];
   // The output that wrote each file, for the receipt.

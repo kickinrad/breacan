@@ -88,7 +88,7 @@ test("a system's base draws a platform that only the config switched on, with ze
   expect(probe(dir, "drawer", "web")).toBe("tartan");
   const page = probe(dir, "render", "fruit", "ios").html;
   expect(page).toContain('data-drawn-by="fruit" data-platform="ios"');
-  // In iOS's family at its branded setting: fruit's spacing, not the theme's.
+  // In iOS's family at its branded blend: fruit's spacing, not the theme's.
   expect(page).toContain("--space-md: 11px;");
   // With no platform named, it draws the first it draws that is on.
   expect(probe(dir, "render", "fruit").html).toBe(page);
@@ -175,9 +175,9 @@ test("a base's renderer and layers belong to a design system's base, with draws 
   expect(fails(twin)).toContain('fruit-system: the base "fruit" and the output "fruit" both have a renderer, and render(name) finds one by its name; keep one');
 });
 
-test("a design system's own check gets the settings of the platforms it draws that are on, and a failing one refuses build before it writes, and check", () => {
-  // fruit's check fails while dim.txt is there, naming each platform it was given with its setting.
-  const checked = FRUIT().replace("    render: (context)", '    checks: [{ name: "dim", run: async ({ platforms, read }) => (await read("dim.txt").then(() => true, () => false)) ? [{ message: "too dim on " + Object.entries(platforms).map(([name, each]) => name + " at " + each.setting).join(", ") }] : [] }],\n    render: (context)');
+test("a design system's own check gets the blends of the platforms it draws that are on, and a failing one refuses build before it writes, and check", () => {
+  // fruit's check fails while dim.txt is there, naming each platform it was given with its blend.
+  const checked = FRUIT().replace("    render: (context)", '    checks: [{ name: "dim", run: async ({ platforms, read }) => (await read("dim.txt").then(() => true, () => false)) ? [{ message: "too dim on " + Object.entries(platforms).map(([name, each]) => name + " at " + each.blend).join(", ") }] : [] }],\n    render: (context)');
   const dir = project({ fruit: checked, config: 'addons: [fruit, app], platforms: { ios: "branded" }' });
   expect(breacan(dir, "build").stderr).toBe("");
   const receipt = read(dir, "breacan.receipt.json");
@@ -185,7 +185,7 @@ test("a design system's own check gets the settings of the platforms it draws th
   writeFileSync(join(dir, "dim.txt"), "");
   const built = breacan(dir, "build");
   expect(built.exitCode).toBe(1);
-  // Web is on too, but fruit draws iOS alone, so its check gets iOS's setting and no other.
+  // Web is on too, but fruit draws iOS alone, so its check gets iOS's blend and no other.
   expect(built.stderr).toContain("fruit-system/dim: too dim on ios at branded");
   // Refused before anything is written: the file it removed is not back, and the receipt is the last build's.
   expect(existsSync(join(dir, "app/layer.css"))).toBe(false);

@@ -54,9 +54,9 @@ The `apple` output writes no files. It renders a page for studio that draws ever
 
 iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
 
-## iOS's setting
+## iOS's blend
 
-The `apple` base is the default design system for iOS, and the `apple` output runs on iOS. iOS's [setting](../../docs/settings.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan look ios colour=apple` sets one part from the command line. Each value the setting took from Apple appears on the page with Apple's symbol.
+The `apple` base is the default design system for iOS, and the `apple` output runs on iOS. iOS's [blend](../../docs/blend.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan blend ios colour=apple` sets one part from the command line. Each value the blend took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The apple output: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
-// parsed in happy-dom, the source each section carries from the spec's Apple row, and the Look over a theme with its own look.
+// parsed in happy-dom, the source each section carries from the spec's Apple row, and the blend over a theme with its own look.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +18,7 @@ const core = join(import.meta.dir, "../../core");
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-// A project on the apple addon: `theme` replaces theme.toml, `ios` is iOS's setting under platforms, and the rest is the
+// A project on the apple addon: `theme` replaces theme.toml, `ios` is iOS's blend under platforms, and the rest is the
 // apple output's block in the config.
 const project = (theme: string, { ios, ...options }: Record<string, string> = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-ios-"));
@@ -186,10 +186,10 @@ const twoModes = (options: Record<string, string>) => {
   return page(dir);
 };
 
-test("in a two-mode theme the Look changes each mode's values, and lists them by mode", () => {
+test("in a two-mode theme the blend changes each mode's values, and lists them by mode", () => {
   const modes = (html: string, path: string) => [...html.matchAll(/data-changed="([^"]+)" data-mode="([^"]+)"/g)].filter((match) => match[1] === path).map((match) => match[2]).sort();
   const apple = twoModes({ ios: "apple" });
-  // The theme set its surface, tint and control corner, and the Look takes Apple's over them in each mode.
+  // The theme set its surface, tint and control corner, and the blend takes Apple's over them in each mode.
   expect(modes(apple, "color.surface.default")).toEqual(["day", "night"]);
   expect(modes(apple, "color.accent.default")).toEqual(["day", "night"]);
   expect(modes(apple, "corner.control")).toEqual(["day", "night"]);
@@ -208,11 +208,11 @@ test("an old look, dial, keep or take fails and says what to write instead", () 
     expect(run.exitCode).not.toBe(0);
     return run.out;
   };
-  expect(fail({ look: "branded" })).toContain('the option "look" is gone; set iOS\'s setting instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan look ios branded');
-  expect(fail({ dial: "native" })).toContain('the option "dial" is gone; set iOS\'s setting instead');
+  expect(fail({ look: "branded" })).toContain('the option "look" is gone; set iOS\'s blend instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan blend ios branded');
+  expect(fail({ dial: "native" })).toContain('the option "dial" is gone; set iOS\'s blend instead');
   expect(fail({ dial: "signature" })).toContain('"theme" for the old signature');
-  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as theme');
-  expect(fail({ take: "type" })).toContain('the option "take" is gone; set iOS\'s setting instead, under platforms in breacan.config.ts, naming the part as apple');
+  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as theme');
+  expect(fail({ take: "type" })).toContain('the option "take" is gone; set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as apple');
   expect(fail({ nope: "x" })).toContain("nope");
 });
 
@@ -236,15 +236,15 @@ test("the surfaces and text the page draws meet the roles' contrast floors in ev
   }
 });
 
-test("the recheck holds the theme's required pairs where the Look's tokens have both", () => {
+test("the recheck holds the theme's required pairs where the blend's tokens have both", () => {
   const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
-  expect(pairProblems(tokens, "light", "look apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, look apple)"]);
+  expect(pairProblems(tokens, "light", "blend apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, blend apple)"]);
 });
 
-// The Look (docs/settings.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on tartan with a blue
-// accent of its own, for the Look's colour part.
+// The blend (docs/blend.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on tartan with a blue
+// accent of its own, for the blend's colour part.
 const BLUE = `name = "harbour"
 
 
@@ -252,50 +252,50 @@ const BLUE = `name = "harbour"
 color.accent.default = "#1d4ed8"
 color.on-accent.default = "#ffffff"
 `;
-const looked = (theme: string, look: string) => {
-  const dir = project(theme, { ios: look });
+const blended = (theme: string, blend: string) => {
+  const dir = project(theme, { ios: blend });
   const run = breacan(dir, "build");
   expect(run.exitCode, run.out).toBe(0);
   return page(dir);
 };
 
-test("the Look takes each part it names from Apple, even where the theme set its own, and keeps the theme's in the rest", () => {
+test("the blend takes each part it names from Apple, even where the theme set its own, and keeps the theme's in the rest", () => {
   // Apple's systemBlue (#0088ff in light, values.ts) and its control corner.
-  const apple = looked(BRAND, "apple");
+  const apple = blended(BRAND, "apple");
   expect(varOf(apple, "color-accent-default")).toBe("#0088ff");
   expect(varOf(apple, "corner-control")).not.toBe("2px");
   // Theme keeps the theme's tint and corner; Branded keeps them too and takes Apple's spacing.
-  for (const look of ["theme", "branded"]) {
-    const html = looked(BRAND, look);
+  for (const blend of ["theme", "branded"]) {
+    const html = blended(BRAND, blend);
     expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
     expect(varOf(html, "corner-control")).toBe("2px");
   }
   // Only the parts it names: Apple's colour, the theme's corner.
-  const colour = looked(BRAND, "theme, colour=apple");
+  const colour = blended(BRAND, "theme, colour=apple");
   expect(varOf(colour, "color-accent-default")).toBe("#0088ff");
   expect(varOf(colour, "corner-control")).toBe("2px");
-  // Each value the Look took from Apple is listed with its symbol.
+  // Each value the blend took from Apple is listed with its symbol.
   expect(colour).toMatch(/color\.accent\.default/);
 });
 
 test("a type part takes Apple's text styles whole, face included, though the theme set one field of a style", () => {
   const theme = `${BRAND}type.body.tracking = "0.02rem"\n`;
-  const own = looked(theme, "theme");
+  const own = blended(theme, "theme");
   expect(varOf(own, "type-body-tracking")).toBe("0.02rem");
-  const apple = looked(theme, "theme, type=apple");
+  const apple = blended(theme, "theme, type=apple");
   expect(varOf(apple, "type-body-tracking")).not.toBe("0.02rem");
   expect(varOf(apple, "font-body")).toContain("SF Pro");
   expect(varOf(apple, "type-body")).toContain("SF Pro");
 });
 
-test("a bad setting fails the build, naming the platform and what a setting can be", () => {
-  const shape = 'a setting is one preset (apple, tinted, branded, theme), then each part that differs from it, once, such as "branded, colour=apple"';
-  const out = (look: string) => {
-    const run = breacan(project(BRAND, { ios: look }), "build");
+test("a bad blend fails the build, naming the platform and what a blend can be", () => {
+  const shape = 'a blend is one preset (apple, tinted, branded, theme), then each part that differs from it, once, such as "branded, colour=apple"';
+  const out = (blend: string) => {
+    const run = breacan(project(BRAND, { ios: blend }), "build");
     expect(run.exitCode).toBe(1);
     return run.out;
   };
-  // The first setting is a preset; a bare list of parts is no Look.
+  // The first blend is a preset; a bare list of parts is no blend.
   expect(out("colour, type")).toContain(`breacan.config.ts: platforms.ios: "colour, type" starts with "colour", which is not a preset; ${shape}`);
   expect(out("branded, tinted")).toContain(`breacan.config.ts: platforms.ios: "branded, tinted" has "tinted" after its preset; ${shape}`);
   expect(out("branded, colour=apple, colour=theme")).toContain(`breacan.config.ts: platforms.ios: "branded, colour=apple, colour=theme" sets colour twice; ${shape}`);
@@ -305,48 +305,82 @@ test("a bad setting fails the build, naming the platform and what a setting can 
   expect(out("branded, colours=apple")).toContain('breacan.config.ts: platforms.ios: "colours=apple" is not a preset (apple, tinted, branded, theme) or a part set to apple or theme, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
 });
 
-test("breacan look sets iOS's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
+test("breacan blend sets iOS's colour to Apple from the CLI: the accent turns systemBlue, the config holds it, and check passes", () => {
   const dir = project(BLUE, { ios: "branded" });
-  const look = (...args: string[]) => {
-    const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", ...args], { cwd: dir });
+  const blend = (...args: string[]) => {
+    const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "blend", ...args], { cwd: dir });
     return { exitCode: done.exitCode, out: `${done.stdout}${done.stderr}` };
   };
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(varOf(page(dir), "color-accent-default")).toBe("#1d4ed8");
-  const shown = look("ios");
+  const shown = blend("ios");
   expect(shown.exitCode, shown.out).toBe(0);
   expect(shown.out).toContain("ios  follows apple: branded");
   expect(shown.out).toMatch(/colour\s+theme/);
-  const set = look("ios", "colour=apple");
+  const set = blend("ios", "colour=apple");
   expect(set.exitCode, set.out).toBe(0);
   expect(set.out).toContain('set ios to "branded, colour=apple" under platforms in breacan.config.ts');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('platforms: { ios: "branded, colour=apple" }');
   expect(varOf(page(dir), "color-accent-default")).toBe("#0088ff");
   expect(breacan(dir, "check").exitCode).toBe(0);
-  // A bad setting changes nothing.
+  // A bad blend changes nothing.
   const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
-  const bad = look("ios", "colour=material");
+  const bad = blend("ios", "colour=material");
   expect(bad.exitCode).toBe(1);
   expect(bad.out).toContain('platforms.ios: "colour=material" is not a preset (apple, tinted, branded, theme) or a part set to apple or theme, such as colour=apple; the parts are colour, type, shape, spacing, motion, elevation, icons');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
-  expect(look().out).toContain("ios  follows apple: branded, colour=apple");
+  expect(blend().out).toContain("ios  follows apple: branded, colour=apple");
 });
 
-test("a Look that breaks the theme's contrast rules fails the build, and breacan look puts the config's bytes back", () => {
+test("platforms: { ios: { follows: \"apple\", blend: \"tinted\" } } builds and breacan blend shows it; the old setting key and breacan look fail with the line to write", () => {
+  const dir = project(BLUE);
+  const config = (entry: string) => writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple], platforms: { ios: ${entry} } });\n`);
+  const run = (...args: string[]) => {
+    const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
+    return { exitCode: done.exitCode, stdout: `${done.stdout}`, stderr: `${done.stderr}` };
+  };
+  config('{ follows: "apple", blend: "tinted" }');
+  const built = run("build");
+  expect(built.exitCode, built.stderr).toBe(0);
+  // Tinted keeps the theme's colour: the accent is the theme's blue, not Apple's.
+  expect(varOf(page(dir), "color-accent-default")).toBe("#1d4ed8");
+  expect(JSON.parse(run("check", "--json").stdout).platforms.ios).toEqual({ follows: "apple", blend: "tinted" });
+  const shown = run("blend", "ios");
+  expect(shown.exitCode, shown.stderr).toBe(0);
+  expect(shown.stdout).toContain("ios  follows apple: tinted");
+  expect(shown.stdout).toMatch(/colour\s+theme/);
+  expect(shown.stdout).toMatch(/type\s+apple/);
+  // The old key fails, naming the line to write, and the build writes nothing.
+  const receipt = readFileSync(join(dir, "breacan.receipt.json"), "utf8");
+  config('{ follows: "apple", setting: "tinted" }');
+  const old = run("build");
+  expect(old.exitCode).toBe(1);
+  expect(old.stderr).toContain('breacan.config.ts: platforms.ios: the key "setting" is gone, renamed to blend; write ios: { follows: "apple", blend: "tinted" }');
+  expect(readFileSync(join(dir, "breacan.receipt.json"), "utf8")).toBe(receipt);
+  // The old command fails, naming the command to run, and changes nothing.
+  config('{ follows: "apple", blend: "tinted" }');
+  const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  const looked = run("look", "ios", "branded");
+  expect(looked.exitCode).toBe(1);
+  expect(looked.stderr).toBe('breacan: the command "look" is gone, renamed to blend; run breacan blend ios branded\n');
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
+});
+
+test("a blend that breaks the theme's contrast rules fails the build, and breacan blend puts the config's bytes back", () => {
   // The theme requires its accent at 5:1 on the page; Apple's systemBlue reads about 3.6:1 there.
   const theme = `${BLUE}\n[[contrast.pairs]]\nfg = "color.accent.default"\nbg = "color.surface.default"\nmin = 5\nwhy = "the accent is link text"\n`;
   const dir = project(theme, { ios: "branded" });
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = readFileSync(join(dir, "breacan.config.ts"));
-  const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", "ios", "colour=apple"], { cwd: dir });
+  const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "blend", "ios", "colour=apple"], { cwd: dir });
   const out = `${done.stdout}${done.stderr}`;
   expect(done.exitCode).toBe(1);
-  expect(out).toContain('breacan.config.ts: platforms.ios: the setting "branded, colour=apple" does not hold');
+  expect(out).toContain('breacan.config.ts: platforms.ios: the blend "branded, colour=apple" does not hold');
   expect(out).toContain("color.accent.default");
   expect(readFileSync(join(dir, "breacan.config.ts")).equals(before)).toBe(true);
 });
 
-test("breacan look refuses a breacan.config.ts that links outside the project, and writes nothing", () => {
+test("breacan blend refuses a breacan.config.ts that links outside the project, and writes nothing", () => {
   const dir = project(BLUE, { ios: "branded" });
   const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
   dirs.push(outside);
@@ -357,9 +391,9 @@ test("breacan look refuses a breacan.config.ts that links outside the project, a
   // The config resolves its imports from where it really is.
   symlinkSync(join(dir, "node_modules"), join(outside, "node_modules"));
   expect(breacan(dir, "build").exitCode).toBe(0);
-  const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "look", "ios", "colour=apple"], { cwd: dir });
+  const done = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "blend", "ios", "colour=apple"], { cwd: dir });
   expect(done.exitCode).toBe(1);
-  expect(`${done.stdout}${done.stderr}`).toContain("look: the config file breacan.config.ts leads outside the project");
+  expect(`${done.stdout}${done.stderr}`).toContain("blend: the config file breacan.config.ts leads outside the project");
   expect(readFileSync(join(outside, "breacan.config.ts"), "utf8")).toBe(config);
 });
 
@@ -376,11 +410,11 @@ test("the language is its platform base's chain alone: a base the theme starts f
   expect(varOf(page(dir), "color-accent-default")).toBe("#9c3a15");
 });
 
-test("with no look set, the Apple page draws the theme's: the theme's tint and corner, and nothing changed", () => {
+test("with no blend set, the Apple page draws the theme's: the theme's tint and corner, and nothing changed", () => {
   const { html } = built({});
   expect(varOf(html, "color-accent-default")).toBe("#9c3a15");
   expect(varOf(html, "corner-control")).toBe("2px");
-  expect(html).toContain('data-look-changes="0"');
+  expect(html).toContain('data-blend-changes="0"');
 });
 
 test("a theme that reads on Apple's colours but not on their increased-contrast swatches fails the build, though no page is written", () => {

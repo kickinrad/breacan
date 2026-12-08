@@ -478,7 +478,7 @@ test("the snapshot's report names each platform's drawer as drawer() does", () =
   // No addon draws web here: Tartan's renderer, the core's own, does, with no web output installed.
   const drawn = facts(dir, {}, "snapshot", "drawers").out;
   expect(drawn.drawers.web).toBe("tartan");
-  expect(drawn.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", drawer: "tartan" } });
+  expect(drawn.snapshot.report.platforms).toEqual({ web: { follows: "counted", blend: "theme", drawer: "tartan" } });
 });
 
 test("a snapshot of a theme whose base fails keeps its theme and says why it has no resolutions", () => {

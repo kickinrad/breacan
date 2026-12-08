@@ -4,9 +4,9 @@
 
 // Preview: a panel that lists the components, the screens and each column's own previews, filtered by source, and a
 // compare bar over the columns. A column is a platform that is on (Web, iOS, Android), drawn in its device: a browser
-// for Web, a phone for iOS and Android. Above each sit the system it follows and its setting, folded while the setting
+// for Web, a phone for iOS and Android. Above each sit the system it follows and its blend, folded while the blend
 // is at theme: four stops, Fine-tune for its seven parts, and See the values for the side-by-side table. A change
-// writes breacan.config.ts and rebuilds (POST /api/setting), and every frame draws again.
+// writes breacan.config.ts and rebuilds (POST /api/blend), and every frame draws again.
 //
 // The bar picks the columns (each platform and Project live), whether every mode shows (the header picks the one mode
 // otherwise), the size the browser draws at (phone, tablet or desktop; a phone is always a phone's), and, for a
@@ -226,7 +226,7 @@ const columnFigure = (column) => {
   const found = $("frames").querySelector(`figure[data-frame="${CSS.escape(column)}"]`);
   if (found) return found;
   const caption = make("figcaption", {}, make("strong", { text: labelOf(column) }),
-    ...(column === "project" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true }), make("div", { class: "setting-slot" })]));
+    ...(column === "project" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true }), make("div", { class: "blend-slot" })]));
   const figure = make("figure", { class: `frame${column === "project" ? " frame--project" : ""}`, "data-frame": column }, caption);
   if (column === "project") figure.append(make("div", { class: "pane" }, make("iframe", { src: state.dev, title: "Project live" })));
   $("frames").append(figure);
@@ -345,42 +345,42 @@ const drawCases = () => {
   ] : []));
 };
 
-// A platform's setting, above its column: the system it follows, then, for a system, the four stops, Fine-tune and
-// See the values, folded while the setting is at theme. A platform that follows Tartan shows Tartan and
-// has no setting. A change writes breacan.config.ts and rebuilds; a refused one says why under the stops.
+// A platform's blend, above its column: the system it follows, then, for a system, the four stops, Fine-tune and
+// See the values, folded while the blend is at theme. A platform that follows Tartan shows Tartan and
+// has no blend. A change writes breacan.config.ts and rebuilds; a refused one says why under the stops.
 const STOP_NAMES = { theme: "Theme", branded: "Branded", tinted: "Tinted" };
 const PART_NAMES = { colour: "Colour", type: "Type", shape: "Shape", spacing: "Spacing", motion: "Motion", elevation: "Elevation", icons: "Icons" };
 let saving;
 // A refused change puts back what the control showed with `undo`: a switch flips before its save is answered.
-const change = async (column, settings, answer, undo) => {
+const change = async (column, changes, answer, undo) => {
   if (saving) return;
   saving = column.platform;
-  for (const each of document.querySelectorAll(".setting button, .setting input")) each.disabled = true;
+  for (const each of document.querySelectorAll(".blend button, .blend input")) each.disabled = true;
   answer.textContent = "";
   try {
-    const response = await fetch("/api/setting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: column.platform, settings }) });
+    const response = await fetch("/api/blend", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform: column.platform, changes }) });
     const said = await response.json();
     if (!response.ok) throw new Error(said.error);
-    status(`Saved ${column.title}'s setting.`);
+    status(`Saved ${column.title}'s blend.`);
   } catch (error) {
     answer.textContent = error.message;
     undo?.();
   } finally {
     saving = undefined;
-    for (const each of document.querySelectorAll(".setting button, .setting input")) each.disabled = false;
+    for (const each of document.querySelectorAll(".blend button, .blend input")) each.disabled = false;
     await refreshState?.();
   }
 };
-// The platforms whose seven parts are open: a change redraws the setting, and the parts stay open for the next one.
+// The platforms whose seven parts are open: a change redraws the blend, and the parts stay open for the next one.
 const tuning = new Set();
-const settingOf = (column) => {
+const blendOf = (column) => {
   const follows = make("span", { class: "follows", text: `Follows ${column.name}` });
-  if (!column.setting) return make("div", { class: "setting", "data-platform": column.platform }, follows);
-  const { setting } = column;
-  if (setting.error) return make("div", { class: "setting", "data-platform": column.platform }, follows, make("div", { class: "problem", role: "alert", text: setting.error }));
+  if (!column.blend) return make("div", { class: "blend", "data-platform": column.platform }, follows);
+  const { blend } = column;
+  if (blend.error) return make("div", { class: "blend", "data-platform": column.platform }, follows, make("div", { class: "problem", role: "alert", text: blend.error }));
   const nameOf = (stop) => STOP_NAMES[stop] ?? column.system;
   const answer = make("div", { class: "answer", role: "alert" });
-  const parts = make("ul", { class: "parts", id: `parts-${column.platform}`, hidden: !tuning.has(column.platform) }, ...Object.entries(setting.parts).map(([part, taken]) => make("li", {},
+  const parts = make("ul", { class: "parts", id: `parts-${column.platform}`, hidden: !tuning.has(column.platform) }, ...Object.entries(blend.parts).map(([part, taken]) => make("li", {},
     make("label", {}, make("input", { type: "checkbox", role: "switch", checked: taken, "data-part": part, onchange: ({ currentTarget: box }) => change(column, [`${part}=${box.checked ? column.follows : "theme"}`], answer, () => { box.checked = !box.checked; }) }),
       make("span", { text: PART_NAMES[part] ?? part }), make("span", { class: "to", text: taken ? column.system : "Theme" })))));
   const tune = make("button", { type: "button", class: "link", "aria-expanded": String(!parts.hidden), "aria-controls": parts.id, text: "Fine-tune", onclick: () => {
@@ -388,40 +388,40 @@ const settingOf = (column) => {
     tune.setAttribute("aria-expanded", String(!parts.hidden));
     if (parts.hidden) tuning.delete(column.platform); else tuning.add(column.platform);
   } });
-  return make("details", { class: "setting", "data-platform": column.platform, open: setting.stop !== "theme" || setting.tuned },
-    make("summary", {}, follows, make("span", { class: "stop", text: `${nameOf(setting.stop)}${setting.tuned ? ", fine-tuned" : ""}` })),
-    make("div", { class: "stops", role: "group", "aria-label": `${column.title} setting` },
-      ...setting.stops.map((stop) => make("button", { type: "button", "data-stop": stop, "aria-pressed": String(stop === setting.stop && !setting.tuned), text: nameOf(stop), onclick: () => change(column, [stop], answer) }))),
+  return make("details", { class: "blend", "data-platform": column.platform, open: blend.stop !== "theme" || blend.tuned },
+    make("summary", {}, follows, make("span", { class: "stop", text: `${nameOf(blend.stop)}${blend.tuned ? ", fine-tuned" : ""}` })),
+    make("div", { class: "stops", role: "group", "aria-label": `${column.title} blend` },
+      ...blend.stops.map((stop) => make("button", { type: "button", "data-stop": stop, "aria-pressed": String(stop === blend.stop && !blend.tuned), text: nameOf(stop), onclick: () => change(column, [stop], answer) }))),
     answer,
     make("div", { class: "more" }, tune, make("button", { type: "button", class: "link", text: "See the values", onclick: () => openValues(column) })),
     parts);
 };
-// Redraws a column's setting only when it changed, so a redraw never takes the focus from a stop.
-const drawSetting = (figure, column) => {
-  const slot = figure.querySelector(".setting-slot");
+// Redraws a column's blend only when it changed, so a redraw never takes the focus from a stop.
+const drawBlend = (figure, column) => {
+  const slot = figure.querySelector(".blend-slot");
   const found = columnOf(column);
   if (!slot || !found) return;
-  const signature = JSON.stringify([found.system, found.setting]);
+  const signature = JSON.stringify([found.system, found.blend]);
   if (slot.dataset.signature === signature) return;
   slot.dataset.signature = signature;
-  slot.replaceChildren(settingOf(found));
+  slot.replaceChildren(blendOf(found));
 };
 
 // See the values: the side-by-side table of the system a column follows, in the header's mode. For each role the
 // system sets, the theme's value, the system's value, where the system's value comes from, and which one the platform
-// takes, by the part its setting moves.
+// takes, by the part its blend moves.
 const valueOf = (kind, text) => (text === undefined ? make("span", { class: "none", text: "None" })
   : make("span", { class: "value" }, kind === "color" ? make("span", { class: "swatch", style: `background: ${text}`, "aria-hidden": "true" }) : undefined, make("code", { text })));
-const valuesDialog = () => $("setting-values") ?? document.body.appendChild(make("dialog", { id: "setting-values", class: "setting-values", "aria-labelledby": "setting-values-heading" }));
+const valuesDialog = () => $("blend-values") ?? document.body.appendChild(make("dialog", { id: "blend-values", class: "blend-values", "aria-labelledby": "blend-values-heading" }));
 const openValues = async (column) => {
   const dialog = valuesDialog();
   const close = make("button", { type: "button", class: "close", text: "Close", onclick: () => dialog.close() });
-  const heading = make("h2", { id: "setting-values-heading", text: `${column.title}: the theme beside ${column.system}` });
+  const heading = make("h2", { id: "blend-values-heading", text: `${column.title}: the theme beside ${column.system}` });
   dialog.replaceChildren(make("div", { class: "head" }, heading, close), make("p", { text: "Reading the values." }));
   if (!dialog.open) dialog.showModal();
   let table;
   try {
-    const response = await fetch(`/api/setting?platform=${encodeURIComponent(column.platform)}`);
+    const response = await fetch(`/api/blend?platform=${encodeURIComponent(column.platform)}`);
     table = await response.json();
     if (!response.ok) throw new Error(table.error);
   } catch (error) {
@@ -429,7 +429,7 @@ const openValues = async (column) => {
     return;
   }
   const mode = table.modes.includes(route.mode) ? route.mode : table.modes[0];
-  const parts = columnOf(column.platform)?.setting?.parts ?? {};
+  const parts = columnOf(column.platform)?.blend?.parts ?? {};
   dialog.replaceChildren(make("div", { class: "head" }, heading, close),
     make("p", { class: "lede", text: `In the ${mode} mode.` }),
     ...(table.sourcesError ? [make("p", { class: "problem", role: "status", text: `Where the theme's values come from cannot be read: ${table.sourcesError}` })] : []),
@@ -509,14 +509,14 @@ export const update = (next, page) => {
   for (const figure of $("frames").querySelectorAll("figure")) figure.hidden = !columns.includes(figure.dataset.frame);
   for (const column of columns) {
     const figure = columnFigure(column);
-    drawSetting(figure, column);
+    drawBlend(figure, column);
     figure.hidden = false;
     figure.style.order = String(order.indexOf(column));
     if (column === "project") continue;
     modes.forEach((mode, index) => {
       const pane = paneOf(figure, index);
       const iframe = pane.querySelector("iframe");
-      // A setting can change which output draws the column; the next load draws with it.
+      // A blend can change which output draws the column; the next load draws with it.
       if (drawerOf(column)) iframe.dataset.renderer = drawerOf(column); else delete iframe.dataset.renderer;
       pane.querySelector(".mode").textContent = modes.length > 1 ? mode : "";
       iframe.dataset.mode = mode;

@@ -7,7 +7,7 @@
 // An addon's parts share one options block, keyed by the addon's name in the config and checked against the
 // union of the parts' schemas. Write a part with defineBase, defineOutput or defineCommand to get its options typed.
 
-import type { Look, LookChange } from "./look.ts";
+import type { BlendSwitches, BlendChange } from "./blend.ts";
 
 /** The contract version this core reads. defineAddon stamps it; an addon without one is read as this version. */
 export const CONTRACT = 2;
@@ -107,7 +107,7 @@ export interface CheckReport {
   ok: boolean;
   problems: Problem[];
   theme?: ThemeLayers & { sources?: Sources };
-  /** Each platform that is on, with the system it follows and its setting. There whenever theme.toml reads. */
+  /** Each platform that is on, with the system it follows and its blend. There whenever theme.toml reads. */
   platforms?: Partial<Record<Platform, PlatformState>>;
 }
 
@@ -135,24 +135,24 @@ export interface SystemResolution {
   mapping: Mapping;
   /**
    * The language alone: the system base's chain resolved in the theme's modes with none of the theme's tables, kits or
-   * inputs. A platform's setting takes the system's values from here (`context.platforms`).
+   * inputs. A platform's blend takes the system's values from here (`context.platforms`).
    */
   language: Permutation[];
 }
 
 /**
- * One setting of the `platforms` map in breacan.config.ts: how far the platform follows its system (`"theme"`,
- * `"branded"`, `"tinted"`, the system's name, then any part that differs, docs/settings.md), `false` to switch the
- * platform off, or `{ follows, setting }` for a platform that follows a system other than its default.
+ * One entry of the `platforms` map in breacan.config.ts: its blend, how much of its system mixes over the theme (`"theme"`,
+ * `"branded"`, `"tinted"`, the system's name, then any part that differs, docs/blend.md), `false` to switch the
+ * platform off, or `{ follows, blend }` for a platform that follows a system other than its default.
  */
-export type PlatformSetting = string | false | { follows: string; setting?: string };
+export type PlatformEntry = string | false | { follows: string; blend?: string };
 
-/** A platform that is on, as the core reads it: the system it follows and its setting. */
+/** A platform that is on, as the core reads it: the system it follows and its blend. */
 export interface PlatformState {
   /** The design system it follows: "tartan", the built-in one, or a system base such as "material". */
   follows: string;
-  /** Its setting as the config gives it, or "theme" when the config gives none. */
-  setting: string;
+  /** Its blend as the config gives it, or "theme" when the config gives none. */
+  blend: string;
 }
 
 /**
@@ -161,14 +161,14 @@ export interface PlatformState {
  */
 export type PlatformDrawn = PlatformState & ({ drawer: string } | { undrawn: string });
 
-/** A platform as the core applied its setting (`OutputContext.platforms`). */
-export interface PlatformLook extends PlatformState {
-  /** For each part, true when it takes the system's values (docs/settings.md). */
-  parts: Look;
-  /** The family of the system it follows with the setting applied, held to the theme's contrast rules in every mode. */
+/** A platform as the core applied its blend (`OutputContext.platforms`). */
+export interface PlatformBlend extends PlatformState {
+  /** For each part, true when it takes the system's values (docs/blend.md). */
+  parts: BlendSwitches;
+  /** The family of the system it follows with the blend applied, held to the theme's contrast rules in every mode. */
   permutations: Permutation[];
-  /** Each value the setting took from the system where the family's differs, by mode. */
-  changes: LookChange[];
+  /** Each value the blend took from the system where the family's differs, by mode. */
+  changes: BlendChange[];
 }
 
 /** A file a page needs beside it, such as an icon font or an image: its path is from the page's own folder, never the project root. */
@@ -341,8 +341,8 @@ export interface OutputContext<O> extends Talk {
    * when there is none. `permutations` is the theme's own, without a system.
    */
   systems: Record<string, SystemResolution>;
-  /** Each platform the output runs on (`OutputPart.platforms`) that is on, with its setting applied once for the build. */
-  platforms: Partial<Record<Platform, PlatformLook>>;
+  /** Each platform the output runs on (`OutputPart.platforms`) that is on, with its blend applied once for the build. */
+  platforms: Partial<Record<Platform, PlatformBlend>>;
   /** Every resolution of the theme, one per mode, each with `input.mode` when the theme has more than one; an output writes each one it supports. */
   permutations: Permutation[];
   options: O;
@@ -362,7 +362,7 @@ export interface OutputContext<O> extends Talk {
 
 /**
  * What a renderer gets: the output's own context, and the `platform` it draws, one its output's `draws` names, with that
- * platform's setting applied in `platforms`, so a renderer standing in for another platform draws that platform's values.
+ * platform's blend applied in `platforms`, so a renderer standing in for another platform draws that platform's values.
  * A renderer whose output names no `draws` draws no platform, and `platform` is absent.
  */
 export interface RenderContext<O> extends OutputContext<O> {
@@ -372,7 +372,7 @@ export interface RenderContext<O> extends OutputContext<O> {
 /**
  * What a design system's renderer and layer hooks get (`BasePart.render`, `webLayer`, `webFiles`, `dtcgFiles`): an output's
  * context with the system's own addon's options, and `platform`, the platform it draws or the output asking writes for,
- * with that platform's setting applied in `platforms`. `systems` holds the system's own resolution whenever the system
+ * with that platform's blend applied in `platforms`. `systems` holds the system's own resolution whenever the system
  * has a renderer or a platform follows it. A hook's `output()` fails: an output asks for the hook, so it cannot wait on one.
  */
 export interface SystemContext<O> extends OutputContext<O> {
@@ -493,7 +493,7 @@ export interface CommandContext<O> {
    * theme that does not hold, and resolves it again on each call.
    */
   systems(): Promise<Record<string, Pick<SystemResolution, "permutations" | "language">>>;
-  /** Each platform that is on, with the system it follows and its setting. It reads theme.toml and runs no base. */
+  /** Each platform that is on, with the system it follows and its blend. It reads theme.toml and runs no base. */
   platforms(): Promise<Partial<Record<Platform, PlatformState>>>;
   /**
    * The renderer that draws `platform` in studio, as `drawerOf` picks it: the nearest base in the chain of the system
@@ -779,7 +779,7 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
   group?: OutputGroup;
   /**
    * The platforms its files run on, such as `["ios", "android"]`. Each appears in the project when the output is
-   * installed, and the output gets each one that is on in `context.platforms`, with its setting applied. An output with
+   * installed, and the output gets each one that is on in `context.platforms`, with its blend applied. An output with
    * platforms and none of them on does not run.
    */
   platforms?: Platform[];
@@ -798,7 +798,7 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
   system?: string;
   /**
    * The output's renderer: the HTML page studio frames, drawn from the same context `write` gets, so the page shows
-   * what the output would write (a platform's setting applies in the page as it does in its files). The contract:
+   * what the output would write (a platform's blend applies in the page as it does in its files). The contract:
    * the page opens by itself, its styles inline, and any files it needs come back in `files`; it draws static specimens,
    * never script-driven widgets; it honours `data-theme="<mode>"` on its root element for every mode of the theme
    * (`context.theme.modes`), so studio can show a mode by setting the attribute; it marks each component's section
@@ -879,8 +879,8 @@ export interface Config {
   paths?: { theme?: string; version?: string };
   /** Each addon's options, by addon name; the core's built-ins are `breacan`. */
   options?: Record<string, Record<string, unknown>>;
-  /** Each platform's setting, by platform, such as `{ web: "theme", ios: "branded", android: false }`. */
-  platforms?: Partial<Record<Platform, PlatformSetting>>;
+  /** Each platform's entry, by platform, such as `{ web: "theme", ios: "branded", android: false }`. */
+  platforms?: Partial<Record<Platform, PlatformEntry>>;
 }
 
 /** Stamps the contract version on an addon. */

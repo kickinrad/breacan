@@ -447,7 +447,7 @@ export const iconSet = (tokens: Token[]): string | undefined => {
 
 // Tartan's renderer, on the core's tartan base (builtins.ts): the page inlines the stylesheet the css output writes from
 // the same family, so it opens by itself. It draws its icons in the theme's icon set, whose face studio loads. Studio
-// draws it; no build writes it. It draws the platform it is told in that platform's family with its setting applied;
+// draws it; no build writes it. It draws the platform it is told in that platform's family with its blend applied;
 // so, standing in for iOS, it draws iOS's values.
 export const renderTartan = (context: SystemContext<unknown>): RenderedPage => {
   const { theme: { name }, platforms, platform } = context;
@@ -457,7 +457,7 @@ export const renderTartan = (context: SystemContext<unknown>): RenderedPage => {
   return { html: page({ name, variables: stylesheet(permutations), components, modes, icons: iconSet(permutations[0]!.tokens) }), anatomy: anatomyTable() };
 };
 
-/** Tartan's web layer: components.css from the platform's family with its setting applied. */
+/** Tartan's web layer: components.css from the platform's family with its blend applied. */
 export const tartanLayer = ({ platforms, platform }: SystemContext<unknown>): string => {
   const permutations = platforms[platform]!.permutations;
   const [{ components }] = permutations;

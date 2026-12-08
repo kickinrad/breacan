@@ -15,8 +15,13 @@ const fail = (message) => { console.error(`breacan: ${message}`); process.exit(1
 const orEmpty = (cwd) => loadProject(cwd).catch((error) => { if (error instanceof NoProject) return emptyProject(cwd); throw error; });
 const helpFlag = (args) => args.includes("--help") || args.includes("-h");
 
+// A command renamed in the core: it fails with the line to run in its place, before any project loads.
+const RENAMED = { look: "blend" };
+
 const [verb, ...args] = process.argv.slice(2);
-if (verb === undefined || verb === "--help" || verb === "-h") {
+if (Object.hasOwn(RENAMED, verb)) {
+  fail(`the command "${verb}" is gone, renamed to ${RENAMED[verb]}; run breacan ${[RENAMED[verb], ...args].join(" ")}`);
+} else if (verb === undefined || verb === "--help" || verb === "-h") {
   try { console.log(usage(partsOf(await orEmpty(process.cwd()), "command"))); } catch (error) { fail(error.message); }
 } else {
   try {

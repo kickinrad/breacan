@@ -77,7 +77,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
 }, 240_000);
 
 test("add react-native asks one question: --yes installs Apple and Material, and --no-systems neither, so both platforms follow the foundation", () => {
-  const theme = { follows: "tartan", setting: "theme" };
+  const theme = { follows: "tartan", blend: "theme" };
   for (const [flag, systems] of [["--yes", true], ["--no-systems", false]] as const) {
     const dir = project();
     expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
@@ -100,7 +100,7 @@ test("add react-native asks one question: --yes installs Apple and Material, and
     }
     const report = JSON.parse(breacan(dir, "check", "--json").stdout);
     expect(report.platforms).toEqual(systems
-      ? { web: theme, ios: { follows: "apple", setting: "theme" }, android: { follows: "material", setting: "theme" } }
+      ? { web: theme, ios: { follows: "apple", blend: "theme" }, android: { follows: "material", blend: "theme" } }
       : { web: theme, ios: theme, android: theme });
   }
 }, 240_000);
@@ -117,7 +117,7 @@ test("add react-native --yes skips a system whose base the project already has, 
   expect(added.exitCode).toBe(0);
   expect(added.stdout).toContain("added @breacan/react-native, @breacan/apple to breacan.config.ts");
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).not.toContain('from "@breacan/material"');
-  expect(JSON.parse(breacan(dir, "check", "--json").stdout).platforms.android).toEqual({ follows: "material", setting: "theme" });
+  expect(JSON.parse(breacan(dir, "check", "--json").stdout).platforms.android).toEqual({ follows: "material", blend: "theme" });
 }, 240_000);
 
 test("init --from an image on the apple foundation builds and checks, and leaves the guidance template", () => {

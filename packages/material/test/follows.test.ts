@@ -71,7 +71,7 @@ test("an output that runs on Android makes it appear, and Material's renderer dr
   // Android follows Material, its default; iOS follows the foundation, as Apple is not installed, and Web too, so
   // Tartan's renderer draws both.
   expect(drawers).toEqual({ web: "tartan", ios: "tartan", android: "material" });
-  // At Material's own setting, Android's page draws Material's primary, where Web's draws the theme's accent.
+  // At Material's own blend, Android's page draws Material's primary, where Web's draws the theme's accent.
   const primary = (html: string) => html.match(/--md-sys-color-primary: ([^;]+);/)?.[1];
   expect(primary(android)).toBeDefined();
   expect(primary(android)).not.toBe(primary(pageOf(dir)));
@@ -96,7 +96,7 @@ test("where Web follows Material the build writes its names and stylesheet, and 
   }
 });
 
-test("Tokyo Material's fixture has no Look option, builds, and its DESIGN.md has Material's guidance under From Material 3", () => {
+test("Tokyo Material's fixture names no old per-output look option, builds, and its DESIGN.md has Material's guidance under From Material 3", () => {
   const kit = kits.find((each) => each.name === "tokyo-material")!;
   const dir = scratch("breacan-material-tokyo-");
   prepare(kit, dir);

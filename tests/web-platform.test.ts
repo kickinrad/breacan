@@ -53,7 +53,7 @@ test("the web renderer writes components.css from Web's resolution, so a value o
   writeFileSync(join(dir, "wide.ts"), `import { defineAddon, defineBase } from "breacan";
 export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", base: "tartan", system: true, tokens: () => ({ tokens: { comp: { button: { root: { "border-width": { $type: "dimension", $value: { value: 73, unit: "px" } } } } } } }) })] });
 `);
-  writeFileSync(join(dir, "breacan.config.ts"), CONFIG('{ web: { follows: "wide", setting: "branded" } }').replace('import web from "breacan/web";', 'import web from "breacan/web";\nimport wide from "./wide.ts";').replace("addons: [web,", "addons: [wide, web,"));
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG('{ web: { follows: "wide", blend: "branded" } }').replace('import web from "breacan/web";', 'import web from "breacan/web";\nimport wide from "./wide.ts";').replace("addons: [web,", "addons: [wide, web,"));
   writeFileSync(join(dir, "theme.toml"), 'name = "wide"\n');
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
@@ -74,5 +74,5 @@ test("Web follows Tartan by name on Tokyo Material, a theme founded on Material,
   expect(css).not.toContain("Roboto");
   expect(css).not.toContain("--md-sys-");
   expect(css).toContain("--color-surface-default: #ebebeb");
-  expect(JSON.parse(breacan(tartan, "check", "--json").stdout).platforms.web).toEqual({ follows: "tartan", setting: "theme" });
+  expect(JSON.parse(breacan(tartan, "check", "--json").stdout).platforms.web).toEqual({ follows: "tartan", blend: "theme" });
 });

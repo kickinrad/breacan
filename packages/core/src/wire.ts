@@ -72,23 +72,23 @@ export const wire = (code: string, { from, name, options }: Wiring) => {
 };
 
 /**
- * The config's code with `platform`'s setting set under `platforms`: as the setting of an entry that names the system
- * the platform follows (`{ follows, setting }`), else as the entry itself.
+ * The config's code with `platform`'s blend set under `platforms`: as the blend of an entry that names the system
+ * the platform follows (`{ follows, blend }`), else as the entry itself.
  */
-export const setPlatform = (code: string, platform: string, setting: string) => {
-  const { mod, config } = configOf(code, `set platforms.${platform} to ${JSON.stringify(setting)}`);
+export const setPlatform = (code: string, platform: string, blend: string) => {
+  const { mod, config } = configOf(code, `set platforms.${platform} to ${JSON.stringify(blend)}`);
   // One rule: the config and its platforms map are plain object literals with plain keys, so the edit is the whole
   // truth. A spread, a computed key or a name could hold or override the entry, so anything else is set by hand.
-  const refuse = (node: Node) => { throw new Error(`${CONFIG}:${node.loc?.start.line ?? 1}: breacan sets platforms only in a plain object literal with plain keys; set platforms.${platform} to ${JSON.stringify(setting)} on this line by hand`); };
+  const refuse = (node: Node) => { throw new Error(`${CONFIG}:${node.loc?.start.line ?? 1}: breacan sets platforms only in a plain object literal with plain keys; set platforms.${platform} to ${JSON.stringify(blend)} on this line by hand`); };
   const root = config.$ast as Node;
   if (!plain(root)) refuse(root);
   const map = propertyOf(root, "platforms");
   if (map && !plain(map.value)) refuse(map);
   const entry = map && propertyOf(map.value!, platform);
   config.platforms ??= {};
-  if (!entry) config.platforms[platform] = setting;
-  else if (entry.value?.type === "StringLiteral") config.platforms[platform] = setting;
-  else if (plain(entry.value) && propertyOf(entry.value!, "follows")) config.platforms[platform].setting = setting;
+  if (!entry) config.platforms[platform] = blend;
+  else if (entry.value?.type === "StringLiteral") config.platforms[platform] = blend;
+  else if (plain(entry.value) && propertyOf(entry.value!, "follows")) config.platforms[platform].blend = blend;
   else refuse(entry);
   return `${generateCode(mod).code.trimEnd()}\n`;
 };
