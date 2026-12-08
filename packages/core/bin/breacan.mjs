@@ -20,7 +20,8 @@ const RENAMED = { look: "blend" };
 
 const [verb, ...args] = process.argv.slice(2);
 if (Object.hasOwn(RENAMED, verb)) {
-  fail(`the command "${verb}" is gone, renamed to ${RENAMED[verb]}; run breacan ${[RENAMED[verb], ...args].join(" ")}`);
+  // The arguments are not echoed: a shell would need them quoted again, and the line would show them without quotes.
+  fail(`the command "${verb}" is gone, renamed to ${RENAMED[verb]}; run breacan ${RENAMED[verb]} with the same arguments`);
 } else if (verb === undefined || verb === "--help" || verb === "-h") {
   try { console.log(usage(partsOf(await orEmpty(process.cwd()), "command"))); } catch (error) { fail(error.message); }
 } else {

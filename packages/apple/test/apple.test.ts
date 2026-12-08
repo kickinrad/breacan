@@ -362,7 +362,7 @@ test("platforms: { ios: { follows: \"apple\", blend: \"tinted\" } } builds and b
   const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   const looked = run("look", "ios", "branded");
   expect(looked.exitCode).toBe(1);
-  expect(looked.stderr).toBe('breacan: the command "look" is gone, renamed to blend; run breacan blend ios branded\n');
+  expect(looked.stderr).toBe('breacan: the command "look" is gone, renamed to blend; run breacan blend with the same arguments\n');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
 });
 
