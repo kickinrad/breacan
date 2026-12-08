@@ -5,7 +5,7 @@
 // One test for "leaves the project", on a path as `path.relative(root, file)` gives it: the folder above, anything under
 // it (`../x`), or an absolute path. A name that only starts with two dots (`..x.txt`) is inside.
 import { realpath, readlink } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 export const leaves = (at) => /^\.\.([\\/]|$)/.test(at) || isAbsolute(at);
 
@@ -28,10 +28,10 @@ export const realDestination = async (target) => {
       if (error.code === "ELOOP") throw new Error(`${target} loops through links`, { cause: error });
       if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error;
     }
-    // shortcut: a dangling link's own text is taken from its real folder, `..` in it by name; upgrade if a link's text
-    // runs through another link and back up.
+    // A link to nothing yet: its text is read from its real folder and left as written, never normalised, so the next
+    // pass's realpath reads each `..` in it where the filesystem leads (`hop/..` beside hop's target, not beside hop).
     const link = await readlink(at).catch(() => undefined);
-    if (link !== undefined) return realDestination(join(resolve(await realpath(dirname(at)), link), ...rest));
+    if (link !== undefined) return realDestination([isAbsolute(link) ? link : `${await realpath(dirname(at))}${sep}${link}`, ...rest].join(sep));
     rest.unshift(basename(at));
   }
 };
