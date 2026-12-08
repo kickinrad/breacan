@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The material addon's base: Material 3's baseline values as the core's roles, starting from `neutral`. The mapping
+// The material addon's base: Material 3's baseline values as the core's roles, starting from `tartan`. The mapping
 // table (mapping.json) holds one row per core role and drives the base in the fill order. A published row takes the
 // Material token it names, or its own value. A derived row takes its value, an alias of another role, or runs its
 // derivation below on the published values. A judged row grows Material's custom colour from our seed. A kept row
-// leaves the role to `neutral`. The base also sets every md.sys.color.* role under its own name, for
+// leaves the role to `tartan`. The base also sets every md.sys.color.* role under its own name, for
 // [system.material.roles]: the ones a core role takes alias that role, and the rest hold Material's values. The
 // scheme decides which values it builds, never the mode's name: a dark scheme builds the dark values, a light one the light.
 import { argbFromHex, customColor, hexFromArgb } from "@material/material-color-utilities";
@@ -152,4 +152,4 @@ export const materialTokens = (dark: boolean) => {
   return { tokens: { ...tokens, ...publishedComponents() }, mapping };
 };
 
-export const materialBase = defineBase({ name: "material", base: "neutral", system: true, defaultFor: ["android"], guidance, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });
+export const materialBase = defineBase({ name: "material", base: "tartan", system: true, defaultFor: ["android"], guidance, modes: { light: "light", dark: "dark" }, tokens: ({ scheme }) => materialTokens(scheme === "dark") });

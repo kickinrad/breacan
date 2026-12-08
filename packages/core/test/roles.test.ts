@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The core's roles: the neutral base gives each one a value that reads, a chain must cover them all, a base's
+// The core's roles: the tartan base gives each one a value that reads, a chain must cover them all, a base's
 // mapping table must match what it sets, and theme.toml's [system] tables are checked as roles is.
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -19,10 +19,10 @@ import { contrastFailures, countRows, mappingGaps } from "./coverage.ts";
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-const neutral = builtins.parts.filter((part): part is BasePart => part.kind === "base");
-const theme = (base = "neutral"): Theme => ({ file: "theme.toml", name: "t", base, palette: {}, roles: {}, platform: {} });
+const tartan = builtins.parts.filter((part): part is BasePart => part.kind === "base");
+const theme = (base = "tartan"): Theme => ({ file: "theme.toml", name: "t", base, palette: {}, roles: {}, platform: {} });
 const context = { scheme: "light" as const, read: async () => "", log() {}, warn() {} };
-const load = (each: Theme, extra: BasePart[] = []) => loadBases(each, [...neutral, ...extra], (base, mode) => base.tokens({ options: {}, ...context, scheme: mode.scheme }));
+const load = (each: Theme, extra: BasePart[] = []) => loadBases(each, [...tartan, ...extra], (base, mode) => base.tokens({ options: {}, ...context, scheme: mode.scheme }));
 const toml = (text: string) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-roles-"));
   dirs.push(dir);
@@ -30,15 +30,15 @@ const toml = (text: string) => {
   return readTheme(dir, "theme.toml");
 };
 
-test("neutral gives every core role a value of its type, a mapping row, and meets each role's contrast", async () => {
+test("tartan gives every core role a value of its type, a mapping row, and meets each role's contrast", async () => {
   const tokens = permutationsOf(theme(), await load(theme()))[0].tokens;
   const byPath = new Map(tokens.map((token) => [token.path, token]));
   for (const role of ROLES) expect(byPath.get(role.path)?.type, role.path).toBe(role.type);
   expect(contrastFailures(tokens)).toEqual([]);
-  expect(mappingGaps((await neutral[0].tokens({ options: {}, ...context })).mapping)).toEqual([]);
+  expect(mappingGaps((await tartan[0].tokens({ options: {}, ...context })).mapping)).toEqual([]);
 });
 
-test("neutral's dark scheme gives every role a value too, and meets each role's contrast", async () => {
+test("tartan's dark scheme gives every role a value too, and meets each role's contrast", async () => {
   const dark = { ...theme(), modes: { night: { scheme: "dark" as const, palette: {}, roles: {}, platform: {} } } };
   const [night] = permutationsOf(dark, await load(dark));
   expect(night.mode).toEqual({ name: "night", scheme: "dark" });
@@ -66,13 +66,13 @@ test("an optional family follows color.accent.* until something sets it", async 
 test("a chain that leaves a core role unset, or a base that gives one the wrong type, fails naming it", async () => {
   const root = defineBase({ name: "bare", modes: { default: "light" }, tokens: () => ({ tokens: { color: { $type: "color", focus: { $value: "#000000" } } } }) });
   await expect(load(theme("bare"), [root])).rejects.toThrow("no value for color.surface.default, ");
-  const wrong = defineBase({ name: "wrong", base: "neutral", tokens: () => ({ tokens: { corner: { control: { $type: "color", $value: "#000000" } } } }) });
+  const wrong = defineBase({ name: "wrong", base: "tartan", tokens: () => ({ tokens: { corner: { control: { $type: "color", $value: "#000000" } } } }) });
   await expect(load(theme("wrong"), [wrong])).rejects.toThrow("base wrong: corner.control is a dimension role, not a color");
 });
 
 test("a base's mapping must name core roles, with a source that matches what the base sets", async () => {
   const mapped = (mapping: object) => [defineBase({
-    name: "mapped", base: "neutral", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }),
+    name: "mapped", base: "tartan", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }),
   })];
   await expect(load(theme("mapped"), mapped({ "color.focus": { source: "published" }, "font.mono": { source: "kept" } }))).resolves.toHaveProperty("modes");
   await expect(load(theme("mapped"), mapped({ "color.focus": { source: "kept" } }))).rejects.toThrow("its mapping says color.focus is kept, but the base sets it");
@@ -85,7 +85,7 @@ test("a base's mapping must name core roles, with a source that matches what the
 
 test("a mapping row may be resolved: published, named by the platform, with a note; coverage counts it apart", async () => {
   const row = (extra: object) => ({ "color.focus": { source: "published", ...extra } });
-  const base = (mapping: object) => [defineBase({ name: "named", base: "neutral", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }) })];
+  const base = (mapping: object) => [defineBase({ name: "named", base: "tartan", tokens: () => ({ tokens: { color: { focus: { $type: "color", $value: "#000000" } } }, mapping: mapping as any }) })];
   await expect(load(theme("named"), base(row({ resolved: true, note: "the system colour, resolved by the OS", symbols: { swiftui: "Color.accentColor" } })))).resolves.toHaveProperty("modes");
   const said = "its mapping gives color.focus resolved, which is `resolved: true` on a published row with a note saying what the system resolves it to";
   await expect(load(theme("named"), base(row({ resolved: true })))).rejects.toThrow(said);

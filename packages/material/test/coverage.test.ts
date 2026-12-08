@@ -14,7 +14,7 @@ import { Hct, argbFromHex } from "@material/material-color-utilities";
 import { contrast } from "breacan/color";
 import { cssValue } from "breacan/css";
 import { builtins } from "../../core/src/builtins.ts";
-import { neutral } from "../../core/src/neutral.ts";
+import { tartan } from "../../core/src/tartan.ts";
 import { apply, compile, loadBases, type Theme, permutationsOf, platformsOf } from "../../core/src/theme.ts";
 import { contrastFailures, mappingGaps } from "../../core/test/coverage.ts";
 import material, { derivations, materialTokens, rows } from "../src/index.ts";
@@ -93,15 +93,15 @@ test("a derived role is computed from Material's values or aliases another role"
 
 test("a judged role grows Material's custom colour from our seed", async () => {
   const tokens = await resolved("light");
-  expect(hex(tokens, "color.status.success.default")).not.toBe(cssValue({ type: "color", value: (neutral as any).color.status.success.default.$value }));
+  expect(hex(tokens, "color.status.success.default")).not.toBe(cssValue({ type: "color", value: (tartan as any).color.status.success.default.$value }));
   expect(materialTokens(false).mapping["color.status.success.default"]).toMatchObject({ source: "judged", note: expect.stringContaining("#1a7f37") });
 });
 
-test("a kept role is left to neutral, and the mapping says so", async () => {
+test("a kept role is left to tartan, and the mapping says so", async () => {
   const { tokens, mapping } = materialTokens(false);
   expect((tokens as any).font?.mono).toBeUndefined();
   expect(mapping["font.mono"].source).toBe("kept");
-  expect(hex(await resolved("light"), "font.mono")).toBe(cssValue({ type: "fontFamily", value: (neutral as any).font.mono.$value }));
+  expect(hex(await resolved("light"), "font.mono")).toBe(cssValue({ type: "fontFamily", value: (tartan as any).font.mono.$value }));
 });
 
 test("[system.material.roles] sets a role only Material has, and each table refuses the other's roles", async () => {
@@ -115,7 +115,7 @@ test("[system.material.roles] sets a role only Material has, and each table refu
     .rejects.toThrow("color.surface.default is a core role; set it under roles");
   await expect(resolved("light", { palette, platform: { material: { "md.sys.color.surface": "paper" } } }))
     .rejects.toThrow("md.sys.color.surface is base material's name for the core role color.surface.default; set color.surface.default under roles");
-  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("the system apple names no base this project has (bases: neutral, material)");
+  expect(() => platformsOf(theme({ platform: { apple: { "x.y": 1 } } }), bases)).toThrow("the system apple names no base this project has (bases: tartan, material)");
 });
 
 test("a project builds on the material base with breacan build, and check passes", () => {
@@ -316,7 +316,7 @@ test("a base that gives the primary as sRGB components with no hex still harmoni
 import { defineAddon, defineBase, defineConfig } from "breacan";
 
 // An accent as an sRGB colour with no hex, as DTCG 2025.10 allows: #9c3a15.
-const rust = defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0.6118, 0.2275, 0.0824] } } } } } }) });
+const rust = defineBase({ name: "rust", base: "tartan", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0.6118, 0.2275, 0.0824] } } } } } }) });
 
 export default defineConfig({ addons: [material, defineAddon({ name: "rust", parts: [rust] })], platforms: { web: { follows: "material", setting: "material" } } });
 `;

@@ -82,7 +82,7 @@ test("options are keyed by addon name, checked by type, and a part name belongs 
 
 test("one addon may give a base and an output one name; the same name across addons, or twice in one kind, is refused", async () => {
   const addon = (...parts: string[]) => `export default { addons: [{ name: "pair", contract: 2, parts: [${parts.join(", ")}] }] };\n`;
-  const base = '{ kind: "base", name: "apple", base: "neutral", tokens: () => ({ tokens: {} }) }';
+  const base = '{ kind: "base", name: "apple", base: "tartan", tokens: () => ({ tokens: {} }) }';
   const output = '{ kind: "output", name: "apple", write: () => [] }';
   const project_ = await loadProject(project(addon(base, output)));
   expect(partsOf(project_, "base").map((part) => part.name)).toContain("apple");
@@ -129,7 +129,7 @@ test("the base fills each role the theme leaves, and a chained base starts from 
   expect(value(tokens, "color.on-accent.default")).toBe("#ffffff");
   expect(value(tokens, "corner.control")).toBe("4px");
 
-  const warm = defineBase({ name: "warm", base: "neutral", tokens: () => ({ tokens: { color: { "on-accent": { default: { $type: "color", $value: "#fff8e7" } } } } }) });
+  const warm = defineBase({ name: "warm", base: "tartan", tokens: () => ({ tokens: { color: { "on-accent": { default: { $type: "color", $value: "#fff8e7" } } } } }) });
   const chained = await resolved({ ...theme, base: "warm" }, [warm]);
   expect(value(chained, "color.on-accent.default")).toBe("#fff8e7");
   expect(value(chained, "color.text.default")).toBe("#2b2118");

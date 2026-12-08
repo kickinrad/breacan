@@ -77,7 +77,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
 }, 240_000);
 
 test("add react-native asks one question: --yes installs Apple and Material, and --no-systems neither, so both platforms follow the foundation", () => {
-  const theme = { follows: "breacan", setting: "theme" };
+  const theme = { follows: "tartan", setting: "theme" };
   for (const [flag, systems] of [["--yes", true], ["--no-systems", false]] as const) {
     const dir = project();
     expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);

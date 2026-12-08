@@ -140,7 +140,7 @@ export const MOVES: Record<string, string> = {
 };
 
 // Tokyo Material states its foundation, Material 3, so each value the kit does not set is Material 3's where it was the
-// neutral base's: these files moved again for that.
+// tartan base's: these files moved again for that.
 for (const key of [
   "css/tokyo-material/docs/playground/tokyo-material.css",
   "dtcg/tokyo-material/ports/tokens/tokyo-material.tokens.json",
@@ -196,13 +196,13 @@ function agentMoves(): Record<string, string> {
   const design = "claude-design/tokyo-material/ports/claude-design/project";
   const references = `${plugin}/skills/tokyo-material/references`;
   const moves: Record<string, string> = {
-    [`${plugin}/.claude-plugin/plugin.json`]: "the `material-3` keyword is gone: the theme starts from the neutral base until the Material addon ports",
+    [`${plugin}/.claude-plugin/plugin.json`]: "the `material-3` keyword is gone: the theme starts from the tartan base until the Material addon ports",
     [`${references}/breacan.rules.json`]: "the rules file is the core's data format (usage, variables and emoji-icon records) over the neutral role variables, not the kit's usage over --md-sys-*; it also lists the variables of the two new ink tones, teal-ink and purple-ink",
     [`${references}/components.md`]: "written from the component spec and its Material and Apple rows, not Beer's specimens",
     [`${references}/index.md`]: "names the theme tokyo-material (it has a name and no title), lists DESIGN.md, and the header names the output agent-plugin",
     [`${references}/notes.md`]: "the header names the output agent-plugin, where the old one said plugin; the text is the kit's nine guidance sections, which the owner has reviewed",
     [`${references}/theme.toml`]: "the header says this is a copy of the theme file, where the old one was the generic header; Day's teal and purple have ink tones that pass 4.5:1, so the two contrast exceptions are gone",
-    [`${design}/README.md`]: "the 'Exceptions to Material 3' section is gone, since it lists Material tokens the neutral base does not set; it now carries the kit's reviewed guidance sections",
+    [`${design}/README.md`]: "the 'Exceptions to Material 3' section is gone, since it lists Material tokens the tartan base does not set; it now carries the kit's reviewed guidance sections",
     "design-md/tokyo-material/DESIGN.md": "the body is the kit's nine guidance sections from notes.md, which the owner has reviewed, plus the table of colours that pass contrast on each fill, where the old one listed each role",
     [`${references}/DESIGN.md`]: "the body is the kit's nine guidance sections from notes.md, which the owner has reviewed, plus the table of colours that pass contrast on each fill, where the old one listed each role",
     [`${design}/tokens.json`]: "the colour, type, corner, space and state roles by neutral name, with a value per mode",

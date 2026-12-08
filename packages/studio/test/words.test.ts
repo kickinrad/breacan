@@ -28,7 +28,7 @@ const plumbingIn = (text: string) => PLUMBING.filter((word) => word.test(text)).
 const described = (page: Page, renderer: string) => frameOf(page, renderer).then((frame) => frame.evaluate(() => [...document.querySelectorAll("[data-component]:not([data-variant]) > h2, [data-screen] > h2")]
   .filter((title) => title.nextElementSibling?.tagName === "P").map((title) => title.textContent)));
 
-for (const [label, make, foundation] of [["the fixture", () => project(), "Default"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
+for (const [label, make, foundation] of [["the fixture", () => project(), "Tartan"], ["the Tokyo kit", tokyo, "Material 3"]] as const) {
   test(`on ${label}, studio opens on the Theme page, names the foundation, and no view names its plumbing`, async () => {
     const dir = make();
     breacan(dir, "build");
@@ -64,7 +64,7 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Defau
     // The radio's source shows as a badge in each column a system draws, linked to its spec when the frame cites one.
     // Web follows the fixture's foundation, which is no system, and Tokyo's, which is Material 3.
     const material = ["From Material 3 · Radio button", "https://m3.material.io/components/radio-button/overview"];
-    const badges = [["web", ...(label === "the Tokyo kit" ? material : [null, null])], ["ios", "Computed from Apple · Picker (radio group style)", null], ["android", ...material]];
+    const badges = [["web", ...(label === "the Tokyo kit" ? material : [null, null])], ["ios", "Computed from Apple HIG · Picker (radio group style)", null], ["android", ...material]];
     await page.waitForFunction((count) => document.querySelectorAll("#frames .badge").length === count, badges.filter(([, badge]) => badge).length);
     expect(await page.$$eval("#frames figure", (list) => list.map((each) => [each.getAttribute("data-frame"), each.querySelector(".badge")?.textContent ?? null, each.querySelector(".badge")?.getAttribute("href") ?? null]))).toEqual(badges);
     if (label === "the Tokyo kit") {

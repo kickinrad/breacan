@@ -125,8 +125,8 @@ test("compile writes one document: the modes are a modifier whose contexts are t
   const document = compile(theme, loaded);
   expect(document.resolutionOrder).toEqual([{ $ref: "#/modifiers/mode" }]);
   expect(document.modifiers!.mode.default).toBe("night");
-  expect(document.modifiers!.mode.contexts.night.map(({ $ref }) => $ref)).toEqual(["#/sets/comp", "#/sets/neutral.night", "#/sets/theme"]);
-  expect(document.modifiers!.mode.contexts.day.map(({ $ref }) => $ref)).toEqual(["#/sets/comp", "#/sets/neutral.day", "#/sets/theme", "#/sets/theme.day"]);
+  expect(document.modifiers!.mode.contexts.night.map(({ $ref }) => $ref)).toEqual(["#/sets/comp", "#/sets/tartan.night", "#/sets/theme"]);
+  expect(document.modifiers!.mode.contexts.day.map(({ $ref }) => $ref)).toEqual(["#/sets/comp", "#/sets/tartan.day", "#/sets/theme", "#/sets/theme.day"]);
   const dir = mkdtempSync(join(tmpdir(), "breacan-resolver-"));
   dirs.push(dir);
   const file = join(dir, "two.resolver.json");
@@ -143,7 +143,7 @@ test("compile writes one document: the modes are a modifier whose contexts are t
   }
 });
 
-test("a theme with no [modes] takes its base's modes, and neutral's one mode needs no modifier", async () => {
+test("a theme with no [modes] takes its base's modes, and tartan's one mode needs no modifier", async () => {
   const theme = await readTheme(project('name = "one"\n'), "theme.toml");
   const loaded = await loadBases(theme, bases, tokensOf);
   expect(loaded.modes).toEqual([{ name: "default", scheme: "light" }]);
@@ -175,7 +175,7 @@ test("a role in a mode is checked against that mode's tables: a colour the mode 
   const run = (text: string) => breacan(project(text), "build").stderr;
   expect(run(THEME.replace('"#275d83"', '"nowhere"'))).toContain("modes.day.roles color.accent.default");
   expect(run(THEME.replace('"day.ground"', '"night.nothing"'))).toContain("the mode night has no palette colour nothing");
-  expect(run(`${THEME}\n[modes.day.system.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the system material names no base this project has (bases: neutral)");
+  expect(run(`${THEME}\n[modes.day.system.material.roles]\n"md.sys.color.surface-bright" = "ground"\n`)).toContain("the system material names no base this project has (bases: tartan)");
 });
 
 test("a decimal length is a length even when a mode has a number for a name", async () => {
@@ -193,7 +193,7 @@ test("a mode named with a whole number is refused, since an object would list it
 
 test("a part whose set name a mode would take fails naming the set, rather than being replaced", async () => {
   const theme = await readTheme(project(THEME), "theme.toml");
-  const clash = defineBase({ name: "theme.day", base: "neutral", tokens: () => ({ tokens: {} }) });
+  const clash = defineBase({ name: "theme.day", base: "tartan", tokens: () => ({ tokens: {} }) });
   const loaded = await loadBases({ ...theme, base: "theme.day" }, [...bases, clash], tokensOf);
   expect(() => compile({ ...theme, base: "theme.day" }, loaded)).toThrow('two parts of the build make a set named "theme.day"');
 });
@@ -211,11 +211,11 @@ test("breacan/css gives a text style's fields as CSS, and fails on a missing one
 const says = (theme: string, config?: string) => breacan(project(theme, config), "build").stderr;
 
 test("a mode whose scheme the colours contradict fails, naming the mode and the line to add", () => {
-  // A dark kit on neutral with no [modes]: neutral's one mode is light.
+  // A dark kit on tartan with no [modes]: tartan's one mode is light.
   const dark = 'name = "k"\n\n[palette]\ncrust = "#141414"\ntext = "#ffffff"\n\n[roles]\ncolor.surface.default = "crust"\ncolor.text.default = "text"\n';
   expect(says(dark)).toContain('the mode "default" does not hold:\nits scheme is light, but color.surface.default (#141414) is darker than color.text.default (#ffffff); state scheme = "dark" for it');
   expect(says(dark.replace('\n[palette]', '\n[modes]\ndefault = "night"\nscheme = "dark"\n\n[palette]'))).toBe("");
-  // In a second mode: a light day that says it is dark gets neutral's dark text, which the light ground cannot hold.
+  // In a second mode: a light day that says it is dark gets tartan's dark text, which the light ground cannot hold.
   expect(says(THEME.replace('scheme = "light"', 'scheme = "dark"'))).toMatch(/the mode "day" does not hold:\ncolor\.text\.default \(#f0f6fc\) reads 1\.\d\d:1 on color\.surface\.default \(#f5f2ed\)/);
 });
 
@@ -239,7 +239,7 @@ test("a mode-colour reference has two parts, and a mode is never named for a tok
   expect(says(THEME.replace('"day.ground"', '"day.ground.typo"'))).toContain('a colour of another mode is `<mode>.<name>`, two parts');
   for (const group of ["color", "palette", "comp"]) expect(says(THEME.replaceAll("day", group)), group).toMatch(/the mode name "\w+" is a token group/);
   // A group only a base has is found once the base is loaded.
-  const platform = defineBase({ name: "platform", base: "neutral", tokens: () => ({ tokens: { md: { sys: { $type: "number", one: { $value: 1 } } } } }) });
+  const platform = defineBase({ name: "platform", base: "tartan", tokens: () => ({ tokens: { md: { sys: { $type: "number", one: { $value: 1 } } } } }) });
   const theme = await readTheme(project(THEME.replaceAll("day", "md")), "theme.toml");
   await expect(loadBases({ ...theme, base: "platform" }, [...bases, platform], tokensOf)).rejects.toThrow('the mode name "md" is a token group the base platform sets');
   expect(says('[modes]\ndefault = "night"\n[modes.scheme]\nmedia = "(x)"\n')).toContain('the modes setting has a table named scheme, which is not a mode: a mode is never named "scheme"');
@@ -252,12 +252,12 @@ test("a mode named for an Object property builds, since no lookup reads the prot
 });
 
 test("a part name with a dot is refused, so a set made for a mode cannot meet a part's", () => {
-  const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 2, parts: [{ kind: "input", name: "neutral.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
-  expect(says(THEME, config)).toContain('extra: a part\'s name cannot hold a "." ("neutral.night")');
+  const config = `import { defineConfig } from "breacan";\nexport default defineConfig({ addons: [{ name: "extra", contract: 2, parts: [{ kind: "input", name: "tartan.night", load: () => ({ tokens: { x: { $type: "number", one: { $value: 1 } } } }) }] }] });\n`;
+  expect(says(THEME, config)).toContain('extra: a part\'s name cannot hold a "." ("tartan.night")');
 });
 
 test("a colour the checks cannot measure fails, rather than skipping its pair", async () => {
-  const ghost = defineBase({ name: "ghost", base: "neutral", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0], alpha: 0 } } } } } }) });
+  const ghost = defineBase({ name: "ghost", base: "tartan", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0], alpha: 0 } } } } } }) });
   const theme = await readTheme(project('name = "g"\nfoundation = "ghost"\n'), "theme.toml");
   const loaded = await loadBases(theme, [...bases, ghost], tokensOf);
   expect(() => permutationsOf(theme, loaded)).toThrow("color.text.default is not an opaque colour, so no ratio can be measured for it");
@@ -285,7 +285,7 @@ test("a media feature with no value, or with a separator in it, is no media quer
 });
 
 test("a colour with a `none` component, or a hex that is no #rrggbb fails, naming the token, rather than reading as NaN", async () => {
-  const base = (value: unknown) => defineBase({ name: "odd", base: "neutral", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: value } } } } }) });
+  const base = (value: unknown) => defineBase({ name: "odd", base: "tartan", tokens: () => ({ tokens: { color: { text: { default: { $type: "color", $value: value } } } } }) });
   for (const [what, value] of [["none", { colorSpace: "srgb", components: ["none", 0, 0] }], ["a bad hex", { colorSpace: "srgb", components: [0, 0, 0], hex: "#12" }]] as const) {
     const theme = await readTheme(project('name = "o"\nfoundation = "odd"\n'), "theme.toml");
     const loaded = await loadBases(theme, [...bases, base(value)], tokensOf);

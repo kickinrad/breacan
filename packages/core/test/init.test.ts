@@ -54,7 +54,7 @@ test("a command's --help lists its options", () => {
 test("a misspelled option fails and lists the known ones", () => {
   const dir = folder();
   expect(breacan(dir, "init", "--sed", "#3b5bdb")).toMatchObject({ exitCode: 1, stderr: 'breacan: init: unknown option "--sed"; the known options are --name, --from, --foundation, --addons, --yes\n' });
-  expect(breacan(folder("name = \"p\"\nbase = \"neutral\"\n"), "add", "dtcg", "--opton", "x").stderr).toContain('unknown option "--opton"; the known options are --option');
+  expect(breacan(folder("name = \"p\"\nbase = \"tartan\"\n"), "add", "dtcg", "--opton", "x").stderr).toContain('unknown option "--opton"; the known options are --option');
   expect(() => readFlags("init", ["--yes", "--nope"], { yes: { type: "boolean", description: "" } })).toThrow('init: unknown option "--nope"; the known options are --yes');
 });
 
@@ -62,7 +62,7 @@ test("init refuses a folder that is already a project, and a bad foundation, kit
   const project = folder('name = "p"\n');
   expect(breacan(project, "init", "--yes").stderr).toContain("already has theme.toml; to install an addon, run breacan add");
   const dir = folder();
-  expect(breacan(dir, "init", "--foundation", "fluent", "--yes").stderr).toContain('init: --foundation is one of breacan, material, apple, not "fluent"');
+  expect(breacan(dir, "init", "--foundation", "fluent", "--yes").stderr).toContain('init: --foundation is one of tartan, material, apple, not "fluent"');
   expect(breacan(dir, "init", "--from", "../nope/theme.toml", "--yes").stderr).toContain("init: the kit ../nope/theme.toml does not exist");
   expect(breacan(dir, "init", "--from", "logo.png", "--yes").stderr).toContain("init: --from logo.png: there is no such file");
   expect(breacan(dir, "init", "--from", "/tmp/logo.png", "--yes").stderr).toContain("lies outside");
@@ -202,12 +202,12 @@ test("init --from <kit> with a foundation the kit does not stand on is refused, 
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "theme.toml")) || existsSync(join(dir, "package.json"))).toBe(false);
 });
 
-test("init refuses a kit that stands on breacan when another foundation is named", () => {
+test("init refuses a kit that stands on tartan when another foundation is named", () => {
   const dir = folder();
-  writeFileSync(join(dir, "plain.toml"), 'name = "plain"\nfoundation = "breacan"\n');
+  writeFileSync(join(dir, "plain.toml"), 'name = "plain"\nfoundation = "tartan"\n');
   writeFileSync(join(dir, "unstated.toml"), 'name = "unstated"\n');
   for (const kit of ["plain", "unstated"]) {
-    expect(breacan(dir, "init", "--from", `./${kit}.toml`, "--foundation", "apple", "--yes").stderr).toBe(`breacan: init: the kit ./${kit}.toml stands on breacan, so --foundation apple does not fit it: a kit on breacan takes no design system; drop --foundation, or use --foundation breacan\n`);
+    expect(breacan(dir, "init", "--from", `./${kit}.toml`, "--foundation", "apple", "--yes").stderr).toBe(`breacan: init: the kit ./${kit}.toml stands on tartan, so --foundation apple does not fit it: a kit on tartan takes no other design system; drop --foundation, or use --foundation tartan\n`);
   }
   expect(existsSync(join(dir, "node_modules")) || existsSync(join(dir, "package.json"))).toBe(false);
 });

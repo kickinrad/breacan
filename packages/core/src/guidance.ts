@@ -63,7 +63,7 @@ export const blocksOf = (text: string): Block[] => {
 
 /** What studio and DESIGN.md call each design system, by its base's name; one this table does not know shows by its name. */
 // shortcut: names the built-in bases only, upgrade when a base part carries a title of its own.
-export const LANGUAGES: Record<string, string> = { breacan: "Breacán", neutral: "Breacán", material: "Material 3", apple: "Apple" };
+export const LANGUAGES: Record<string, string> = { tartan: "Tartan", material: "Material 3", apple: "Apple HIG", fluent: "Fluent 2" };
 export const languageName = (base: string) => LANGUAGES[base] ?? base;
 
 /** One layer of the chain with its notes read: `name` is the foundation's base or the kit's, and `file` the notes file, which a foundation has none of. */

@@ -92,7 +92,7 @@ test("the renderer draws Material's values for a theme that does not start from 
   const result = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: plain, stderr: "pipe" });
   expect(result.stderr.toString()).toBe("");
   const html = pageOf(plain);
-  // Material's primary and its published switch track, though the theme's own base is neutral.
+  // Material's primary and its published switch track, though the theme's own base is tartan.
   expect(html).toContain("--color-accent-default: #6750a4;");
   expect(html).toContain("--comp-switch-track-width: 52px;");
   expect(html).toContain("--md-sys-shape-corner-small: var(--corner-control);");

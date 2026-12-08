@@ -187,7 +187,7 @@ test("a source report that fails says why beside the specimen, which still shows
   // The server: a report that fails gives the specimen a reason of its own, not values with no source.
   const view = themeView({
     context: { root: here, report: () => Promise.reject(new Error("the sea is dry")), theme: async () => ({ kits: [] }), renderers: () => [], parts: () => [] },
-    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "breacan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
+    live: { current: () => ({ permutations: [], unbuilt: undefined, foundation: "tartan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
   } as never);
   const answer = await (await view.route!(new Request("http://127.0.0.1/api/theme"), new URL("http://127.0.0.1/api/theme")))!.json();
   expect(answer.specimen.sourcesError).toBe("the sea is dry");
@@ -217,7 +217,7 @@ test("a theme with no notes.md says where its guidance goes, and one on Breacán
   const { url } = await studio(dir);
   const page = await open(url);
   await page.waitForSelector("#theme-guidance");
-  expect(await page.textContent("#theme-sources")).toBe("Foundation: Default");
+  expect(await page.textContent("#theme-sources")).toBe("Foundation: Tartan");
   expect(await page.textContent("#theme-guidance p")).toBe("No guidance yet. Write the kit's design rules in notes.md beside theme.toml, and they show here.");
   // The web frame draws the theme as it is, so its sections carry no source and the captions no badge.
   expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/web/", "/frame/web/", "/frame/web/"]);
@@ -542,7 +542,7 @@ test("a missing font package is carried in /api/theme and answered by the font r
   const tokens = [{ path: "type.body", type: "typography", value: { fontFamily: ["Inter", "sans-serif"] } }];
   const view = themeView({
     context: { root: here, report: async () => ({ ok: true, problems: [] }), theme: async () => ({ kits: [] }), renderers: () => [], parts: () => [] },
-    live: { current: () => ({ permutations: [{ tokens }], unbuilt: undefined, foundation: "breacan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
+    live: { current: () => ({ permutations: [{ tokens }], unbuilt: undefined, foundation: "tartan" }), fresh: async () => [], themeFile: join(here, "theme.toml") },
   } as never, { from: none, also: none });
   const get = async (path: string) => (await view.route!(new Request(`http://127.0.0.1${path}`), new URL(`http://127.0.0.1${path}`)))!;
   try {

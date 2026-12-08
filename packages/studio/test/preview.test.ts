@@ -36,19 +36,19 @@ test("moving iOS from Branded to the Apple stop changes its column's accent, wri
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   expect(await columns(page)).toEqual(["web", "ios", "android"]);
-  // Above each column: the system it follows, Default for none, and the setting, folded while it is at theme.
-  expect(await page.$$eval("#frames .setting .follows", (list) => list.map((each) => each.textContent))).toEqual(["Follows Default", "Follows Apple", "Follows Material 3"]);
+  // Above each column: the system it follows, Tartan for the built-in one, and the setting, folded while it is at theme.
+  expect(await page.$$eval("#frames .setting .follows", (list) => list.map((each) => each.textContent))).toEqual(["Follows Tartan", "Follows Apple HIG", "Follows Material 3"]);
   expect(await page.$eval('.setting[data-platform="ios"]', (each) => (each as HTMLDetailsElement).open)).toBe(true);
   expect(await page.$eval('.setting[data-platform="android"]', (each) => (each as HTMLDetailsElement).open)).toBe(false);
   // The header names the foundation as the web column does.
-  expect(await page.textContent("#foundation")).toBe("Foundation: Default");
+  expect(await page.textContent("#foundation")).toBe("Foundation: Tartan");
   // Opened, each column's four stops sit on one line, the longest system name included.
   await page.click('.setting[data-platform="android"] summary');
   for (const platform of ["ios", "android"]) {
     expect(await page.$$eval(`.setting[data-platform="${platform}"] .stops button`, (list) => new Set(list.map((each) => each.getBoundingClientRect().top)).size), platform).toBe(1);
   }
   expect(await page.$$eval('.setting[data-platform="ios"] .stops button', (list) => list.map((each) => [each.textContent, each.getAttribute("aria-pressed")]))).toEqual([
-    ["Theme", "false"], ["Branded", "true"], ["Tinted", "false"], ["Apple", "false"],
+    ["Theme", "false"], ["Branded", "true"], ["Tinted", "false"], ["Apple HIG", "false"],
   ]);
   const before = await accentOf(page, "ios");
   await page.click('.setting[data-platform="ios"] .stops button[data-stop="apple"]');
@@ -65,8 +65,8 @@ test("moving iOS from Branded to the Apple stop changes its column's accent, wri
     ["colour", "type", "shape", "spacing", "motion", "elevation", "icons"].map((part) => [part, true]));
   await page.click('.setting[data-platform="ios"] button:text("See the values")');
   await page.waitForSelector('#setting-values tr[data-role="color.accent.default"]');
-  expect(await page.$$eval("#setting-values thead th", (list) => list.slice(0, 4).map((each) => each.textContent))).toEqual(["Role", "Theme", "Apple", "iOS takes"]);
-  expect(await page.textContent('#setting-values tr[data-role="color.accent.default"] .takes')).toBe("Apple");
+  expect(await page.$$eval("#setting-values thead th", (list) => list.slice(0, 4).map((each) => each.textContent))).toEqual(["Role", "Theme", "Apple HIG", "iOS takes"]);
+  expect(await page.textContent('#setting-values tr[data-role="color.accent.default"] .takes')).toBe("Apple HIG");
   await page.close();
 });
 
@@ -151,12 +151,12 @@ test("iOS set to follow Material in the config draws in Material's components, a
   await page.close();
 });
 
-test("a theme on no system shows Default above Web, with no setting to move", async () => {
+test("a theme on no other system shows Tartan above Web, with no setting to move", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   expect(await columns(page)).toEqual(["web"]);
-  expect(await page.textContent('.setting[data-platform="web"]')).toBe("Follows Default");
+  expect(await page.textContent('.setting[data-platform="web"]')).toBe("Follows Tartan");
   expect(await page.$$('.setting[data-platform="web"] button')).toHaveLength(0);
   expect(await page.getAttribute('figure[data-frame="web"] .device', "data-device")).toBe("browser");
   const answer = await page.evaluate(async () => { const response = await fetch("/api/setting?platform=web"); return [response.status, (await response.json()).error]; });

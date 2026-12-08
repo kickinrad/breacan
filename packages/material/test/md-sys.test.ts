@@ -209,7 +209,7 @@ test("a part of a style a role carries, set under [system.material.roles], fails
 });
 
 test("a foundation and a theme: Material, then a kit: the same files as the one-file theme, so Material's shape, motion and md.sys colours reach every output", () => {
-  // The fixture's own theme becomes a kit on neutral; the project's theme.toml stands on material, then brings the kit.
+  // The fixture's own theme becomes a kit on tartan; the project's theme.toml stands on material, then brings the kit.
   const kit = (text: string) => text.replace('foundation = "material"\n', "");
   const split = project(() => 'name = "tokyo-material"\nfoundation = "material"\ntheme = "kit/theme.toml"\n');
   // project() builds before the kit is there, which fails; write the kit and build again.

@@ -36,7 +36,7 @@ test("writeLook keeps the system a platform follows, and adds the map when the c
   await writeLook(dir, "ios", { follows: "material", setting: "theme" }, ["material"], () => "");
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('ios: { follows: "material", setting: "material" }');
   writeFileSync(join(dir, "breacan.config.ts"), "export default defineConfig({ addons: [] });\n");
-  await writeLook(dir, "web", { follows: "breacan", setting: "theme" }, ["branded"], () => "");
+  await writeLook(dir, "web", { follows: "tartan", setting: "theme" }, ["branded"], () => "");
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('platforms: {\n    web: "branded"');
 });
 

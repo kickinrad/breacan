@@ -21,7 +21,7 @@ import { buildFreshAsync, LOOK_PARTS, lookPartOf, lookPresets, lookValue, PLATFO
 import { axes, casesOf, combos, SPEC } from "breacan/components";
 import { cssValue } from "breacan/css";
 import { withFaces } from "breacan/fonts";
-import { followedName, languageName, PLATFORM_NAMES } from "../../names.ts";
+import { languageName, PLATFORM_NAMES } from "../../names.ts";
 import { bodyOf, esc, fromPage, html, json, NO_STORE, type Studio, type View } from "../../respond.ts";
 import { sourceWords } from "../theme/server.ts";
 
@@ -120,7 +120,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       // While theme.toml does not build, a column keeps the output that drew its last good page.
       const drawer = await drawerFor(platform as Platform).then((name) => { drawers.set(platform, name); return { drawer: name }; },
         (error) => (live.problem() !== undefined && drawers.has(platform) ? { drawer: drawers.get(platform)! } : { drawError: failure(error) }));
-      return { platform, title: PLATFORM_NAMES[platform as Platform], follows: state.follows, name: followedName(state.follows), ...(system && { system: languageName(state.follows), setting: settingOf(platform as Platform, state) }), ...drawer };
+      return { platform, title: PLATFORM_NAMES[platform as Platform], follows: state.follows, name: languageName(state.follows), ...(system && { system: languageName(state.follows), setting: settingOf(platform as Platform, state) }), ...drawer };
     }));
   };
   const previews = (platforms: string[]) => platforms.flatMap((platform) => previewsIn(lastGood.get(`platform/${platform}`)?.html ?? "").map(({ id, title }) => ({ name: `${platform}.${id}`, column: platform, id, title })));

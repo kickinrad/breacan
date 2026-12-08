@@ -18,17 +18,17 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 const ADDON = `import { defineAddon, defineBase, defineInput, defineOutput } from "breacan";
 const colour = (hex) => ({ colorSpace: "srgb", components: [1, 2, 3].map((at) => parseInt(hex.slice(at * 2 - 1, at * 2 + 1), 16) / 255), hex });
 const platform = (name, light, dark) => defineBase({
-  name, base: "neutral", system: true, modes: { light: "light", dark: "dark" },
+  name, base: "tartan", system: true, modes: { light: "light", dark: "dark" },
   tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: colour(scheme === "dark" ? dark : light) } }, color: { surface: { raised: { $type: "color", $value: colour(scheme === "dark" ? "#202020" : "#f5f5f5") } } } },
     mapping: { "color.surface.raised": { source: "published", resolved: true, note: name + " resolves its raised surface at runtime", symbols: { swift: name + ".raised" } } } }),
 });
 export default defineAddon({ name: "stand-ins", parts: [
   platform("fruit", "#aa0000", "#ff5555"), platform("mint", "#00aa00", "#55ff55"),
-  defineBase({ name: "kitmodes", base: "neutral", modes: { night: "dark", day: "light" }, tokens: () => ({ tokens: {} }) }),
-  defineBase({ name: "badplat", base: "neutral", system: true, tokens: () => ({ tokens: { color: { surface: { raised: { $type: "color", $value: colour("#303030") } } } } }) }),
-  defineBase({ name: "late", base: "neutral", system: true, tokens: ({ scheme }) => ({ tokens: scheme === "dark" ? { late: { $type: "number", x: { $value: 1 } } } : {} }) }),
-  defineBase({ name: "plain", base: "neutral", modes: { default: "light" }, tokens: () => ({ tokens: {} }) }),
-  defineBase({ name: "kitbase", base: "neutral", tokens: () => ({ tokens: { kit: { $type: "dimension", gap: { $value: { value: 4, unit: "px" } } } } }) }),
+  defineBase({ name: "kitmodes", base: "tartan", modes: { night: "dark", day: "light" }, tokens: () => ({ tokens: {} }) }),
+  defineBase({ name: "badplat", base: "tartan", system: true, tokens: () => ({ tokens: { color: { surface: { raised: { $type: "color", $value: colour("#303030") } } } } }) }),
+  defineBase({ name: "late", base: "tartan", system: true, tokens: ({ scheme }) => ({ tokens: scheme === "dark" ? { late: { $type: "number", x: { $value: 1 } } } : {} }) }),
+  defineBase({ name: "plain", base: "tartan", modes: { default: "light" }, tokens: () => ({ tokens: {} }) }),
+  defineBase({ name: "kitbase", base: "tartan", tokens: () => ({ tokens: { kit: { $type: "dimension", gap: { $value: { value: 4, unit: "px" } } } } }) }),
   defineInput({ name: "from-input", load: () => ({ tokens: { input: { $type: "number", answer: { $value: 42 } } } }) }),
   defineOutput({ name: "dump", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, systems: platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
@@ -87,7 +87,7 @@ ground = "#0d1117"
 
 test("a theme that declares two platforms gets a family for each, not one linear chain, and its own resolutions stay platform-free", () => {
   const out = dump(project(BOTH));
-  // The theme's own resolutions: neutral's chain, both modes, neither platform's tokens.
+  // The theme's own resolutions: tartan's chain, both modes, neither platform's tokens.
   expect(out.own.map((each: any) => [each.mode, each.platform])).toEqual([["light", null], ["dark", null]]);
   expect(out.own[0].tokens["fruit.tint"]).toBeUndefined();
   expect(out.own[0].tokens["mint.tint"]).toBeUndefined();
@@ -137,7 +137,7 @@ test("an error inside a platform's family names the platform, whatever the error
 });
 
 test("a platform name that names no base fails; a platform with no table of its own is not declared", () => {
-  expect(says(BOTH.replace("[system.fruit.roles]", "[system.pear.roles]"))).toContain("the system pear names no base this project has (bases: neutral, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
+  expect(says(BOTH.replace("[system.fruit.roles]", "[system.pear.roles]"))).toContain("the system pear names no base this project has (bases: tartan, fruit, mint, kitmodes, badplat, late, plain, kitbase)");
   expect(Object.keys(dump(project('name = "none"\n')).platforms)).toEqual([]);
   // A bare table declares the platform, with nothing to set.
   expect(Object.keys(dump(project('name = "bare"\n\n[system.mint]\n')).platforms)).toEqual(["mint"]);
@@ -260,15 +260,15 @@ test("each token's setBy names where its value came from, an alias's included, a
   const theme = `${BOTH}\n[components]\n"comp.card.root.background" = "color.surface.raised"\n\n[modes.dark.roles]\ncolor.accent.default = "#ff9a62"\n`
     .replace('[roles]\ncolor.surface.default = "ground"', '[roles]\ncolor.surface.default = "ground"\ncolor.accent.default = "#0a58ca"');
   const [light, dark] = dump(project(theme)).own;
-  // neutral's color.text.accent, color.focus and comp.button.root.background follow the accent, which the theme set.
+  // tartan's color.text.accent, color.focus and comp.button.root.background follow the accent, which the theme set.
   for (const path of ["color.accent.default", "color.text.accent", "color.focus"]) expect(light.tokens[path][0], path).toBe("theme");
   expect(light.components["comp.button.root.background"]).toBe("theme");
   expect(light.sets["color.text.accent"]).toBe("theme");
   expect(dark.sets["color.text.accent"]).toBe("theme.dark");
   // A theme's alias to a value a base set is the base's.
   expect(light.components["comp.card.root.background"]).toBe("base");
-  expect(light.sets["comp.card.root.background"]).toBe("neutral.light");
-  expect(light.sets["color.surface.raised"]).toBe("neutral.light");
+  expect(light.sets["comp.card.root.background"]).toBe("tartan.light");
+  expect(light.sets["color.surface.raised"]).toBe("tartan.light");
   // A spec default that is its own value, not an alias, is the spec's set.
   expect(Object.entries(light.sets).some(([path, set]) => path.startsWith("comp.") && set === "comp")).toBe(true);
 });
@@ -327,7 +327,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import standIns from "./stand-ins.ts";
 globalThis.__calls = 0;
 const probe = defineAddon({ name: "probe", parts: [
-  defineBase({ name: "counted", base: "neutral", tokens: () => { if (process.env.BOMB) throw new Error("bomb"); globalThis.__calls++; return { tokens: {} }; } }),
+  defineBase({ name: "counted", base: "tartan", tokens: () => { if (process.env.BOMB) throw new Error("bomb"); globalThis.__calls++; return { tokens: {} }; } }),
   defineOutput({ name: "tint", system: "mint", options: { tone: { type: "string", description: "x", default: "cool" } }, write: () => {
     writeFileSync("side-effect.txt", "ran");
     return [{ path: "./out/../tint.txt", content: "x" }, { path: "out/tint.json", content: "{}" }];
@@ -446,7 +446,7 @@ test("the receipt names the output that wrote each file and every output that ra
 test("theme() reads theme.toml and runs no base, while mappings() and systems() resolve the bases", () => {
   const dir = factsProject();
   const said = facts(dir, { BOMB: "1" }, "theme", "mappings");
-  expect(said.out.theme.bases).toEqual(["counted", "neutral"]);
+  expect(said.out.theme.bases).toEqual(["counted", "tartan"]);
   expect(said.out.theme).not.toHaveProperty("mappings");
   expect(said.out.mappings).toEqual({ error: expect.stringContaining("bomb") });
 });
@@ -454,11 +454,11 @@ test("theme() reads theme.toml and runs no base, while mappings() and systems() 
 test("mappings() holds every base of every chain by name, and systems() leaves the tables to it", () => {
   const dir = factsProject();
   const { out } = facts(dir, {}, "mappings", "systems");
-  // The theme's own chain (neutral; `counted` returns none) and each platform's, platform bases included.
-  expect(Object.keys(out.mappings).sort()).toEqual(["fruit", "mint", "neutral"]);
+  // The theme's own chain (tartan; `counted` returns none) and each platform's, platform bases included.
+  expect(Object.keys(out.mappings).sort()).toEqual(["fruit", "mint", "tartan"]);
   expect(out.mappings.fruit["color.surface.raised"]).toMatchObject({ source: "published", resolved: true, symbols: { swift: "fruit.raised" } });
   expect(out.mappings.mint["color.surface.raised"].symbols).toEqual({ swift: "mint.raised" });
-  expect(out.mappings.neutral["color.surface.default"].source).toBeString();
+  expect(out.mappings.tartan["color.surface.default"].source).toBeString();
   expect(Object.keys(out.systems)).toEqual(["fruit", "mint"]);
   expect(Object.keys(out.systems.mint)).toEqual(["permutations", "language"]);
   expect(out.systems.mint.permutations.map((each: any) => [each.platform, each.mode.name])).toEqual([["mint", "light"], ["mint", "dark"]]);

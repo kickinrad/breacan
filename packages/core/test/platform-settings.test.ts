@@ -19,7 +19,7 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 // Two stand-in systems, `fruit` the default for iOS and `mint` for Android, and an app output on both that writes the
 // spacing each platform's family holds.
 const ADDON = `import { defineAddon, defineBase, defineOutput } from "breacan";
-const system = (name, platform, px) => defineBase({ name, base: "neutral", system: true, defaultFor: [platform], tokens: () => ({ tokens: { space: { $type: "dimension", md: { $value: { value: px, unit: "px" } } }, [name]: { $type: "dimension", gap: { $value: { value: px, unit: "px" } } } } }) });
+const system = (name, platform, px) => defineBase({ name, base: "tartan", system: true, defaultFor: [platform], tokens: () => ({ tokens: { space: { $type: "dimension", md: { $value: { value: px, unit: "px" } } }, [name]: { $type: "dimension", gap: { $value: { value: px, unit: "px" } } } } }) });
 export default defineAddon({ name: "stand-ins", parts: [
   system("fruit", "ios", 11), system("mint", "android", 22),
   defineOutput({ name: "app", platforms: ["ios", "android"], write: ({ platforms }) => [{ path: "app.json", content: JSON.stringify(Object.fromEntries(Object.entries(platforms).map(([name, each]) => [name, { follows: each.follows, setting: each.setting, md: each.permutations[0].tokens.find((token) => token.path === "space.md").value, gap: each.permutations[0].tokens.find((token) => token.path === each.follows + ".gap")?.value }]))) }] }),
@@ -46,7 +46,7 @@ const report = (dir: string) => JSON.parse(breacan(dir, "check", "--json").stdou
 test("each platform an output runs on appears, following its default system when installed and else the foundation", () => {
   const dir = project();
   expect(breacan(dir, "build").stderr).toBe("");
-  expect(report(dir).platforms).toEqual({ web: { follows: "breacan", setting: "theme" }, ios: { follows: "fruit", setting: "theme" }, android: { follows: "mint", setting: "theme" } });
+  expect(report(dir).platforms).toEqual({ web: { follows: "tartan", setting: "theme" }, ios: { follows: "fruit", setting: "theme" }, android: { follows: "mint", setting: "theme" } });
   // At theme, each platform's family keeps the theme's own value.
   expect(JSON.parse(read(dir, "app.json"))).toEqual({ ios: { follows: "fruit", setting: "theme", md: { value: 99, unit: "px" }, gap: { value: 11, unit: "px" } }, android: { follows: "mint", setting: "theme", md: { value: 99, unit: "px" }, gap: { value: 22, unit: "px" } } });
 });
@@ -55,15 +55,15 @@ test("breacan look web branded rewrites the config and the CSS, and check --json
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   expect(read(dir, "src/styles/tokens.css")).toContain("--space-md: 99px;");
-  expect(breacan(dir, "look").stdout).toBe("web  follows breacan: theme\nios  follows fruit: theme\nandroid  follows mint: theme\n");
+  expect(breacan(dir, "look").stdout).toBe("web  follows tartan: theme\nios  follows fruit: theme\nandroid  follows mint: theme\n");
   const set = breacan(dir, "look", "web", "branded");
   expect(set.stderr).toBe("");
   expect(set.stdout).toContain('set web to "branded" under platforms in breacan.config.ts');
   expect(read(dir, "breacan.config.ts")).toContain('platforms: {\n    web: "branded"');
-  // Branded takes spacing from the system Web follows: Breacán's own base, with none of the theme's values.
+  // Branded takes spacing from the system Web follows: Tartan's base, with none of the theme's values.
   expect(read(dir, "src/styles/tokens.css")).not.toContain("--space-md: 99px;");
-  expect(report(dir)).toMatchObject({ ok: true, platforms: { web: { follows: "breacan", setting: "branded" } } });
-  expect(breacan(dir, "look", "web").stdout).toContain("  spacing   breacan\n");
+  expect(report(dir)).toMatchObject({ ok: true, platforms: { web: { follows: "tartan", setting: "branded" } } });
+  expect(breacan(dir, "look", "web").stdout).toContain("  spacing   tartan\n");
 });
 
 test("the setting applies once per platform, and follows names another system", () => {
@@ -124,7 +124,7 @@ test("one function picks who draws a platform: its system's renderer that draws 
   expect(drawerOf([runs, web], "ios", "fruit")).toBe("web");
   expect(() => drawerOf([fruit], "android", "fruit")).toThrow("nothing draws android: fruit has no renderer for it, and the web renderer is not installed; add breacan/web to addons in breacan.config.ts");
   expect(drawerOf([fruit, web], "android", "fruit")).toBe("web");
-  expect(drawerOf([fruit, web], "web", "breacan")).toBe("web");
+  expect(drawerOf([fruit, web], "web", "tartan")).toBe("web");
 });
 
 test("a platforms map that is not a table, an empty setting and following the foundation by name each fail", () => {
@@ -132,7 +132,7 @@ test("a platforms map that is not a table, an empty setting and following the fo
   expect(fails('"branded"')).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its setting, such as { web: "branded" }');
   expect(fails('{ ios: " " }')).toContain('breacan.config.ts: platforms.ios is empty; give a setting such as "theme" or "branded"');
   // Breacán's foundation is no design system, so a platform follows it only by having no system of its own.
-  expect(fails('{ ios: { follows: "breacan" } }')).toContain('breacan.config.ts: platforms.ios follows "breacan", which is not a design system here (systems: fruit, mint)');
+  expect(fails('{ ios: { follows: "tartan" } }')).toContain('breacan.config.ts: platforms.ios follows "tartan", which is not a design system here (systems: fruit, mint)');
 });
 
 test("an output's old platform, a base's defaultFor without system, and a malformed system fail when the project loads", () => {

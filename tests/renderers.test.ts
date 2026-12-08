@@ -213,7 +213,7 @@ test("the facts call gives the base chains, and every problem breacan check prin
   const facts = breacan(dir, "facts");
   expect(facts.stderr).toBe("");
   expect(facts.stdout.trim().split("\n")).toHaveLength(1);
-  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "neutral"], systemBases: { material: ["material", "neutral"], apple: ["apple", "neutral"] }, problems: [] });
+  expect(JSON.parse(facts.stdout)).toEqual({ bases: ["material", "tartan"], systemBases: { material: ["material", "tartan"], apple: ["apple", "tartan"] }, problems: [] });
 
   // A pair the theme requires reads below its floor in every mode of the theme's family and Material's: the check lists
   // each one. Apple's label on its background reads 21:1, so Apple's family holds.

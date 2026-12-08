@@ -55,7 +55,7 @@ const document = (html: string) => {
 };
 const varOf = (html: string, name: string, block = ":root {") => html.slice(html.indexOf(block)).match(new RegExp(`--${name}: ([^;]+);`))?.[1];
 
-// A theme with a look of its own, on the neutral base: a warm surface, a rust tint and its own corner.
+// A theme with a look of its own, on the tartan base: a warm surface, a rust tint and its own corner.
 const BRAND = `name = "harbour"
 
 
@@ -91,14 +91,14 @@ test("the apple base builds with nothing under ports/apple, check passes, and th
   expect(drawn(base.dir).drawer).toBe("apple");
 });
 
-test("a theme on Apple has a \"From Apple\" section in DESIGN.md, with Apple's reference in it", () => {
+test("a theme on Apple has a \"From Apple HIG\" section in DESIGN.md, with Apple's reference in it", () => {
   const dir = project('name = "ios"\nfoundation = "apple"\n');
   symlinkSync(join(import.meta.dir, "../../design-md"), join(dir, "node_modules/@breacan/design-md"));
   writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport designMd from "@breacan/design-md";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple, designMd] });\n`);
   const run = breacan(dir, "build");
   expect(run.exitCode, run.out).toBe(0);
   const written = readFileSync(join(dir, "DESIGN.md"), "utf8");
-  const from = written.slice(written.indexOf("## From Apple\n"), written.indexOf("\n## Colour use"));
+  const from = written.slice(written.indexOf("## From Apple HIG\n"), written.indexOf("\n## Colour use"));
   expect(from).toContain("### Type\n\nCheck SF Pro");
   expect(from).toContain("human-interface-guidelines/sheets");
 });
@@ -243,7 +243,7 @@ test("the recheck holds the theme's required pairs where the Look's tokens have 
   expect(pairProblems(tokens, "light", "look apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, look apple)"]);
 });
 
-// The Look (docs/settings.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on neutral with a blue
+// The Look (docs/settings.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on tartan with a blue
 // accent of its own, for the Look's colour part.
 const BLUE = `name = "harbour"
 
@@ -365,7 +365,7 @@ test("breacan look refuses a breacan.config.ts that links outside the project, a
 
 test("the language is its platform base's chain alone: a base the theme starts from that sets the accent does not reach Apple's colour", () => {
   const dir = project('name = "rusty"\nfoundation = "rust"\n', { ios: "apple" });
-  writeFileSync(join(dir, "rust.ts"), `import { defineAddon, defineBase } from "breacan";\nexport default defineAddon({ name: "rust", parts: [defineBase({ name: "rust", base: "neutral", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: "#9c3a15" } }, "on-accent": { default: { $type: "color", $value: "#ffffff" } } } } }) })] });\n`);
+  writeFileSync(join(dir, "rust.ts"), `import { defineAddon, defineBase } from "breacan";\nexport default defineAddon({ name: "rust", parts: [defineBase({ name: "rust", base: "tartan", tokens: () => ({ tokens: { color: { accent: { default: { $type: "color", $value: "#9c3a15" } }, "on-accent": { default: { $type: "color", $value: "#ffffff" } } } } }) })] });\n`);
   writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport rust from "./rust.ts";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [rust, apple], platforms: { ios: "apple" } });\n`);
   const run = breacan(dir, "build");
   expect(run.exitCode, run.out).toBe(0);

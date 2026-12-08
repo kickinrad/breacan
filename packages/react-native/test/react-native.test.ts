@@ -159,7 +159,7 @@ test("a value with no native form fails, naming the token", () => {
 // stand-in base with a token of its own for the theme to set, and `fluent` a system no platform follows.
 const APPLE = `import { defineAddon, defineBase } from "breacan";
 const platform = (name, defaultFor) => defineBase({
-  name, base: "neutral", system: true, defaultFor,
+  name, base: "tartan", system: true, defaultFor,
   tokens: ({ scheme }) => ({ tokens: { [name]: { $type: "color", tint: { $value: scheme === "dark" ? "#0a84ff" : "#007aff" } } } }),
 });
 export default defineAddon({ name: "apple-stand-in", parts: [platform("apple", ["ios"]), platform("fluent", [])] });

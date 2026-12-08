@@ -238,7 +238,7 @@ document.addEventListener("focusin", (event) => {
 const ORIGIN = {
   theme: () => state.theme,
   kit: () => (state.kits.length === 1 ? state.kits[0] : "A kit your theme uses"),
-  // A base's set is named for its mode, as `neutral.day`.
+  // A base's set is named for its mode, as `tartan.day`.
   base: (set) => layerName(set.split(".")[0], state.languages),
   input: () => state.theme,
   spec: () => "The component's default",

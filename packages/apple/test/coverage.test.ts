@@ -139,7 +139,7 @@ test("a derived role follows its source: the fills composite the translucent sys
   expect(rows["color.fill.default"]!.symbols!.swiftui).toBe("Color(.systemFill)");
 });
 
-test("a kept role is left to neutral, and the mapping says so", async () => {
+test("a kept role is left to tartan, and the mapping says so", async () => {
   const { tokens, mapping } = appleTokens(false);
   for (const role of ROLES.filter((each) => rows[each.path]!.source === "kept")) {
     expect(role.path.split(".").reduce<any>((node, part) => node?.[part], tokens), role.path).toBeUndefined();

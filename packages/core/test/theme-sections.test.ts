@@ -15,7 +15,7 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 
 const ADDON = `import { defineAddon, defineBase, defineOutput } from "breacan";
 export default defineAddon({ name: "stand-ins", parts: [
-  defineBase({ name: "fruit", base: "neutral", system: true, modes: { light: "light", dark: "dark" }, tokens: () => ({ tokens: { fruit: { $type: "fontFamily", face: { $value: "{font.body}" } } } }) }),
+  defineBase({ name: "fruit", base: "tartan", system: true, modes: { light: "light", dark: "dark" }, tokens: () => ({ tokens: { fruit: { $type: "fontFamily", face: { $value: "{font.body}" } } } }) }),
   defineOutput({ name: "dump", system: "fruit", options: { path: { type: "string", description: "x", default: "dump.json" } }, write: ({ permutations, systems: platforms, theme, options }) => [{
     path: options.path, content: JSON.stringify({
       contrast: theme.contrast,
@@ -417,7 +417,7 @@ test("a list of themes chains its entries in order, later over earlier, over the
   expect(says({ "app/theme.toml": "theme = []\n" })).toContain("theme must name a kit by its theme.toml's path");
   expect(says({ "app/theme.toml": 'foundation = "nothing"\n' })).toContain('foundation "nothing" is not one this project has');
   expect(says({ "app/theme.toml": 'theme = "fruit"\n' })).toContain('theme names "fruit", which is a foundation, not a kit: write foundation = "fruit"');
-  expect(says({ "app/theme.toml": 'foundation = "neutral"\n' })).toContain('foundation "neutral" is Breacán\'s own base; write foundation = "breacan"');
-  expect(says({ "app/theme.toml": 'base = "neutral"\n' })).toContain('base is gone: name the foundation with foundation = "breacan"');
+  expect(says({ "app/theme.toml": 'foundation = "neutral"\n' })).toContain('foundation "neutral" is gone: the built-in design system is Tartan now; write foundation = "tartan"');
+  expect(says({ "app/theme.toml": 'base = "neutral"\n' })).toContain('base is gone: name the foundation with foundation = "tartan"');
   expect(says({ "app/theme.toml": 'base = ["../kit/theme.toml"]\n' })).toContain("and the kit with theme = ");
 });

@@ -85,7 +85,7 @@ test("each frame's part shows that frame's own value and its base's source", asy
   for (const renderer of ["web", "material", "apple"]) {
     const frame = await frameOf(page, renderer);
     await frame.click(tonal);
-    await page.waitForSelector(`#inspector .where:text("${{ web: "In your theme's web frame", material: "In the Material 3 frame", apple: "In the Apple frame" }[renderer]}")`);
+    await page.waitForSelector(`#inspector .where:text("${{ web: "In your theme's web frame", material: "In the Material 3 frame", apple: "In the Apple HIG frame" }[renderer]}")`);
     expect(await text(page, `${background} dd.role`)).toBe("color.accent.muted");
     // The theme sets no muted accent, so each frame's value is its own chain's, as the frame draws it.
     const value = (await text(page, `${background} .value`))!;
@@ -100,7 +100,7 @@ test("each frame's part shows that frame's own value and its base's source", asy
   await apple.click(filled);
   await page.waitForSelector(`${background} .platform-value`);
   expect(await text(page, `${background} .value`)).toBe("#0088ff");
-  expect(await text(page, `${background} .platform-value`)).toBe("The Apple resolution's own value is #0b5cad. The frame draws another.");
+  expect(await text(page, `${background} .platform-value`)).toBe("The Apple HIG resolution's own value is #0b5cad. The frame draws another.");
   expect(seen.material![1]).toBe("From Material 3, as md.sys.color.primary-container");
   expect(seen.apple![1]).toBe("Computed");
   expect(seen.web![1]).toBe("Our pick");

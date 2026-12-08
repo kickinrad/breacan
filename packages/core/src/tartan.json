@@ -1,5 +1,5 @@
 {
-  "base": "neutral",
+  "base": "tartan",
   "roles": {
     "color.surface.default": {"source": "judged", "value": "#ffffff", "cite": "https://primer.style/foundations/primitives/color", "note": "after GitHub Primer's light theme; its dark values after Primer's dark theme", "modes": {"dark": "#0d1117"}},
     "color.surface.raised": {"source": "judged", "value": "#f6f8fa", "cite": "https://primer.style/foundations/primitives/color", "note": "after GitHub Primer's light theme; its dark values after Primer's dark theme", "modes": {"dark": "#151b23"}},

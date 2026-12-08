@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The core's own addon, the same shape as any other: the neutral base, the css output, and the build and check
-// commands. Every project has it, first, and its options block in the config is `breacan`.
+// The core's own addon, the same shape as any other: the tartan base (Tartan, the built-in design system), the css
+// output, and the build and check commands. Every project has it, first, and its options block in the config is
+// `breacan`.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { defineAddon, defineBase, defineCommand, defineOutput } from "./addon.ts";
@@ -14,7 +15,7 @@ import { init, INIT_HELP } from "./init.ts";
 import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
 import { look, LOOK_HELP } from "./look.ts";
-import { mapping, neutralTokens } from "./neutral.ts";
+import { mapping, tartanTokens } from "./tartan.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { review, REVIEW_HELP } from "./review.ts";
 import { loadRules } from "./rules.ts";
@@ -34,7 +35,7 @@ const LINT_FLAGS = {
 export const builtins = defineAddon({
   name: "breacan",
   parts: [
-    defineBase({ name: "neutral", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: neutralTokens(scheme), mapping }) }),
+    defineBase({ name: "tartan", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme), mapping }) }),
     defineOutput({
       name: "css",
       title: "Web CSS",

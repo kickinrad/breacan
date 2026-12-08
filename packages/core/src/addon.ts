@@ -85,7 +85,7 @@ export type Source = { source: "theme" } | { source: "kit"; kit: string };
 /** A kit a theme starts from: its theme.toml from the project root, and the `name` it gives itself. */
 export interface Kit { file: string; name: string }
 
-/** A theme's name, its foundation, "breacan" or the system base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
+/** A theme's name, its foundation, "tartan" or the system base its chain holds such as "material", and the themes (kits) it brings in, nearest first. */
 export interface ThemeLayers {
   /** The `name` in theme.toml; absent when theme.toml states none, even though the theme is then called `theme` in its headers. */
   name?: string;
@@ -149,7 +149,7 @@ export type PlatformSetting = string | false | { follows: string; setting?: stri
 
 /** A platform that is on, as the core reads it: the system it follows and its setting. */
 export interface PlatformState {
-  /** The design system it follows, or "breacan" when it follows a foundation that is none. */
+  /** The design system it follows: "tartan", the built-in one, or a system base such as "material". */
   follows: string;
   /** Its setting as the config gives it, or "theme" when the config gives none. */
   setting: string;
@@ -379,8 +379,8 @@ export interface OutputSummary {
 
 /**
  * theme.toml as the build reads it: its path from the root, the kits it starts from (nearest first), its base chain
- * as resolved (nearest first, so `["material", "neutral"]` for a theme on Material), each system's chain by
- * system, nearest first too (`systemBases.apple` is `["apple", "neutral"]` for a theme on Material), and
+ * as resolved (nearest first, so `["material", "tartan"]` for a theme on Material), each system's chain by
+ * system, nearest first too (`systemBases.apple` is `["apple", "tartan"]` for a theme on Material), and
  * whether it (or a kit) states its modes in [modes], and its [contrast.exceptions] as the kits and theme.toml merge
  * them: each kit's from the farthest, then theme.toml's own, a later one replacing one of its name and `drop = true`
  * removing it. A pending exception, with no `why`, is listed too.

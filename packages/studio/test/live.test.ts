@@ -25,7 +25,7 @@ const project = () => {
   writeFileSync(join(root, "theme.toml"), 'name = "disk"\n');
   return root;
 };
-const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "breacan", exceptions: [] };
+const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "tartan", exceptions: [] };
 // A stand-in core whose snapshot read `text`, and whose check gives `report`.
 const context = (root: string, report: () => Promise<unknown>, text: Snapshot["text"] = 'name = "read"\n') => ({
   root,
@@ -40,7 +40,7 @@ const context = (root: string, report: () => Promise<unknown>, text: Snapshot["t
   }),
   reload: async () => {},
 }) as unknown as CommandContext<Record<string, never>>;
-const passes = async () => ({ ok: true, problems: [], theme: { name: "read", foundation: "breacan", kits: [], sources: {} } });
+const passes = async () => ({ ok: true, problems: [], theme: { name: "read", foundation: "tartan", kits: [], sources: {} } });
 
 // A copy of the fixture whose theme.toml starts from the fixture's theme as a kit, built, with the cwd at its root as
 // the CLI starts a command; `run` gets its command context, and the folder goes after.

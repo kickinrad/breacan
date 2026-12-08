@@ -10,14 +10,14 @@ The Material and Apple design systems, and how a theme sets a system's own value
 
 ## The material base
 
-The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `neutral`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. A mode whose scheme is dark builds the dark scheme, and a light one builds the light scheme, whatever the mode is called.
+The addon `@breacan/material` in `packages/material` has the `material` base, which starts from `tartan`. It sets the core roles from Material 3's baseline scheme, in the vendored androidx tokens under `material/`. A mode whose scheme is dark builds the dark scheme, and a light one builds the light scheme, whatever the mode is called.
 
 `packages/material/mapping.json` is its mapping table, and it drives the base:
 
 - A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
 - A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
 - A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose platform's [setting](settings.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
-- A kept row leaves the role to `neutral`.
+- A kept row leaves the role to `tartan`.
 
 The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
 
@@ -29,7 +29,7 @@ Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 
 
 ## The apple base and output
 
-The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `neutral`, is marked `system: true` and is the default for `ios`. The `apple` output runs on `ios` and names the system it needs (`system: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)). The base carries Apple's design reference as its `guidance`, which a theme with `foundation = "apple"` shows in DESIGN.md under "From Apple".
+The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `tartan`, is marked `system: true` and is the default for `ios`. The `apple` output runs on `ios` and names the system it needs (`system: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)). The base carries Apple's design reference as its `guidance`, which a theme with `foundation = "apple"` shows in DESIGN.md under "From Apple HIG".
 
 `packages/apple/mapping.json` is the base's mapping table, with Apple's symbols in each row's `symbols` (`uikit` and `swiftui`), and `packages/apple/src/values.ts` holds the numbers behind it. Apple's colours come from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color), whose swatch values are the alt text of its images. Its type comes from [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography)'s Large Dynamic Type table and SF Pro's tracking at each size. The 44 pt size comes from [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility).
 
@@ -74,7 +74,7 @@ A theme that starts from `material` and declares it gets a system resolution ide
 
 Every family has the theme's own modes: the ones it states, or the ones its base chain declares. A system's base is asked for each by its scheme and nothing else. So a one-mode light theme has one mode in every system's family, whatever modes the base could build. A contrast or scheme failure in a family names the system (`the mode "light" of the system apple does not hold:`), and so does any other error inside one (`in the system apple: Missing token alias ...`).
 
-The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](settings.md) applied.
+The resolutions reach an output as `ctx.systems`, by system name, each `{ permutations, mapping, language }`, where `language` is the system's own values with none of the theme's. Every resolution is marked `platform`, the system's name. `mapping` is the system's own mapping table (its `resolved` rows and `symbols` included), for an output that writes the system's own code. Each platform the output runs on reaches it as `ctx.platforms`, with its [setting](settings.md) applied.
 
 The systems are separate documents. A modifier cannot read another's contexts (§4.1.5.1), and a system's values depend on the mode's scheme. A setting and a system's layer stay alias-only over what the mode contexts carry (see [Limits](build.md#limits)). `@breacan/react-native` writes the family of each of iOS and Android that is on to its own file.
 

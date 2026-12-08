@@ -27,7 +27,7 @@ foundation = "material"
 
 ## The `material` base
 
-It starts from `neutral` and gives every core role Material 3's baseline value, light or dark by the mode's scheme. `mapping.json` is its mapping table: a row per core role with its source (published, derived, judged or kept), its Material token, a citation and a note. [The core's reference](../../docs/platforms.md#the-material-base) describes it.
+It starts from `tartan`, Tartan's base, and gives every core role Material 3's baseline value, light or dark by the mode's scheme. `mapping.json` is its mapping table: a row per core role with its source (published, derived, judged or kept), its Material token, a citation and a note. [The core's reference](../../docs/platforms.md#the-material-base) describes it.
 
 The base is a design system (`system: true`) and the default for Android, so a theme sets Material-only roles under `[system.material.roles]`. It also sets every `md.sys.color.*` role, and the component tokens Material publishes for the core's component spec.
 

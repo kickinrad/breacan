@@ -16,7 +16,7 @@ import { breacan, frameOf, open, project, setup, studio } from "./harness.ts";
 setup();
 
 // Each text style's tracking as the theme sets it, and an element of every frame that draws in that style. The body
-// style is left to each frame's base, so the frames differ there: the neutral base's 0px (which Chrome reports as
+// style is left to each frame's base, so the frames differ there: the tartan base's 0px (which Chrome reports as
 // normal), Material's body-large 0.5px (TypeScaleTokens.kt, material/material.tokens.json) and Apple's Body -0.43pt
 // (HIG Typography, tracking values).
 const TRACKING: Record<string, string> = { display: "-1px", title: "-0.5px", label: "1px", caption: "0.75px" };

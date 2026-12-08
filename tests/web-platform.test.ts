@@ -51,7 +51,7 @@ test("the web renderer writes components.css from Web's resolution, so a value o
   const dir = project(CONFIG('{ web: "branded" }'));
   // A system that sets a component token of its own: a 73px button border no other resolution holds.
   writeFileSync(join(dir, "wide.ts"), `import { defineAddon, defineBase } from "breacan";
-export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", base: "neutral", system: true, tokens: () => ({ tokens: { comp: { button: { root: { "border-width": { $type: "dimension", $value: { value: 73, unit: "px" } } } } } } }) })] });
+export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", base: "tartan", system: true, tokens: () => ({ tokens: { comp: { button: { root: { "border-width": { $type: "dimension", $value: { value: 73, unit: "px" } } } } } } }) })] });
 `);
   writeFileSync(join(dir, "breacan.config.ts"), CONFIG('{ web: { follows: "wide", setting: "branded" } }').replace('import web from "breacan/web";', 'import web from "breacan/web";\nimport wide from "./wide.ts";').replace("addons: [web,", "addons: [wide, web,"));
   writeFileSync(join(dir, "theme.toml"), 'name = "wide"\n');

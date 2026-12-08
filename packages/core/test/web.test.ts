@@ -305,7 +305,7 @@ test("a bad components or [system.<name>.components] entry fails, naming it", ()
   fails('[roles.comp.chip.root]\nheight = "4px"', "roles comp.chip.root.height is a component token; set it under components");
   fails('[system.plat.components]\n"comp.chip.root.height" = "4px"', "system.plat.components comp.chip.root.height is in the component spec; set it under components");
   fails('[system.plat.components]\n"comp.fab.root.size.big" = "56px"', "system.plat.components comp.fab.root.size.big is not a component token base plat has");
-  fails('[system.neutral.components]\n"comp.fab.root.size" = "56px"', "the system neutral names a base that is not a design system (systems: plat)");
+  fails('[system.tartan.components]\n"comp.fab.root.size" = "56px"', "the system tartan names a base that is not a design system (systems: plat)");
 });
 
 test("the page shows every component in every combination and state, and every screen", () => {
@@ -346,7 +346,7 @@ test("every control has a name and every id is unique", () => {
 });
 
 test("[system.<name>.components] sets a component token the platform base has of its own", async () => {
-  const fab = defineBase({ name: "fabbed", base: "neutral", tokens: () => ({ tokens: { comp: { fab: { root: { size: { $type: "dimension", $value: { value: 56, unit: "px" } } } } } } }) });
+  const fab = defineBase({ name: "fabbed", base: "tartan", tokens: () => ({ tokens: { comp: { fab: { root: { size: { $type: "dimension", $value: { value: 56, unit: "px" } } } } } } }) });
   const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), fab];
   const theme: Theme = { file: "theme.toml", name: "t", base: "fabbed", palette: {}, roles: {}, platform: {}, platformComponents: { fabbed: { "comp.fab.root.size": "64px" } } };
   const loaded = await loadBases(theme, bases, (base, mode) => base.tokens({ options: {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} }));
@@ -354,14 +354,14 @@ test("[system.<name>.components] sets a component token the platform base has of
 });
 
 test("a base's value for a spec token wins over the spec's", async () => {
-  const round = defineBase({ name: "round", base: "neutral", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "dimension", $value: { value: 999, unit: "px" } } } } } } }) });
+  const round = defineBase({ name: "round", base: "tartan", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "dimension", $value: { value: 999, unit: "px" } } } } } } }) });
   const bases = [...builtins.parts.filter((part): part is BasePart => part.kind === "base"), round];
   const theme: Theme = { file: "theme.toml", name: "t", base: "round", palette: {}, roles: {}, platform: {} };
   const loaded = await loadBases(theme, bases, (base, mode) => base.tokens({ options: {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} }));
   const [{ tokens, components }] = permutationsOf(theme, loaded);
   expect(components.find((token) => token.path === "comp.button.outlined.root.corner")?.value).toEqual({ value: 999, unit: "px" });
   expect(tokens.some((token) => token.path.startsWith("comp."))).toBe(false);
-  const wrong = defineBase({ name: "wrong", base: "neutral", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0] } } } } } } }) });
+  const wrong = defineBase({ name: "wrong", base: "tartan", tokens: () => ({ tokens: { comp: { button: { root: { corner: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0] } } } } } } }) });
   const chain: Theme = { ...theme, base: "wrong" };
   await expect(loadBases(chain, [...bases, wrong], (base, mode) => base.tokens({ options: {}, scheme: mode.scheme, read: async () => "", log() {}, warn() {} })))
     .rejects.toThrow("base wrong: comp.button.root.corner is a dimension component token, not a color");

@@ -28,14 +28,14 @@ export default defineConfig({
 
 ## The base
 
-Set `foundation = "apple"` in `theme.toml` to stand on Apple's values. The base starts from `neutral` and builds a light and a dark mode. It carries Apple's design reference as guidance, which DESIGN.md shows under "From Apple".
+Set `foundation = "apple"` in `theme.toml` to stand on Apple's values. The base starts from `tartan`, Tartan's base, and builds a light and a dark mode. It carries Apple's design reference as guidance, which DESIGN.md shows under "From Apple".
 
 `mapping.json` is its mapping table: one row per core role with its source, Apple's UIKit and SwiftUI symbol (`UIColor.systemFill`, `Color(.systemFill)`), a citation and a note. A row is one of:
 
 - **published:** Apple names the token for the role, and the value is Apple's own where HIG Color lists one. These are the system colours and grays on [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color), and the Dynamic Type styles on [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography). SF Pro, SF Mono, SF Symbols and the 44 pt control size are on [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility). The semantic backgrounds, `label`, `separator` and the fills are `resolved`: the UIKit docs name them and list no value. `secondarySystemBackground` has none either, so `color.surface.raised` is derived from systemGray6's swatch.
 - **derived:** computed from published values. Apple's translucent fills (`systemFill`) are composited over the base surface, since a translucent fill cannot be held to a text ratio. `secondaryLabel` and `tertiaryLabel` read at 3.4:1 and 1.8:1 on white, below the floors for muted and subtle text. So `color.text.muted` and `color.text.subtle` mix them toward `label` until they meet 4.5:1 and 3:1. The same goes for `color.text.accent` and `color.text.danger`, and white on `systemBlue` reads at 3.5:1, so `color.on-accent.default` is black.
 - **judged:** a value we chose where Apple has none. These are the success, warning and info colours (HIG Color's green, orange and cyan) and the corner scale.
-- **kept:** no value of its own, so the role keeps `neutral`'s: spacing, motion, elevation, the state opacities and the scrim.
+- **kept:** no value of its own, so the role keeps `tartan`'s: spacing, motion, elevation, the state opacities and the scrim.
 
 Apple publishes 10 of the 17 colour roles it has a counterpart for (59%). Three come from HIG Color's swatches, and seven are named without a listed value.
 

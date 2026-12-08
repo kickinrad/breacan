@@ -346,7 +346,7 @@ const drawCases = () => {
 };
 
 // A platform's setting, above its column: the system it follows, then, for a system, the four stops, Fine-tune and
-// See the values, folded while the setting is at theme. A platform on a foundation that is no system shows Default and
+// See the values, folded while the setting is at theme. A platform that follows Tartan shows Tartan and
 // has no setting. A change writes breacan.config.ts and rebuilds; a refused one says why under the stops.
 const STOP_NAMES = { theme: "Theme", branded: "Branded", tinted: "Tinted" };
 const PART_NAMES = { colour: "Colour", type: "Type", shape: "Shape", spacing: "Spacing", motion: "Motion", elevation: "Elevation", icons: "Icons" };
