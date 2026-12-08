@@ -194,6 +194,27 @@ export default defineAddon({ name: "mint", parts: [defineBase({ name: "mint", ba
   expect(theme(dir)).toContain(`[system.mint.roles]\nmint.ink = "${problem.fix!.value}"`);
 });
 
+test("an addon's key under the old platform table is refused before theme.toml is written", () => {
+  const dir = project();
+  // A check runs once the theme holds.
+  writeFileSync(join(dir, "theme.toml"), 'name = "held"\n');
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineAddon, defineConfig, defineOutput } from "breacan";
+
+const old = defineAddon({ name: "old", parts: [defineOutput({ name: "old", write: () => [], checks: [{ name: "ink", run: () => [{
+  message: "ink is low", fix: { key: "platform.mint.roles.mint.ink", value: "#000000" }, approve: { file: "./theme.toml", key: "modes.night.platform.mint.roles" },
+}] }] })] });
+export default defineConfig({ addons: [old], options: { breacan: { path: "styles/tokens.css" } } });
+`);
+  const before = theme(dir);
+  const id = report(dir).problems.find((each) => each.kind === "old/ink")!.id;
+  const fix = breacan(dir, "review", "--fix", id);
+  expect(fix.exitCode).toBe(1);
+  expect(fix.stderr).toContain("review: [platform.mint.roles] is now [system.mint.roles]; rename every platform table to system. Hand over system.mint.roles.mint.ink, not platform.mint.roles.mint.ink");
+  const approval = breacan(dir, "review", "--approve", id, "--reason", REASON);
+  expect(approval.stderr).toContain("Hand over modes.night.system.mint.roles.why, not modes.night.platform.mint.roles.why");
+  expect(theme(dir)).toBe(before);
+});
+
 test("review writes nothing when theme.toml changes while it reads", () => {
   const dir = project();
   // An input that edits theme.toml each time the theme is read, as an editor saving in the meantime would.

@@ -502,7 +502,16 @@ const refuseOldTable = (at: string, value: unknown) => {
   const [name, tables] = (isTable(value) && Object.entries(value)[0]) || [];
   const group = isTable(tables) ? Object.keys(tables)[0] : undefined;
   const rest = [name, group].filter((each) => each !== undefined).map((each) => `.${each}`).join("");
-  fail(`[${at}platform${rest}] is now [${at}system${rest}]; rename every platform table to system`);
+  fail(renamed(at, rest));
+};
+const renamed = (at: string, rest: string) => `[${at}platform${rest}] is now [${at}system${rest}]; rename every platform table to system`;
+
+/** Refuses a key that would write the old table into theme.toml, in the words the reader refuses the table with. */
+export const refuseOldKey = (key: string) => {
+  const [, at = "", path] = key.match(/^(modes\.[^.]+\.)?platform\.(.+)$/) ?? [];
+  if (path === undefined) return;
+  const rest = path.split(".").slice(0, 2).map((each) => `.${each}`).join("");
+  throw new ThemeError(`review: ${renamed(at, rest)}. Hand over ${at}system.${path}, not ${key}`);
 };
 
 // A tokens table: a path to a value, or to a table holding `value` and optionally `type` and `description` (`why` is read as one).
