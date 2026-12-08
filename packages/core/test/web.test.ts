@@ -186,7 +186,7 @@ test("the page shows interactive-looking controls as static specimens: no script
   expect(chips.every((chip) => ["true", "false"].includes(chip.getAttribute("data-selected") ?? ""))).toBe(true);
 });
 
-// The renderer contract: a command asks the core which outputs have a renderer and for a page, with an output's real options.
+// The renderer contract: a command asks the core which renderers there are and for a page, with a part's real options.
 const RENDER_CONFIG = `import { defineAddon, defineCommand, defineConfig, defineOutput } from "breacan";
 import web from "breacan/web";
 const probe = defineAddon({ name: "probe", parts: [
@@ -194,7 +194,7 @@ const probe = defineAddon({ name: "probe", parts: [
   defineOutput({ name: "bare", write: () => [], render: () => "<p>x</p>" }),
   defineCommand({ name: "pages", summary: "s", run: async ({ renderers, render, parts }) => {
     const out: Record<string, unknown> = { renderers: renderers(), outputs: parts("output").map((part) => [part.name, typeof part.render === "function"]) };
-    const page = await render("web");
+    const page = await render("tartan");
     out.web = page.html;
     out.files = page.files ?? null;
     for (const name of ["plain", "bare", "nope"]) out[name] = await render(name).then(() => "rendered", (error) => error.message);
@@ -204,15 +204,16 @@ const probe = defineAddon({ name: "probe", parts: [
 export default defineConfig({ addons: [web, probe], options: { breacan: { path: "styles/tokens.css" }, web: { path: "site" } } });
 `;
 
-test("an output with a renderer is listed, and the core draws its page from the output's own options and output()", () => {
+test("a renderer is listed, Tartan's first, and the core draws its page from the part's own options", () => {
   const dir = project();
   writeFileSync(join(dir, "breacan.config.ts"), RENDER_CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const said = breacan(dir, "pages");
   expect(said.exitCode).toBe(0);
   const out = JSON.parse(said.out.trim().split("\n").at(-1)!);
-  expect(out.renderers).toEqual(["web", "bare"]);
-  expect(out.outputs).toEqual([["css", false], ["web", true], ["plain", false], ["bare", true]]);
+  expect(out.renderers).toEqual(["tartan", "bare"]);
+  // The web output writes components.css and draws nothing: Tartan's renderer, on the core's tartan base, does.
+  expect(out.outputs).toEqual([["css", false], ["web", false], ["plain", false], ["bare", true]]);
   // No build writes the page: it inlines the stylesheet the css output writes, less its generated header, and the output
   // writes components.css at its path option's place.
   expect(existsSync(join(dir, "site/index.html"))).toBe(false);
@@ -222,9 +223,9 @@ test("an output with a renderer is listed, and the core draws its page from the 
   expect(out.files).toBeNull();
   // The contract: each component's section says which component it is, and the stylesheet pins each mode by data-theme.
   expect(out.web).toMatch(/<section[^>]* data-component="tabs"/);
-  expect(out.plain).toBe('the output "plain" has no renderer (renderers: web, bare)');
+  expect(out.plain).toBe('the output "plain" has no renderer (renderers: tartan, bare)');
   expect(out.bare).toBe('the renderer of the output "bare" must return an object with a string html, { html, files?, anatomy }, not a bare string');
-  expect(out.nope).toBe('there is no output "nope" (outputs: css, web, plain, bare)');
+  expect(out.nope).toBe('there is no renderer "nope" (renderers: tartan, bare)');
 });
 
 test("the web output builds and checks, and the theme's stylesheet keeps no component token", () => {

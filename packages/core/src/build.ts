@@ -8,18 +8,18 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
-import { dirname, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformLook, PlatformState, Problem, Snapshot, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import { dirname, normalize, relative, resolve } from "node:path";
+import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformLook, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
-import { CONFIG, isTable, loadProject, partsOf, type Project } from "./project.ts";
+import { CONFIG, type Holder, holders, isTable, loadProject, partsOf, type Project } from "./project.ts";
 import { leaves, realInside, realLocation } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyLook, readLook } from "./look.ts";
-import { drawerOf, outputsOn, platformStates } from "./platforms.ts";
+import { drawerOf, isDesignSystem, outputsOn, platformStates, systemChain } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -32,7 +32,7 @@ const LOUD: Say = { log: (line) => console.log(line), warn: (line) => console.wa
 const QUIET: Say = { log: () => {}, warn: () => {} };
 
 // What a part gets besides its result: reading a project file, and telling the person running the build.
-const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
+const talk = (part: { name: string }, read: Talk["read"], say: Say): Talk => ({
   read,
   log: (message) => say.log(`${part.name}: ${message}`),
   warn: (message) => say.warn(`warning: ${part.name}: ${message}`),
@@ -40,6 +40,12 @@ const talk = (part: Part, read: Talk["read"], say: Say): Talk => ({
 
 // The outputs that run: an output whose platforms are all switched off does not.
 const running = (project: Project) => outputsOn(project.config, partsOf(project, "output"));
+
+// The design systems' renderers: each base that has one, in addon order, so tartan's first.
+const systemRenderers = (project: Project) => partsOf(project, "base").filter((base) => typeof base.render === "function");
+
+// Every renderer's name: the systems' first, then each output that runs and has one.
+const rendererNames = (project: Project) => [...systemRenderers(project), ...running(project).filter((output) => typeof output.render === "function")].map((each) => each.name);
 
 // Each platform that is on, with the system it follows and its setting, on the theme's foundation.
 const statesOf = (project: Project, foundation: string) => platformStates(project.config, running(project), partsOf(project, "base"), foundation);
@@ -54,6 +60,8 @@ const neededSystems = (project: Project, theme: Theme): { needed: Needed[]; lang
   return {
     needed: [
       ...running(project).flatMap((output) => (output.system ? [{ by: `the output ${output.name}`, system: output.system }] : [])),
+      // A system's renderer draws in its own family, so a system with one is always resolved, as one an output needs is.
+      ...systemRenderers(project).flatMap((base) => (base.system ? [{ by: `the renderer ${base.name}`, system: base.name }] : [])),
       ...states.flatMap(([platform, { follows }]) => (isSystem(follows) ? [{ by: `the platform ${platform}`, system: follows }] : [])),
     ],
     language: states.some(([, { follows }]) => !isSystem(follows)),
@@ -138,15 +146,18 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
   };
   const guidance = bases.find((base) => base.name === standing)?.guidance;
   const foundation = { name: standing, ...(guidance !== undefined && { guidance }) };
+  // The platforms a holder gets: an output's own, an own addon's every one that is on, and none for another part.
+  const ownPlatforms = (holder: Holder): Platform[] => ("kind" in holder ? (holder.kind === "output" ? holder.platforms ?? [] : []) : PLATFORMS.filter((platform) => states[platform]));
   // A renderer drawing `drawn` gets that platform's setting beside its own platforms'.
-  const contextFor = (output: OutputPart, drawn?: Platform) => ({
+  const contextFor = (output: Holder, drawn?: Platform) => ({
     theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
     permutations,
     systems,
-    platforms: Object.fromEntries([...new Set([...(output.platforms ?? []), ...(drawn ? [drawn] : [])])].filter((platform) => states[platform]).map((platform) => [platform, platformOf(platform)])),
+    platforms: Object.fromEntries([...new Set([...ownPlatforms(output), ...(drawn ? [drawn] : [])])].filter((platform) => states[platform]).map((platform) => [platform, platformOf(platform)])),
     ...(drawn && { platform: drawn }),
     options: project.optionsFor(output),
     ...talk(output, read, say),
+    layer: (platform: Platform) => layerOf(platform),
     output: async (name: string, { ifPresent }: { ifPresent?: boolean } = {}) => {
       const found = parts.find((each) => each.name === name);
       if (!found && ifPresent) return [];
@@ -167,7 +178,50 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared) =
     }
     return result;
   };
-  return { theme, inputs, permutations, systems, parts, files, contextFor, contrast, states };
+  // What a system's renderer and layer hooks get: the base's own context, drawing `platform`, with no output(), since an
+  // output asks for the hook and would wait on itself.
+  const systemContext = (base: BasePart, platform: Platform): SystemContext<Record<string, any>> => ({
+    ...contextFor(base, platform),
+    platform,
+    output: (name: string) => Promise.reject(new Error(`the system ${base.name} asks for the output "${name}": a design system's renderer and layers cannot ask for an output`)),
+  });
+  // A platform's system layer: each hook from the nearest design system in the chain of the system the platform follows.
+  const layerOf = (platform: Platform): SystemLayer => {
+    const state = states[platform];
+    if (!state) throw new Error(`layer(${JSON.stringify(platform)}): ${notOn(platform)}`);
+    const chained = systemChain(bases, state.follows).filter(isDesignSystem);
+    const run = async (hook: "webLayer" | "webFiles" | "dtcgFiles") => {
+      const base = chained.find((each) => typeof each[hook] === "function");
+      if (!base) return undefined;
+      const result: unknown = await Promise.resolve().then(() => base[hook]!(systemContext(base, platform))).catch((error) => {
+        throw new Error(`the ${hook} of the system ${base.name} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      });
+      return { base, result };
+    };
+    const filesOf = async (hook: "webFiles" | "dtcgFiles"): Promise<OutputFile[]> => {
+      const got = await run(hook);
+      if (!got) return [];
+      const where = `the ${hook} of the system ${got.base.name}`;
+      if (!Array.isArray(got.result) || !got.result.every((file) => isTable(file) && typeof file.path === "string" && (typeof file.content === "string" || file.content instanceof Uint8Array))) throw new Error(`${where} must return a list of { path, content }: path is a string, and content is a string or bytes`);
+      for (const { path } of got.result as OutputFile[]) {
+        const at = normalize(path);
+        if (path === "" || at === "." || leaves(at)) throw new Error(`${where} gives the path ${JSON.stringify(path)}, which is not inside the output's folder; give a path from it, such as "md-sys.css"`);
+      }
+      return got.result as OutputFile[];
+    };
+    return {
+      system: state.follows,
+      webLayer: async () => {
+        const got = await run("webLayer");
+        if (!got) throw new Error(`no design system in ${state.follows}'s chain (${chained.map((each) => each.name).join(" → ") || "none"}) gives a web layer, and the chain does not reach tartan`);
+        if (typeof got.result !== "string") throw new Error(`the webLayer of the system ${got.base.name} must return the stylesheet's text, not ${JSON.stringify(got.result)}`);
+        return got.result;
+      },
+      webFiles: () => filesOf("webFiles"),
+      dtcgFiles: () => filesOf("dtcgFiles"),
+    };
+  };
+  return { theme, inputs, permutations, systems, parts, files, contextFor, systemContext, contrast, states };
 };
 
 const notOn = (platform: Platform) => `${platform} is not on here: no output runs on it, or ${CONFIG} switches it off`;
@@ -259,7 +313,7 @@ export const check = async (project: Project, say: Say = LOUD, again = true, pre
   marked(await readReceipt().catch(() => undefined));
   const { inputs, outputs, contextFor, modes, written } = await run(project, say, prepared);
   // The addons' checks run on the theme the outputs were written from; their problems join the receipt's, so the list is whole.
-  const found = await addonProblems(project, contextFor as (part: Part) => ReturnType<typeof contextFor>, modes, written);
+  const found = await addonProblems(project, contextFor, modes, written);
   for (const line of found.approved) say.log(line);
   const failed = (stale?: Stale) => {
     if (!found.problems.length) { if (stale) throw stale; return; }
@@ -453,7 +507,7 @@ const withFixes = async (project: Project, prepared: Prepared, problems: Problem
 
 // What a command part gets: the project's verbs, not the project. Its builds and checks run one at a time, in the order
 // asked, so a check never reads a tree a build in this process is writing.
-export const commandContext = (loaded: Project, part: Part, args: string[]): CommandContext<Record<string, any>> => {
+export const commandContext = (loaded: Project, part: Holder, args: string[]): CommandContext<Record<string, any>> => {
   // `reload()` replaces it, so every call after it runs against the config as it stands now.
   let project = loaded;
   let loads = 0;
@@ -486,28 +540,27 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
     snapshot: () => serial(() => snapshotOf(project)),
     outputs: () => serial(() => outputsOf(project)),
     parts: (kind) => partsOf(project, kind),
-    renderers: () => running(project).filter((output) => typeof output.render === "function").map((output) => output.name),
+    renderers: () => rendererNames(project),
+    rules: () => project.addons.flatMap((addon) => holders(addon).flatMap((holder) => holder.rules ?? [])),
     render: async (name, platform) => {
       // Only no platform at all means the default; any other value must be a platform.
       if (platform !== undefined && !(PLATFORMS as readonly unknown[]).includes(platform)) throw new Error(`render: ${JSON.stringify(platform)} is not a platform (platforms: ${PLATFORMS.join(", ")})`);
+      const system = systemRenderers(project).find((base) => base.name === name);
+      if (system) return renderSystem(project, system, platform);
       const { parts, contextFor, states, systems } = await machine(project);
       // Drawing a platform, an installed output draws even when its own platforms are off, as drawer() may pick it.
       const found = (platform !== undefined ? partsOf(project, "output") : parts).find((each) => each.name === name);
-      if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
-      if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${parts.filter((each) => typeof each.render === "function").map((each) => each.name).join(", ") || "none"})`);
+      if (!found) throw new Error(`there is no renderer "${name}" (renderers: ${rendererNames(project).join(", ")})`);
+      if (typeof found.render !== "function") throw new Error(`the output "${name}" has no renderer (renderers: ${rendererNames(project).join(", ")})`);
       if (platform !== undefined && !states[platform]) throw new Error(notOn(platform));
       if (platform !== undefined && !found.draws?.includes(platform)) throw new Error(`the renderer of the output "${name}" does not draw ${platform} (it draws: ${found.draws?.join(", ") || "no platform"})`);
       // The build resolves a system only for an output that runs or a platform that follows it.
       if (found.system !== undefined && !systems[found.system]) throw new Error(`the renderer of the output "${name}" cannot draw ${platform}: it needs the ${found.system} system, which nothing here resolves, since none of its own platforms (${found.platforms?.join(", ") || "none"}) is on and no platform follows ${found.system}`);
-      const page = await found.render(contextFor(found, platform ?? found.draws?.find((each) => states[each])));
-      checkPage(`the renderer of the output "${name}"`, "{ html, files?, anatomy }", page);
-      checkAnatomy(name, page.anatomy);
-      checkMarks(name, page.html);
-      return page;
+      return checked(`the renderer of the output "${name}"`, await found.render(contextFor(found, platform ?? found.draws?.find((each) => states[each]))));
     },
-    actions: () => project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map(({ name, summary }) => ({ name, summary, addon: addon.name, ...(addon.own && { own: true as const }) })))),
+    actions: () => project.addons.flatMap((addon) => holders(addon).flatMap((each) => (each.actions ?? []).map(({ name, summary }) => ({ name, summary, addon: addon.name, ...(addon.own && { own: true as const }) })))),
     act: async (name, confirm) => {
-      const all = project.addons.flatMap((addon) => addon.parts.flatMap((each) => (each.actions ?? []).map((action) => ({ action, part: each }))));
+      const all = project.addons.flatMap((addon) => holders(addon).flatMap((each) => (each.actions ?? []).map((action) => ({ action, part: each }))));
       const found = all.find((each) => each.action.name === name);
       if (!found) throw new Error(`there is no action "${name}" (actions: ${all.map((each) => each.action.name).join(", ") || "none"})`);
       // The confirm step: nothing runs until the person, or --yes for them, says yes.
@@ -524,26 +577,56 @@ export const commandContext = (loaded: Project, part: Part, args: string[]): Com
   };
 };
 
-// The outputs that have a panel or a screen, each with its title; `own` marks a project's own addon's.
-const entries = (project: Project, field: "panel" | "screen") => project.addons.flatMap((addon) => addon.parts.flatMap((part) =>
-  (part.kind === "output" && part[field] !== undefined ? [{ name: part.name, title: part[field].title, ...(addon.own && { own: true as const }) }] : [])));
+// The outputs that have a panel or a screen, then each one an own addon lists itself, each with its title; `own` marks
+// a project's own addon's.
+const entries = (project: Project, field: "panel" | "screen") => [
+  ...project.addons.flatMap((addon) => addon.parts.flatMap((part) =>
+    (part.kind === "output" && part[field] !== undefined ? [{ name: part.name, title: part[field].title, ...(addon.own && { own: true as const }) }] : []))),
+  ...project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((each) => ({ name: each.name, title: each.title, own: true as const }))),
+];
 
-// One draw of an output's panel or screen, in the mode named, from the project as `build` would give it.
+// One draw of a panel or screen, an output's or one an own addon lists itself, in the mode named, from the project as
+// `build` would give it.
 const draw = async (project: Project, field: "panel" | "screen", name: string, mode: string | undefined) => {
   const { parts, contextFor, theme } = await machine(project);
-  const found = parts.find((each) => each.name === name);
-  if (!found) throw new Error(`there is no output "${name}" (outputs: ${parts.map((each) => each.name).join(", ")})`);
-  const own = found[field];
-  if (own === undefined) throw new Error(`the output "${name}" has no ${field} (${field}s: ${parts.filter((each) => each[field] !== undefined).map((each) => each.name).join(", ") || "none"})`);
+  const listed = project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((page) => ({ page, addon })));
+  const ownEntry = listed.find((each) => each.page.name === name);
+  const found = ownEntry ? undefined : parts.find((each) => each.name === name);
+  if (!ownEntry && !found) throw new Error(`there is no ${field} "${name}" (${field}s: ${entries(project, field).map((each) => each.name).join(", ") || "none"})`);
+  const own = ownEntry?.page ?? found![field];
+  if (own === undefined) throw new Error(`the output "${name}" has no ${field} (${field}s: ${entries(project, field).map((each) => each.name).join(", ") || "none"})`);
+  const where = ownEntry ? `the ${field} "${name}" of ${ownEntry.addon.name}` : `the ${field} of the output "${name}"`;
   const drawn = mode === undefined ? theme.modes[0]! : theme.modes.find((each) => each.name === mode);
-  if (!drawn) throw new Error(`the ${field} of the output "${name}" was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
+  if (!drawn) throw new Error(`${where} was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
   // A page calls its own writer code; output() would make it wait on itself.
-  const base = contextFor(found);
-  const context = { ...base, mode: drawn, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
+  const base = contextFor(ownEntry?.addon ?? found!);
+  const context = { ...base, mode: drawn, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name && found ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
   const page = await Promise.resolve().then(() => own.page(context)).catch((error) => {
-    throw new Error(`the ${field} of the output "${name}" failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   });
-  checkPage(`the ${field} of the output "${name}"`, "{ html, files? }", page);
+  checkPage(where, "{ html, files? }", page);
+  return page;
+};
+
+// A system's renderer's page, drawing `platform`, which must be on and in its draws; with none, the first it draws that is on.
+const renderSystem = async (project: Project, base: BasePart, platform: Platform | undefined): Promise<RenderedPage> => {
+  const { states, systemContext } = await machine(project);
+  const where = `the renderer of the system "${base.name}"`;
+  if (platform !== undefined && !states[platform]) throw new Error(notOn(platform));
+  if (platform !== undefined && !base.draws!.includes(platform)) throw new Error(`${where} does not draw ${platform} (it draws: ${base.draws!.join(", ")})`);
+  const drawn = platform ?? base.draws!.find((each) => states[each]);
+  if (drawn === undefined) throw new Error(`${where} draws ${base.draws!.join(", ")}, and none of them is on here`);
+  const page = await Promise.resolve().then(() => base.render!(systemContext(base, drawn))).catch((error) => {
+    throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  });
+  return checked(where, page);
+};
+
+// A renderer's page held to the contract: a page, an anatomy table for every part, and every component's instance marked.
+const checked = (where: string, page: RenderedPage): RenderedPage => {
+  checkPage(where, "{ html, files?, anatomy }", page);
+  checkAnatomy(where, page.anatomy);
+  checkMarks(where, page.html);
   return page;
 };
 
@@ -556,8 +639,7 @@ const checkPage = (where: string, shape: string, page: unknown): void => {
 };
 
 // A renderer's anatomy table must find every part of every component in the spec, each with at least one selector.
-const checkAnatomy = (output: string, anatomy: unknown) => {
-  const where = `the renderer of the output "${output}"`;
+const checkAnatomy = (where: string, anatomy: unknown) => {
   if (!isTable(anatomy)) throw new Error(`${where} returns no anatomy table: give { anatomy } a selector for every part of every component (docs/addons.md#renderers)`);
   const isSelector = (each: unknown) => isTable(each) && typeof each.selector === "string" && each.selector !== "" && !each.selector.includes("::") && (each.pseudo === undefined || (typeof each.pseudo === "string" && each.pseudo.startsWith("::")));
   for (const [component, { parts }] of Object.entries(SPEC.components)) {
@@ -572,8 +654,7 @@ const checkAnatomy = (output: string, anatomy: unknown) => {
 
 // Every component of the spec has an instance in the page with the contract's marks, and no instance lacks one. A
 // section carries data-component alone; an instance carries data-variant and data-state beside it.
-const checkMarks = (output: string, html: string) => {
-  const where = `the renderer of the output "${output}"`;
+const checkMarks = (where: string, html: string) => {
   const marked = new Set<string>();
   for (const [tag] of html.matchAll(/<[a-z][^>]*\sdata-component="[^"]*"[^>]*>/gi)) {
     const attribute = (name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];

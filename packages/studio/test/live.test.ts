@@ -128,7 +128,7 @@ test("on Web, iOS and Android, the state reads theme.toml only for its fresh che
       expect(check).toBe(2);
       reads.mockClear();
       const state = await (await fetch(`http://127.0.0.1:${server.port}/api/state`)).json() as { columns: { platform: string; drawer?: string }[] };
-      expect(state.columns.map((each) => [each.platform, each.drawer])).toEqual([["web", "web"], ["ios", "apple"], ["android", "material"]]);
+      expect(state.columns.map((each) => [each.platform, each.drawer])).toEqual([["web", "tartan"], ["ios", "apple"], ["android", "material"]]);
       // No column reads theme.toml to find what draws it.
       expect(of()).toBe(check);
       // A refresh is the snapshot's one read.

@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CONTRACT, OUTPUT_GROUPS, PLATFORMS, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
 import { builtins } from "./builtins.ts";
-import { checkPlatforms } from "./platforms.ts";
+import { checkPlatforms, isDesignSystem } from "./platforms.ts";
 import { THEME } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
@@ -29,10 +29,23 @@ export interface Project {
   configFile?: string;
   config: Config;
   addons: Addon[];
-  /** The options a part runs with: its addon's block, checked against the addon's schemas, over their defaults.
-   * Typed loosely here, since the load has checked each value against the part's schema. */
-  optionsFor(part: Part): Record<string, any>;
+  /** The options a part, or an own addon's own screens, panels, checks and actions, run with: the addon's block,
+   * checked against the addon's schemas, over their defaults. Typed loosely here, since the load has checked each value
+   * against the part's schema. */
+  optionsFor(holder: Holder): Record<string, any>;
 }
+
+/** What carries checks, rules and actions: a part, or a project's own addon itself. */
+export type Holder = Part | Addon;
+
+/** Each holder of an addon, its parts in order and then the addon itself, whose own lists only an own addon may fill. */
+export const holders = (addon: Addon): Holder[] => [...addon.parts, addon];
+
+/** How a holder is named in an error: `the part "tartan"`, or `the addon my-app` for an own addon's own lists. */
+const holderName = (holder: Holder) => ("kind" in holder ? `the part "${holder.name}"` : `the addon ${holder.name}`);
+
+// The fields an addon carries itself only when it is a project's own.
+const OWN_FIELDS = ["screens", "panels", "checks", "rules", "actions"] as const;
 
 export const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -69,6 +82,8 @@ const checkAddons = (addons: Addon[]) => {
   const names = new Set<string>();
   // Each action's name, and its addon: an action is run by name alone.
   const actions = new Map<string, string>();
+  // Each panel's and screen's name, as `panel(name)` and `screen(name)` find it: an output's, or an own addon's own entry's.
+  const pages = { panel: new Set<string>(), screen: new Set<string>() };
   for (const addon of addons) {
     const checks = new Set<string>();
     if (names.has(addon.name)) throw new Error(`the addon ${addon.name} is listed twice`);
@@ -91,7 +106,7 @@ const checkAddons = (addons: Addon[]) => {
       for (const [field, now] of Object.entries(renamed)) if (Object.hasOwn(part, field)) throw new Error(`${addon.name}: the ${part.kind} "${part.name}" has ${field}, which addon contract ${CONTRACT} replaced: write ${now}`);
       // A platform list names known platforms, each once: an output's are where it runs and what its renderer draws, a
       // system's where it is the default.
-      const lists = part.kind === "output" ? { platforms: part.platforms, draws: part.draws } : part.kind === "base" ? { defaultFor: part.defaultFor } : {};
+      const lists = part.kind === "output" ? { platforms: part.platforms, draws: part.draws } : part.kind === "base" ? { defaultFor: part.defaultFor, draws: part.draws } : {};
       for (const [field, value] of Object.entries(lists)) {
         if (value !== undefined && (!Array.isArray(value) || value.some((each) => !(PLATFORMS as readonly unknown[]).includes(each)) || new Set(value).size !== value.length)) {
           throw new Error(`${addon.name}: the ${field} of the ${part.kind} "${part.name}" must list platforms, each once (platforms: ${PLATFORMS.join(", ")}), not ${JSON.stringify(value)}`);
@@ -107,21 +122,53 @@ const checkAddons = (addons: Addon[]) => {
       }
       if (part.kind === "base" && part.guidance !== undefined && typeof part.guidance !== "string") throw new Error(`${addon.name}: the guidance of the base "${part.name}" must be Markdown text, not ${JSON.stringify(part.guidance)}`);
       if (part.kind === "output" && part.group !== undefined && !(OUTPUT_GROUPS as readonly unknown[]).includes(part.group)) throw new Error(`${addon.name}: the group of the output "${part.name}" must be one of ${OUTPUT_GROUPS.join(", ")}, not ${JSON.stringify(part.group)}`);
+      if (part.kind === "base") checkSystemFields(addon, part);
+      for (const field of ["panel", "screen"] as const) if (part.kind === "output" && part[field] !== undefined) pages[field].add(part.name);
       if (part.kind === "output" && part.snippet !== undefined && typeof part.snippet !== "function") throw new Error(`${addon.name}: the snippet of the output "${part.name}" must be a function of its options that returns the text`);
-      if (part.checks !== undefined && !Array.isArray(part.checks)) throw new Error(`${addon.name}: the checks of the part "${part.name}" must be a list of { name, run }`);
-      for (const check of part.checks ?? []) {
-        if (typeof check?.name !== "string" || !WORD.test(check.name) || typeof check.run !== "function") throw new Error(`${addon.name}: a check of the part "${part.name}" must be { name, run }, its name letters, digits and "-" (${JSON.stringify(check?.name)})`);
+    }
+    const given = OWN_FIELDS.filter((field) => addon[field] !== undefined);
+    if (given.length && addon.own !== true) throw new Error(`${addon.name} carries ${given.join(", ")} itself, which only a project's own addon (own: true) does; put them on a part`);
+    for (const field of ["panel", "screen"] as const) {
+      const listed = addon[`${field}s`];
+      if (listed === undefined) continue;
+      if (!Array.isArray(listed)) throw new Error(`${addon.name}: its ${field}s must be a list of { name, title, page }`);
+      for (const each of listed) {
+        if (typeof each?.name !== "string" || !each.name.trim() || typeof each.title !== "string" || each.title === "" || typeof each.page !== "function") throw new Error(`${addon.name}: each of its ${field}s must be { name, title, page }: name keys it, title names its entry in studio, and page(context) draws it (${JSON.stringify(each?.name)})`);
+        if (pages[field].has(each.name)) throw new Error(`${addon.name}: two ${field}s are named "${each.name}", and ${field}(name) finds one by its name`);
+        pages[field].add(each.name);
+      }
+    }
+    for (const holder of holders(addon)) {
+      const where = holderName(holder);
+      if (holder.rules !== undefined && (!Array.isArray(holder.rules) || !holder.rules.every((rule) => typeof rule?.name === "string" && typeof rule.check === "function"))) throw new Error(`${addon.name}: the rules of ${where} must be a list of { name, check }`);
+      if (holder.checks !== undefined && !Array.isArray(holder.checks)) throw new Error(`${addon.name}: the checks of ${where} must be a list of { name, run }`);
+      for (const check of holder.checks ?? []) {
+        if (typeof check?.name !== "string" || !WORD.test(check.name) || typeof check.run !== "function") throw new Error(`${addon.name}: a check of ${where} must be { name, run }, its name letters, digits and "-" (${JSON.stringify(check?.name)})`);
         if (checks.has(check.name)) throw new Error(`${addon.name} has two checks named "${check.name}", and a check's name is its problems' kind, ${addon.name}/${check.name}`);
         checks.add(check.name);
       }
-      if (part.actions !== undefined && !Array.isArray(part.actions)) throw new Error(`${addon.name}: the actions of the part "${part.name}" must be a list of { name, summary, run }`);
-      for (const action of part.actions ?? []) {
-        if (typeof action?.name !== "string" || !WORD.test(action.name) || typeof action.summary !== "string" || !action.summary.trim() || typeof action.run !== "function") throw new Error(`${addon.name}: an action of the part "${part.name}" must be { name, summary, run }, its name letters, digits and "-" and its summary the question asked before it runs (${JSON.stringify(action?.name)})`);
+      if (holder.actions !== undefined && !Array.isArray(holder.actions)) throw new Error(`${addon.name}: the actions of ${where} must be a list of { name, summary, run }`);
+      for (const action of holder.actions ?? []) {
+        if (typeof action?.name !== "string" || !WORD.test(action.name) || typeof action.summary !== "string" || !action.summary.trim() || typeof action.run !== "function") throw new Error(`${addon.name}: an action of ${where} must be { name, summary, run }, its name letters, digits and "-" and its summary the question asked before it runs (${JSON.stringify(action?.name)})`);
         if (actions.has(action.name)) throw new Error(actions.get(action.name) === addon.name ? `${addon.name} has two actions named "${action.name}"` : `${addon.name} and ${actions.get(action.name)} both provide an action named "${action.name}"`);
         actions.set(action.name, addon.name);
       }
     }
   }
+};
+
+// A base's renderer and layer hooks: only a design system's (`system: true`, or tartan), each a function, and `draws`
+// given with `render` and never without it. A base's renderer and an output's of one addon cannot share a name, since
+// `render(name)` finds a renderer by its name alone.
+const SYSTEM_HOOKS = ["render", "webLayer", "webFiles", "dtcgFiles"] as const;
+const checkSystemFields = (addon: Addon, base: Extract<Part, { kind: "base" }>) => {
+  const where = `${addon.name}: the base "${base.name}"`;
+  const given = [...SYSTEM_HOOKS, "draws" as const].filter((field) => base[field] !== undefined);
+  if (given.length && !isDesignSystem(base)) throw new Error(`${where} has ${given.join(", ")}, which only a design system's base has; set system: true`);
+  for (const field of SYSTEM_HOOKS) if (base[field] !== undefined && typeof base[field] !== "function") throw new Error(`${where}: its ${field} must be a function of its context`);
+  if (base.render !== undefined && base.draws === undefined) throw new Error(`${where} has render but no draws; name the platforms its renderer draws, such as draws: ["ios"]`);
+  if (base.draws !== undefined && base.render === undefined) throw new Error(`${where} names draws, which only a base with a renderer has; give it render or remove draws`);
+  if (base.render !== undefined && addon.parts.some((part) => part.kind === "output" && part.name === base.name && typeof part.render === "function")) throw new Error(`${where} and the output "${base.name}" both have a renderer, and render(name) finds one by its name; keep one`);
 };
 
 // The addon's options: its block in the config over the defaults of every part's schema. A value of the wrong type,
@@ -177,8 +224,8 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
     ? [{ ...builtins, parts: builtins.parts.filter((part) => !(part.kind === "output" && part.name === "css")) }, ...listed.slice(1)]
     : listed;
   checkPlatforms(config, partsOf({ addons }, "output"), partsOf({ addons }, "base"));
-  const owner = new Map(addons.flatMap((addon) => addon.parts.map((part) => [part, addon.name] as const)));
-  return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (part) => options.get(owner.get(part)!)! };
+  const owner = new Map<Holder, string>(addons.flatMap((addon) => holders(addon).map((holder) => [holder, addon.name] as const)));
+  return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (holder) => options.get(owner.get(holder)!)! };
 };
 
 /** A folder that is not a project yet: the core's built-ins alone, for `breacan init`. */

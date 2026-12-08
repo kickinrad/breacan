@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The core's own addon, the same shape as any other: the tartan base (Tartan, the built-in design system), the css
+// The core's own addon, the same shape as any other: the tartan base (Tartan, the built-in design system, with its
+// renderer and web layer), the css
 // output, and the build and check commands. Every project has it, first, and its options block in the config is
 // `breacan`.
 import { existsSync } from "node:fs";
@@ -16,6 +17,7 @@ import { describeFlags, readFlags } from "./cli.ts";
 import { lint } from "./lint.ts";
 import { look, LOOK_HELP } from "./look.ts";
 import { mapping, tartanTokens } from "./tartan.ts";
+import { renderTartan, tartanLayer } from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { review, REVIEW_HELP } from "./review.ts";
 import { loadRules } from "./rules.ts";
@@ -35,7 +37,9 @@ const LINT_FLAGS = {
 export const builtins = defineAddon({
   name: "breacan",
   parts: [
-    defineBase({ name: "tartan", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme), mapping }) }),
+    // Tartan is the root every design system starts from, not a system a theme declares (`system` stays unset), and it
+    // draws every platform, so a platform whose system has no renderer of its own is drawn, and no output need be installed.
+    defineBase({ name: "tartan", modes: { default: "light" }, tokens: ({ scheme }) => ({ tokens: tartanTokens(scheme), mapping }), draws: ["web", "ios", "android"], render: renderTartan, webLayer: tartanLayer }),
     defineOutput({
       name: "css",
       title: "Web CSS",
@@ -127,9 +131,9 @@ export const builtins = defineAddon({
       name: "lint",
       summary: "Flag a hand-typed value the theme defines in the files or folders given (default: here).",
       help: `breacan lint [<path>…] [--rules <file>…]\n\n${describeFlags(LINT_FLAGS)}`,
-      run: ({ args, parts }) => {
+      run: ({ args, rules: addonRules }) => {
         const { flags, positionals } = readFlags("lint", args, LINT_FLAGS);
-        const rules = [...(["base", "output", "command"] as const).flatMap((kind) => parts(kind).flatMap((part) => part.rules ?? [])), ...(flags.rules ?? []).flatMap(loadRules)];
+        const rules = [...addonRules(), ...(flags.rules ?? []).flatMap(loadRules)];
         const found = lint(positionals.length ? positionals : ["."], rules);
         if (found.length) {
           console.log(found.join("\n"));

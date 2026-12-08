@@ -10,8 +10,8 @@ const plat = defineAddon({ name: "plat-addon", parts: [defineBase({
   name: "plat", base: "tartan", system: true,
   tokens: () => ({ tokens: { comp: { fab: { root: { size: { $type: "dimension", $value: { value: 56, unit: "px" } } } } } } }),
 }), defineCommand({
-  // The web renderer's page, which no build writes: studio draws it.
-  name: "page", summary: "Print the web renderer's page.", run: async ({ render }) => { process.stdout.write((await render("web")).html); },
+  // Tartan's renderer's page, which no build writes: studio draws it.
+  name: "page", summary: "Print Tartan's renderer's page.", run: async ({ render }) => { process.stdout.write((await render("tartan")).html); },
 })] });
 
 export default defineConfig({

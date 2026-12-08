@@ -150,14 +150,15 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return faceSheet(families, fonts.from, fonts.also);
   };
 
-  // The frame the live components draw in: the output that draws the theme on its foundation, else the one that
-  // draws it as it is, else the first.
+  // The frame the live components draw in: the foundation's own renderer, else the output that draws the theme on its
+  // foundation, else one that draws it as it is, else the first.
   const liveFrame = () => {
     const renderers = context.renderers();
     const foundation = live.current().foundation;
+    const own = context.parts("base").some((base) => base.name === foundation && renderers.includes(base.name)) ? foundation : undefined;
     const outputs = context.parts("output").filter((output) => renderers.includes(output.name));
-    const chosen = outputs.find((output) => output.system && output.system === foundation) ?? outputs.find((output) => !output.system) ?? outputs[0];
-    return chosen && { renderer: chosen.name, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
+    const chosen = own ?? (outputs.find((output) => output.system && output.system === foundation) ?? outputs.find((output) => !output.system))?.name ?? renderers[0];
+    return chosen && { renderer: chosen, components: ["button", "switch", "text-field"].filter((name) => name in SPEC.components) };
   };
 
   // The real path of a file inside the project, or undefined: a path that leads out of it, by `..` or by a link, opens nothing.

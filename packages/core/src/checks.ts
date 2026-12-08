@@ -7,9 +7,9 @@
 // addon never decides that a problem is approved.
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
-import type { Finding, OptionsOf, OptionsSchema, OutputContext, Part, Problem, ThemeMode } from "./addon.ts";
+import type { Finding, OptionsOf, OptionsSchema, OutputContext, Problem, ThemeMode } from "./addon.ts";
 import { leaves, realLocation } from "./paths.mjs";
-import type { Project } from "./project.ts";
+import type { Holder, Project } from "./project.ts";
 import { RECEIPT } from "./receipt.mjs";
 import { problemId } from "./theme.ts";
 
@@ -95,12 +95,13 @@ const read = async (finding: unknown, where: string, modes: ThemeMode[], root: s
  * one approval, which lists every problem it clears.
  */
 export const addonProblems = async (
-  project: Project, contextFor: (part: Part) => OutputContext<OptionsOf<OptionsSchema>>, modes: ThemeMode[], written: Set<string>,
+  project: Project, contextFor: (holder: Holder) => OutputContext<OptionsOf<OptionsSchema>>, modes: ThemeMode[], written: Set<string>,
 ): Promise<{ problems: Problem[]; approved: string[] }> => {
   const problems: Problem[] = [];
   const approved: string[] = [];
   for (const addon of project.addons) {
-    for (const part of addon.parts) {
+    // Each part's checks, then an own addon's own (`holders` in project.ts, which this module cannot import).
+    for (const part of [...addon.parts, addon]) {
       for (const check of part.checks ?? []) {
         const kind = `${addon.name}/${check.name}`;
         const where = `the check ${kind}`;

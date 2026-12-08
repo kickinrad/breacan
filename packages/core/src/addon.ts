@@ -210,7 +210,16 @@ export interface Panel<O> {
   page(context: PanelContext<O>): Page | Promise<Page>;
 }
 
-/** A panel or screen as `panels()` and `screens()` list it: its output's name and its title, and `own` when a project's own addon supplies it. */
+/**
+ * A panel or screen a project's own addon lists on the addon itself, with no output to carry it (`Addon.panels`,
+ * `Addon.screens`): `name` keys it in `panel(name)` and `screen(name)`, unique among the project's panels, or screens,
+ * an output's included, whose entries take the output's name.
+ */
+export interface OwnPanel extends Panel<Record<string, unknown>> {
+  name: string;
+}
+
+/** A panel or screen as `panels()` and `screens()` list it: its output's name, or its own on an own addon's list, and its title, and `own` when a project's own addon supplies it. */
 export interface PanelEntry {
   name: string;
   title: string;
@@ -343,6 +352,12 @@ export interface OutputContext<O> extends Talk {
    * included, and for two outputs that ask for each other. With `ifPresent`, an output the project lacks gives no files instead.
    */
   output(name: string, when?: { ifPresent?: boolean }): Promise<OutputFile[]>;
+  /**
+   * What the design system `platform` follows adds to it (`SystemLayer`), such as Material's component stylesheet and
+   * md-sys.css for Web. It fails for a platform that is off, and a hook's call fails for a hook that throws or returns
+   * the wrong shape, naming the base, and for a file path that is absolute or leaves the output's folder.
+   */
+  layer(platform: Platform): SystemLayer;
 }
 
 /**
@@ -352,6 +367,30 @@ export interface OutputContext<O> extends Talk {
  */
 export interface RenderContext<O> extends OutputContext<O> {
   platform?: Platform;
+}
+
+/**
+ * What a design system's renderer and layer hooks get (`BasePart.render`, `webLayer`, `webFiles`, `dtcgFiles`): an output's
+ * context with the system's own addon's options, and `platform`, the platform it draws or the output asking writes for,
+ * with that platform's setting applied in `platforms`. `systems` holds the system's own resolution whenever the system
+ * has a renderer or a platform follows it. A hook's `output()` fails: an output asks for the hook, so it cannot wait on one.
+ */
+export interface SystemContext<O> extends OutputContext<O> {
+  platform: Platform;
+}
+
+/**
+ * What the design system a platform follows adds to an output's files there (`OutputContext.layer`). `system` is the
+ * system's name. Each call runs the hook of the nearest base in the system's chain that has it, from the system itself
+ * down to `tartan`: `webLayer` is the stylesheet that draws the component spec (Tartan's when the system has none of its
+ * own), and `webFiles` and `dtcgFiles` are the extra files a Web or DTCG output writes, each path from that output's own
+ * folder, empty when no base in the chain has the hook.
+ */
+export interface SystemLayer {
+  system: string;
+  webLayer(): Promise<string>;
+  webFiles(): Promise<OutputFile[]>;
+  dtcgFiles(): Promise<OutputFile[]>;
 }
 
 /** What a panel gets: the output's own context, and the `mode` it draws, one of `theme.modes`, with its `scheme`. */
@@ -457,8 +496,8 @@ export interface CommandContext<O> {
   /** Each platform that is on, with the system it follows and its setting. It reads theme.toml and runs no base. */
   platforms(): Promise<Partial<Record<Platform, PlatformState>>>;
   /**
-   * The output that draws `platform` in studio, as `drawerOf` picks it: the renderer of the system the platform
-   * follows, else the core's web renderer (`breacan/web`) on that system's values. It fails when neither is installed.
+   * The renderer that draws `platform` in studio, as `drawerOf` picks it: the nearest base in the chain of the system
+   * the platform follows whose renderer draws it, down to `tartan`, whose renderer draws every platform.
    */
   drawer(platform: Platform): Promise<string>;
   /**
@@ -485,8 +524,13 @@ export interface CommandContext<O> {
    */
   outputs(): Promise<OutputSummary[]>;
   parts<K extends Part["kind"]>(kind: K): readonly Extract<Part, { kind: K }>[];
-  /** The names of the output parts that have a renderer. */
+  /**
+   * The names of the renderers: each design system's base that has one, `tartan` first, then each output part that
+   * runs and has one. No two share a name.
+   */
   renderers(): string[];
+  /** Every lint rule of the project: each part's, in addon order, and a project's own addon's. */
+  rules(): LintRule[];
   /** The actions of every part, in addon order. It runs none. */
   actions(): ActionEntry[];
   /**
@@ -496,15 +540,16 @@ export interface CommandContext<O> {
    */
   act(name: string, confirm: (summary: string) => boolean | Promise<boolean>): Promise<ActionRun>;
   /**
-   * The page output `name` renders, from the project as `build` would give it: its real options and `output()`. It
-   * draws `platform`, which must be on and named in the output's `draws`; with none, the first platform it draws that is
-   * on. Given a platform, it draws an installed output whose own platforms are all off, as `drawer()` may name one. It
-   * fails for an output with no renderer, naming the ones that have.
+   * The page the renderer `name` draws, a system's base's or an output's, from the project as `build` would give it:
+   * its real options and `output()`. It draws `platform`, which must be on and named in the renderer's `draws`; with
+   * none, the first platform it draws that is on. Given a platform, it draws an installed output whose own platforms
+   * are all off, as `drawer()` may name one. It fails for a name with no renderer, naming the ones that have, and for a
+   * system's renderer that draws no platform that is on.
    */
   render(name: string, platform?: Platform): Promise<RenderedPage>;
-  /** The output parts that have a panel, each with the panel's title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming the output. */
+  /** The output parts that have a panel, then each panel an own addon lists itself, each with its title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming it. */
   panels(): PanelEntry[];
-  /** The output parts that have a screen, each with the screen's title. It runs no screen. */
+  /** The output parts that have a screen, then each screen an own addon lists itself, each with its title. It runs no screen. */
   screens(): PanelEntry[];
   /**
    * The page the panel of output `name` draws in the mode named `mode` (the theme's default mode when omitted), from
@@ -701,6 +746,24 @@ export interface BasePart<S extends OptionsSchema = OptionsSchema> extends PartS
    */
   modes?: Record<string, Scheme> | ((options: OptionsOf<S>) => Record<string, Scheme>);
   tokens(context: BaseContext<OptionsOf<S>>): BaseResult | Promise<BaseResult>;
+  /**
+   * A design system's renderer in studio, on a base marked `system: true` or on `tartan`, the core's own: it draws each
+   * platform in `draws` that follows the system, or follows a system whose chain holds this base with no nearer renderer
+   * for it (`drawerOf`). It keeps every rule of an output's renderer (`OutputPart.render`) and gets the platform it
+   * draws in `context.platform`. A system's renderer writes no files, so a design system needs no output to be drawn.
+   */
+  render?(context: SystemContext<OptionsOf<S>>): RenderedPage | Promise<RenderedPage>;
+  /** The platforms the system's renderer draws, such as `["ios"]`: given with `render`, and never without it. */
+  draws?: Platform[];
+  /**
+   * The system's stylesheet for the component spec: the text of the components.css a Web output writes where Web
+   * follows the system (`OutputContext.layer`). `tartan`'s is the plain one.
+   */
+  webLayer?(context: SystemContext<OptionsOf<S>>): string | Promise<string>;
+  /** Files of the system's own that a Web output writes beside its stylesheet where Web follows it, such as Material's md-sys.css: each path from the output's folder. */
+  webFiles?(context: SystemContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
+  /** Files of the system's own that a DTCG output writes where Web follows it, such as Material's md-sys.tokens.json: each path from the output's folder. */
+  dtcgFiles?(context: SystemContext<OptionsOf<S>>): OutputFile[] | Promise<OutputFile[]>;
 }
 /** The groups studio's Files place lists outputs under. */
 export const OUTPUT_GROUPS = ["apps", "themes", "tools", "agents"] as const;
@@ -795,7 +858,22 @@ export interface Addon {
   own?: boolean;
   /** The contract version the addon was written for. */
   contract?: number;
+  /** Its parts; an own addon with nothing to write may have none. */
   parts: Part[];
+  /**
+   * On a project's own addon (`own: true`) only, which may then carry these with no part at all: pages of the app drawn
+   * with the theme, each `{ name, title, page }` and a panel in every rule. Its context is an output's, with every
+   * platform that is on in `platforms`. Studio shows them under Project.
+   */
+  screens?: OwnPanel[];
+  /** On a project's own addon only: panels, as `screens` are. */
+  panels?: OwnPanel[];
+  /** On a project's own addon only: checks `breacan check` adds, with the context a screen gets less `mode`. */
+  checks?: Check<Record<string, unknown>>[];
+  /** On a project's own addon only: rules `breacan lint` adds. */
+  rules?: LintRule[];
+  /** On a project's own addon only: actions a person can run. */
+  actions?: Action<Record<string, unknown>>[];
 }
 
 /** A project's optional breacan.config.ts. */

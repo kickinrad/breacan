@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// What a command such as studio reads from the core, through the real CLI on a theme on Material with the web,
+// What a command such as studio reads from the core, through the real CLI on a theme on Material with Tartan's,
 // Material and Apple renderers: each page's anatomy table, which finds every part of every component in that page;
 // the marks on each component instance, which name its component token path; and the theme's facts, its base chains
 // and every problem `breacan check` reports, as data.
@@ -15,7 +15,7 @@ import { axes, componentTokens, INTERACTION, SPEC, STATES, type ScreenNode } fro
 import { read, root, scratch } from "./helpers.ts";
 
 const core = join(root, "packages/core");
-const RENDERERS = ["web", "material", "apple"];
+const RENDERERS = ["tartan", "material", "apple"];
 const CONFIG = `import { writeFileSync } from "node:fs";
 import { defineAddon, defineCommand, defineConfig, defineOutput } from "breacan";
 import web, { anatomyTable } from "breacan/web";
@@ -279,7 +279,7 @@ test("a panel is listed by title without running, draws each mode, and a missing
     filesrender: 'the renderer of the output "files-render" returns files that are not a list of { path, content }: path is a string, and content is a string or bytes',
     self: 'the panel of the output "self" failed: a panel cannot ask for its own output ("self"): call its writer code directly',
     none: 'the output "web" has no panel (panels: notes, throws, untitled, bare-panel, null-panel, no-html, files-panel, self)',
-    unknown: expect.stringContaining('there is no output "nope"'),
+    unknown: expect.stringContaining('there is no panel "nope"'),
     mode: 'the panel of the output "notes" was asked for the mode "dusk", which the theme lacks (modes: day, night)',
   });
 });

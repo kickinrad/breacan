@@ -68,8 +68,9 @@ test("an output that runs on Android makes it appear, and Material's renderer dr
   writeFileSync(join(dir, "breacan.config.ts"), config);
   expect(said.stderr).toBe("");
   const { drawers, android } = JSON.parse(said.stdout);
-  // Android follows Material, its default; iOS follows the foundation, as Apple is not installed, and Web too.
-  expect(drawers).toEqual({ web: "web", ios: "web", android: "material" });
+  // Android follows Material, its default; iOS follows the foundation, as Apple is not installed, and Web too, so
+  // Tartan's renderer draws both.
+  expect(drawers).toEqual({ web: "tartan", ios: "tartan", android: "material" });
   // At Material's own setting, Android's page draws Material's primary, where Web's draws the theme's accent.
   const primary = (html: string) => html.match(/--md-sys-color-primary: ([^;]+);/)?.[1];
   expect(primary(android)).toBeDefined();

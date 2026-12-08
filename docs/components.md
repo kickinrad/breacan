@@ -96,7 +96,7 @@ The component tokens join the theme's resolution as the set `comp`, first, so a 
 
 #### The web renderer
 
-`breacan/web` is the web renderer, an addon with one output, `web` (option `path`, default `ports/web`). It writes `components.css`. Its renderer draws the page studio frames, and no build writes it. The page inlines the platform's variables, as the css output writes them, and the stylesheet. It shows every component in its default, each other combination of its axes, its own states and each interaction state. Then it shows the 4 screens, and the page opens by itself.
+The web renderer is Tartan's: the core's `tartan` base carries it, so it draws with no addon installed. `breacan/web` is an addon with one output, `web` (option `path`, default `ports/web`), which writes `components.css`, the web layer of the system Web follows: Tartan's stylesheet unless that system gives its own. The renderer draws the page studio frames, and no build writes it. The page inlines the platform's variables, as the css output writes them, and the stylesheet. It shows every component in its default, each other combination of its axes, its own states and each interaction state. Then it shows the 4 screens, and the page opens by itself.
 
 The stylesheet has four layers. The first sets each component token as a variable, such as `--comp-button-root-background`. A token that aliases another reads that token's variable (`var(--color-accent-default)`). It follows each mode the css output writes and each edit to the token it names. Any other token holds its value.
 

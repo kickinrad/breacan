@@ -20,21 +20,21 @@ test("studio shows a web, an iOS and an Android column, each with every componen
   const page = await open(`${url}#view=screen`);
   // A column per platform that is on, each drawn by the renderer of the system it follows: Web by the core's, iOS by
   // Apple's and Android by Material's.
-  expect(await page.$$eval("iframe[data-platform]", (frames) => frames.map((each) => [each.getAttribute("data-platform"), each.getAttribute("data-renderer")]))).toEqual([["web", "web"], ["ios", "apple"], ["android", "material"]]);
+  expect(await page.$$eval("iframe[data-platform]", (frames) => frames.map((each) => [each.getAttribute("data-platform"), each.getAttribute("data-renderer")]))).toEqual([["web", "tartan"], ["ios", "apple"], ["android", "material"]]);
   for (const mode of ["day", "night"]) {
     await page.check(`input[name="mode"][value="${mode}"]`);
-    for (const platform of ["web", "material", "apple"]) {
+    for (const platform of ["tartan", "material", "apple"]) {
       const frame = await frameOf(page, platform);
       expect(await frame.evaluate(() => document.documentElement.dataset.theme)).toBe(mode);
       for (const component of Object.keys(SPEC.components)) expect(await frame.$(`[data-component="${component}"]`), `${platform} ${component}`).not.toBeNull();
-      if (platform === "web") for (const screen of Object.keys(SPEC.screens)) expect(await frame.$(`[data-screen="${screen}"]`), screen).not.toBeNull();
+      if (platform === "tartan") for (const screen of Object.keys(SPEC.screens)) expect(await frame.$(`[data-screen="${screen}"]`), screen).not.toBeNull();
       expect(await unresolved(frame), `${platform} in ${mode}`).toEqual([]);
     }
   }
   // The modes differ in each frame: night's surface is not day's.
   const surface = async (mode: string) => {
     await page.check(`input[name="mode"][value="${mode}"]`);
-    return (await frameOf(page, "web")).evaluate(() => getComputedStyle(document.body).backgroundColor);
+    return (await frameOf(page, "tartan")).evaluate(() => getComputedStyle(document.body).backgroundColor);
   };
   expect(await surface("night")).not.toBe(await surface("day"));
   await page.close();
@@ -49,12 +49,12 @@ test("a screen opens alone in every frame; a component shows alone at the top of
   await page.waitForSelector("body[data-ready]");
   const [first] = Object.keys(SPEC.screens);
   expect(route(page)).toEqual({ view: "screen", name: first, mode: "day" });
-  for (const platform of ["web", "material", "apple"]) {
+  for (const platform of ["tartan", "material", "apple"]) {
     const frame = await frameOf(page, platform);
     await shown(frame, [first!]);
   }
   await page.click('#library-panel a[data-name="button"]');
-  for (const platform of ["web", "material", "apple"]) {
+  for (const platform of ["tartan", "material", "apple"]) {
     const frame = await frameOf(page, platform);
     await shown(frame, ["button"]);
     // Every visible instance is a button's, and the section starts at the top of the frame.
@@ -62,8 +62,8 @@ test("a screen opens alone in every frame; a component shows alone at the top of
     expect(await frame.evaluate(() => [window.scrollY, Math.round(document.querySelector('[data-component="button"]:not([data-variant])')!.getBoundingClientRect().top) < 100]), platform).toEqual([0, true]);
   }
   // The button's cases are taller than a frame: scrolling the web frame scrolls the others to the same share of theirs.
-  const web = await frameOf(page, "web");
-  for (const platform of ["web", "material", "apple"]) expect(await (await frameOf(page, platform)).evaluate(() => document.documentElement.scrollHeight - window.innerHeight > 100), platform).toBe(true);
+  const web = await frameOf(page, "tartan");
+  for (const platform of ["tartan", "material", "apple"]) expect(await (await frameOf(page, platform)).evaluate(() => document.documentElement.scrollHeight - window.innerHeight > 100), platform).toBe(true);
   await web.evaluate(() => window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) / 2));
   for (const platform of ["material", "apple"]) {
     await (await frameOf(page, platform)).waitForFunction(() => {
@@ -193,7 +193,7 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${url}#view=component&name=button`);
   await page.waitForSelector("body[data-ready]");
-  for (const platform of ["web", "material", "apple"]) await shown(await frameOf(page, platform), ["button"]);
+  for (const platform of ["tartan", "material", "apple"]) await shown(await frameOf(page, platform), ["button"]);
   writeFileSync(join(dir, "theme.toml"), before.replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
   await page.waitForSelector('#check[data-count="build"]');
   expect(await page.textContent("#check")).toBe("Build fails");
@@ -203,7 +203,7 @@ test("when theme.toml stops building, the badge says so, the frames keep the las
   // A page opened now gets the last good frames too, and the Theme page shows the build's message.
   const fresh = await open(`${url}#view=component&name=button`);
   for (const each of [page, fresh]) {
-    for (const platform of ["web", "material", "apple"]) {
+    for (const platform of ["tartan", "material", "apple"]) {
       const frame = await frameOf(each, platform);
       expect(await frame.$("body[data-error]"), platform).toBeNull();
       await shown(frame, ["button"]);
@@ -277,7 +277,7 @@ test("a narrow screen stacks the columns, and every control stays on screen", as
   await page.waitForSelector("body[data-ready]");
   expect(route(page)).toMatchObject({ view: "screen" });
   // The frame scrolls to the screen within itself; studio's page stays at its top.
-  await frameOf(page, "web");
+  await frameOf(page, "tartan");
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const lefts = await page.$$eval("#frames figure", (figures) => figures.filter((each) => !(each as HTMLElement).hidden).map((each) => Math.round(each.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
@@ -320,7 +320,7 @@ test("the keyboard drives the mode switch, the check badge, the navigator, the L
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction(() => location.hash.includes("mode=night"));
   expect(await focused()).toBe("mode-night");
-  expect(await (await frameOf(page, "web")).evaluate(() => document.documentElement.dataset.theme)).toBe("night");
+  expect(await (await frameOf(page, "tartan")).evaluate(() => document.documentElement.dataset.theme)).toBe("night");
   await tabTo("check");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#review:not([hidden]) .problem");
@@ -373,7 +373,7 @@ test("a palette edit in studio writes its one line of theme.toml, rebuilds and r
   // The Theme page draws the new value, and every frame reloads with it.
   await page.waitForFunction(() => document.querySelector('#theme-colours [data-mode="day"] [data-role="color.accent.default"] code')?.textContent === "#0a4f96");
   await page.goto(`${url}#view=screen`);
-  for (const platform of ["web", "material", "apple"]) {
+  for (const platform of ["tartan", "material", "apple"]) {
     const frame = await frameOf(page, platform);
     await frame.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent-default").trim() === "#0a4f96");
   }
@@ -552,7 +552,7 @@ test("a system's own renderer draws the platform that follows it, and a page's o
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  expect(await page.$$eval("iframe[data-platform]", (frames) => frames.map((each) => [each.getAttribute("data-platform"), each.getAttribute("data-renderer")]))).toEqual([["web", "web"], ["ios", "own"]]);
+  expect(await page.$$eval("iframe[data-platform]", (frames) => frames.map((each) => [each.getAttribute("data-platform"), each.getAttribute("data-renderer")]))).toEqual([["web", "tartan"], ["ios", "own"]]);
   const frame = await frameOf(page, "own");
   // The page's own stylesheet loads; studio's, which hides the rest of a page in Preview, is not the page's.
   expect(await frame.evaluate(() => [...document.styleSheets].filter((sheet) => (sheet.ownerNode as Element).id !== "studio-view").length)).toBe(1);
@@ -573,7 +573,7 @@ test("a column that fails to draw gets a frame that says why, keeps its group in
   const failed = await frameOf(page, "own");
   expect(await failed.textContent("body[data-error] p")).toBe("iOS could not be drawn:");
   expect(await failed.textContent("body[data-error] pre")).toContain("own cannot draw this");
-  expect(await (await frameOf(page, "web")).$('[data-component="button"]')).not.toBeNull();
+  expect(await (await frameOf(page, "tartan")).$('[data-component="button"]')).not.toBeNull();
   expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Web", "iOS"]);
   await page.waitForSelector('#library-panel .group[data-source="ios"]');
   expect(await page.textContent('#library-panel .group[data-source="ios"]')).toBe("iOSNot drawn. Its column says why.");
@@ -607,14 +607,14 @@ test("a column that drew and then fails under a theme that still builds keeps it
   await page.close();
 });
 
-test("a project with nothing that draws its web page says how to get one, and one with no platform on says to add one", async () => {
+test("a project with no web output still draws Web in Tartan's renderer, and one with no platform on says to add one", async () => {
   const dir = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
-  // CSS is built in and runs on Web, so Web is on, and its column says what draws it.
-  const web = (await (await page.waitForSelector('iframe[data-platform="web"]'))!.contentFrame())!;
-  expect(await web.waitForSelector("body[data-error] pre").then((each) => each!.textContent())).toContain("add breacan/web to addons in breacan.config.ts");
+  // CSS is built in and runs on Web, so Web is on, and the core's own Tartan renderer draws it: no output need be installed.
+  expect(await page.getAttribute('iframe[data-platform="web"]', "data-renderer")).toBe("tartan");
+  expect(await (await frameOf(page, "tartan")).$('[data-component="button"]')).not.toBeNull();
   await page.close();
   const off = project(`import { defineConfig } from "breacan";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [studio], options: { breacan: { path: "styles/tokens.css" } }, platforms: { web: false } });\n`);
   const second = await studio(off);
@@ -698,14 +698,14 @@ test("only studio's own page can edit, and only on its loopback names; a rebound
   expect((await post(url, edit, "https://example.com")).status).toBe(403);
   expect((await fetch(`${url}api/edit`, { method: "POST", headers: { Origin: url.slice(0, -1), "Content-Type": "text/plain" }, body: JSON.stringify(edit) })).status).toBe(403);
   expect(await raw(port, "/api/edit", `rebind.example:${port}`, JSON.stringify(edit))).toBe(403);
-  for (const path of ["/", "/api/state", "/frame/web/"]) {
+  for (const path of ["/", "/api/state", "/frame/tartan/"]) {
     expect(await raw(port, path, `rebind.example:${port}`)).toBe(403);
     expect(await raw(port, path, `[::1]:${port}`)).toBe(403);
     expect(await raw(port, path, `localhost:${port}`)).toBe(200);
   }
   expect(read(dir, "theme.toml")).toBe(before);
   // No other site may frame the editor.
-  for (const path of ["", "frame/web/"]) expect((await fetch(`${url}${path}`)).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+  for (const path of ["", "frame/tartan/"]) expect((await fetch(`${url}${path}`)).headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
 });
 
 test("the event stream stays open past Bun's idle timeout", async () => {

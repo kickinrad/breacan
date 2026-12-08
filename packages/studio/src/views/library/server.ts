@@ -193,9 +193,15 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
     } catch (error) { return json({ error: failure(error) }, 400); }
   };
 
-  // The design system each output with a renderer draws, or null for one that draws the theme with no system: the
-  // Theme page's live components and the inspector name a frame by it.
-  const systemOf = () => Object.fromEntries(context.parts("output").filter((output) => context.renderers().includes(output.name)).map((output) => [output.name, output.system ?? null]));
+  // The design system each renderer draws: a system's base draws its own, and an output the one it needs, or null for
+  // one that draws the theme with no system. The Theme page's live components and the inspector name a frame by it.
+  const systemOf = () => {
+    const renderers = context.renderers();
+    return Object.fromEntries([
+      ...context.parts("base").filter((base) => renderers.includes(base.name)).map((base) => [base.name, base.name]),
+      ...context.parts("output").filter((output) => renderers.includes(output.name)).map((output) => [output.name, output.system ?? null]),
+    ]);
+  };
 
   return {
     // `kept`: the columns whose frame shows the last page that drew, while theme.toml does not build.

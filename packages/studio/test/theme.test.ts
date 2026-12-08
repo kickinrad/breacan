@@ -219,8 +219,8 @@ test("a theme with no notes.md says where its guidance goes, and one on Breacán
   await page.waitForSelector("#theme-guidance");
   expect(await page.textContent("#theme-sources")).toBe("Foundation: Tartan");
   expect(await page.textContent("#theme-guidance p")).toBe("No guidance yet. Write the kit's design rules in notes.md beside theme.toml, and they show here.");
-  // The web frame draws the theme as it is, so its sections carry no source and the captions no badge.
-  expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/web/", "/frame/web/", "/frame/web/"]);
+  // Tartan's frame draws the theme as it is, so its sections carry no source and the captions no badge.
+  expect(await page.$$eval("#theme-live iframe", (list) => list.map((each) => each.getAttribute("src")))).toEqual(["/frame/tartan/", "/frame/tartan/", "/frame/tartan/"]);
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLIFrameElement>("#theme-live iframe")].every((each) => each.contentDocument?.querySelector("[data-studio-live]")));
   expect(await page.$$eval("#theme-live .badge", (list) => list.length)).toBe(0);
   await page.close();

@@ -60,7 +60,7 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Tarta
     await page.waitForSelector("#theme-live figure");
     expect(await page.$$eval("#theme-live figcaption p, #frames figcaption p", (list) => list.length)).toBe(0);
     await page.goto(`${url}#view=component&name=radio`);
-    for (const renderer of ["web", "material", "apple"]) if (await page.$(`iframe[data-renderer="${renderer}"]`)) expect(await described(page, renderer), renderer).toEqual([]);
+    for (const renderer of ["tartan", "material", "apple"]) if (await page.$(`iframe[data-renderer="${renderer}"]`)) expect(await described(page, renderer), renderer).toEqual([]);
     // The radio's source shows as a badge in each column a system draws, linked to its spec when the frame cites one.
     // Web follows the fixture's foundation, which is no system, and Tokyo's, which is Material 3.
     const material = ["From Material 3 · Radio button", "https://m3.material.io/components/radio-button/overview"];

@@ -473,17 +473,12 @@ test("a project's own command still has tokens(), systems() and mappings(), and 
   expect(out.mappings).toEqual(out.snapshot.resolved.mappings);
 });
 
-test("the snapshot's report names each platform's drawer as drawer() does, and why nothing draws one", () => {
+test("the snapshot's report names each platform's drawer as drawer() does", () => {
   const dir = factsProject();
-  // Nothing draws web here: the snapshot says why, in drawer()'s words, beside the platform's state.
-  const none = facts(dir, {}, "snapshot", "drawers").out;
-  expect(none.drawers.web.error).toContain("nothing draws web");
-  expect(none.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", undrawn: none.drawers.web.error } });
-  // With a web renderer installed, it names the one drawer() names.
-  writeFileSync(join(dir, "breacan.config.ts"), FACTS_CONFIG.replace('defineOutput({ name: "other"', 'defineOutput({ name: "web", write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "other"'));
+  // No addon draws web here: Tartan's renderer, the core's own, does, with no web output installed.
   const drawn = facts(dir, {}, "snapshot", "drawers").out;
-  expect(drawn.drawers.web).toBe("web");
-  expect(drawn.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", drawer: "web" } });
+  expect(drawn.drawers.web).toBe("tartan");
+  expect(drawn.snapshot.report.platforms).toEqual({ web: { follows: "counted", setting: "theme", drawer: "tartan" } });
 });
 
 test("a snapshot of a theme whose base fails keeps its theme and says why it has no resolutions", () => {

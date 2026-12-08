@@ -9,6 +9,7 @@
 // that is not its default (docs/settings.md).
 import { PLATFORMS, type Addon, type BasePart, type Config, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
 import { LOOK_DEFAULT } from "./look.ts";
+import { TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
 /**
@@ -72,15 +73,39 @@ export const platformStates = (config: Config, outputs: OutputPart[], bases: Bas
     return [[platform, { follows, setting }]];
   }));
 
+/** Whether a base is a design system's: one marked `system: true`, or `tartan`, the core's own, which every system starts from. */
+export const isDesignSystem = (base: BasePart): boolean => base.system === true || base.name === TARTAN;
+
 /**
- * The output that draws `platform` in studio, following `follows`: the renderer of the system's own addon that names the
- * platform in `draws`, else the core's web renderer (`breacan/web`'s `web` output). It fails when neither is installed.
+ * The bases of a system's chain, nearest first: the system's own base, then the one each names in `base`, down to the
+ * root. A name no base has ends the walk; a chain that comes back to a base fails, naming it.
+ */
+export const systemChain = (bases: BasePart[], system: string): BasePart[] => {
+  const found: BasePart[] = [];
+  for (let name: string | undefined = system; name !== undefined;) {
+    const base = bases.find((each) => each.name === name);
+    if (!base) break;
+    if (found.includes(base)) throw new Error(`the base ${base.name} starts from itself through ${found.map((each) => each.name).join(" → ")}`);
+    found.push(base);
+    name = base.base;
+  }
+  return found;
+};
+
+/**
+ * The renderer that draws `platform` in studio, following the system `follows`: walking the system's chain from the
+ * system down to `tartan`, the first base whose own renderer names the platform in `draws`, or whose addon has an output
+ * renderer that does. `tartan`'s renderer draws every platform, so a chain that reaches it always has a drawer; one
+ * that does not fails, naming the system.
  */
 export const drawerOf = (addons: Addon[], platform: Platform, follows: string): string => {
-  const draws = (part: Addon["parts"][number]): part is OutputPart => part.kind === "output" && typeof part.render === "function";
-  const owner = addons.find((addon) => addon.parts.some((part) => part.kind === "base" && part.name === follows && part.system));
-  const own = owner?.parts.find((part) => draws(part) && part.draws?.includes(platform));
-  if (own) return own.name;
-  if (addons.some((addon) => addon.parts.some((part) => draws(part) && part.name === "web"))) return "web";
-  throw new Error(`nothing draws ${platform}: ${follows} has no renderer for it, and the web renderer is not installed; add breacan/web to addons in ${CONFIG}`);
+  const bases = addons.flatMap((addon) => addon.parts.filter((part): part is BasePart => part.kind === "base"));
+  for (const base of systemChain(bases, follows)) {
+    if (!isDesignSystem(base)) continue;
+    if (typeof base.render === "function" && base.draws?.includes(platform)) return base.name;
+    const owner = addons.find((addon) => addon.parts.includes(base))!;
+    const own = owner.parts.find((part): part is OutputPart => part.kind === "output" && typeof part.render === "function" && part.draws?.includes(platform) === true);
+    if (own) return own.name;
+  }
+  throw new Error(`nothing draws ${platform}: no design system in ${follows}'s chain (${systemChain(bases, follows).map((base) => base.name).join(" → ") || "none"}) has a renderer for it, and the chain does not reach ${TARTAN}`);
 };

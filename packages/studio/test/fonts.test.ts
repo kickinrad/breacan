@@ -46,7 +46,7 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
   const { url } = await studio(dir);
   const page = await open(`${url}#view=screen`);
 
-  const web = await frameOf(page, "web");
+  const web = await frameOf(page, "tartan");
   const material = await frameOf(page, "material");
   const apple = await frameOf(page, "apple");
   expect((await faces(web)).loaded).toContain("Google Sans Flex");
