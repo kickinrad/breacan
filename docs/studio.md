@@ -12,7 +12,7 @@ The page has a header, a navigator and the views. The header shows the theme's n
 
 The navigator lists three places: Theme, Preview and Files. A fourth, Project, shows only when the project's own addon adds a screen, a panel or an action. Each place's link opens its first page. While a place is open, its other pages show under it: All values under Theme, and the project's own screens, panels and actions under Project. Preview lists its own pages in its panel.
 
-A view's page names its place (`client/navigator.js`). Studio names each design system from `src/names.ts`: Material 3 and Apple, and "Default" for a foundation that is neither Material nor Apple.
+A view's page names its place (`client/navigator.js`). Studio names each design system from `src/names.ts`: Material 3, Apple, another by its own name, and "Default" for Breacán's own foundation, which is no system.
 
 The Files page has a card for each of the project's outputs (`GET /api/files`). The cards sit in four groups, from each output's `group`: Your apps, App themes, Tools and Agents. An output with no group lists last, under Other. A card holds no controls. It shows the output's name, what it is for (`summary`), and whether its files match the receipt, differ from it, or are not built yet.
 
@@ -91,7 +91,7 @@ The hash's `part` is the part's component token path without `comp.` and the pro
 
 For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says who set that value: the theme's name (theme.toml or an input), a kit, a design system by name, or the component's default. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
 
-The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A platform's frame reads them from that platform's resolution (the snapshot's `resolved.systems`). The source comes from that frame's chain, through `resolved.mappings`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as a platform's [setting](settings.md) can, the inspector names both.
+The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A frame whose output names a design system, such as `apple`, reads them from that system's resolution (the snapshot's `resolved.systems`). Any other frame, `web` included, reads them from the theme's own. The source comes from that frame's chain, through `resolved.mappings`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as a platform's [setting](settings.md) can, the inspector names both.
 
 A theme's `[contrast.exceptions]` entry for that pair lowers the floor, as the build's check does, and the inspector names the exception.
 

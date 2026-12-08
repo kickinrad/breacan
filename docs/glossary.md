@@ -37,7 +37,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | platform | Where an app runs: Web (`web`), iOS (`ios`) or Android (`android`). You never add one: it appears when you add an output that runs on it. See [Settings](settings.md#platforms). | adaptation |
 | setting | How far one platform follows its design system, in four stops: theme, branded, tinted, then the system's name. Seven parts fine-tune it. See [Settings](settings.md). | Look |
 | `platforms` map | The `platforms` entry in `breacan.config.ts`. It holds each platform's setting, switches a platform off, or names the system it follows. | |
-| `[system.<name>]` | The theme.toml table of values used where a platform follows the system `<name>`. | `[platform.<name>]` |
+| `[system.<name>]` | The theme.toml table that declares the design system `<name>` and holds the values used in that system's family. See [Design systems](platforms.md#design-systems). | `[platform.<name>]` |
 
 ## Components and screens
 
@@ -51,7 +51,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 
 | Term | Meaning | Old names |
 | --- | --- | --- |
-| output | A part that writes files for one thing, such as CSS, Tailwind, React Native or DTCG tokens. Studio shows each by its own name, in four groups: Your apps, App themes, Tools and Agents. | target |
+| output | A part for one thing Breacán writes for, such as CSS, Tailwind, React Native or DTCG tokens. It may only draw a preview, as Apple's does. Studio shows each by its own name ([Files](studio.md)). | target |
 | extension | An addon on npm, or a project's own addon file, with the same shape: an output or project adds previews, panels, checks, a usage snippet and actions. See [Addons](addons.md#addons-and-parts). | plugin (that word means a Claude Code plugin) |
 | renderer | The part of an output that draws a page for studio. | |
 | studio | The preview and editor, from the `studio` addon. See [Studio](studio.md). | playground, edit, dev |

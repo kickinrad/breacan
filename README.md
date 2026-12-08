@@ -10,7 +10,7 @@ Breacán builds one theme (your colours, type and shapes, written in `theme.toml
 
 ## Install
 
-You need [Bun](https://bun.sh). The packages are not on npm yet. Until they are, these commands work only against a local registry: in a clone of this repo, run `mise run setup`, then `mise run local-registry`.
+You need [Bun](https://bun.sh). The packages are not on npm yet. Until they are, serve them from a clone of this repo: run `mise run setup`, then `mise run local-registry`, and leave it running. It prints a `registry:` address. In a second terminal, run `export BUN_CONFIG_REGISTRY=<that address>`, then the commands below.
 
 ## Usage
 
