@@ -132,7 +132,7 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 
 ## PR 2: Unified `Web` Output, Pure Design Systems (`@breacan/material`, `@breacan/apple`), and DTCG `md-sys`
 
-- [ ] **T2.1 — Unified `Web` output (`breacan/web`) replacing built-in `css` + old `web`**
+- [x] **T2.1 — Unified `Web` output (`breacan/web`) replacing built-in `css` + old `web`**
   - `Route:` `implementation-hard`
   - `Blocked by:` T1.3
   - `Files (shared):` `packages/core/src/builtins.ts`, `packages/core/src/web.ts`, `packages/core/src/init.ts`, `packages/core/src/dtcg.ts`
@@ -215,3 +215,4 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 - 2026-12-08: the AGY session's read of PR 1 timed out after 30 min (its composer was not ready). No fit read yet.
 - 2026-12-08: T1.4 done (`c8c7c70`, implementation-hard): `blend` in the config, `breacan blend` in the CLI and Studio; `setting` and `breacan look` fail with the line to write. Demo passed first try.
 - 2026-12-08: PR 1 merged (#313, `20d9354`) after four review rounds. Rounds 2 to 4 were path safety: a hand-written link walk was replaced by a rule that a written path holds no `..`, with real destinations compared before any write. 674 pass, no golden moved. Issue #314 holds one path note. Lesson: path hardening widened each round past the Acceptance; from round 4 the reviewer was told what counts as a blocker, and the round after was checked against the reproductions only.
+- 2026-12-08: T2.1 done (`4f73e18`, implementation-hard): the core forces no CSS output; `breacan/web` is the one Web output with `path`, `stylesheet`, `fonts` and `components`; `breacan add web` works; `css: false` and the old `path` and `fonts` fail with the line to write. A `removed` entry may now be a function, so a message can quote the config's own values. 680 pass. Two kit tests newly skip (10 pass, 6 skip against 12 and 4 on main); T2.2 finds and restores them first.
