@@ -7,7 +7,7 @@
 // installed (`BasePart.defaultFor`) and else the foundation, and has one blend: how far it follows that system. The
 // config's `platforms` map holds the blend, switches a platform off with `false`, and names the system it follows when
 // that is not its default (docs/blend.md).
-import { PLATFORMS, type Addon, type BasePart, type Config, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
+import { PLATFORMS, type Addon, type BasePart, type Config, type OutputFile, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
 import { BLEND_DEFAULT } from "./blend.ts";
 import { chain, TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
@@ -27,8 +27,14 @@ const branded = (key: string) => {
  * where it is on (the DTCG output, Web's) tells it from a layer that fails. */
 export class PlatformOff extends branded("platform-off") {}
 
-/** What `output(name)` throws for an output the project lacks, or one whose platforms are all off, so a reader such as `readWeb` can say what to add. */
-export class OutputMissing extends branded("output-missing") {}
+// The mark on the empty list `output(name, { ifPresent: true })` gives for a lacking output, so a reader such as
+// readWeb learns absence from the lookup itself, not from an error that a writer the lookup ran might throw. A
+// registered symbol, so an addon's own copy of the core reads the build's mark.
+const absent = Symbol.for("breacan.output-absent");
+/** The files `output(name, { ifPresent: true })` gives for an output the project lacks: none, marked so. */
+export const absentFiles = (): OutputFile[] => Object.defineProperty([], absent, { value: true });
+/** Whether `files` is what `output(name, { ifPresent: true })` gave for an output the project lacks. */
+export const isAbsent = (files: readonly unknown[]) => (files as unknown as Record<symbol, unknown>)[absent] === true;
 
 /**
  * The addon of each platform's own design system, which `breacan add` offers to install for an output that runs on

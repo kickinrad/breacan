@@ -15,7 +15,7 @@ import { defineAddon, defineOutput, type AnatomyTable, type OptionsOf, type Outp
 import { axes, casesOf, children, componentTokens, instanceMarks, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { anatomySelector, cssFont, cssValue, cssVar, stylesheet, withTracking } from "./css.ts";
 import { fontFiles } from "./fonts.ts";
-import { OutputMissing } from "./platforms.ts";
+import { isAbsent } from "./platforms.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
 const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -530,11 +530,11 @@ export default web;
 export async function readWeb(context: Pick<OutputContext<unknown>, "output">, when: { by: string; ifPresent?: false }): Promise<WebFiles>;
 export async function readWeb(context: Pick<OutputContext<unknown>, "output">, when: { by: string; ifPresent: boolean }): Promise<WebFiles | undefined>;
 export async function readWeb({ output }: Pick<OutputContext<unknown>, "output">, { by, ifPresent = false }: { by: string; ifPresent?: boolean }): Promise<WebFiles | undefined> {
-  let files: OutputFile[];
-  try { files = await output("web"); } catch (error) {
-    if (!(error instanceof OutputMissing)) throw error;
+  // Absence comes from the lookup itself; an error from inside the output's writer passes through as it is.
+  const files = await output("web", { ifPresent: true });
+  if (isAbsent(files)) {
     if (ifPresent) return undefined;
-    throw new Error(`${by} reads the Web output's stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, ${by}]`, { cause: error });
+    throw new Error(`${by} reads the Web output's stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, ${by}]`);
   }
   const found = written.get(files);
   if (!found) throw new Error(`${by} reads the Web output's stylesheet, and the output "web" here is not breacan/web's: give the project's own output another name, and add import web from "breacan/web" with web in addons`);

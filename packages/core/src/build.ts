@@ -19,7 +19,7 @@ import { climbs, leaves, realDestination, realInside } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, TARTAN, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyBlend, readBlend } from "./blend.ts";
-import { drawerOf, isDesignSystem, OutputMissing, outputsOn, PlatformOff, platformStates, systemChain } from "./platforms.ts";
+import { absentFiles, drawerOf, isDesignSystem, outputsOn, PlatformOff, platformStates, systemChain } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -168,8 +168,8 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
     layer: (platform: Platform) => layerOf(platform),
     output: async (name: string, { ifPresent }: { ifPresent?: boolean } = {}) => {
       const found = parts.find((each) => each.name === name);
-      if (!found && ifPresent) return [];
-      if (!found) throw new OutputMissing(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
+      if (!found && ifPresent) return absentFiles();
+      if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
       const back = reach(name, output.name);
       if (back) throw new Error(`outputs ask for each other: ${[output.name, ...back].join(" → ")}`);
       const edges = waiting.get(output.name) ?? new Set<string>();
