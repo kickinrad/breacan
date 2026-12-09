@@ -5,7 +5,7 @@
 // The Files place, through the real CLI and Chrome: a card for each output in its group, each with what it is for,
 // whether its files are current, and its files, an app's each with the platforms it runs on; and no controls.
 import { expect, test } from "bun:test";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { breacan, browser, here, open, project, read, setup, studio, tokyoKit } from "./harness.ts";
@@ -182,6 +182,29 @@ for (const width of [1440, 390]) {
     await page.close();
   });
 }
+
+const PROBE = `import { defineAddon, defineOutput } from "breacan";
+export default defineAddon({ name: "probe", parts: [defineOutput({ name: "probe", group: "tools", write: () => [{ path: "dist/probe.txt", content: "x\\n" }] })] });
+`;
+
+test("an output whose recorded files are all unusable keeps its card, out of date", async () => {
+  const dir = project(`import { defineConfig } from "breacan";
+import studio from "@breacan/studio";
+import probe from "./probe.ts";
+export default defineConfig({ addons: [probe, studio] });
+`);
+  writeFileSync(join(dir, "probe.ts"), PROBE);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // A folder now stands where the file was.
+  renameSync(join(dir, "dist/probe.txt"), join(dir, "dist/probe.old"));
+  mkdirSync(join(dir, "dist/probe.txt"));
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector('#files :text("Reading the files.")', { state: "detached" });
+  expect(await groups(page)).toEqual([["Tools", ["probe"]]]);
+  expect(await card(page, "probe").locator(".state").textContent()).toBe("Out of date");
+  await page.close();
+});
 
 test("a theme.toml that stops parsing keeps the Files answer, from the last good build", async () => {
   const dir = project();

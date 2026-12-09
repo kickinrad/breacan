@@ -49,8 +49,9 @@ export default ({ context, live }: Studio): View => {
     const parts = new Map(context.parts("output").map((part) => [part.name, part]));
     const outputs = listed.flatMap((summary) => {
       const part = parts.get(summary.name);
-      // An output the last build ran and that wrote nothing has no card; one whose files are unknown keeps its own.
-      if (!part || summary.files?.length === 0) return [];
+      // An output the last build ran and that wrote nothing has no card. An error keeps the card: the core also gives no
+      // files when it can use none of the receipt's paths. So does an output whose files are unknown.
+      if (!part || (summary.files?.length === 0 && summary.error === undefined)) return [];
       return [{
         name: part.name,
         title: part.title ?? part.name,
