@@ -157,14 +157,14 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 
 ## PR 3: Studio UI/UX Cleanup and Dead Official-Addon Panel Removal
 
-- [ ] **T3.1 — Studio Files card ordering, font folding, and non-empty output filter**
+- [x] **T3.1 — Studio Files card ordering, font folding, and non-empty output filter**
   - `Route:` `implementation`
   - `Blocked by:` T2.2
   - `Files (shared):` `packages/studio/src/views/files/server.ts`, `packages/studio/src/views/files/client.js`, `packages/studio/src/views/files/style.css`
   - Show only file-writing outputs on Files. Sort top-level files (`tokens.css`, `md-sys.css`, `components.css`) before nested assets, and collapse `fonts/` files behind a single `"N font files"` disclosure.
   - `Demo:` Playwright test on Studio `#view=files` verifies `tokyo-material.css`, `md-sys.css`, and `components.css` are immediately visible on the **Web** card while font files sit inside one collapsed `"N font files"` `<details>`.
 
-- [ ] **T3.2 — Tartan / Apple HIG labels, `Tokens` subpage rename, and dead panel removal**
+- [x] **T3.2 — Tartan / Apple HIG labels, `Tokens` subpage rename, and dead panel removal**
   - `Route:` `implementation-light`
   - `Blocked by:` T3.1
   - `Files (shared):` `packages/studio/src/names.ts`, `packages/studio/src/views/values/client.js`, `packages/studio/src/views/theme/client.js`, `packages/design-md/src/index.ts`, `packages/mealie/src/index.ts`, `docs/studio.md`
@@ -219,3 +219,4 @@ Breacán separates **Platforms** (`web`, `ios`, `android`), **Design systems** (
 - 2026-12-08: T2.2 done (`2fe7ca5`, `b2948fa`, implementation-hard): Material and Apple register no output; their bases hold the renderer, the web layer, `md-sys.css`, the md-sys token files and Apple's contrast check. The two skipped kit tests run again, and Boombox's stale stylesheet golden is refreshed with its reason.
 - 2026-12-08: PR 2 merged (#315, `cd4eddc`) after two review rounds by the reviewer and one read by Codex. Round 1: 13 items, among them a Tailwind-only project that no longer built, colours that changed with `components: false`, and a standalone proof that passed with Tartan's layer. Round 2: seven narrow items. Added on the way: `readWeb`, an addon's `needs`, `breacan add web`, and `breacan add apple` switching iOS on. 713 pass. Issues #316 and #317 hold two findings left out. The AGY session read neither PR 1 nor PR 2: its composer was not ready.
 - 2026-12-08: coordinator decision: PR 3 and PR 4 run side by side, since they touch different packages; each brief names the other's files as off limits.
+- 2026-12-08: T3.1 and T3.2 done (implementation), PR 3 merged (#318). Files shows a card only for an output that wrote a file, or that has an error or is out of date; the Web card folds the files of its configured fonts folder. "All values" is "Tokens". The two unused panels are deleted. The labels needed no code. Coordinator decisions: top-level files show in path order, since write order would need a core change; an empty icon link stops the favicon 404 so Studio logs no console error. Review round 1 reproduced one regression, a card that vanished when its recorded files were unusable; fixed and proved by test, 717 pass.
