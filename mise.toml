@@ -16,6 +16,22 @@ run = "bunx tsc --noEmit"
 [tasks.test]
 run = "bun test"
 
+[tasks.test-changed]
+# Tests that cover the packages and core files changed since origin/main (or an optional base ref).
+run = "bun scripts/test-changed.mjs"
+
+[tasks.test-unit]
+# Non-browser, non-kit tests run in parallel.
+run = "NO_COLOR=1 bun test --parallel=4 --path-ignore-patterns='packages/studio/**,packages/website/**,**/*.browser.test.*,tests/kits.test.ts,tests/tokyo-material.test.ts'"
+
+[tasks.test-browser]
+# Browser tests (studio, website, claude-design) run in parallel.
+run = "NO_COLOR=1 bun test --parallel=4 packages/studio packages/website packages/claude/test/claude-design.browser.test.ts"
+
+[tasks.test-kits]
+# Real kit goldens and Tokyo Material checks, run in parallel (set BOOMBOX_DESIGN locally for private kit inputs).
+run = "NO_COLOR=1 bun test --parallel=4 tests/kits.test.ts tests/tokyo-material.test.ts"
+
 [tasks.pack-smoke]
 # The core as a consumer gets it: packed, installed in an empty folder, run through bunx.
 run = "scripts/pack-smoke.sh"

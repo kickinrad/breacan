@@ -4,7 +4,9 @@ Builds a project's `theme.toml` (DTCG 2025.10 tokens underneath) into files for 
 
 ## Commands
 
-- `mise run setup`, then `mise run test`. `mise run check` starts the core and prints its usage.
+- `mise run setup`, then `mise run test-changed` while working. `mise run check` starts the core and prints its usage.
+- Where each test run belongs: `mise run test-changed` (and the `pre-push` hook) runs only the tests covering the changed packages and core files; CI runs the full `bun test` suite once per PR; run `BOOMBOX_DESIGN=<path> mise run test-kits` locally only for what CI cannot see (the kit goldens against a private export).
+- Split parallel suites when needed: `mise run test-unit` (non-browser, non-kit tests), `mise run test-browser` (Playwright/Chrome tests), and `mise run test-kits` (kit goldens and Tokyo Material). `mise run test` runs the full suite serially.
 - `mise run typecheck` runs `tsc --noEmit` (strict) over every package; CI runs it.
 - `bun test` in `packages/core` tests the core alone.
 - `mise run pack-smoke` installs the packed core in an empty folder as a consumer would.
