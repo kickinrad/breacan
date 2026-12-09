@@ -157,6 +157,16 @@ test("wire edits a config without touching its other code, and refuses a name an
   expect(wire(STARTER, { from: "@breacan/image", name: "@breacan/image", options: { file: "a.png" } })).toContain('"@breacan/image": {');
 });
 
+test("wire lists the module's default import, and adds one beside a named import from it", () => {
+  const named = 'import { readWeb } from "breacan/web";\nexport default { addons: [] };\n';
+  const wired = wire(named, { from: "breacan/web" });
+  expect(wired).toContain('import web, { readWeb } from "breacan/web";');
+  expect(wired).toContain("addons: [web]");
+  expect(wire(wired, { from: "breacan/web" })).toBe(wired);
+  // A default import under its own name is listed under that name.
+  expect(wire('import mine from "breacan/web";\nexport default { addons: [] };\n', { from: "breacan/web" })).toContain("addons: [mine]");
+});
+
 test("init refuses a folder where its build would overwrite a file, naming it, before it installs anything", () => {
   const dir = folder();
   mkdirSync(join(dir, "src/styles"), { recursive: true });

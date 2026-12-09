@@ -152,6 +152,28 @@ export default { addons: [own], options: { own: { old: 1n } } };
   expect(empty.stderr).toBe("breacan: own: the option \"old\" is gone; remove it (the addon's message for it is not text: an empty string)\n");
   const none = build(own("() => undefined"));
   expect(none.stderr).toBe("breacan: own: the option \"old\" is gone; remove it (the addon's message for it is not text: undefined)\n");
+  const unprintable = build(own("() => { throw Object.create(null); }"));
+  expect(unprintable.exitCode).toBe(1);
+  expect(unprintable.stderr).toBe("breacan: own: the option \"old\" is gone; remove it (the addon's message for it failed, throwing a value that cannot be shown as text)\n");
+});
+
+test("a removed option's message function keeps what it threw as the cause", async () => {
+  const dir = project(`import { defineAddon, defineBase } from "breacan";
+const own = defineAddon({ name: "own", parts: [defineBase({ name: "own", tokens: () => ({ tokens: {} }), removed: { old: () => { throw globalThis.thrown = Object.create(null); } } })] });
+export default { addons: [own], options: { own: { old: 1 } } };
+`);
+  const { loadProject } = await import("../src/project.ts");
+  const error = await loadProject(dir).then(() => undefined, (each: Error) => each);
+  expect(error?.message).toStartWith('own: the option "old" is gone; remove it');
+  expect(error?.cause).toBe((globalThis as Record<string, unknown>).thrown);
+});
+
+test("a removed option's message function gets the names of the addons the config lists, without the core's own", () => {
+  const dir = project(`import { defineAddon, defineBase } from "breacan";
+const own = defineAddon({ name: "own", parts: [defineBase({ name: "own", tokens: () => ({ tokens: {} }), removed: { old: (given, { addons }) => \`names \${addons.join(",")}\` } })] });
+export default { addons: [own], options: { own: { old: 1 } } };
+`);
+  expect(build(dir).stderr).toBe("breacan: own: the option \"old\" is gone; names own\n");
 });
 
 test("a system's web file named components.css is refused by name, with components on and off, and nothing is written", () => {
@@ -202,6 +224,11 @@ test("readWeb fails by name on another output called web, and without the Web ou
   expect(build(none).stderr).toBe('breacan: reader reads the Web output\'s stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, reader]\n');
   expect(build(none, { IF_PRESENT: "1" }).stderr).toBe("");
   expect(JSON.parse(readFileSync(join(none, "read.json"), "utf8"))).toBe("absent");
+  // A missing output that the project's own output named web asks for is named, not taken for a missing Web.
+  const nested = reading("reader, nested");
+  writeFileSync(join(nested, "nested.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "nested", parts: [defineOutput({ name: "web", write: (context) => context.output("downstream") })] });\n');
+  writeFileSync(join(nested, "breacan.config.ts"), readFileSync(join(nested, "breacan.config.ts"), "utf8").replace("export default", 'import nested from "./nested.ts";\nexport default'));
+  for (const ifPresent of ["0", "1"]) expect(build(nested, { IF_PRESENT: ifPresent }).stderr).toBe('breacan: output web asks for the output "downstream", which this project lacks (outputs: reader, web)\n');
   // Web switched off is the same as no Web output.
   const off = reading("web, reader", ", platforms: { web: false }");
   expect(build(off).stderr).toContain("this project has no Web output, or switches Web off");

@@ -128,6 +128,35 @@ test("add apple switches iOS on where no output runs there and the config does n
   expect(JSON.parse(breacan(running, "check", "--json").stdout).platforms.ios).toEqual({ follows: "apple", blend: "theme" });
 }, 240_000);
 
+test("add tailwind on a config that imports only readWeb from breacan/web imports Web's default and lists it", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { readWeb } from "breacan/web";\nexport default { addons: [] };\n');
+  const added = breacan(dir, "add", "tailwind", "--yes");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(config).toContain('import web, { readWeb } from "breacan/web";');
+  expect(config).toContain("addons: [web, tailwind]");
+  expect(added.stdout).toContain("added breacan/web, @breacan/tailwind to breacan.config.ts");
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+}, 240_000);
+
+test("add apple on a config whose platforms is not written in place leaves it, prints the line to write and why, and exits 0", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  const config = "const platforms = {};\nexport default { addons: [], platforms };\n";
+  writeFileSync(join(dir, "breacan.config.ts"), config);
+  const added = breacan(dir, "add", "apple");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  const after = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(after).toContain("const platforms = {};");
+  expect(after).not.toContain("ios");
+  expect(added.stdout).toContain('breacan.config.ts:3: iOS stays off: Apple\'s design system draws only iOS, no output here runs on it, and breacan edits platforms only where it is an object written in place with plain keys; to see iOS, write ios: "theme" in platforms\n');
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+}, 240_000);
+
 test("init --yes in an empty folder, then build, writes the stylesheet, components.css, the DTCG tokens and DESIGN.md", () => {
   const dir = project();
   const init = breacan(dir, "init", "--yes");

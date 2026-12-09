@@ -249,11 +249,11 @@ test("an input runs before the bases: its palette sits under the theme's own, an
 });
 
 test("an addon's needs must be a list of addon names, and a bad one fails naming the addon before anything is built", () => {
-  for (const needs of ['"web"', "[1]", '[""]']) {
+  for (const [needs, wrong] of [['"web"', "not a string"], ["[1]", "and needs[0] is a number"], ['[""]', "and needs[0] is an empty name"], ["[1n]", "and needs[0] is a bigint"], ["null", "not null"]]) {
     const dir = project(`export default { addons: [{ name: "reader", needs: ${needs}, parts: [] }] };\n`);
     const built = breacan(dir, "build");
     expect(built.exitCode).toBe(1);
-    expect(built.stderr).toBe(`breacan: reader: needs must be a list of addon names as breacan add takes them, such as ["web"], not ${JSON.stringify(JSON.parse(needs))}\n`);
+    expect(built.stderr).toBe(`breacan: reader: needs must be a list of addon names as breacan add takes them, such as ["web"], ${wrong}\n`);
   }
   expect(breacan(project('export default { addons: [{ name: "reader", needs: ["web"], parts: [] }] };\n'), "build").stderr).toBe("");
 });
