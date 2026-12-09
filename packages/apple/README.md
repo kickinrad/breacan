@@ -58,7 +58,7 @@ iOS has no checkbox or radio button, so the checkbox is a selection circle and t
 
 HIG Color asks for "an increased contrast option for each variant" ([System colors](https://developer.apple.com/design/human-interface-guidelines/color)). So the base's check, `@breacan/apple/increased-contrast`, holds the theme's roles to Apple's increased-contrast colours in every mode, where iOS is on and its blend takes colours from Apple. A theme that fails stops `breacan build` before it writes anything, and fails `breacan check`. With iOS off, or following another system, the check does not run.
 
-The addon takes no options. An old `path` fails the build, naming the line to remove.
+The addon takes no options. An old `path` fails the build, naming the line to remove and `platforms: { ios: "theme" }`, which switches iOS on for studio where no output runs there. `breacan add apple` writes that line when the project has no iOS output and the config does not name iOS.
 
 ## iOS's blend
 

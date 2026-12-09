@@ -10,11 +10,12 @@
 // The Web output writes the theme's stylesheet and this one, and Tartan's renderer (`renderTartan`, on the core's tartan base) draws a
 // static page that shows every component in every state and the spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import { defineAddon, defineOutput, type AnatomyTable, type OptionsOf, type OutputContext, type OutputFile, type RenderedPage, type SystemContext, type Token } from "./addon.ts";
 import { axes, casesOf, children, componentTokens, instanceMarks, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { anatomySelector, cssFont, cssValue, cssVar, stylesheet, withTracking } from "./css.ts";
 import { fontFiles } from "./fonts.ts";
+import { OutputMissing } from "./platforms.ts";
 
 const variable = (path: string) => `var(--${path.replaceAll(".", "-")})`;
 const esc = (value: unknown) => String(value).replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
@@ -469,20 +470,38 @@ const webOptions = {
   components: { type: "boolean", description: "Whether it writes components.css, the components' stylesheet in the style of the design system Web follows; false leaves it out.", default: true },
 } as const;
 
+/** The Web output's files a reader takes by role (`readWeb`): the stylesheet, and components.css unless `components: false`. */
+export interface WebFiles {
+  stylesheet: OutputFile;
+  components?: OutputFile;
+}
+
+// Each list of files this output's write returned, with the files in it by role. output("web") hands a reader that
+// very list, so a list found here is this output's, and another output named "web" is not. The map is kept under a
+// global symbol, so a reader that loads another copy of the core still finds it.
+const WRITTEN = Symbol.for("breacan.web.written");
+const written: WeakMap<OutputFile[], WebFiles> = ((globalThis as Record<symbol, unknown>)[WRITTEN] ??= new WeakMap()) as WeakMap<OutputFile[], WebFiles>;
+
 // The Web output: the stylesheet of Web's family with Web's blend applied, the files of each served face the theme
 // names (./fonts.ts), components.css from the layer of the design system Web follows (Tartan's unless that system gives
-// its own), and that system's own web files, each in the output's folder. The stylesheet comes first, so an output that
-// asks for web (`output("web")`) reads it as the first file.
+// its own), and that system's own web files, each in the output's folder. A reader takes them by role through readWeb.
+const COMPONENTS = "components.css";
 const write = async ({ platforms, options, layer, warn }: OutputContext<OptionsOf<typeof webOptions>>): Promise<OutputFile[]> => {
   if (options.stylesheet === "" || /[\\/]$/.test(options.stylesheet)) throw new Error(`web: option "stylesheet" must name a file in path, such as "tokens.css", not ${JSON.stringify(options.stylesheet)}`);
   const resolved = platforms.web!.permutations;
   const at = (file: string) => join(options.path, file);
   const system = layer("web");
+  const own = await system.webFiles();
+  // components.css is the components' stylesheet, the system's webLayer, whether or not the output writes it.
+  const taken = own.find((file) => normalize(file.path) === COMPONENTS);
+  if (taken) throw new Error(`web: the web files of ${system.system} include ${taken.path}, which is the components' stylesheet's name (the system's webLayer gives it); name the file another way`);
+  const stylesheetFile = { path: at(options.stylesheet), content: stylesheet(resolved) };
+  const componentsFile = options.components ? { path: at(COMPONENTS), content: await system.webLayer() } : undefined;
   const named: [string, OutputFile[]][] = [
-    [`the stylesheet ${options.stylesheet}`, [{ path: at(options.stylesheet), content: stylesheet(resolved) }]],
+    [`the stylesheet ${options.stylesheet}`, [stylesheetFile]],
     ["the fonts", fontFiles(resolved.flatMap((each) => each.tokens), at(options.fonts), process.cwd(), warn)],
-    ...(options.components ? [["components.css", [{ path: at("components.css"), content: await system.webLayer() }]] as [string, OutputFile[]]] : []),
-    [`the web files of ${system.system}`, (await system.webFiles()).map((file) => ({ ...file, path: at(file.path) }))],
+    ...(componentsFile ? [[COMPONENTS, [componentsFile]] as [string, OutputFile[]]] : []),
+    [`the web files of ${system.system}`, own.map((file) => ({ ...file, path: at(file.path) }))],
   ];
   // Two of its own files at one path would leave one of them unwritten, so it names both and what to change.
   const seen = new Map<string, string>();
@@ -493,8 +512,31 @@ const write = async ({ platforms, options, layer, warn }: OutputContext<OptionsO
       seen.set(path, what);
     }
   }
-  return named.flatMap(([, files]) => files);
+  const files = named.flatMap(([, each]) => each);
+  written.set(files, { stylesheet: stylesheetFile, ...(componentsFile && { components: componentsFile }) });
+  return files;
 };
 
 /** The Web output: `addons: [web]` in breacan.config.ts, which breacan init writes. A project without it has no stylesheet. */
-export default defineAddon({ name: "web", parts: [defineOutput({ name: "web", title: "Web", group: "apps", summary: "The stylesheet of custom properties for every role, the fonts, and the components' stylesheet in the style of the design system Web follows.", platforms: ["web"], options: webOptions, write })] });
+const web = defineAddon({ name: "web", parts: [defineOutput({ name: "web", title: "Web", group: "apps", summary: "The stylesheet of custom properties for every role, the fonts, and the components' stylesheet in the style of the design system Web follows.", platforms: ["web"], options: webOptions, write })] });
+export default web;
+
+/**
+ * The Web output's files by role, for another output that reads them: `readWeb(context, { by: "tailwind" })`. It
+ * confirms the project's output "web" is this one, breacan/web's, and fails naming `by` when it is another output of
+ * that name. A project without the Web output, or with Web switched off, fails saying to add it, or gives `undefined`
+ * with `ifPresent`. `components` is absent where the config sets `components: false`.
+ */
+export async function readWeb(context: Pick<OutputContext<unknown>, "output">, when: { by: string; ifPresent?: false }): Promise<WebFiles>;
+export async function readWeb(context: Pick<OutputContext<unknown>, "output">, when: { by: string; ifPresent: boolean }): Promise<WebFiles | undefined>;
+export async function readWeb({ output }: Pick<OutputContext<unknown>, "output">, { by, ifPresent = false }: { by: string; ifPresent?: boolean }): Promise<WebFiles | undefined> {
+  let files: OutputFile[];
+  try { files = await output("web"); } catch (error) {
+    if (!(error instanceof OutputMissing)) throw error;
+    if (ifPresent) return undefined;
+    throw new Error(`${by} reads the Web output's stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, ${by}]`, { cause: error });
+  }
+  const found = written.get(files);
+  if (!found) throw new Error(`${by} reads the Web output's stylesheet, and the output "web" here is not breacan/web's: give the project's own output another name, and add import web from "breacan/web" with web in addons`);
+  return found;
+}

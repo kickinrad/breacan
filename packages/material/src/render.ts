@@ -85,18 +85,21 @@ const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "a
 
 /**
  * The static page: the gallery and the screens drawn as Material 3, on `sheet`, the components' stylesheet the Web
- * output writes as components.css, inline in place of the web renderer's own, so the frame draws those very bytes.
+ * output writes as components.css, in a style element of its own (`data-file="components.css"`) in place of the web
+ * renderer's own, so the frame draws those very bytes. Without `sheet`, it draws Material's layer over the web
+ * renderer's token rules, with the springs when `springs`, as the page did before the Web output wrote the sheet.
  * Each component's section carries its row in the spec's coverage table as data, for studio's source badge:
  * `data-source` (published, derived, kept or none), `data-source-name` (Material's name for it, when it has one) and
  * `data-source-cite` (its Material 3 page). A last section, `#elevation`, shows Material's six elevation levels.
  * `icons` is the web renderer's (`breacan/web`).
  */
-export const page = ({ name, variables, components, modes = [], icons, sheet }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string; sheet: string }): string => {
+export const page = ({ name, variables, components, modes = [], icons, sheet, springs = false }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string; sheet?: string; springs?: boolean }): string => {
   const own = webCss(components, SPEC, modes);
+  const drawn = sheet ?? componentCss(components, modes, springs);
   let html = webPage({ name, variables, components, modes, icons });
   if (!html.includes(`\n${own}\n`)) throw new Error("material: the web renderer's page has no component stylesheet to replace with Material's");
-  if (!sheet.includes(LAYER)) throw new Error("material: the components' stylesheet has no Material layer");
-  html = html.replace(`\n${own}\n`, () => `\n${sheet}\n`).replace("</style>", () => `${ELEVATION_CSS}\n</style>`).replace("\n</main>", () => `\n${ELEVATION}\n</main>`);
+  if (!drawn.includes(LAYER)) throw new Error("material: the components' stylesheet has no Material layer");
+  html = html.replace(`\n${own}\n`, () => `\n</style>\n<style data-file="components.css">\n${drawn}\n</style>\n<style>\n`).replace(/<\/style>\n<\/head>/, () => `${ELEVATION_CSS}\n</style>\n</head>`).replace("\n</main>", () => `\n${ELEVATION}\n</main>`);
   if (!html.includes(ELEVATION)) throw new Error("material: the web renderer's page has no main to add the elevation levels to");
   for (const [component, { platforms: { material } }] of Object.entries(SPEC.components)) {
     const open = `<section class="bc-specimen" id="component-${component}" data-component="${component}">`;

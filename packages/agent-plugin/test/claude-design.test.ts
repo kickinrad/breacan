@@ -120,3 +120,13 @@ test("a theme name with no letter fails, naming it, since the bundle's script ne
   expect(result.stderr).toContain('Claude Design needs a letter in the theme name, which "123-456" has none of');
   expect(existsSync(join(dir, "plugins/ember"))).toBe(false);
 });
+
+test("another output named web is not read as the stylesheet: Claude Design fails by name rather than bundle its file", () => {
+  const dir = project();
+  writeFileSync(join(dir, "fake.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "fake", parts: [defineOutput({ name: "web", write: () => [{ path: "arbitrary.json", content: "{}" }] })] });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport fake from "./fake.ts";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: [fake, designMd, agentPlugin], options: { "@breacan/agent-plugin": { path: "plugins/ember" } } });\n');
+  const failed = breacan(dir, "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toBe('breacan: agent-plugin reads the Web output\'s stylesheet, and the output "web" here is not breacan/web\'s: give the project\'s own output another name, and add import web from "breacan/web" with web in addons\n');
+  expect(existsSync(join(dir, "plugins/ember/claude-design"))).toBe(false);
+});

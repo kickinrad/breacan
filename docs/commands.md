@@ -39,6 +39,8 @@ It prints a line for each file it writes, `package.json` and the lockfile includ
 
 `breacan add <addon>` takes the short name of an official addon, such as `tailwind` for `@breacan/tailwind`, a community package (`breacan-foo` or `@author/breacan-foo`), or `scheme`, `dtcg` or `web`, which the core ships and need no install. It installs the package with `bun add -d`, imports the addon in `breacan.config.ts` (made if there is none) and lists it in `addons`. It edits the file with magicast, so the rest of the file stays as written. It builds in a new process.
 
+An addon that reads another's outputs names it in `needs` ([Addons](addons.md#helpers)), and `add` wires each one the config lacks before it: `breacan add tailwind` adds the Web output too. `breacan add apple` switches iOS on, writing `platforms: { ios: "theme" }`, when no output runs on iOS and the config does not name it, since Apple's design system draws only iOS. A `platforms` entry the config has stays as it is.
+
 An addon whose outputs run on several platforms, such as `react-native` on iOS and Android, asks one question: use each platform's own design system? Yes installs and wires whichever of Apple, the default system for iOS, and Material 3, for Android, is missing. A platform that already names a `follows` in the config keeps it. No installs neither, so a platform with no system of its own installed follows the foundation (see [Platforms](blend.md#platforms)).
 
 A system whose base the project already has, however it is wired, is not installed again. `--systems` answers yes and `--no-systems` no, and `--yes` takes yes. Without a terminal it takes yes. Both flags together fail.

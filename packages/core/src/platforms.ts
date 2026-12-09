@@ -12,9 +12,23 @@ import { BLEND_DEFAULT } from "./blend.ts";
 import { chain, TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
+// `bunx breacan` runs the CLI from its own copy of the core while the config imports the project's, so an error class
+// the build throws is not the class an output checks against. Each error carries a brand from the global symbol
+// registry, which every copy shares, and `instanceof` reads the brand.
+const branded = (key: string) => {
+  const brand = Symbol.for(`breacan.${key}`);
+  return class extends Error {
+    readonly [brand] = true;
+    static [Symbol.hasInstance](value: unknown) { return typeof value === "object" && value !== null && (value as Record<symbol, unknown>)[brand] === true; }
+  };
+};
+
 /** What `layer(platform)` throws for a platform that is off, so a built-in output that writes a platform's files only
  * where it is on (the DTCG output, Web's) tells it from a layer that fails. */
-export class PlatformOff extends Error {}
+export class PlatformOff extends branded("platform-off") {}
+
+/** What `output(name)` throws for an output the project lacks, or one whose platforms are all off, so a reader such as `readWeb` can say what to add. */
+export class OutputMissing extends branded("output-missing") {}
 
 /**
  * The addon of each platform's own design system, which `breacan add` offers to install for an output that runs on

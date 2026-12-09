@@ -53,6 +53,9 @@ const setIn = (config: ReturnType<typeof configOf>["config"], name: string, opti
   for (const [key, value] of Object.entries(options)) config.options[name][key] = value;
 };
 
+/** Whether the config's code imports from the module `from`. */
+export const importsFrom = (code: string, from: string) => parseModule(code).imports.$items.some((each) => each.from === from);
+
 /** The config's code with the addon imported and listed, and its options set. An addon already wired is not listed twice. */
 export const wire = (code: string, { from, name, options }: Wiring) => {
   const ident = identOf(from);

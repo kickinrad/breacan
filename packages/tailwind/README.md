@@ -18,12 +18,13 @@ bunx breacan add tailwind
 
 ```ts
 import { defineConfig } from "breacan";
+import web from "breacan/web";
 import tailwind from "@breacan/tailwind";
 
-export default defineConfig({ addons: [tailwind], options: { "@breacan/tailwind": { path: "src/styles/tailwind.css" } } });
+export default defineConfig({ addons: [web, tailwind], options: { "@breacan/tailwind": { path: "src/styles/tailwind.css" } } });
 ```
 
-Then load the file after `@import "tailwindcss"` and the Web output's stylesheet, so list `breacan/web` in `addons` too. `path` defaults to `src/styles/tailwind.css`. See [the reference](../../docs/core.md).
+Tailwind's utilities read the variables of the Web output's stylesheet, so the project lists `breacan/web` too; `breacan add tailwind` adds it when the project lacks it. Load the file after `@import "tailwindcss"` and that stylesheet. `path` defaults to `src/styles/tailwind.css`. See [the reference](../../docs/core.md).
 
 ## Contributing
 

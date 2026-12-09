@@ -377,6 +377,12 @@ export interface RenderContext<O> extends OutputContext<O> {
  */
 export interface SystemContext<O> extends OutputContext<O> {
   platform: Platform;
+  /**
+   * The design system whose family the hook draws, its resolution in `systems`: the system `platform` follows when this
+   * base is in that system's chain, so a system that extends this one inherits its hooks on its own family, else this
+   * base's own system.
+   */
+  system: string;
 }
 
 /**
@@ -714,9 +720,11 @@ interface PartShape<S extends OptionsSchema> {
   options?: S;
   /**
    * Options this part no longer takes, each with what to write instead; a config that sets one fails with that message.
-   * A function writes the message from the addon's whole block as the config gives it, so it can name the exact line.
+   * A function writes the message from the addon's whole block as the config gives it, and the names of the addons the
+   * project lists (`project.addons`), so it can name the exact line. It must take any value: one that throws still fails
+   * the build naming the addon and the option, with its own error beside it.
    */
-  removed?: Record<string, string | ((given: Record<string, unknown>) => string)>;
+  removed?: Record<string, string | ((given: Record<string, unknown>, project: { addons: string[] }) => string)>;
   /** Rules `breacan lint` adds to its own. Any kind of part may carry them. */
   rules?: LintRule[];
   /** Checks `breacan check` adds to its own. Any kind of part may carry them. */
@@ -858,6 +866,11 @@ export interface Addon {
   contract?: number;
   /** Its parts; an own addon with nothing to write may have none. */
   parts: Part[];
+  /**
+   * The addons whose outputs this one reads, each as `breacan add` takes it, such as `"web"` for the core's Web output.
+   * `breacan add` wires each one the config lacks before this addon.
+   */
+  needs?: string[];
   /**
    * On a project's own addon (`own: true`) only, which may then carry these with no part at all: pages of the app drawn
    * with the theme, each `{ name, title, page }` and a panel in every rule. Its context is an output's, with every

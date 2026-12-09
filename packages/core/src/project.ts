@@ -90,6 +90,7 @@ const checkAddons = (addons: Addon[]) => {
     names.add(addon.name);
     const contract = addon.contract ?? CONTRACT;
     if (contract !== CONTRACT) throw new Error(`${addon.name} is written for addon contract ${contract}; this core reads contract ${CONTRACT}`);
+    if (addon.needs !== undefined && (!Array.isArray(addon.needs) || !addon.needs.every((each) => typeof each === "string" && each.trim() !== ""))) throw new Error(`${addon.name}: needs must be a list of addon names as breacan add takes them, such as ["web"], not ${JSON.stringify(addon.needs)}`);
     for (const part of addon.parts) {
       if (!KINDS.includes(part?.kind)) throw new Error(`${addon.name}: a part has kind "${part?.kind}"; the kinds are ${KINDS.join(", ")}`);
       if (typeof part.name !== "string" || part.name.includes(".")) throw new Error(`${addon.name}: a part's name cannot hold a "." (${JSON.stringify(part.name)}), since a set made for it is named \`<part>.<mode>\``);
@@ -175,9 +176,18 @@ const checkSystemFields = (addon: Addon, base: Extract<Part, { kind: "base" }>) 
   if (base.render !== undefined && addon.parts.some((part) => part.kind === "output" && part.name === base.name && typeof part.render === "function")) throw new Error(`${where} and the output "${base.name}" both have a renderer, and render(name) finds one by its name; keep one`);
 };
 
+// A removed option's message: the part's string, or what its function writes. A function that throws, or gives no
+// text, still leaves the option named, with the function's own error beside it.
+const upgradeLine = (upgrade: NonNullable<Part["removed"]>[string], given: Record<string, unknown>, addons: string[]): string => {
+  if (typeof upgrade === "string") return upgrade;
+  let line: unknown;
+  try { line = upgrade(given, { addons }); } catch (error) { return `remove it (the addon's message for it failed: ${error instanceof Error ? error.message : String(error)})`; }
+  return typeof line === "string" && line.trim() ? line : `remove it (the addon's message for it is not text: ${typeof line === "string" ? "an empty string" : typeof line})`;
+};
+
 // The addon's options: its block in the config over the defaults of every part's schema. A value of the wrong type,
 // or a required option left unset, fails naming the addon and the option.
-const optionsOf = (addon: Addon, given: Record<string, unknown> = {}) => {
+const optionsOf = (addon: Addon, given: Record<string, unknown> = {}, listed: string[] = []) => {
   const schema: Record<string, OptionSpec> = {};
   for (const part of addon.parts) {
     for (const [key, spec] of Object.entries<OptionSpec>(part.options ?? {})) {
@@ -189,8 +199,7 @@ const optionsOf = (addon: Addon, given: Record<string, unknown> = {}) => {
   const removed = Object.assign({}, ...addon.parts.map((part) => part.removed ?? {})) as NonNullable<Part["removed"]>;
   for (const key of Object.keys(given)) {
     if (Object.hasOwn(removed, key)) {
-      const upgrade = removed[key]!;
-      throw new Error(`${addon.name}: the option "${key}" is gone; ${typeof upgrade === "function" ? upgrade(given) : upgrade}`);
+      throw new Error(`${addon.name}: the option "${key}" is gone; ${upgradeLine(removed[key]!, given, listed)}`);
     }
     if (!Object.hasOwn(schema, key)) throw new Error(`${addon.name}: unknown option "${key}"; ${known.length ? `the known options are ${known.join(", ")}` : "this addon takes no options"}`);
   }
@@ -225,7 +234,8 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
   for (const name of Object.keys(config.options ?? {})) {
     if (!addons.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${addons.map((addon) => addon.name).join(", ")})`);
   }
-  const options = new Map(addons.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name])]));
+  const listed = addons.map((addon) => addon.name);
+  const options = new Map(addons.map((addon) => [addon.name, optionsOf(addon, config.options?.[addon.name], listed)]));
   checkPlatforms(config, partsOf({ addons }, "base"));
   const owner = new Map<Holder, string>(addons.flatMap((addon) => holders(addon).map((holder) => [holder, addon.name] as const)));
   return { root, ...(existsSync(file) && { configFile: CONFIG }), config, addons, optionsFor: (holder) => options.get(owner.get(holder)!)! };

@@ -247,3 +247,13 @@ test("an input runs before the bases: its palette sits under the theme's own, an
   await expect(loadInputs([{ ...input, name: "theme" }], (each) => each.load({} as never))).rejects.toThrow('an input cannot be named "theme"');
   expect(() => compile({ file: "theme.toml", name: "t", base: "tartan", palette: {}, roles: {}, platform: {} }, bases, [{ name: "tartan", result: { tokens: {} } }])).toThrow('input "tartan" has the name of a base');
 });
+
+test("an addon's needs must be a list of addon names, and a bad one fails naming the addon before anything is built", () => {
+  for (const needs of ['"web"', "[1]", '[""]']) {
+    const dir = project(`export default { addons: [{ name: "reader", needs: ${needs}, parts: [] }] };\n`);
+    const built = breacan(dir, "build");
+    expect(built.exitCode).toBe(1);
+    expect(built.stderr).toBe(`breacan: reader: needs must be a list of addon names as breacan add takes them, such as ["web"], not ${JSON.stringify(JSON.parse(needs))}\n`);
+  }
+  expect(breacan(project('export default { addons: [{ name: "reader", needs: ["web"], parts: [] }] };\n'), "build").stderr).toBe("");
+});

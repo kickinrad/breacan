@@ -50,7 +50,7 @@ The base gives the files a platform that follows Material gets, and the outputs 
 | Output | File | What it holds |
 | --- | --- | --- |
 | Web (`breacan/web`) | `components.css` | The components as Material 3, in place of Tartan's |
-| Web (`breacan/web`) | `md-sys.css` | The `--md-sys-*` custom properties Material's web components read |
+| Web (`breacan/web`) | `md-sys.css` | The `--md-sys-*` custom properties Material's web components read, and the harmonized status colours |
 | DTCG (`breacan/dtcg`) | `md-sys.tokens.json`, and one file per other mode | The `md.sys.*` names as DTCG 2025.10 tokens |
 
 Each file goes in its output's folder: `components.css` and `md-sys.css` beside the Web stylesheet, and `md-sys.tokens.json` beside the theme's DTCG tokens. The addon takes no options. The old `sysPath` and `webPath` fail the build, naming the line to remove, and `sysLook` and `webLook` say to set Web's blend instead.
@@ -85,7 +85,7 @@ The layer sets no colour of its own. It reads the core's role variables and `--m
 
 ### Harmonized status colours
 
-Where Web's blend takes Material's colour, Material's files harmonize Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized. The Web stylesheet keeps the theme's colours, so `components.css` also sets each harmonized status colour, and every token it moves, in each mode, and every Material file draws the same red.
+Where Web's blend takes Material's colour, Material's files harmonize Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized. The Web stylesheet keeps the theme's colours, so `md-sys.css` also sets each status colour, and every token harmonizing moves, in each mode, and every Material file draws the same red. The Web output writes `md-sys.css` whether or not it writes `components.css`, so `components: false` changes no colour.
 
 The status colours are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities).
 
@@ -95,7 +95,7 @@ Harmonizing is polish, so it never fails a theme that passes. The harmonized col
 
 The base's renderer draws the component spec as Material 3 in HTML and CSS, for studio, which draws web, iOS and Android with it where they follow Material. No build writes its page. It draws the platform it is asked for at that platform's blend, and a platform that follows another system in Material's own values. The core resolves Material's family for it (the theme's resolutions over Material's own base), even when the theme starts from another base.
 
-The page has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. Its styles are `components.css`'s, inline. A last section, `#elevation`, shows Material's six elevation levels side by side.
+The page has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. Its styles are `md-sys.css`'s and `components.css`'s, inline, with `components.css` whole in a style element of its own (`data-file="components.css"`). A last section, `#elevation`, shows Material's six elevation levels side by side.
 
 Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
 

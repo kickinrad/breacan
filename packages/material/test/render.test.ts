@@ -156,3 +156,16 @@ test("Material's web files and page follow Web's blend: the springs only with Ma
   expect(own.html).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
   expect(material.html).toMatch(/:root \{[^}]*--color-accent-default: #(?!7ea6fb)[0-9a-f]{6};/);
 });
+
+test("page() still takes the call shape it had before the Web output wrote the sheet: no sheet, and springs", async () => {
+  const { page, LAYER, SPRINGS } = await import("../src/render.ts");
+  for (const springs of [false, true]) {
+    const html = page({ name: "probe", variables: ":root{}", components: [], springs });
+    expect(html).toStartWith("<!doctype html>");
+    expect(html).toContain(LAYER);
+    expect(html.includes(SPRINGS)).toBe(springs);
+    expect(html).toContain('id="elevation"');
+  }
+  // Without springs, the shape before springs was given: Material's layer alone.
+  expect(page({ name: "probe", variables: ":root{}", components: [] })).not.toContain(SPRINGS);
+});

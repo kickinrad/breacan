@@ -11,7 +11,7 @@
 import { roleAt, type OutputContext, type OutputFile, type Token } from "breacan";
 import { combos, SPEC } from "breacan/components";
 import { cssValue, cssVar } from "breacan/css";
-import { componentCss, renderComponent } from "breacan/web";
+import { componentCss, readWeb, renderComponent } from "breacan/web";
 
 // The card group each spec component sits under in the artifact.
 const GROUPS: Record<string, string> = {
@@ -89,11 +89,13 @@ const platform = (row: { name?: string; cite?: string; status: string }, who: st
 
 // The page shows a theme per mode: each colour's value by mode where the modes differ, and the default mode for every
 // other family.
-export const claudeDesign = async ({ theme, permutations, options, read, output }: OutputContext<{ path: string; notes?: string }>): Promise<OutputFile[]> => {
+export const claudeDesign = async (context: OutputContext<{ path: string; notes?: string }>): Promise<OutputFile[]> => {
+  const { theme, permutations, options, read } = context;
   // Claude Design shows the web's stylesheet: with Web switched off, or no Web output in the project, there is none, and
-  // nothing to write. The Web output's stylesheet is its first file; the files after it are not read.
-  const [stylesheet] = await output("web", { ifPresent: true });
-  if (!stylesheet) return [];
+  // nothing to write. The Web output's stylesheet is taken by its role, so another output named "web" fails.
+  const web = await readWeb(context, { by: "agent-plugin", ifPresent: true });
+  if (!web) return [];
+  const { stylesheet } = web;
   const title = theme.name;
   const [{ tokens, components }] = permutations;
   const modes = permutations.map((each) => ({ name: each.mode.name, media: each.mode.media, components: each.components }));

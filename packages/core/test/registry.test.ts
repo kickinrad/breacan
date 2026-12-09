@@ -76,6 +76,58 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
 }, 240_000);
 
+test("add tailwind on a project without the Web output wires Web before it, and the build writes the stylesheet and the Tailwind theme", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  // A Tartan kit with the DTCG tokens alone, as one that dropped the Web output has.
+  writeFileSync(join(dir, "breacan.config.ts"), 'import dtcg from "breacan/dtcg";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({\n  addons: [dtcg],\n});\n');
+  const dropped = breacan(dir, "build");
+  expect(dropped.exitCode, dropped.stderr).toBe(0);
+  const added = breacan(dir, "add", "tailwind");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  expect(added.stdout).toContain("added breacan/web, @breacan/tailwind to breacan.config.ts");
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(config).toContain('import web from "breacan/web";');
+  expect(config).toContain("addons: [dtcg, web, tailwind]");
+  for (const line of ["wrote src/styles/tokens.css", "wrote src/styles/tailwind.css"]) expect(added.stdout).toContain(line);
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+  // Without Web again, the build run by bunx's own copy of the core still says to add it.
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace("addons: [dtcg, web, tailwind]", "addons: [dtcg, tailwind]"));
+  const refused = breacan(dir, "build");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain('tailwind reads the Web output\'s stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, tailwind]');
+}, 240_000);
+
+test("add apple switches iOS on where no output runs there and the config does not name it, and leaves the config's own choice", () => {
+  const fresh = project();
+  expect(breacan(fresh, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  const added = breacan(fresh, "add", "apple");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  expect(readFileSync(join(fresh, "breacan.config.ts"), "utf8")).toContain('ios: "theme"');
+  expect(JSON.parse(breacan(fresh, "check", "--json").stdout).platforms.ios).toEqual({ follows: "apple", blend: "theme" });
+
+  // A config that already names iOS keeps its entry.
+  const named = project();
+  expect(breacan(named, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  const config = readFileSync(join(named, "breacan.config.ts"), "utf8");
+  writeFileSync(join(named, "breacan.config.ts"), config.replace("addons: [", "platforms: { ios: false },\n  addons: ["));
+  expect(breacan(named, "add", "apple").exitCode).toBe(0);
+  const kept = readFileSync(join(named, "breacan.config.ts"), "utf8");
+  expect(kept).toContain("ios: false");
+  expect(kept).not.toContain('ios: "theme"');
+
+  // An output that runs on iOS already puts it on, so the config gets no entry.
+  const running = project();
+  expect(breacan(running, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  writeFileSync(join(running, "phone.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "phone", parts: [defineOutput({ name: "phone", platforms: ["ios"], write: () => [] })] });\n');
+  writeFileSync(join(running, "breacan.config.ts"), `import phone from "./phone.ts";\n${readFileSync(join(running, "breacan.config.ts"), "utf8").replace("addons: [", "addons: [phone, ")}`);
+  expect(breacan(running, "add", "apple").exitCode).toBe(0);
+  expect(readFileSync(join(running, "breacan.config.ts"), "utf8")).not.toContain("platforms");
+  expect(JSON.parse(breacan(running, "check", "--json").stdout).platforms.ios).toEqual({ follows: "apple", blend: "theme" });
+}, 240_000);
+
 test("init --yes in an empty folder, then build, writes the stylesheet, components.css, the DTCG tokens and DESIGN.md", () => {
   const dir = project();
   const init = breacan(dir, "init", "--yes");

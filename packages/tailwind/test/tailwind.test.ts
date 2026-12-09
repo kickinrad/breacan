@@ -90,12 +90,33 @@ test("path moves the file; a misspelt option lists the known one", () => {
   expect(breacan(project('{ css: "x.css" }'), "build").stderr).toContain('unknown option "css"; the known options are path');
 });
 
-test("a project without the Web output fails, naming the output tailwind needs", () => {
+test("a project without the Web output fails, saying to add Web with its import and addons line", () => {
   const dir = project();
   writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport tailwind from "@breacan/tailwind";\nexport default defineConfig({ addons: [tailwind] });\n');
   const built = breacan(dir, "build");
   expect(built.exitCode).toBe(1);
-  expect(built.stderr).toContain('output tailwind asks for the output "web", which this project lacks');
+  expect(built.stderr).toBe('breacan: tailwind reads the Web output\'s stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, tailwind]\n');
+});
+
+test("another output named web is not read as the stylesheet: tailwind fails by name", () => {
+  const dir = project();
+  writeFileSync(join(dir, "fake.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "fake", parts: [defineOutput({ name: "web", write: () => [{ path: "arbitrary.json", content: "{}" }] })] });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport fake from "./fake.ts";\nimport tailwind from "@breacan/tailwind";\nexport default defineConfig({ addons: [fake, tailwind] });\n');
+  const built = breacan(dir, "build");
+  expect(built.exitCode).toBe(1);
+  expect(built.stderr).toBe('breacan: tailwind reads the Web output\'s stylesheet, and the output "web" here is not breacan/web\'s: give the project\'s own output another name, and add import web from "breacan/web" with web in addons\n');
+});
+
+test("the README's config builds as written, writing the stylesheet and the Tailwind theme that names it", () => {
+  const dir = project();
+  const readme = readFileSync(join(here, "../README.md"), "utf8");
+  const config = readme.match(/## Usage\n\n```ts\n([\s\S]*?)```/)![1]!;
+  writeFileSync(join(dir, "breacan.config.ts"), config);
+  const built = breacan(dir, "build");
+  expect(built.stderr).toBe("");
+  expect(built.exitCode).toBe(0);
+  expect(built.stdout).toContain("wrote src/styles/tokens.css");
+  expect(readFileSync(join(dir, "src/styles/tailwind.css"), "utf8")).toContain("and src/styles/tokens.css, the project's runtime variables");
 });
 
 test("Tailwind's own compiler makes each utility read the runtime variable, so a nested [data-theme] reaches it", async () => {

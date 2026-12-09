@@ -173,9 +173,12 @@ test("a role that differs in a mode reaches the md.sys names through its variabl
   const built = project((text) => text.replace("[modes.day.roles]\n", '[modes.day.roles]\ncorner.control = "12px"\n'));
   expect(built.stderr).toBe("");
   // The declaration is var(--corner-control) in both modes, so the stylesheet needs no pin; the Web output's stylesheet has the value.
-  // Only the harmonized error colours, which differ by mode, are pinned.
+  // Only the harmonized colours, which differ by mode, are pinned: the error names, and the status roles md-sys.css
+  // carries so the harmonized values win over the Web stylesheet.
   const pinned = declarations(read(built.dir, "docs/playground/md-sys.css"), '[data-theme="day"]');
-  expect([...pinned.keys()].sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error", "--md-sys-color-on-error-container"]);
+  expect([...pinned.keys()].filter((name) => name.startsWith("--md-sys-")).sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error", "--md-sys-color-on-error-container"]);
+  expect([...pinned.keys()].filter((name) => !name.startsWith("--md-sys-")).every((name) => /^--color-(on-)?status-/.test(name))).toBe(true);
+  expect([...pinned.keys()].some((name) => name.startsWith("--corner-"))).toBe(false);
   const day = JSON.parse(read(built.dir, "ports/tokens/md-sys.day.tokens.json"));
   expect(day.md.sys.shape.corner.small.$value).toBe("{corner.control}");
   expect(day.corner.control.$value).toEqual({ value: 12, unit: "px" });
