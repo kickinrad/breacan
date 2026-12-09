@@ -181,12 +181,18 @@ for (const key of [
 }
 
 // The core forces no css output: the Web output (breacan/web) writes the stylesheet, so its header names the output web
-// where it named css. Only that line moved. Tokyo Material's fonts sit beside its stylesheet, in docs/playground/fonts/,
-// byte for byte what src/styles/fonts/ held.
+// where it named css. Only that line moved.
+const WEB_HEADER = " The header names the output web, where it named css: the Web output writes the stylesheet now.";
 for (const key of ["css/tokyo-material/docs/playground/tokyo-material.css", "css/boombox-design/docs/playground/boombox-design.css"]) {
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
-  MOVES[key] += " The header names the output web, where it named css: the Web output writes the stylesheet now.";
+  MOVES[key] += WEB_HEADER;
 }
+// Two files with no frozen digest moved the same way, against the new golden main held. Tokyo Mono's stylesheet:
+// b6f797b8 on main, 9399b008 now. Tokyo Material's fonts.css, which sits beside its stylesheet in docs/playground/fonts/
+// where it sat in src/styles/fonts/: 64b30cd1 on main, 99577e99 now. The font files and licences are byte for byte
+// what they were; fonts.css's header is the one line that differs.
+MOVES["css/tokyo-mono/src/styles/tokens.css"] = `The Web output writes it.${WEB_HEADER}`;
+MOVES["css/tokyo-material/docs/playground/fonts/fonts.css"] = `It moved from src/styles/fonts/ to docs/playground/fonts/, beside the stylesheet.${WEB_HEADER}`;
 
 // Boombox's stylesheet digest was last refreshed at 45c82fc, and no later run set BOOMBOX_DESIGN, so the kit test
 // skipped it while it drifted. Bisected: #252 (0bd16c1) added a tracking variable for each type role. The header
