@@ -31,9 +31,11 @@ test("a page linking only the Web output's files draws a Material button from th
   expect(built.exitCode, built.out).toBe(0);
   const shipped = (JSON.parse(read(dir, "breacan.receipt.json")).outputs as { path: string }[]).map((each) => each.path).filter((path) => path.startsWith("styles/"));
   for (const file of ["styles/tokens.css", "styles/md-sys.css", "styles/components.css", "styles/fonts/fonts.css"]) expect(shipped, file).toContain(file);
+  // The shipped components.css is Material's: its anatomy layer, not Tartan's plain component CSS alone.
+  expect(read(dir, "styles/components.css")).toContain("/* Material 3 anatomy */");
 
   // Four of the spec's components, as an app marks them up, under the Web output's files and nothing else.
-  const markup = ["button", "card", "switch", "checkbox"].map((name) => renderComponent(name, SPEC.components[name]!.example)).join("\n");
+  const markup = ["button", "card", "switch", "checkbox", "text-field"].map((name) => renderComponent(name, SPEC.components[name]!.example)).join("\n");
   const links = ["fonts/fonts.css", "tokens.css", "md-sys.css", "components.css"].map((file) => `<link rel="stylesheet" href="${file}">`).join("\n");
   writeFileSync(join(dir, "styles/proof.html"), `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>proof</title>\n${links}\n</head>\n<body>\n${markup}\n</body>\n</html>\n`);
   // The folder served as an app would serve it, so the page reads its stylesheets' rules.
@@ -60,7 +62,12 @@ test("a page linking only the Web output's files draws a Material button from th
       return value;
     };
     const style = getComputedStyle(button);
+    // Only Material's layer sets these: the outlined field's label sits on its top border, absolutely placed over an
+    // 8px notch (md.comp.outlined-text-field). Tartan's field is a plain grid with the label in its flow.
+    const field = document.querySelector<HTMLElement>('[data-component="text-field"]')!;
+    const label = field.querySelector<HTMLElement>(".bc-text-field__label")!;
     return {
+      labelPosition: getComputedStyle(label).position, fieldPadding: getComputedStyle(field).paddingTop,
       variant: button.dataset.variant,
       background: style.backgroundColor, color: style.color, radius: style.borderTopLeftRadius,
       primary: probe("background-color", "--md-sys-color-primary"), onPrimary: probe("color", "--md-sys-color-on-primary"), full: probe("border-top-left-radius", "--md-sys-shape-corner-full"),
@@ -75,16 +82,18 @@ test("a page linking only the Web output's files draws a Material button from th
   expect(drawn.color).toBe(drawn.onPrimary);
   expect(drawn.full).toBe("9999px");
   expect(drawn.radius).toBe(drawn.full);
+  expect(drawn.labelPosition).toBe("absolute");
+  expect(drawn.fieldPadding).toBe("8px");
   // No role, component token or md.sys name a stylesheet reads is left unset.
   expect(await unresolved(page.mainFrame())).toEqual([]);
   expect(missing).toEqual([]);
   await page.close();
   server.stop();
 
-  // Studio's Web column, drawn by Material's renderer, inlines components.css byte for byte.
+  // Studio's Web column, drawn by Material's renderer, holds components.css whole, byte for byte, in its own style element.
   const { url } = await studio(dir);
   const column = await (await fetch(`${url}platform/web/`)).text();
-  expect(column).toContain("/* Material 3 anatomy */");
-  expect(column).toContain(body(read(dir, "styles/components.css")));
+  const held = [...column.matchAll(/<style data-file="components\.css">\n([\s\S]*?)\n<\/style>/g)].map((each) => each[1]);
+  expect(held).toEqual([body(read(dir, "styles/components.css"))]);
   expect(existsSync(join(dir, "ports/tokens/md-sys.tokens.json"))).toBe(true);
 });
