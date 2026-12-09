@@ -4,7 +4,7 @@
   "packages/core": "0.0.0",
   "packages/design-md": "0.0.0",
   "packages/image": "0.0.0",
-  "packages/material": "0.0.0",
+  "packages/material": "0.1.0",
   "packages/mealie": "0.0.0",
   "packages/obsidian": "0.0.0",
   "packages/react-native": "0.0.0",

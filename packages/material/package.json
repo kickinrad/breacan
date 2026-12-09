@@ -1,6 +1,6 @@
 {
   "name": "@breacan/material",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Breacán material addon: Material 3 as a design system, with its baseline values, a Material rendering of the component spec, and the md.sys files Web and DTCG write where Web follows it.",
   "type": "module",
   "license": "Apache-2.0",
