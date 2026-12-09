@@ -7,10 +7,34 @@
 // installed (`BasePart.defaultFor`) and else the foundation, and has one blend: how far it follows that system. The
 // config's `platforms` map holds the blend, switches a platform off with `false`, and names the system it follows when
 // that is not its default (docs/blend.md).
-import { PLATFORMS, type Addon, type BasePart, type Config, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
+import { PLATFORMS, type Addon, type BasePart, type Config, type OutputFile, type OutputPart, type Platform, type PlatformState } from "./addon.ts";
 import { BLEND_DEFAULT } from "./blend.ts";
 import { chain, TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
+
+// `bunx breacan` runs the CLI from its own copy of the core while the config imports the project's, so an error class
+// the build throws is not the class an output checks against. Each error carries a brand from the global symbol
+// registry, which every copy shares, and `instanceof` reads the brand.
+const branded = (key: string) => {
+  const brand = Symbol.for(`breacan.${key}`);
+  return class extends Error {
+    readonly [brand] = true;
+    static [Symbol.hasInstance](value: unknown) { return typeof value === "object" && value !== null && (value as Record<symbol, unknown>)[brand] === true; }
+  };
+};
+
+/** What `layer(platform)` throws for a platform that is off, so a built-in output that writes a platform's files only
+ * where it is on (the DTCG output, Web's) tells it from a layer that fails. */
+export class PlatformOff extends branded("platform-off") {}
+
+// The mark on the empty list `output(name, { ifPresent: true })` gives for a lacking output, so a reader such as
+// readWeb learns absence from the lookup itself, not from an error that a writer the lookup ran might throw. A
+// registered symbol, so an addon's own copy of the core reads the build's mark.
+const absent = Symbol.for("breacan.output-absent");
+/** The files `output(name, { ifPresent: true })` gives for an output the project lacks: none, marked so. */
+export const absentFiles = (): OutputFile[] => Object.defineProperty([], absent, { value: true });
+/** Whether `files` is what `output(name, { ifPresent: true })` gave for an output the project lacks. */
+export const isAbsent = (files: readonly unknown[]) => (files as unknown as Record<symbol, unknown>)[absent] === true;
 
 /**
  * The addon of each platform's own design system, which `breacan add` offers to install for an output that runs on

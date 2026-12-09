@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Tailwind v4 output: the theme's roles in Tailwind's namespaces, in two blocks. A utility reads a variable, so it follows
-// whatever the project's stylesheet (the `css` output) sets that variable to, in every mode, nested `[data-theme]`
+// whatever the project's stylesheet (the Web output's) sets that variable to, in every mode, nested `[data-theme]`
 // pins included. A colour has Tailwind's own name already (`--color-surface-default`), so it keeps it and holds the
 // value in `@theme`: a variable that names itself would loop, and the utility reads the very variable the stylesheet
 // overrides. Every other role has a Tailwind name of its own and points at the runtime variable in `@theme inline`
@@ -15,6 +15,7 @@
 // input, and it writes the css plugin's values (rgb(30.98% 35.69% 57.25%)), not ours; see docs/build.md.
 import { defineAddon, defineOutput, type OutputContext, type Token } from "breacan";
 import { cssTypography, cssValue, cssVar } from "breacan/css";
+import { readWeb } from "breacan/web";
 
 const options = {
   path: { type: "string", description: "The Tailwind theme file, from the project root.", default: "src/styles/tailwind.css" },
@@ -51,8 +52,10 @@ const declare = (token: Token): Declaration[] => {
   return [];
 };
 
-const write = async ({ theme: { name }, permutations: [{ tokens }], options, output }: OutputContext<{ path: string }>) => {
-  const [stylesheet] = await output("css");
+const write = async (context: OutputContext<{ path: string }>) => {
+  const { theme: { name }, permutations: [{ tokens }], options } = context;
+  // Tailwind's utilities read the runtime variables the Web output's stylesheet sets, so it needs that output.
+  const { stylesheet } = await readWeb(context, { by: "tailwind" });
   const lines = tokens.flatMap(declare);
   const block = (head: string, inline: boolean) => [head, ...lines.filter(([, , each]) => !!each === inline).map(([variable, value]) => `  --${variable}: ${value};`), "}"];
   const content = [
@@ -66,4 +69,4 @@ const write = async ({ theme: { name }, permutations: [{ tokens }], options, out
 };
 
 /** The tailwind addon: `addons: [tailwind]` in breacan.config.ts. */
-export default defineAddon({ name: "@breacan/tailwind", parts: [defineOutput({ name: "tailwind", group: "apps", summary: "Tailwind theme variables that follow the theme's roles.", platforms: ["web"], options, write })] });
+export default defineAddon({ name: "@breacan/tailwind", needs: ["web"], parts: [defineOutput({ name: "tailwind", group: "apps", summary: "Tailwind theme variables that follow the theme's roles.", platforms: ["web"], options, write })] });

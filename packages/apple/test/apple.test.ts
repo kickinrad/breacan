@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The apple output: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
+// The apple design system: the spec's components and screens drawn as iOS controls, built by the CLI from a fixture theme and
 // parsed in happy-dom, the source each section carries from the spec's Apple row, and the blend over a theme with its own look.
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -11,21 +11,22 @@ import { join } from "node:path";
 import { Window } from "happy-dom";
 import { SPEC } from "breacan/components";
 import { contrast, srgb } from "breacan/color";
-import { pairProblems } from "../src/output.ts";
+import { ROLES } from "breacan";
+import { increasedContrast, pairProblems } from "../src/system.ts";
 import { CSS } from "../src/render.ts";
 
 const core = join(import.meta.dir, "../../core");
 const dirs: string[] = [];
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
-// A project on the apple addon: `theme` replaces theme.toml, `ios` is iOS's blend under platforms, and the rest is the
-// apple output's block in the config.
+// A project on the apple addon: `theme` replaces theme.toml, `ios` is iOS's blend under platforms (theme when unset: no
+// output runs on iOS, so the config names it to switch it on), and the rest is the apple addon's block in the config.
 const project = (theme: string, { ios, ...options }: Record<string, string> = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-ios-"));
   dirs.push(dir);
   cpSync(join(import.meta.dir, "fixtures/apple"), dir, { recursive: true });
   writeFileSync(join(dir, "theme.toml"), theme);
-  writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple], options: { "@breacan/apple": ${JSON.stringify(options)} }${ios ? `, platforms: { ios: ${JSON.stringify(ios)} }` : ""} });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple], options: { "@breacan/apple": ${JSON.stringify(options)} }, platforms: { ios: ${JSON.stringify(ios ?? "theme")} } });\n`);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(import.meta.dir, ".."), join(dir, "node_modules/@breacan/apple"));
@@ -39,7 +40,7 @@ const breacan = (dir: string, verb: string) => {
 const DRAW = `import { loadProject, partsOf } from ${JSON.stringify(join(core, "src/project.ts"))};
 import { commandContext } from ${JSON.stringify(join(core, "src/build.ts"))};
 const project = await loadProject(process.cwd());
-const { render, drawer } = commandContext(project, partsOf(project, "output")[0], []);
+const { render, drawer } = commandContext(project, partsOf(project, "base").find((base) => base.name === "apple")!, []);
 await Bun.write(Bun.stdout, JSON.stringify({ html: (await render("apple")).html, drawer: await drawer("ios") }));
 `;
 const drawn = (dir: string): { html: string; drawer: string } => {
@@ -103,10 +104,22 @@ test("a theme on Apple has a \"From Apple HIG\" section in DESIGN.md, with Apple
   expect(from).toContain("human-interface-guidelines/sheets");
 });
 
-test("a path option left from when the output wrote a page fails, saying it writes no files", () => {
+test("a path option left from when Apple wrote a page fails, naming the line to remove", () => {
   const run = breacan(project(BRAND, { path: "ports/ios" }), "build");
   expect(run.exitCode).toBe(1);
-  expect(run.out).toContain('the option "path" is gone; the apple output writes no files, since studio draws its page; remove path');
+  expect(run.out).toContain('@breacan/apple: the option "path" is gone; remove path: "ports/ios" from the "@breacan/apple" options: Apple is a design system, which writes no files');
+});
+
+test("Apple is a design system with no output: it writes no file, and iOS is on only where the config names it", () => {
+  const dir = project(BRAND);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(JSON.parse(readFileSync(join(dir, "breacan.receipt.json"), "utf8")).outputs).toEqual([]);
+  const check = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check", "--json"], { cwd: dir });
+  expect(JSON.parse(check.stdout.toString()).platforms).toEqual({ ios: { follows: "apple", blend: "theme" } });
+  // Without the config naming it, no output runs on iOS, so iOS is off and studio draws no iOS page.
+  writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple] });\n`);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(() => drawn(dir)).toThrow("none of them is on here");
 });
 
 test("the page draws every component and screen, each from the spec's Apple row", () => {
@@ -236,11 +249,25 @@ test("the surfaces and text the page draws meet the roles' contrast floors in ev
   }
 });
 
+test("Apple's check holds iOS only where its blend draws Apple's colours: iOS following another system has nothing to hold", () => {
+  // Every role a contrast floor reads, black on black and each an alias, which keeps its value at increased contrast,
+  // so every pair fails wherever it is held.
+  const paths = [...new Set(ROLES.flatMap((role) => (role.contrast && !role.optional ? [role.path, ...role.contrast.on] : [])))];
+  const context = (set: string) => ({
+    theme: { contrast: [], pairs: [] },
+    platforms: { ios: { blend: "theme", permutations: [{ mode: { name: "light", scheme: "light" }, tokens: paths.map((path) => ({ path, segments: path.split("."), type: "color", value: srgb("#000000"), alias: "palette.ink", set })) }] } },
+  }) as never;
+  expect(increasedContrast.run(context("tartan"))).toEqual([]);
+  const held = increasedContrast.run(context("apple")) as { platform: string; at: string }[];
+  expect(held.length).toBeGreaterThan(0);
+  expect(held.every((each) => each.platform === "ios" && each.at === "floor")).toBe(true);
+});
+
 test("the recheck holds the theme's required pairs where the blend's tokens have both", () => {
   const colour = (path: string, hex: string) => ({ path, segments: path.split("."), type: "color", value: srgb(hex) }) as never;
   const tokens = [colour("palette.ink", "#777777"), colour("palette.page", "#ffffff")];
   const pairs = [{ fg: "palette.ink", bg: "palette.page", min: 4.5 }, { fg: "palette.none", bg: "palette.page", min: 4.5 }];
-  expect(pairProblems(tokens, "light", "blend apple", pairs)).toEqual(["palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, blend apple)"]);
+  expect(pairProblems(tokens, "light", "blend apple", pairs)).toEqual([{ message: "palette.ink reads 4.48:1 on palette.page, below the 4.5:1 that the required pair needs (mode light, blend apple)", token: "palette.ink", bg: "palette.page", mode: "light", rule: "pair" }]);
 });
 
 // The blend (docs/blend.md): BRAND's own rust tint and 2px control corner over Apple's base. A theme on tartan with a blue
@@ -417,10 +444,25 @@ test("with no blend set, the Apple page draws the theme's: the theme's tint and 
   expect(html).toContain('data-blend-changes="0"');
 });
 
-test("a theme that reads on Apple's colours but not on their increased-contrast swatches fails the build, though no page is written", () => {
+test("a theme that reads on Apple's colours but not on their increased-contrast swatches fails the build before it writes anything, fails the check, and holds nothing with iOS off", () => {
   // Navy reads on systemBlue (#0088ff) and not on its increased-contrast swatch.
-  const run = breacan(project('name = "navy"\nfoundation = "apple"\n\n[roles]\ncolor.on-accent.default = "#001838"\n'), "build");
+  const dir = project('name = "navy"\nfoundation = "apple"\n\n[roles]\ncolor.on-accent.default = "#001838"\n');
+  const config = (platforms: string) => writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport web from "breacan/web";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [web, apple], platforms: ${platforms} });\n`);
+  config('{ ios: "theme" }');
+  const run = breacan(dir, "build");
   expect(run.exitCode, run.out).toBe(1);
+  expect(run.out).toContain("@breacan/apple/increased-contrast: color.on-accent.default reads");
   expect(run.out).toContain("at increased contrast");
   expect(run.out).toContain("Set the theme's roles to read on Apple's increased-contrast colours.");
+  // The build stopped before the Web output wrote its stylesheet.
+  expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
+  // With iOS off the check has nothing to hold, so the build writes; with iOS back on, breacan check fails on it.
+  config("{ ios: false }");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(true);
+  config('{ ios: "theme" }');
+  const check = breacan(dir, "check");
+  expect(check.exitCode).toBe(1);
+  expect(check.out).toContain("@breacan/apple/increased-contrast: color.on-accent.default reads");
+
 });

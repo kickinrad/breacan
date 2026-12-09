@@ -46,7 +46,7 @@ const project = (theme: string) => {
   symlinkSync(core, join(dir, "node_modules/breacan"));
   writeFileSync(join(dir, "theme.toml"), theme);
   writeFileSync(join(dir, "stand-ins.ts"), ADDON);
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns] });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [web, standIns], options: { web: { components: false } } });\n');
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -324,6 +324,7 @@ test("a theme token keeps the type of a token a base sets, and a typed table may
 // `bomb` makes a base fail, to show which calls run bases; `__calls` counts the base calls, to show a resolution is kept.
 const FACTS_CONFIG = `import { defineAddon, defineBase, defineCommand, defineConfig, defineOutput } from "breacan";
 import { readFileSync, writeFileSync } from "node:fs";
+import web from "breacan/web";
 import standIns from "./stand-ins.ts";
 globalThis.__calls = 0;
 const probe = defineAddon({ name: "probe", parts: [
@@ -362,7 +363,7 @@ const probe = defineAddon({ name: "probe", parts: [
     console.log("FACTS " + JSON.stringify(out));
   } }),
 ] });
-export default defineConfig({ addons: [standIns, probe], options: { "stand-ins": { path: "kept/dump.json" }, probe: { tone: "warm", secret: "shown" } } });
+export default defineConfig({ addons: [web, standIns, probe], options: { web: { components: false }, "stand-ins": { path: "kept/dump.json" }, probe: { tone: "warm", secret: "shown" } } });
 `;
 const FACTS_THEME = `foundation = "counted"\n\n${BOTH}`;
 const facts = (dir: string, env: Record<string, string> = {}, ...calls: string[]) => {
@@ -390,7 +391,7 @@ test("outputs() reads the receipt: each output with its own options and the file
   expect(said.stderr).toBe("");
   // Only an output's own schema keys show, not a sibling's `secret`; a path is as the receipt lists it.
   expect(said.out.outputs).toEqual([
-    { name: "css", addon: "breacan", platforms: ["web"], options: { css: true, path: "src/styles/tokens.css", fonts: "src/styles/fonts" }, files: ["src/styles/tokens.css"] },
+    { name: "web", addon: "web", platforms: ["web"], options: { path: "src/styles", stylesheet: "tokens.css", fonts: "fonts", components: false }, files: ["src/styles/tokens.css"] },
     { name: "dump", addon: "stand-ins", options: { path: "kept/dump.json" }, files: ["kept/dump.json"] },
     { name: "tint", addon: "probe", system: "mint", options: { tone: "warm" }, files: ["out/tint.json", "tint.txt"] },
     { name: "other", addon: "probe", options: { secret: "shown" }, files: [] },
@@ -402,7 +403,7 @@ test("outputs() reads the receipt: each output with its own options and the file
 test("outputs() says why an output has no files, and one bad output never hides the others", () => {
   const dir = factsProject();
   // No receipt yet: every output says so.
-  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["css", "dump", "tint", "other"].map((name) => [name, undefined, expect.stringContaining("breacan.receipt.json is missing")]));
+  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["web", "dump", "tint", "other"].map((name) => [name, undefined, expect.stringContaining("breacan.receipt.json is missing")]));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const errors = () => Object.fromEntries(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.error]).filter(([, error]: [string, string?]) => error));
   expect(errors()).toEqual({});
@@ -422,14 +423,14 @@ test("outputs() says why an output has no files, and one bad output never hides 
   expect(errors()).toEqual({ other: expect.stringContaining('the output "other" is not in breacan.receipt.json') });
   // A receipt from an engine that named no outputs.
   receipt(dir, (held) => { delete held.writers; for (const entry of held.outputs) delete entry.output; });
-  expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
-  expect(errors().css).toContain("older engine");
+  expect(Object.keys(errors())).toEqual(["web", "dump", "tint", "other"]);
+  expect(errors().web).toContain("older engine");
   // A check still reads such a receipt: it holds the tree to the files' digests, which are all it has.
   expect(breacan(dir, "check").exitCode).toBe(0);
   // An input changed since the build puts every output out of date.
   expect(breacan(dir, "build").exitCode).toBe(0);
   writeFileSync(join(dir, "theme.toml"), `${FACTS_THEME}\n# edited again\n`);
-  expect(Object.keys(errors())).toEqual(["css", "dump", "tint", "other"]);
+  expect(Object.keys(errors())).toEqual(["web", "dump", "tint", "other"]);
   expect(errors().other).toContain("theme.toml changed since the last build");
 });
 
@@ -437,8 +438,8 @@ test("the receipt names the output that wrote each file and every output that ra
   const dir = factsProject();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const held = receipt(dir);
-  expect(held.writers).toEqual(["css", "dump", "tint", "other"]);
-  expect(Object.fromEntries(held.outputs.map((each: any) => [each.path, each.output]))).toEqual({ "src/styles/tokens.css": "css", "kept/dump.json": "dump", "tint.txt": "tint", "out/tint.json": "tint" });
+  expect(held.writers).toEqual(["web", "dump", "tint", "other"]);
+  expect(Object.fromEntries(held.outputs.map((each: any) => [each.path, each.output]))).toEqual({ "src/styles/tokens.css": "web", "kept/dump.json": "dump", "tint.txt": "tint", "out/tint.json": "tint" });
   // A check still holds the tree to it.
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
@@ -503,7 +504,7 @@ test("a path that is not a regular file is named in its output's error, never li
   const { out, exitCode } = facts(dir, {}, "outputs");
   expect(exitCode).toBe(0);
   expect(out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual([
-    ["css", ["src/styles/tokens.css"], undefined], ["dump", [], expect.stringContaining('lists kept/dump.json for the output "dump", which is not a regular file')],
+    ["web", ["src/styles/tokens.css"], undefined], ["dump", [], expect.stringContaining('lists kept/dump.json for the output "dump", which is not a regular file')],
     ["tint", ["out/tint.json", "tint.txt"], undefined], ["other", [], undefined],
   ]);
   // A check and a build refuse a target that is not a regular file, naming it, and a pipe never holds either open.
@@ -580,7 +581,7 @@ test("a reader of a receipt marked building says so, keeping the files, during a
     writeFileSync(join(dir, "out/tint.json"), "{ half");
     const said = facts(dir, {}, "outputs").out.outputs;
     expect(said.map((each: any) => [each.name, each.files, each.error])).toEqual([
-      ["css", ["src/styles/tokens.css"], BUILDING], ["dump", ["kept/dump.json"], BUILDING], ["tint", ["out/tint.json", "tint.txt"], BUILDING],
+      ["web", ["src/styles/tokens.css"], BUILDING], ["dump", ["kept/dump.json"], BUILDING], ["tint", ["out/tint.json", "tint.txt"], BUILDING],
       ["pipe", undefined, BUILDING], ["maker", undefined, BUILDING], ["other", [], BUILDING],
     ]);
     const check = breacan(dir, "check");
@@ -624,7 +625,7 @@ test("a build that fails while it writes leaves the mark, and the next build cle
 test("a receipt with only the mark, from a first build that stopped, has no files to list", () => {
   const dir = factsProject();
   writeFileSync(join(dir, "breacan.receipt.json"), '{ "building": true }\n');
-  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["css", "dump", "tint", "other"].map((name) => [name, undefined, BUILDING]));
+  expect(facts(dir, {}, "outputs").out.outputs.map((each: any) => [each.name, each.files, each.error])).toEqual(["web", "dump", "tint", "other"].map((name) => [name, undefined, BUILDING]));
   const check = breacan(dir, "check");
   expect(check.exitCode).toBe(1);
   expect(check.stderr).toContain(BUILDING);
@@ -665,12 +666,12 @@ test("outputs() gives no consumer a path outside the project: the output's error
 test("a build never writes outside the project through a link: not under a folder that leads out, nor onto a file that does", () => {
   const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
   dirs.push(outside);
-  // A folder link: the css output's default path is src/styles/tokens.css.
+  // A folder link: the Web output's default stylesheet is src/styles/tokens.css.
   const folder = factsProject();
   symlinkSync(outside, join(folder, "src"));
   const refused = breacan(folder, "build");
   expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toContain("output css writes src/styles/tokens.css, which leads outside the project through a link");
+  expect(refused.stderr).toContain("output web writes src/styles/tokens.css, which leads outside the project through a link");
   expect(readdirSync(outside)).toEqual([]);
   expect(breacan(folder, "check").stderr).toContain("which leads outside the project through a link");
   // A file link: the file itself is a link to a file outside, which must stay as it was.
@@ -680,7 +681,7 @@ test("a build never writes outside the project through a link: not under a folde
   symlinkSync(join(outside, "target.css"), join(file, "src/styles/tokens.css"));
   const again = breacan(file, "build");
   expect(again.exitCode).toBe(1);
-  expect(again.stderr).toContain("output css writes src/styles/tokens.css, which leads outside the project through a link");
+  expect(again.stderr).toContain("output web writes src/styles/tokens.css, which leads outside the project through a link");
   expect(readFileSync(join(outside, "target.css"), "utf8")).toBe("keep me");
   expect(readdirSync(outside)).toEqual(["target.css"]);
   // Nothing was written in the project either: the receipt is not made.
@@ -698,7 +699,7 @@ test("a build never cleans up outside the project through a link: a stale output
   dirs.push(outside);
   const dir = factsProject();
   writeFileSync(join(dir, "theme.toml"), 'name = "stale"\n');
-  writeFileSync(join(dir, "breacan.config.ts"), "export default {};\n");
+  writeFileSync(join(dir, "breacan.config.ts"), 'import web from "breacan/web";\nexport default { addons: [web], options: { web: { components: false } } };\n');
   expect(breacan(dir, "build").exitCode).toBe(0);
   // The folder moves outside and a link takes its place, so the file there still has the bytes the receipt holds.
   cpSync(join(dir, "src"), join(outside, "src"), { recursive: true });
@@ -706,7 +707,8 @@ test("a build never cleans up outside the project through a link: a stale output
   symlinkSync(join(outside, "src"), join(dir, "src"));
   const kept = readFileSync(join(outside, "src/styles/tokens.css"), "utf8");
   const held = readFileSync(join(dir, "breacan.receipt.json"), "utf8");
-  writeFileSync(join(dir, "breacan.config.ts"), "export default { options: { breacan: { css: false } } };\n");
+  // With the Web output gone, the build would remove the stylesheet the last one wrote.
+  writeFileSync(join(dir, "breacan.config.ts"), "export default {};\n");
   const refused = breacan(dir, "build");
   expect(refused.exitCode).toBe(1);
   expect(refused.stderr).toContain("the last build wrote src/styles/tokens.css, which leads outside the project through a link");
@@ -723,7 +725,7 @@ test("a build does not create a file outside the project through a link to a fil
   symlinkSync(join(outside, "new.css"), join(dir, "src/styles/tokens.css"));
   const refused = breacan(dir, "build");
   expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toContain("output css writes src/styles/tokens.css, which leads outside the project through a link");
+  expect(refused.stderr).toContain("output web writes src/styles/tokens.css, which leads outside the project through a link");
   expect(readdirSync(outside)).toEqual([]);
   // A chain of links, a relative one among them, is followed to its end.
   const chained = factsProject();
@@ -750,8 +752,8 @@ test("reload() reads breacan.config.ts again, and a config that does not load fa
   const dir = factsProject();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { out } = facts(dir, {}, "reload");
-  expect(out.reload.before).toEqual(["css", "dump", "tint", "other"]);
-  expect(out.reload.after).toEqual(["css", "dump", "tint", "renamed"]);
+  expect(out.reload.before).toEqual(["web", "dump", "tint", "other"]);
+  expect(out.reload.after).toEqual(["web", "dump", "tint", "renamed"]);
   expect(out.reload.error).toContain("breacan.config.ts did not load");
-  expect(out.reload.kept).toEqual(["css", "dump", "tint", "renamed"]);
+  expect(out.reload.kept).toEqual(["web", "dump", "tint", "renamed"]);
 });

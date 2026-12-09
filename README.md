@@ -38,7 +38,7 @@ bunx breacan studio
 - `breacan.config.ts`: the addons the project uses, and their options.
 - `notes.md`: your design rules, in words.
 
-It also builds the files your app reads. They are `src/styles/tokens.css`, `ports/web/components.css`, `DESIGN.md`, and two [DTCG](https://www.designtokens.org) token files in `ports/tokens/`. `breacan.receipt.json` records each built file. Without `--yes`, `init` asks for a name, a starting point such as a colour, and the addons.
+It also builds the files your app reads. They are `src/styles/tokens.css`, `src/styles/components.css`, `DESIGN.md`, and two [DTCG](https://www.designtokens.org) token files in `ports/tokens/`. `breacan.receipt.json` records each built file. Without `--yes`, `init` asks for a name, a starting point such as a colour, and the addons.
 
 `studio` prints a local address to open in a browser, and runs until you press Ctrl-C. Its Preview shows your theme on a web page, and you can edit the theme there.
 

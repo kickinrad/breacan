@@ -214,11 +214,13 @@ const built = (edit: (theme: string) => string, config?: string) => {
 // Web at Material's colour, the one part of a blend that harmonizes (docs/blend.md).
 const MATERIAL_COLOUR = `import material from "@breacan/material";
 import { defineConfig } from "breacan";
+import dtcg from "breacan/dtcg";
+import web from "breacan/web";
 
-export default defineConfig({ addons: [material], platforms: { web: "material" } });
+export default defineConfig({ addons: [web, dtcg, material], platforms: { web: "material" } });
 `;
 
-test("with Material's colour, the Material outputs harmonize Material's status colours toward the theme's primary at the same tone, and every pair holds", () => {
+test("with Material's colour, Material's own files harmonize Material's status colours toward the theme's primary at the same tone, and every pair holds", () => {
   const { dir, exitCode, stderr } = built((theme) => theme, MATERIAL_COLOUR);
   expect(exitCode, stderr).toBe(0);
   expect(stderr).toBe("");
@@ -228,7 +230,7 @@ test("with Material's colour, the Material outputs harmonize Material's status c
   expect(plain.stderr).toBe("");
   const theme = pageColours(readFileSync(join(plain.dir, "src/styles/tokens.css"), "utf8"), ["light", "dark"]);
   const page = pageColours(pageOf(dir), ["light", "dark"]);
-  const sys = pageColours(readFileSync(join(dir, "ports/md-sys/md-sys.css"), "utf8"), ["light", "dark"]);
+  const sys = pageColours(readFileSync(join(dir, "src/styles/md-sys.css"), "utf8"), ["light", "dark"]);
   const status = ROLES.filter((role) => /^color\.(on-)?status\./.test(role.path));
   expect(status.length).toBe(16);
   for (const mode of ["light", "dark"]) {
@@ -244,13 +246,13 @@ test("with Material's colour, the Material outputs harmonize Material's status c
       expect(Math.abs(Hct.fromInt(argbFromHex(now)).tone - Hct.fromInt(argbFromHex(was)).tone), `${path} in ${mode}`).toBeLessThan(0.5);
     }
     // The standalone md-sys files carry Material's error roles harmonized, in the stylesheet and the DTCG files.
-    const tokens = JSON.parse(readFileSync(join(dir, `ports/md-sys/md-sys${mode === "light" ? "" : `.${mode}`}.tokens.json`), "utf8"));
+    const tokens = JSON.parse(readFileSync(join(dir, `ports/tokens/md-sys${mode === "light" ? "" : `.${mode}`}.tokens.json`), "utf8"));
     for (const [name, path] of [["error", "color.status.danger.default"], ["on-error", "color.on-status.danger.default"], ["error-container", "color.status.danger.muted"], ["on-error-container", "color.on-status.danger.muted"]]) {
       expect(sys[mode]!.get(`md-sys-color-${name}`), `md-sys.css ${name} in ${mode}`).toBe(page[mode]!.get(variable(path!)));
       expect(tokens.md.sys.color[name!].$value.hex, `md-sys tokens ${name} in ${mode}`).toBe(page[mode]!.get(variable(path!)));
     }
     expect(sys[mode]!.get("md-sys-color-error")).not.toBe(theme[mode]!.get("md-sys-color-error"));
-    // Only the Material outputs harmonize: the stylesheet at the same blend keeps Material's own.
+    // Only Material's own files harmonize: the stylesheet at the same blend keeps Material's own.
     expect(page[mode]!.get("color-status-success-default")).not.toBe(pageColours(readFileSync(join(dir, "src/styles/tokens.css"), "utf8"), [mode])[mode]!.get("color-status-success-default"));
     for (const { path, contrast: pairs } of ROLES) for (const on of pairs?.on ?? []) {
       const [fg, bg] = [page[mode]!.get(variable(path)), page[mode]!.get(variable(on))];

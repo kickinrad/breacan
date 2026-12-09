@@ -20,7 +20,7 @@ import app from "./design/addon.ts";
 
 export default defineConfig({
   addons: [web, studio, app],
-  options: { breacan: { path: "styles/tokens.css" } },
+  options: { web: { path: "styles" } },
 });
 `;
 // The project's own addon: a screen, a panel, a check on brand.toml and an action that says what it did.

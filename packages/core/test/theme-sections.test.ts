@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The theme.toml sections a kit needs, through the real CLI on fixture projects: [fonts], [derived], [contrast], a kit
-// as a base, and the css output turned off. A stand-in platform base and a dump output show what every family holds.
+// as a base, and the Web output left out. A stand-in platform base and a dump output show what every family holds.
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +25,8 @@ export default defineAddon({ name: "stand-ins", parts: [
   }] }),
 ] });
 `;
-const CONFIG = (options = "{}") => `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns], options: ${options} });\n`;
+// The stand-ins beside the Web output; `web` false leaves the Web output out, so no stylesheet is written.
+const CONFIG = (web = true) => `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [${web ? "web, " : ""}standIns], options: ${web ? "{ web: { components: false } }" : "{}"} });\n`;
 
 // A project: its files by path, the config with the stand-ins unless it gives its own.
 const project = (files: Record<string, string>) => {
@@ -44,7 +45,7 @@ const project = (files: Record<string, string>) => {
 const breacan = (dir: string, ...args: string[]) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), ...args], { cwd: dir });
   // These kits name Cascadia Code and Georgia, which no package serves; the warning for that is fonts.test.ts's to hold.
-  return { exitCode, stdout: stdout.toString(), stderr: stderr.toString().replace(/^warning: css: .* has no font package Breacán knows; it is not bundled\n/gm, "") };
+  return { exitCode, stdout: stdout.toString(), stderr: stderr.toString().replace(/^warning: web: .* has no font package Breacán knows; it is not bundled\n/gm, "") };
 };
 const dump = (dir: string) => {
   expect(breacan(dir, "build").stderr).toBe("");
@@ -229,15 +230,15 @@ test("a kit that is missing, unknown, starts from itself or moves the default mo
   expect(says({ "app/theme.toml": 'theme = "../kit/theme.toml"\n', "kit/theme.toml": '[palette]\nx = "red"\n' })).toContain("the kit ../kit/theme.toml: palette x must be a hex");
 });
 
-test("the css output can be left out, and an output that needs it then fails naming it", () => {
-  const dir = project({ "app/theme.toml": "", "app/breacan.config.ts": CONFIG("{ breacan: { css: false } }") });
+test("a project without the Web output writes no stylesheet, and an output that needs it then fails naming it", () => {
+  const dir = project({ "app/theme.toml": "", "app/breacan.config.ts": CONFIG(false) });
   expect(breacan(dir, "build").stderr).toBe("");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
   const needs = project({
     "app/theme.toml": "",
-    "app/breacan.config.ts": 'import { defineAddon, defineConfig, defineOutput } from "breacan";\nconst needs = defineAddon({ name: "needs", parts: [defineOutput({ name: "needs", write: async ({ output }) => (await output("css"), []) })] });\nexport default defineConfig({ addons: [needs], options: { breacan: { css: false } } });\n',
+    "app/breacan.config.ts": 'import { defineAddon, defineConfig, defineOutput } from "breacan";\nconst needs = defineAddon({ name: "needs", parts: [defineOutput({ name: "needs", write: async ({ output }) => (await output("web"), []) })] });\nexport default defineConfig({ addons: [needs] });\n',
   });
-  expect(breacan(needs, "build").stderr).toContain('output needs asks for the output "css", which this project lacks');
+  expect(breacan(needs, "build").stderr).toContain('output needs asks for the output "web", which this project lacks');
 });
 
 test("derived computes each entry after the ones it reads, so a kit's entry reads one its theme adds; a cycle fails", () => {
@@ -321,7 +322,7 @@ test("an output the last build wrote and this one does not is removed, or stops 
   const dir = project({ "app/theme.toml": "" });
   expect(breacan(dir, "build").stderr).toBe("");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(true);
-  writeFileSync(join(dir, "breacan.config.ts"), CONFIG("{ breacan: { css: false } }"));
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG(false));
   const built = breacan(dir, "build");
   expect(built.stdout).toContain("removed src/styles/tokens.css, which the build no longer writes");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
@@ -329,7 +330,7 @@ test("an output the last build wrote and this one does not is removed, or stops 
   writeFileSync(join(dir, "breacan.config.ts"), CONFIG());
   expect(breacan(dir, "build").stderr).toBe("");
   writeFileSync(join(dir, "src/styles/tokens.css"), "/* mine */\n");
-  writeFileSync(join(dir, "breacan.config.ts"), CONFIG("{ breacan: { css: false } }"));
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG(false));
   expect(breacan(dir, "build").stderr).toContain("the last build wrote src/styles/tokens.css, which this build no longer writes, and it was edited since; move or delete it, then build");
   expect(readFileSync(join(dir, "src/styles/tokens.css"), "utf8")).toBe("/* mine */\n");
 });

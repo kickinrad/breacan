@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// `breacan/css`'s mode blocks, for the sheets a design system writes beside the css output's: names that are no tokens,
+// `breacan/css`'s mode blocks, for the sheets a design system writes beside the Web output's stylesheet: names that are no tokens,
 // and a sheet that must win whole.
 import { expect, test } from "bun:test";
 import { modeStylesheet, stylesheet } from "../src/css.ts";

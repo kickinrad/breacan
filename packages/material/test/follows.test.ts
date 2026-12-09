@@ -38,7 +38,7 @@ ${phones ? 'import reactNative from "@breacan/react-native";\n' : ""}export defa
 test("a kit with no foundation builds web files with no --md-sys- name, though Material is installed", () => {
   const { dir, written, read } = built('name = "plain"\n');
   expect(written).toContain("src/styles/tokens.css");
-  expect(written.filter((path) => path.startsWith("ports/material/") || path.startsWith("ports/md-sys/"))).toEqual([]);
+  expect(written.filter((path) => path.includes("md-sys"))).toEqual([]);
   for (const path of written) expect(read(path), path).not.toContain("--md-sys-");
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
   // Material could draw a phone, and no phone appears: no installed output runs on one.
@@ -77,22 +77,28 @@ test("an output that runs on Android makes it appear, and Material's renderer dr
   expect(primary(android)).not.toBe(primary(pageOf(dir)));
 });
 
-test("Material's renderer refuses, by name, a platform it draws when the build resolves no Material values", () => {
-  // Web and Android off, and iOS following the foundation: no output of Material runs, and no platform follows it.
+test("Material's renderer draws a platform that follows another system in Material's own values, and refuses one that is off", () => {
+  // Web and Android off, and iOS following the foundation: no platform follows Material. Its renderer is its base's,
+  // so the core resolves Material's values for it (docs/addons.md, "Design systems").
   const { dir } = built('name = "phones"\n', "{ web: false, android: false }", true);
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   writeFileSync(join(dir, "breacan.config.ts"), `${PROBE}${config.replace("addons: [", "addons: [probe, ")}`);
-  const said = breacan(dir, "drawn", "material", "ios");
+  const [ios, web] = [breacan(dir, "drawn", "material", "ios"), breacan(dir, "drawn", "material", "web")];
   writeFileSync(join(dir, "breacan.config.ts"), config);
-  expect(said.stderr).toBe("");
-  expect(JSON.parse(said.stdout).error).toBe('the renderer of the output "material" cannot draw ios: it needs the material system, which nothing here resolves, since none of its own platforms (web) is on and no platform follows material');
+  expect(ios.stderr).toBe("");
+  // Material's light surface: md.sys.color.surface is md.ref.palette.neutral98, #fef7ff (material/material.tokens.json).
+  expect(JSON.parse(ios.stdout).html).toMatch(/:root \{\n  color-scheme: light;\n  --color-surface-default: #fef7ff;/);
+  expect(JSON.parse(web.stdout).error).toStartWith("web is not on here");
 });
 
-test("where Web follows Material the build writes its names and stylesheet, and no preview page", () => {
+test("where Web follows Material, the Web output writes Material's components.css and md-sys.css, the DTCG output md-sys.tokens.json, and Material writes nothing of its own", () => {
   for (const [theme, platforms] of [['name = "on"\nfoundation = "material"\n', "{}"], ['name = "followed"\n', '{ web: { follows: "material" } }']] as const) {
     const { written, read } = built(theme, platforms);
-    expect(written.filter((path) => path.startsWith("ports/material/"))).toEqual(["ports/material/components.css"]);
-    expect(read("ports/md-sys/md-sys.css")).toContain("--md-sys-shape-corner-small:");
+    expect(written.filter((path) => path.endsWith("components.css"))).toEqual(["src/styles/components.css"]);
+    expect(read("src/styles/components.css")).toContain("/* Material 3 anatomy */");
+    expect(read("src/styles/md-sys.css")).toContain("--md-sys-shape-corner-small:");
+    expect(JSON.parse(read("ports/tokens/md-sys.tokens.json")).md.sys.shape.corner.small.$value).toBe("{corner.control}");
+    expect(written.filter((path) => !/^(src\/styles|ports\/tokens|ports\/tailwind)\//.test(path))).toEqual([]);
   }
 });
 
@@ -102,9 +108,26 @@ test("Tokyo Material's fixture names no old per-output look option, builds, and 
   prepare(kit, dir);
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).not.toMatch(/\b(look|sysLook|webLook|iosLook|androidLook)\b\s*:/);
   const files = build(kit, dir);
-  expect(existsSync(join(dir, "ports/material/index.html"))).toBe(false);
   expect(Object.keys(files["design-md"]!)).toEqual(["DESIGN.md"]);
   const design = readFileSync(join(dir, "DESIGN.md"), "utf8");
   expect(design).toContain("\n## From Material 3\n\nAnswer from Material's sources, in this order");
   expect(design).toContain("1. **Tokens first.** `@breacan/material`");
+});
+
+test("each option Material took as an output fails by name, with the line to write", () => {
+  const { dir } = built('name = "on"\nfoundation = "material"\n');
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  const said = (options: Record<string, string>) => {
+    writeFileSync(join(dir, "breacan.config.ts"), config.replace("platforms: {}", `platforms: {}, options: { "@breacan/material": ${JSON.stringify(options)} }`));
+    return breacan(dir, "build");
+  };
+  const sys = said({ sysPath: "ports/md-sys" });
+  expect(sys.exitCode).toBe(1);
+  expect(sys.stderr).toContain('@breacan/material: the option "sysPath" is gone; remove sysPath: "ports/md-sys" from the "@breacan/material" options: the Web output writes md-sys.css in its folder (options.web.path), and the DTCG output writes md-sys.tokens.json in its own (options.dtcg.path)');
+  const web = said({ webPath: "ports/material" });
+  expect(web.exitCode).toBe(1);
+  expect(web.stderr).toContain('@breacan/material: the option "webPath" is gone; remove webPath: "ports/material" from the "@breacan/material" options: the Web output writes Material\'s components.css in its folder (options.web.path)');
+  for (const old of ["sysLook", "webLook"]) expect(said({ [old]: "branded" }).stderr).toContain(`the option "${old}" is gone; set Web's blend instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", blend: "branded" } }`);
+  writeFileSync(join(dir, "breacan.config.ts"), config);
+  expect(breacan(dir, "build").exitCode).toBe(0);
 });

@@ -23,7 +23,7 @@ import studio from "@breacan/studio";
 
 export default defineConfig({
   addons: [web, material, apple, studio],
-  options: { breacan: { path: "styles/tokens.css" } },
+  options: { web: { path: "styles" } },
   platforms: { ios: "tinted" },
 });
 `;
@@ -252,7 +252,7 @@ test("/file opens only a file inside the project: not a path the receipt names o
   // A receipt marked building that lists a sibling file and a link to it, as an edited or foreign receipt could.
   const held = JSON.parse(read(dir, "breacan.receipt.json"));
   symlinkSync(outside, join(dir, "link.txt"));
-  held.outputs.push({ path: "../secret.txt", sha256: "0", output: "css" }, { path: "link.txt", sha256: "0", output: "css" });
+  held.outputs.push({ path: "../secret.txt", sha256: "0", output: "web" }, { path: "link.txt", sha256: "0", output: "web" });
   held.building = true;
   writeFileSync(join(dir, "breacan.receipt.json"), JSON.stringify(held));
   const { url } = await studio(dir);
@@ -520,8 +520,8 @@ test("the badge counts what breacan check prints after the config is edited, not
   const { url } = await studio(dir);
   const state = async () => (await (await fetch(new URL("/api/state", url))).json()) as { problems: { message: string }[] };
   expect((await state()).problems).toEqual([]);
-  // The css output moves: the tree no longer matches, and the check says so, in a process that read the old config.
-  writeFileSync(join(dir, "breacan.config.ts"), CONFIG.replace('path: "styles/tokens.css"', 'path: "styles/other.css"'));
+  // The Web output's stylesheet moves: the tree no longer matches, and the check says so, in a process that read the old config.
+  writeFileSync(join(dir, "breacan.config.ts"), CONFIG.replace('web: { path: "styles" }', 'web: { path: "styles", stylesheet: "other.css" }'));
   const printed = breacan(dir, "check").out.trim().split("\n").map((line) => line.replace(/^breacan: /, ""));
   expect(printed.length).toBeGreaterThan(1);
   expect((await state()).problems.map((each) => each.message)).toEqual(printed);

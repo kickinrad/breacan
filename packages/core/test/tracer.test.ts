@@ -38,6 +38,8 @@ const breacan = (dir: string, ...args: string[]) => {
 };
 // A config with one addon, named "extra", holding the given parts' source.
 const withAddon = (parts: string) => `export default { addons: [{ name: "extra", contract: 2, parts: [${parts}] }] };\n`;
+// The same, beside the Web output at its default paths.
+const withWeb = (parts: string) => `import web from "breacan/web";\nexport default { addons: [web, { name: "extra", contract: 2, parts: [${parts}] }], options: { web: { components: false } } };\n`;
 const writes = (path: string) => `{ kind: "output", name: "out", write: () => [{ path: ${JSON.stringify(path)}, content: "x" }] }`;
 
 const bases = builtins.parts.filter((part): part is BasePart => part.kind === "base");
@@ -54,7 +56,10 @@ test("the loader finds the project from a subfolder and gives each part its addo
   expect(findRoot(join(dir, "deep/er"))).toBe(dir);
   const loaded = await loadProject(join(dir, "deep/er"));
   expect(loaded.configFile).toBe("breacan.config.ts");
-  for (const part of builtins.parts) expect(loaded.optionsFor(part)).toEqual({ path: "styles/tokens.css", css: true, fonts: "src/styles/fonts" });
+  // The core takes no option of its own; the Web output's block is the fixture's over its defaults.
+  for (const part of builtins.parts) expect(loaded.optionsFor(part)).toEqual({});
+  const web = loaded.addons.find((addon) => addon.name === "web")!;
+  expect(loaded.optionsFor(web.parts[0]!)).toEqual({ path: "styles", stylesheet: "tokens.css", fonts: "fonts", components: false });
 });
 
 test("with no config the project runs the built-ins with their defaults", async () => {
@@ -63,7 +68,7 @@ test("with no config the project runs the built-ins with their defaults", async 
   const loaded = await loadProject(dir);
   expect(loaded.configFile).toBeUndefined();
   expect(loaded.addons).toEqual([builtins]);
-  expect(loaded.optionsFor(builtins.parts[0])).toEqual({ path: "src/styles/tokens.css", css: true, fonts: "src/styles/fonts" });
+  expect(loaded.optionsFor(builtins.parts[0])).toEqual({});
 });
 
 test("a config with an unknown key or a part of an unknown kind fails naming it", async () => {
@@ -74,10 +79,10 @@ test("a config with an unknown key or a part of an unknown kind fails naming it"
 
 test("options are keyed by addon name, checked by type, and a part name belongs to one addon", async () => {
   await expect(loadProject(project('export default { options: { css: { path: "a.css" } } };\n'))).rejects.toThrow('options names "css", which is not an addon here');
-  await expect(loadProject(project("export default { options: { breacan: { path: 3 } } };\n"))).rejects.toThrow('breacan: option "path" must be a string');
+  await expect(loadProject(project('import web from "breacan/web";\nexport default { addons: [web], options: { web: { path: 3 } } };\n'))).rejects.toThrow('web: option "path" must be a string');
   await expect(loadProject(project(withAddon('{ kind: "output", name: "x", options: { dir: { type: "string", description: "d", required: true } }, write: () => [] }')))).rejects.toThrow('extra: option "dir" is required');
   // The same name in another kind still clashes: one name is one help line and one place in an error.
-  await expect(loadProject(project(withAddon('{ kind: "base", name: "css", tokens: () => ({ tokens: {} }) }')))).rejects.toThrow('extra and breacan both provide a part named "css"');
+  await expect(loadProject(project(withAddon('{ kind: "base", name: "init", tokens: () => ({ tokens: {} }) }')))).rejects.toThrow('extra and breacan both provide a part named "init"');
 });
 
 test("one addon may give a base and an output one name; the same name across addons, or twice in one kind, is refused", async () => {
@@ -250,19 +255,19 @@ test("a stale output that is a link onto a file this build writes is not removed
 });
 
 test("two outputs whose paths lead to one file fail naming both", () => {
-  const dir = project(withAddon(writes("alias/styles/tokens.css")));
+  const dir = project(withWeb(writes("alias/styles/tokens.css")));
   mkdirSync(join(dir, "src"));
   symlinkSync("src", join(dir, "alias"));
   const result = breacan(dir, "build");
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("outputs css and out both write src/styles/tokens.css, as src/styles/tokens.css and alias/styles/tokens.css");
+  expect(result.stderr).toContain("outputs web and out both write src/styles/tokens.css, as src/styles/tokens.css and alias/styles/tokens.css");
   expect(existsSync(join(dir, "src/styles/tokens.css"))).toBe(false);
 });
 
 test("two outputs writing one path fail naming both", () => {
-  const result = breacan(project(withAddon(writes("src/styles/tokens.css"))), "build");
+  const result = breacan(project(withWeb(writes("src/styles/tokens.css"))), "build");
   expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain("outputs css and out both write src/styles/tokens.css");
+  expect(result.stderr).toContain("outputs web and out both write src/styles/tokens.css");
 });
 
 test("the base fills each role the theme leaves, and a chained base starts from the one it names", async () => {
@@ -309,7 +314,7 @@ test("build writes the stylesheet and receipt; check passes, then fails on a han
   expect(built.stderr).toBe("");
   expect(built.stdout).toBe("wrote styles/tokens.css\nwrote breacan.receipt.json\n");
   const css = readFileSync(join(dir, "styles/tokens.css"), "utf8");
-  expect(css).toContain("Generated by Breacán from tracer, output css: do not edit");
+  expect(css).toContain("Generated by Breacán from tracer, output web: do not edit");
   expect(css).toContain("--color-accent-default: #b4441c;");
   expect(css).toContain("--corner-control: 4px;");
   const receipt = JSON.parse(readFileSync(join(dir, "breacan.receipt.json"), "utf8"));

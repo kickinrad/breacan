@@ -19,7 +19,7 @@ import { climbs, leaves, realDestination, realInside } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, TARTAN, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyBlend, readBlend } from "./blend.ts";
-import { drawerOf, isDesignSystem, outputsOn, platformStates, systemChain } from "./platforms.ts";
+import { absentFiles, drawerOf, isDesignSystem, outputsOn, PlatformOff, platformStates, systemChain } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -168,7 +168,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
     layer: (platform: Platform) => layerOf(platform),
     output: async (name: string, { ifPresent }: { ifPresent?: boolean } = {}) => {
       const found = parts.find((each) => each.name === name);
-      if (!found && ifPresent) return [];
+      if (!found && ifPresent) return absentFiles();
       if (!found) throw new Error(`output ${output.name} asks for the output "${name}", which this project lacks (outputs: ${parts.map((each) => each.name).join(", ")})`);
       const back = reach(name, output.name);
       if (back) throw new Error(`outputs ask for each other: ${[output.name, ...back].join(" → ")}`);
@@ -187,17 +187,20 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
     return result;
   };
   // What a system's renderer and layer hooks get: the base's own context, drawing `platform`, with no output() and no
-  // layer(), since an output asks for the hook, and a layer is the hook itself: either would wait on itself.
+  // layer(), since an output asks for the hook, and a layer is the hook itself: either would wait on itself. `system`
+  // is the family it draws: the one the platform follows where that system's chain holds the base, so a system that
+  // extends this one draws its own family through the hooks it inherits, else the base's own.
   const systemContext = (base: BasePart, platform: Platform): SystemContext<Record<string, any>> => ({
     ...contextFor(base, platform),
     platform,
+    system: states[platform] && systemChain(bases, states[platform]!.follows).includes(base) ? states[platform]!.follows : base.name,
     output: (name: string) => Promise.reject(new Error(`the system ${base.name} asks for the output "${name}": a design system's renderer and layers cannot ask for an output`)),
     layer: (asked: Platform) => { throw new Error(`the system ${base.name} asks for layer(${JSON.stringify(asked)}): a design system's renderer and layers cannot ask for a layer`); },
   });
   // A platform's system layer: each hook from the nearest design system in the chain of the system the platform follows.
   const layerOf = (platform: Platform): SystemLayer => {
     const state = states[platform];
-    if (!state) throw new Error(`layer(${JSON.stringify(platform)}): ${notOn(platform)}`);
+    if (!state) throw new PlatformOff(`layer(${JSON.stringify(platform)}): ${notOn(platform)}`);
     // The system's chain, then Tartan when the chain does not hold it: Tartan's layer is the root of every one.
     const own = systemChain(bases, state.follows).filter(isDesignSystem);
     const chained = [...own, ...bases.filter((base) => base.name === TARTAN && !own.includes(base))];
@@ -323,7 +326,7 @@ export const build = async (project: Project) => {
   const held = await addonProblems(project, contextFor, modes, written, isSystemPart);
   for (const line of held.approved) console.log(line);
   if (held.problems.length) throw new Unheld(held.problems.map((each) => each.message).join("\n"), held.problems);
-  // A file the last build wrote and this one does not, such as the css output's stylesheet once `css: false` drops it,
+  // A file the last build wrote and this one does not, such as the Web output's stylesheet once the config drops breacan/web,
   // goes, so no stale output passes the check; one edited by hand stops the build before it writes anything.
   const stale = await staleOutputs(await readReceipt().catch(() => undefined), outputs.map((output) => output.path), new Set(destinations.values()));
   const edited = stale.filter((each) => each.edited).map((each) => each.path);

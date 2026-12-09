@@ -100,9 +100,17 @@ test("add wires an addon the core ships into a new breacan.config.ts, builds, an
   const dir = folder('name = "p"\n');
   const added = breacan(dir, "add", "dtcg");
   expect(added.stderr).toBe("");
-  expect(added.stdout.split("\n")).toEqual(["added breacan/dtcg to breacan.config.ts", "wrote src/styles/tokens.css", "wrote ports/tokens/p.tokens.json", "wrote ports/tokens/p.resolver.json", "wrote breacan.receipt.json", ""]);
+  expect(added.stdout.split("\n")).toEqual(["added breacan/dtcg to breacan.config.ts", "wrote ports/tokens/p.tokens.json", "wrote ports/tokens/p.resolver.json", "wrote breacan.receipt.json", ""]);
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(`import dtcg from "breacan/dtcg";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({\n  addons: [dtcg],\n});\n`);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("add web wires the Web output, which writes the stylesheet and components.css", () => {
+  const dir = folder('name = "p"\n');
+  const added = breacan(dir, "add", "web");
+  expect(added.stderr).toBe("");
+  expect(added.stdout.split("\n")).toEqual(["added breacan/web to breacan.config.ts", "wrote src/styles/tokens.css", "wrote src/styles/components.css", "wrote breacan.receipt.json", ""]);
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('import web from "breacan/web";');
 });
 
 test("add keeps the config's own code, takes options, and adding twice lists the addon once", () => {
@@ -147,6 +155,16 @@ test("wire edits a config without touching its other code, and refuses a name an
   expect(() => wire(own, { from: "breacan-mine" })).toThrow('already imports "mine" from ./mine.ts');
   expect(() => wire("export default 5;\n", { from: "@breacan/tailwind" })).toThrow("cannot edit it");
   expect(wire(STARTER, { from: "@breacan/image", name: "@breacan/image", options: { file: "a.png" } })).toContain('"@breacan/image": {');
+});
+
+test("wire lists the module's default import, and adds one beside a named import from it", () => {
+  const named = 'import { readWeb } from "breacan/web";\nexport default { addons: [] };\n';
+  const wired = wire(named, { from: "breacan/web" });
+  expect(wired).toContain('import web, { readWeb } from "breacan/web";');
+  expect(wired).toContain("addons: [web]");
+  expect(wire(wired, { from: "breacan/web" })).toBe(wired);
+  // A default import under its own name is listed under that name.
+  expect(wire('import mine from "breacan/web";\nexport default { addons: [] };\n', { from: "breacan/web" })).toContain("addons: [mine]");
 });
 
 test("init refuses a folder where its build would overwrite a file, naming it, before it installs anything", () => {

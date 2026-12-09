@@ -16,7 +16,7 @@ The addon `@breacan/material` in `packages/material` has the `material` base, wh
 
 - A published row takes the Material token it names, or its own `value` for a value Material publishes only in its docs.
 - A derived row takes its `value`, an alias of another role, or runs its derivation in `packages/material/src/index.ts` on the published values.
-- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. A Material output whose platform's [blend](blend.md) takes Material's colour harmonizes every status colour to it ([the addon's README](../packages/material/README.md#the-material-output-and-the-renderer)).
+- A judged row grows Material's custom colour (`customColor` in material-color-utilities) from our seed. The base cannot see the theme's primary. Material's own web and DTCG files, where Web's [blend](blend.md) takes Material's colour, harmonize every status colour to it ([the addon's README](../packages/material/README.md#harmonized-status-colours)).
 - A kept row leaves the role to `tartan`.
 
 The base also sets every `md.sys.color.*` role under its own name, and each elevation level's key and ambient shadows as `elevation.shadow.level0` to `level5`. Material defines no token for the shadows, so they take Breacán's name, from material-web.
@@ -25,11 +25,13 @@ The base sets each part (`font`, `size`, `weight`, `line-height`, `tracking`) of
 
 Of the 37 required colour roles, Material publishes 20 (54%), 5 are derived and 12 are judged. Material has no success, warning or info colours, so their 12 roles are judged. It also derives a shadow for each of its 6 elevation levels, from Material's heights and material-web's layers.
 
+The base is the addon's only part, so Material writes no file of its own. As a design system it gives the files of a platform that follows it, which the outputs there write ([the addon's README](../packages/material/README.md#what-material-adds-to-the-outputs)). Where Web follows Material, the Web output writes Material's `components.css` in place of Tartan's, and `md-sys.css` beside its stylesheet (`webLayer` and `webFiles`). The DTCG output writes `md-sys.tokens.json` and a file for each other mode's differing names beside the theme's tokens (`dtcgFiles`). Its renderer draws web, iOS and Android in studio. The old `sysPath` and `webPath` options fail, naming the line to remove.
+
 `color.text.subtle` is Material's outline, mixed toward on-surface-variant until it reads at 3:1 on each role its contrast lists. `color.text.accent`, `color.text.danger` and `color.focus` alias `color.accent.default`, `color.status.danger.default` and `color.accent-2.default`, since Material colours them primary, error and secondary. `color.scrim` is Material's scrim at its 32% opacity. `font.mono`, the `space.*` scale and `density` are kept.
 
-## The apple base and output
+## The apple base
 
-The addon `@breacan/apple` in `packages/apple` has two parts. The `apple` base starts from `tartan`, is marked `system: true` and is the default for `ios`. The `apple` output runs on `ios` and names the system it needs (`system: "apple"`). A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)). The base carries Apple's design reference as its `guidance`, which a theme with `foundation = "apple"` shows in DESIGN.md under "From Apple HIG".
+The addon `@breacan/apple` in `packages/apple` has one part, the `apple` base. It starts from `tartan`, is marked `system: true` and is the default for `ios`. It writes no files. No output of the addon runs on `ios`, so iOS is on only when `breacan.config.ts` names it, such as `platforms: { ios: "theme" }`, or another installed output runs on it, such as React Native's. A project that lists the addon gets Apple's family with no table of its own (see [Design systems](platforms.md#design-systems)). The base carries Apple's design reference as its `guidance`, which a theme with `foundation = "apple"` shows in DESIGN.md under "From Apple HIG".
 
 `packages/apple/mapping.json` is the base's mapping table, with Apple's symbols in each row's `symbols` (`uikit` and `swiftui`), and `packages/apple/src/values.ts` holds the numbers behind it. Apple's colours come from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color), whose swatch values are the alt text of its images. Its type comes from [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography)'s Large Dynamic Type table and SF Pro's tracking at each size. The 44 pt size comes from [HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility).
 
@@ -41,7 +43,9 @@ Apple has no status colours of success, warning and info, and no inverse surface
 
 `color.text.subtle` is derived from `tertiaryLabel`, which reads at 1.8:1 on white, mixed toward `label` until it reads at 3:1. `color.text.muted` does the same from `secondaryLabel` (3.4:1) to 4.5:1, and `color.text.accent` and `color.text.danger` start from HIG Color's increased-contrast blue and red. The fills composite `systemFill` and `tertiarySystemFill` over the base surface, since the contrast checks read opaque colours only. `color.on-accent.default` is black, because white on `systemBlue` reads at 3.5:1.
 
-The `apple` output writes no files. It renders a page for studio (`render`), and a theme that does not read on Apple's increased-contrast colours still fails the build. The page draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls.
+The base's renderer draws iOS in studio (`render` and `draws: ["ios"]`), and no build writes its page. The page draws each component of the spec in `ios-*` HTML and CSS that imitate SwiftUI's controls. Its stylesheet is the core's `stylesheet()` from `breacan/css`.
+
+The base's check, `@breacan/apple/increased-contrast`, holds the theme's roles to Apple's increased-contrast colours in every mode, as HIG Color asks for "an increased contrast option for each variant". It runs where iOS is on and its blend takes colours from Apple. A theme that fails stops `breacan build` before it writes anything, and fails `breacan check` (see [Checks](addons.md#checks)). The old `path` option fails, naming the line to remove.
 
 Each section has the spec's Apple row as data: `data-source` and, for a `published` or `derived` control, `data-source-name`, such as "Segmented control". A `kept` or `none` component draws the spec's design.
 
@@ -51,7 +55,7 @@ The page draws the theme at iOS's [blend](blend.md). Each value the blend took f
 
 The page follows iOS's accessibility settings through their media queries:
 
-- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme kept stays. The output holds these colours to the contrast floors too.
+- `prefers-contrast: more` swaps each colour the page took from Apple for its increased-contrast swatch from [HIG Color](https://developer.apple.com/design/human-interface-guidelines/color)'s system colours, and the roles derived from it follow. A colour the theme kept stays. The base's check holds these colours to the contrast floors too.
 - The segmented control's bar and the alert are Liquid Glass: a translucent surface that blurs what is behind it ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)). They turn opaque under `prefers-reduced-transparency: reduce` and `prefers-contrast: more`, and where the browser has no `backdrop-filter`.
 - `prefers-reduced-motion: reduce` stops the switch's slide ([HIG Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 - Corners are continuous, as SwiftUI's [`RoundedCornerStyle.continuous`](https://developer.apple.com/documentation/swiftui/roundedcornerstyle/continuous), through `corner-shape: squircle` where the browser has it. Elsewhere they are the plain radius.
@@ -64,7 +68,7 @@ A design system is a base marked `system: true`, such as `material` and `apple`.
 
 A theme.toml with `[system.<name>.roles]` or `[system.<name>.components]` (in a mode's tables too) declares the system `<name>`, which must be a design system the project has.
 
-An output part may also name the system it needs (`system: "apple"` on the part), and a platform names the system it follows. The core resolves that family even when theme.toml has no table for it. A project that adds the output gets the system's own values with no setup of its own. The theme can declare several at once, since they are not links of one chain.
+An output part may also name the system it needs (`system: "material"` on the part), and a platform names the system it follows. A system whose base has a renderer is resolved when it draws. The core resolves that family even when theme.toml has no table for it. A project that adds the system gets its own values with no setup of its own. The theme can declare several at once, since they are not links of one chain.
 
 The build resolves the theme once for itself and once for each system. The theme's own resolution starts from the base chain it names, as before, and is what `permutations` holds. A system's resolution is its own document. It starts with the system's chain, then adds the theme's chain over it.
 

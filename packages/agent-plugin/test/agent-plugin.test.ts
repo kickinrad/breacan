@@ -16,14 +16,14 @@ afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: t
 
 const THEME = 'name = "ember"\n\n[palette]\nink = "#1a1a2e"\npaper = "#fbf7f0"\nflame = "#b3410c"\n\n[roles]\n"color.surface.default" = "paper"\n"color.text.default" = "ink"\n"color.accent.default" = "flame"\n';
 // A project with design-md and the plugin; `options` is the plugin's option block.
-const project = (options = '{ path: "plugins/ember" }', addons = "[designMd, agentPlugin]") => {
+const project = (options = '{ path: "plugins/ember" }', addons = "[web, designMd, agentPlugin]") => {
   const dir = mkdtempSync(join(tmpdir(), "breacan-agent-plugin-"));
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
   for (const name of ["agent-plugin", "design-md", "material"]) symlinkSync(join(here, "../..", name), join(dir, "node_modules/@breacan", name));
   writeFileSync(join(dir, "theme.toml"), THEME);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: ${addons}, options: { "@breacan/agent-plugin": ${options} } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: ${addons}, options: { ${addons.includes("web") ? "web: { components: false }, " : ""}"@breacan/agent-plugin": ${options} } });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -179,7 +179,7 @@ test.skipIf(!Bun.which("agy"))("agy plugin validate passes on the built folder",
 });
 
 test("on a theme that stands on Material 3, the skill folder holds Material's reference, listed in the index", () => {
-  const dir = project(undefined, "[material, designMd, agentPlugin]");
+  const dir = project(undefined, "[web, material, designMd, agentPlugin]");
   const config = join(dir, "breacan.config.ts");
   writeFileSync(config, `import material from "@breacan/material";\n${readFileSync(config, "utf8")}`);
   writeFileSync(join(dir, "theme.toml"), 'name = "ember"\nfoundation = "material"\n');
@@ -199,7 +199,7 @@ test("a theme with no foundation gets no reference file", () => {
 
 for (const [label, from, to] of [
   ["Web switched off", "defineConfig({", "defineConfig({ platforms: { web: false },"],
-  ["the css output left out", "options: {", "options: { breacan: { css: false },"],
+  ["the Web output left out", "addons: [web, designMd, agentPlugin], options: { web: { components: false }, ", "addons: [designMd, agentPlugin], options: { "],
 ] as const) {
   test(`with ${label}, the skill folder and every manifest are written, and no Claude Design file is`, () => {
     const dir = project('{ path: "plugins/ember", codex: true, agy: true }');

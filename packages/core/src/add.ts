@@ -11,7 +11,7 @@ import type { Addon, OptionSpec, OutputPart } from "./addon.ts";
 import index from "./addon-index.json" with { type: "json" };
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
 import { appearing, OWN_SYSTEM } from "./platforms.ts";
-import { CONFIG, STARTER, wire } from "./wire.ts";
+import { CONFIG, EditByHand, importsFrom, setPlatform, STARTER, wire } from "./wire.ts";
 
 export const ADD_FLAGS = {
   option: { type: "string", multiple: true, value: "name=value", description: "Set an option of the addon in breacan.config.ts. Repeat it for each option." },
@@ -24,12 +24,12 @@ export const ADD_HELP = `usage: breacan add [<addon>] [options]
 With no addon, lists the addons in the index: name, type and description.
 
 <addon> is an official addon's short name, such as tailwind (the package @breacan/tailwind), a community addon's
-package name, such as breacan-foo or @author/breacan-foo, or scheme or dtcg, which the core ships.
+package name, such as breacan-foo or @author/breacan-foo, or scheme, dtcg or web, which the core ships.
 
 ${describeFlags(ADD_FLAGS)}`;
 
 // The addons the core ships; no install needed.
-const CORE = ["scheme", "dtcg"];
+const CORE = ["scheme", "dtcg", "web"];
 
 /** The module an addon is imported from: the core's own, a community package as named, or `@breacan/<name>`. */
 export const addonModule = (name: string) =>
@@ -115,6 +115,14 @@ export const ownSystems = (platforms: string[], flags: { systems?: boolean; "no-
   throw new Error(`add: answer yes or no, not ${JSON.stringify(answer)}; or give --systems or --no-systems`);
 };
 
+// Whether iOS is already the config's to say: an output runs on it, or the config's platforms names it.
+const iosNamedOrRun = async (root: string) => {
+  if (!existsSync(join(root, CONFIG))) return false;
+  const { loadProject, partsOf } = await import("./project.ts");
+  const project = await loadProject(root);
+  return Object.hasOwn(project.config.platforms ?? {}, "ios") || partsOf(project, "output").some((output) => output.platforms?.includes("ios"));
+};
+
 export const add = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("add", args, ADD_FLAGS);
   if (positionals.length === 0 && !flags.option?.length) return console.log(listIndex());
@@ -151,9 +159,32 @@ export const add = async (root: string, args: string[]) => {
   const systems = offered.length && ownSystems(runsOn, flags) ? offered : [];
   if (systems.length) install(root, systems);
 
+  // The addons this one reads the outputs of, such as the Web output for Tailwind, wired before it where the config
+  // lacks them; wire() leaves one already imported as it is.
+  const needs = (addon.needs ?? []).map(addonModule);
+  const fetched = needs.filter(installable);
+  if (fetched.length) install(root, fetched);
+
   const file = join(root, CONFIG);
   const before = existsSync(file) ? await readFile(file, "utf8") : undefined;
-  await writeFile(file, systems.reduce((code, system) => wire(code, { from: system }), wire(before ?? STARTER, { from, name: addon.name, options })));
+  const added: string[] = [];
+  let code = needs.reduce((each, need) => {
+    if (!importsFrom(each, need)) added.push(need);
+    return wire(each, { from: need });
+  }, before ?? STARTER);
+  code = wire(code, { from, name: addon.name, options });
+  code = systems.reduce((each, system) => wire(each, { from: system }), code);
+  // Apple's design system draws only iOS, so where no output runs on iOS and the config does not name it, iOS is
+  // switched on, or the newcomer would see no iOS at all. An entry the config already has stays as it is. Where the
+  // config's platforms cannot be edited safely, the add still finishes, and prints the line to write.
+  let byHand: string | undefined;
+  if (from === OWN_SYSTEM.ios!.addon && !(await iosNamedOrRun(root))) {
+    try { code = setPlatform(code, "ios", "theme"); } catch (error) {
+      if (!(error instanceof EditByHand)) throw error;
+      byHand = `${CONFIG}:${error.line}: iOS stays off: Apple's design system draws only iOS, no output here runs on it, and breacan edits platforms only where the config and its platforms are objects written in place with plain keys; to see iOS, write ios: "theme" in platforms`;
+    }
+  }
+  await writeFile(file, code);
   let built: string;
   try { built = buildFresh(root); }
   catch (error) {
@@ -161,6 +192,7 @@ export const add = async (root: string, args: string[]) => {
     else await writeFile(file, before);
     throw error;
   }
-  console.log(`added ${[from, ...systems].join(", ")} to ${CONFIG}`);
+  console.log(`added ${[...added, from, ...systems].join(", ")} to ${CONFIG}`);
   process.stdout.write(built);
+  if (byHand) console.log(byHand);
 };

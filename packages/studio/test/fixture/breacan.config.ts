@@ -14,6 +14,6 @@ export default defineConfig({
   // React Native puts iOS and Android on, beside Web: Web follows the foundation, iOS Apple and Android Material, so
   // Preview draws a column in each renderer. Android is at branded, so its Material frame takes Material's motion and
   // spacing, and its springs and elevation show (docs/blend.md).
-  options: { breacan: { path: "styles/tokens.css" } },
+  options: { web: { path: "styles" } },
   platforms: { android: "branded" },
 });

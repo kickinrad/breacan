@@ -1,6 +1,6 @@
 # @breacan/material
 
-The Breacán material addon: Material 3 for a theme. It has a base, two outputs and a renderer.
+The Breacán material addon: Material 3 as a design system. It has one part, the `material` base, and writes no file of its own. Where Web follows Material, the Web and DTCG outputs write Material's files.
 
 ## Install
 
@@ -14,8 +14,10 @@ bunx breacan add material
 // breacan.config.ts
 import material from "@breacan/material";
 import { defineConfig } from "breacan";
+import dtcg from "breacan/dtcg";
+import web from "breacan/web";
 
-export default defineConfig({ addons: [material] });
+export default defineConfig({ addons: [web, dtcg, material] });
 ```
 
 ```toml
@@ -23,7 +25,7 @@ export default defineConfig({ addons: [material] });
 foundation = "material"
 ```
 
-`breacan add material` does both. Material's tokens come from Google's androidx Compose files (Apache-2.0, The Android Open Source Project), carried in `material.tokens.json`.
+`breacan add material` adds the addon and sets the foundation; `breacan init` already lists the Web and DTCG outputs. Material's tokens come from Google's androidx Compose files (Apache-2.0, The Android Open Source Project), carried in `material.tokens.json`.
 
 ## The `material` base
 
@@ -41,39 +43,39 @@ The base carries Material's reference as its `guidance`: where each value lives 
 
 Material publishes 13 of the spec's 15 components (the core's coverage table says which). Banner has no Material component, so it publishes nothing and the renderer draws the spec's own design.
 
-## The `md-sys` output
+## What Material adds to the outputs
 
-It writes the `md.sys.*` names Material consumers read, as the 0.x CLI wrote them, aliased to the core's roles.
+The base gives the files a platform that follows Material gets, and the outputs that write there write them. Web follows Material on a Material foundation, or with `follows: "material"` under `platforms` in `breacan.config.ts`. Elsewhere Material adds nothing, and no web file holds a `--md-sys-*` name.
 
-| Option | Default | Folder it writes |
+| Output | File | What it holds |
 | --- | --- | --- |
-| `sysPath` | `ports/md-sys` | `md-sys.css` (`--md-sys-*`) and `md-sys.tokens.json` (`md.sys.*`, DTCG 2025.10) |
+| Web (`breacan/web`) | `components.css` | The components as Material 3, in place of Tartan's |
+| Web (`breacan/web`) | `md-sys.css` | The `--md-sys-*` custom properties Material's web components read, and the harmonized status colours |
+| DTCG (`breacan/dtcg`) | `md-sys.tokens.json`, and one file per other mode | The `md.sys.*` names as DTCG 2025.10 tokens |
 
-The colours come with the base: the css and dtcg outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): `md-sys` writes them itself, in each mode, harmonized when Web's blend takes Material's colour.
+Each file goes in its output's folder: `components.css` and `md-sys.css` beside the Web stylesheet, and `md-sys.tokens.json` beside the theme's DTCG tokens. The addon takes no options. The old `sysPath` and `webPath` fail the build, naming the line to remove, and `sysLook` and `webLook` say to set Web's blend instead.
 
-`md-sys` writes the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
+A page that links the Web output's files alone draws Material's components: the stylesheet, `md-sys.css`, `components.css` and the fonts. Load `md-sys.css` and `components.css` after the stylesheet, so they win.
 
-The css file needs the css output's variables, which every build writes. In the DTCG file a name a core role carries refers to it. A curly reference stands for a whole role (`{corner.control}`). A JSON Pointer `$ref` stands for one field of a type style (`#/type/body/$value/fontSize`).
+Every file draws at Web's [blend](../../docs/blend.md), set under `platforms`: `platforms: { web: "branded" }` on a Material foundation, or `platforms: { web: { follows: "material", blend: "branded" } }` on another. A theme's own roles win in each part the blend keeps as the theme's.
 
-The roles are in the same file, so every reference resolves inside it. Any other name holds Material's value. A line height stays a value, since the role holds a ratio and Material a length.
+### The md.sys names
 
-It holds one value per name, so it fails, naming the name and the mode, when a role that has an `md.sys` name differs between modes.
+`md-sys.css` and `md-sys.tokens.json` hold the `md.sys.*` names Material consumers read, as the 0.x CLI wrote them, aliased to the core's roles.
+
+The colours come with the base: the Web and DTCG outputs write every `md.sys.color.*` role, and the ones a core role carries follow it. The exception is the error roles (`error`, `on-error`, `error-container`, `on-error-container`): the md.sys files write them in each mode, harmonized when Web's blend takes Material's colour.
+
+The md.sys files also hold the rest of `md.sys`: the type scale, shape, motion (with each spring's `easing` and `settle` for CSS), state and elevation. A name a core role carries takes the role's value. So `--md-sys-shape-corner-small` is `var(--corner-control)` and `--md-sys-typescale-body-large-size` follows `type.body`. Any other holds Material's value.
+
+`md-sys.css` reads the variables of the Web stylesheet beside it. In the DTCG file a name a core role carries refers to it. A curly reference stands for a whole role (`{corner.control}`). A JSON Pointer `$ref` stands for one field of a type style (`#/type/body/$value/fontSize`). The roles are in the same file, so every reference resolves inside it. A line height stays a value, since the role holds a ratio and Material a length.
+
+`md-sys.tokens.json` holds the default mode. Each other mode's file, such as `md-sys.night.tokens.json` for a mode named `night`, holds the names whose values differ there, as the DTCG output writes its own modes.
 
 `docs/material.md` lists every `--md-sys-*` value that differs from the 0.x output for the tokyo-material kit, with the reason.
 
-## The `material` output and the renderer
+### Material's components.css
 
-| Option | Default | Files |
-| --- | --- | --- |
-| `webPath` | `ports/material` | `components.css` |
-
-Both outputs run on the web and write only where Web follows Material: on a Material foundation, or with `follows: "material"` under `platforms`. Elsewhere they write nothing, and no web file holds a `--md-sys-*` name.
-
-Both name the `material` system. So the core resolves Material's family for them (the theme's resolutions over Material's own base), even when the theme starts from another base. When Web follows Material, they draw at Web's [blend](../../docs/blend.md), set under `platforms` in `breacan.config.ts`: `platforms: { web: "branded" }` on a Material foundation, or `platforms: { web: { follows: "material", blend: "branded" } }` on another. A theme's own roles win in each part the blend keeps as the theme's. The old `sysLook` and `webLook` options fail the build and say what to write instead.
-
-The renderer draws the component spec as Material 3 in HTML and CSS, for studio. The output's `render` is that page, which studio draws and no build writes. It has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. A last section, `#elevation`, shows Material's six elevation levels side by side.
-
-It reuses the core's web renderer for the markup and the token rules, since the base publishes Material's values for those tokens. It adds one stylesheet layer for what a token cannot say, and each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
+It is the core's web layer for the component spec, since the base publishes Material's values for those tokens, with one Material layer over it for what a token cannot say. Each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
 
 A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels.
 
@@ -81,17 +83,23 @@ Where Web's blend takes Material's motion, transitions take M3 Expressive's spri
 
 The layer sets no colour of its own. It reads the core's role variables and `--md-sys-color-shadow`, so the contrast the build holds the roles to holds here too. `components.css` sets `--md-sys-color-shadow` from the Material family in each mode, so the shadows draw beside a theme on any base.
 
-The Material outputs own the harmonized status colours, and the theme's own `tokens.css` keeps its colours. So `components.css` also sets each harmonized status colour, and every token it moves, in each mode. Load `md-sys.css` and `components.css` after `tokens.css`, so they win, and every Material file draws the same red.
+### Harmonized status colours
 
-Where Web's blend takes Material's colour, each output harmonizes Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized.
+Where Web's blend takes Material's colour, Material's files harmonize Material's status colours to the theme's primary, as Material does on Android. Where it keeps your colour, nothing is harmonized. The Web stylesheet keeps the theme's colours, so `md-sys.css` also sets each status colour, and every token harmonizing moves, in each mode, and every Material file draws the same red. The Web output writes `md-sys.css` whether or not it writes `components.css`, so `components: false` changes no colour.
 
 The status colours are danger, success, warning and info, and their on-colours. Each turns its hue toward the primary's by half the gap, at most 15°, at the same tone (`Blend.harmonize` in material-color-utilities).
 
-Harmonizing is polish, so it never fails a theme that passes. The harmonized colours are held to the build's contrast rules (`problemsIn` in the core). If a status's harmonized colours would break a pair in a mode, it keeps Material's own there. The build warns, naming the pair. The theme's own stylesheet keeps its colours unharmonized. Material has no names for success, warning and info, so the md-sys files hold none of them.
+Harmonizing is polish, so it never fails a theme that passes. The harmonized colours are held to the build's contrast rules (`problemsIn` in the core). If a status's harmonized colours would break a pair in a mode, it keeps Material's own there. The build warns, naming the pair. Material has no names for success, warning and info, so the md.sys files hold none of them.
+
+## The renderer
+
+The base's renderer draws the component spec as Material 3 in HTML and CSS, for studio, which draws web, iOS and Android with it where they follow Material. No build writes its page. It draws the platform it is asked for at that platform's blend, and a platform that follows another system in Material's own values. The core resolves Material's family for it (the theme's resolutions over Material's own base), even when the theme starts from another base.
+
+The page has static specimens, every mode pinned by `data-theme`, a `data-component` on each section, and the web renderer's anatomy table and instance marks. Its styles are `md-sys.css`'s and `components.css`'s, inline, with `components.css` whole in a style element of its own (`data-file="components.css"`). A last section, `#elevation`, shows Material's six elevation levels side by side.
 
 Each component's section has its row in the spec's coverage table as data: `data-source`, `data-source-name` and `data-source-cite`, its Material 3 page. `published` means Material has it. `derived` means Material builds it from its pieces, the select from a text field and a menu. `kept` means Material has none, so the spec's design is drawn in Material's tokens.
 
-In studio the frame loads its faces and draws each icon as a Material Symbols glyph. Studio imports `@breacan/material/render` for `renderComponent`, `renderScreen`, `componentCss` and `page`.
+In studio the frame loads its faces and draws each icon as a Material Symbols glyph. `@breacan/material/render` exports `renderComponent`, `renderScreen`, `componentCss` and `page`.
 
 ## Limits
 

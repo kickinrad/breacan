@@ -46,7 +46,7 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   const name = dir.split("/").pop();
   expect(init.stdout).toContain("installed breacan, @breacan/studio, @breacan/design-md");
   for (const file of ["package.json", "bun.lock", "breacan.receipt.json"]) expect(init.stdout.split("\n")).toContain(`wrote ${file}`);
-  for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
+  for (const line of ["wrote theme.toml", "wrote breacan.config.ts", "wrote src/styles/tokens.css", "wrote src/styles/components.css", `wrote ports/tokens/${name}.tokens.json`, `wrote ports/tokens/${name}.resolver.json`]) expect(init.stdout).toContain(line);
   expect(readFileSync(join(dir, "theme.toml"), "utf8")).toBe(`name = "${name}"\n`);
   const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   expect(config).toContain("addons: [scheme, dtcg, web, studio, designMd]");
@@ -74,6 +74,101 @@ test("init sets up an empty folder, and check passes; add tailwind wires its pac
   const refused = breacan(dir, "add", "scheme", "--option", "sed=#000000");
   expect(refused.stderr).toContain('scheme: unknown option "sed"; the known options are seed, file, dark');
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
+}, 240_000);
+
+test("add tailwind on a project without the Web output wires Web before it, and the build writes the stylesheet and the Tailwind theme", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  // A Tartan kit with the DTCG tokens alone, as one that dropped the Web output has.
+  writeFileSync(join(dir, "breacan.config.ts"), 'import dtcg from "breacan/dtcg";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({\n  addons: [dtcg],\n});\n');
+  const dropped = breacan(dir, "build");
+  expect(dropped.exitCode, dropped.stderr).toBe(0);
+  const added = breacan(dir, "add", "tailwind");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  expect(added.stdout).toContain("added breacan/web, @breacan/tailwind to breacan.config.ts");
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(config).toContain('import web from "breacan/web";');
+  expect(config).toContain("addons: [dtcg, web, tailwind]");
+  for (const line of ["wrote src/styles/tokens.css", "wrote src/styles/tailwind.css"]) expect(added.stdout).toContain(line);
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+  // Without Web again, the build run by bunx's own copy of the core still says to add it.
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace("addons: [dtcg, web, tailwind]", "addons: [dtcg, tailwind]"));
+  const refused = breacan(dir, "build");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain('tailwind reads the Web output\'s stylesheet, and this project has no Web output, or switches Web off: in breacan.config.ts, add import web from "breacan/web" and list web in addons, such as addons: [web, tailwind]');
+}, 240_000);
+
+test("add apple switches iOS on where no output runs there and the config does not name it, and leaves the config's own choice", () => {
+  const fresh = project();
+  expect(breacan(fresh, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  const added = breacan(fresh, "add", "apple");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  expect(readFileSync(join(fresh, "breacan.config.ts"), "utf8")).toContain('ios: "theme"');
+  expect(JSON.parse(breacan(fresh, "check", "--json").stdout).platforms.ios).toEqual({ follows: "apple", blend: "theme" });
+
+  // A config that already names iOS keeps its entry.
+  const named = project();
+  expect(breacan(named, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  const config = readFileSync(join(named, "breacan.config.ts"), "utf8");
+  writeFileSync(join(named, "breacan.config.ts"), config.replace("addons: [", "platforms: { ios: false },\n  addons: ["));
+  expect(breacan(named, "add", "apple").exitCode).toBe(0);
+  const kept = readFileSync(join(named, "breacan.config.ts"), "utf8");
+  expect(kept).toContain("ios: false");
+  expect(kept).not.toContain('ios: "theme"');
+
+  // An output that runs on iOS already puts it on, so the config gets no entry.
+  const running = project();
+  expect(breacan(running, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  writeFileSync(join(running, "phone.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "phone", parts: [defineOutput({ name: "phone", platforms: ["ios"], write: () => [] })] });\n');
+  writeFileSync(join(running, "breacan.config.ts"), `import phone from "./phone.ts";\n${readFileSync(join(running, "breacan.config.ts"), "utf8").replace("addons: [", "addons: [phone, ")}`);
+  expect(breacan(running, "add", "apple").exitCode).toBe(0);
+  expect(readFileSync(join(running, "breacan.config.ts"), "utf8")).not.toContain("platforms");
+  expect(JSON.parse(breacan(running, "check", "--json").stdout).platforms.ios).toEqual({ follows: "apple", blend: "theme" });
+}, 240_000);
+
+test("add tailwind on a config that imports only readWeb from breacan/web imports Web's default and lists it", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { readWeb } from "breacan/web";\nexport default { addons: [] };\n');
+  const added = breacan(dir, "add", "tailwind", "--yes");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(config).toContain('import web, { readWeb } from "breacan/web";');
+  expect(config).toContain("addons: [web, tailwind]");
+  expect(added.stdout).toContain("added breacan/web, @breacan/tailwind to breacan.config.ts");
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+}, 240_000);
+
+test("add apple on a config whose platforms is not written in place leaves it, prints the line to write and why, and exits 0", () => {
+  const dir = project();
+  expect(breacan(dir, "init", "--yes", "--addons", "none").exitCode).toBe(0);
+  const config = "const platforms = {};\nexport default { addons: [], platforms };\n";
+  writeFileSync(join(dir, "breacan.config.ts"), config);
+  const added = breacan(dir, "add", "apple");
+  expect(added.stderr).not.toContain("breacan:");
+  expect(added.exitCode).toBe(0);
+  const after = readFileSync(join(dir, "breacan.config.ts"), "utf8");
+  expect(after).toContain("const platforms = {};");
+  expect(after).not.toContain("ios");
+  expect(added.stdout).toContain('breacan.config.ts:3: iOS stays off: Apple\'s design system draws only iOS, no output here runs on it, and breacan edits platforms only where the config and its platforms are objects written in place with plain keys; to see iOS, write ios: "theme" in platforms\n');
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
+}, 240_000);
+
+test("init --yes in an empty folder, then build, writes the stylesheet, components.css, the DTCG tokens and DESIGN.md", () => {
+  const dir = project();
+  const init = breacan(dir, "init", "--yes");
+  expect(init.exitCode).toBe(0);
+  const name = dir.split("/").pop();
+  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain('import web from "breacan/web";');
+  const built = breacan(dir, "build");
+  expect(built.stderr).not.toContain("error");
+  expect(built.exitCode).toBe(0);
+  for (const file of ["src/styles/tokens.css", "src/styles/components.css", `ports/tokens/${name}.tokens.json`, `ports/tokens/${name}.resolver.json`, "DESIGN.md"]) expect(built.stdout.split("\n")).toContain(`wrote ${file}`);
+  expect(readFileSync(join(dir, "src/styles/components.css"), "utf8")).toContain(".bc-button");
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
 }, 240_000);
 
 test("add react-native asks one question: --yes installs Apple and Material, and --no-systems neither, so both platforms follow the foundation", () => {

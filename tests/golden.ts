@@ -10,7 +10,7 @@
 // tests/kits.test.ts and scripts/golden.mjs, so it imports nothing from bun:test.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, relative, resolve, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { loadProject, partsOf } from "../packages/core/src/project.ts";
 import { migrateTheme } from "./migrate-theme.ts";
 
@@ -25,7 +25,7 @@ export interface Kit {
   source: string | undefined;
   /** Top-level entries of the checkout to copy; all of it when unset. */
   inputs?: string[];
-  /** Where the new core's css output goes, when the checkout has no breacan.config.ts of its own. */
+  /** Where the new core's Web stylesheet goes, when the checkout has no breacan.config.ts of its own. */
   css?: string;
   /** The addon packages (`@breacan/react-native`) the new core's config lists, when the checkout has no breacan.config.ts of its own. */
   addons?: string[];
@@ -44,7 +44,9 @@ const command = ["bun", join(root, "packages/core/bin/breacan.mjs")];
 export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/obsidian/")) return "obsidian";
   if (path.startsWith("ports/mealie/")) return "mealie";
-  if (/^docs\/playground\/[^/]+\.css$/.test(path) || path === "src/styles/tokens.css" || path.startsWith("src/styles/fonts/")) return "css";
+  // The Web output's files keep the old css output's golden: its stylesheet and fonts, which sit in the stylesheet's
+  // folder (docs/playground/fonts/ beside docs/playground/tokyo-material.css).
+  if (/^docs\/playground\/[^/]+\.css$/.test(path) || path.startsWith("docs/playground/fonts/") || path === "src/styles/tokens.css" || path.startsWith("src/styles/fonts/")) return "css";
   if (path === "DESIGN.md") return "design-md";
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
@@ -68,10 +70,12 @@ export const prepare = (kit: Kit, dir: string) => {
   if (!existsSync(join(dir, "theme.toml"))) writeFileSync(join(dir, "theme.toml"), migrateTheme(source));
   if (!existsSync(join(dir, "breacan.config.ts")) && kit.css) {
     const names = (kit.addons ?? []).map((addon) => addon.split("/").at(-1)!.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase()));
+    const [folder, stylesheet] = [dirname(kit.css), basename(kit.css)];
     writeFileSync(join(dir, "breacan.config.ts"), [
       `import { defineConfig } from "breacan";`,
+      `import web from "breacan/web";`,
       ...(kit.addons ?? []).map((addon, index) => `import ${names[index]} from ${JSON.stringify(addon)};`),
-      `export default defineConfig({ addons: [${names.join(", ")}], options: { breacan: { path: ${JSON.stringify(kit.css)} } } });`,
+      `export default defineConfig({ addons: [web, ${names.join(", ")}], options: { web: { path: ${JSON.stringify(folder)}, stylesheet: ${JSON.stringify(stylesheet)}, components: false } } });`,
       "",
     ].join("\n"));
   }
@@ -83,6 +87,11 @@ export const prepare = (kit: Kit, dir: string) => {
     symlinkSync(join(root, "packages", addon), join(dir, "node_modules/@breacan", addon));
   }
 };
+
+/** The output part that writes a golden addon's files now, where the 0.33 name is gone: the Web output (`web`) writes
+ * what the old css output did, so its golden keeps the name css. */
+const OUTPUT_OF: Record<string, string> = { css: "web" };
+export const outputOf = (addon: string): string => OUTPUT_OF[addon] ?? addon;
 
 /** The names of the output parts the new core has in the prepared project. */
 export const outputNames = async (dir: string): Promise<string[]> => partsOf(await loadProject(dir), "output").map((part) => part.name);
@@ -170,6 +179,30 @@ for (const key of [
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += DAY;
 }
+
+// The core forces no css output: the Web output (breacan/web) writes the stylesheet, so its header names the output web
+// where it named css. Only that line moved.
+const WEB_HEADER = " The header names the output web, where it named css: the Web output writes the stylesheet now.";
+for (const key of ["css/tokyo-material/docs/playground/tokyo-material.css", "css/boombox-design/docs/playground/boombox-design.css"]) {
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += WEB_HEADER;
+}
+// Two files with no frozen digest moved the same way, against the new golden main held. Tokyo Mono's stylesheet:
+// b6f797b8 on main, 9399b008 now. Tokyo Material's fonts.css, which sits beside its stylesheet in docs/playground/fonts/
+// where it sat in src/styles/fonts/: 64b30cd1 on main, 99577e99 now. The font files and licences are byte for byte
+// what they were; fonts.css's header is the one line that differs.
+MOVES["css/tokyo-mono/src/styles/tokens.css"] = `The Web output writes it.${WEB_HEADER}`;
+MOVES["css/tokyo-material/docs/playground/fonts/fonts.css"] = `It moved from src/styles/fonts/ to docs/playground/fonts/, beside the stylesheet.${WEB_HEADER}`;
+
+// Boombox's stylesheet digest was last refreshed at 45c82fc, and no later run set BOOMBOX_DESIGN, so the kit test
+// skipped it while it drifted. Bisected: #252 (0bd16c1) added a tracking variable for each type role. The header
+// rename above is its only other move.
+MOVES["css/boombox-design/docs/playground/boombox-design.css"] += " It gains --type-<role>-tracking: 0px for each of its six type roles (display, title, heading, body, label, caption): the stylesheet writes each role's tracking since #252, which this golden missed because no run set BOOMBOX_DESIGN.";
+
+// Material is a design system now: Web following it writes md-sys.css beside the stylesheet, and the dtcg output
+// md-sys.tokens.json and md-sys.day.tokens.json beside the tokens. Tokyo Material's Web follows Material, so its css and
+// dtcg goldens gain those three files. They are new paths, so no digest moved and MOVES has no entry for them; the
+// 0.33 kit wrote its md.sys names inside the stylesheet and tokens instead, as the entries above say.
 
 // React Native writes one file for each platform that is on, in place of its one tokens.ts.
 for (const platform of ["ios", "android"]) {

@@ -32,8 +32,8 @@ const read = (path: string) => readFileSync(join(dir, path), "utf8");
 test("the build writes the renderer's stylesheet and no page, and the check holds it", () => {
   expect(built.stderr.toString()).toBe("");
   expect(built.exitCode).toBe(0);
-  expect(existsSync(join(dir, "ports/material/components.css"))).toBe(true);
-  expect(existsSync(join(dir, "ports/material/index.html"))).toBe(false);
+  expect(existsSync(join(dir, "docs/playground/components.css"))).toBe(true);
+  expect(existsSync(join(dir, "docs/playground/index.html"))).toBe(false);
   expect(Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: dir }).exitCode).toBe(0);
 });
 
@@ -55,8 +55,8 @@ test("the page draws every component and screen, each section carrying its cover
 });
 
 test("the stylesheet and the page carry Material's anatomy over the web renderer's token rules", () => {
-  expect(read("ports/material/components.css")).toContain("/* Material 3 anatomy */");
-  expect(read("ports/material/components.css")).toContain("--comp-button-root-background");
+  expect(read("docs/playground/components.css")).toContain("/* Material 3 anatomy */");
+  expect(read("docs/playground/components.css")).toContain("--comp-button-root-background");
   expect(drawn).toContain('.bc-chip[data-selected="true"]::before');
 });
 
@@ -72,7 +72,7 @@ test("the page keeps the renderer contract: static specimens, a data-theme pin f
 });
 
 test("the stylesheet raises each part on Material's two-layer shadows and moves on M3 Expressive's springs", () => {
-  const sheet = read("ports/material/components.css");
+  const sheet = read("docs/playground/components.css");
   for (const part of [".bc-card", ".bc-dialog", ".bc-select .bc-select__field::picker(select)"]) expect(sheet).toContain(`\n${part} { box-shadow: 0 calc(`);
   // A card's level 1, 1px high, is material-web's 0 1px 2px key and 0 1px 3px 1px ambient shadows.
   expect(shadowCss("1px")).toContain("color-mix(in srgb, var(--md-sys-color-shadow) 30%, transparent), 0 ");
@@ -105,7 +105,7 @@ test("the base publishes Material's lengths for the spec's tokens: each key is a
     expect(tokenAt(token).$value, token).toBeDefined();
     expect(PROPERTIES[spec.get(path)!.property]!.type).toBe("dimension");
   }
-  const sheet = read("ports/material/components.css");
+  const sheet = read("docs/playground/components.css");
   expect(sheet).toContain("--comp-switch-track-width: 52px;");
   expect(sheet).toContain("--comp-switch-track-height: 32px;");
   expect(sheet).toContain("--comp-button-root-height: 40px;");
@@ -133,17 +133,17 @@ test("the package carries what it reads: its vendored copy equals material/, and
   }
 });
 
-test("the Material outputs follow Web's blend: the springs only with Material's motion, and Material's accent only with its colour", () => {
+test("Material's web files and page follow Web's blend: the springs only with Material's motion, and Material's accent only with its colour", () => {
   const blended = (blend: string) => {
     const at = scratch("breacan-material-blend-");
     cpSync(join(import.meta.dir, "fixtures/tokyo-material"), at, { recursive: true });
-    writeFileSync(join(at, "breacan.config.ts"), `import material from "@breacan/material";\nimport { defineConfig } from "breacan";\nexport default defineConfig({ addons: [material], platforms: { web: ${JSON.stringify(blend)} } });\n`);
+    writeFileSync(join(at, "breacan.config.ts"), `import material from "@breacan/material";\nimport { defineConfig } from "breacan";\nimport web from "breacan/web";\nexport default defineConfig({ addons: [web, material], options: { web: { path: "docs/playground", stylesheet: "tokyo-material.css" } }, platforms: { web: ${JSON.stringify(blend)} } });\n`);
     mkdirSync(join(at, "node_modules/@breacan"), { recursive: true });
     symlinkSync(core, join(at, "node_modules/breacan"));
     symlinkSync(join(import.meta.dir, ".."), join(at, "node_modules/@breacan/material"));
     const result = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: at, stderr: "pipe" });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
-    return { sheet: readFileSync(join(at, "ports/material/components.css"), "utf8"), html: pageOf(at) };
+    return { sheet: readFileSync(join(at, "docs/playground/components.css"), "utf8"), html: pageOf(at) };
   };
   const springs = `--motion-easing-standard: ${springEasing(1, 1600)}`;
   // Theme keeps the theme's motion: no spring in the stylesheet or the page.
@@ -155,4 +155,17 @@ test("the Material outputs follow Web's blend: the springs only with Material's 
   expect(material.html).toContain(springs);
   expect(own.html).toMatch(/:root \{[^}]*--color-accent-default: #7ea6fb;/);
   expect(material.html).toMatch(/:root \{[^}]*--color-accent-default: #(?!7ea6fb)[0-9a-f]{6};/);
+});
+
+test("page() still takes the call shape it had before the Web output wrote the sheet: no sheet, and springs", async () => {
+  const { page, LAYER, SPRINGS } = await import("../src/render.ts");
+  for (const springs of [false, true]) {
+    const html = page({ name: "probe", variables: ":root{}", components: [], springs });
+    expect(html).toStartWith("<!doctype html>");
+    expect(html).toContain(LAYER);
+    expect(html.includes(SPRINGS)).toBe(springs);
+    expect(html).toContain('id="elevation"');
+  }
+  // Without springs, the shape before springs was given: Material's layer alone.
+  expect(page({ name: "probe", variables: ":root{}", components: [] })).not.toContain(SPRINGS);
 });

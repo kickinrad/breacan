@@ -23,7 +23,7 @@ const project = (url = `http://localhost:${server.port}/`) => {
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/website"));
   writeFileSync(join(dir, "theme.toml"), 'name = "bakery"\n\n[roles]\n"color.accent.default" = "site-1"\n');
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport website from "@breacan/website";\nexport default defineConfig({ addons: [website], options: { breacan: { path: "tokens.css" }, "@breacan/website": { url: ${JSON.stringify(url)} } } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport website from "@breacan/website";\nexport default defineConfig({ addons: [web, website], options: { web: { path: ".", components: false }, "@breacan/website": { url: ${JSON.stringify(url)} } } });\n`);
   return dir;
 };
 // Async: the page is served by this process.
@@ -59,7 +59,7 @@ test("breacan site reads the page into a snapshot; builds read it, give the acce
 test("a built site token still carries its needs-review marker, in the DTCG file", async () => {
   const dir = project();
   await breacan(dir, "site");
-  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace("addons: [website]", 'addons: [website, dtcg]').replace('import website', 'import dtcg from "breacan/dtcg";\nimport website'));
+  writeFileSync(join(dir, "breacan.config.ts"), readFileSync(join(dir, "breacan.config.ts"), "utf8").replace("addons: [web, website]", "addons: [web, website, dtcg]").replace('import website', 'import dtcg from "breacan/dtcg";\nimport website'));
   expect((await breacan(dir, "build")).stderr).toBe("");
   const tokens = JSON.parse(readFileSync(join(dir, "ports/tokens/bakery.tokens.json"), "utf8"));
   expect(tokens.site.color["1"].$extensions).toEqual({ "com.kickinrad.breacan": { "needs-review": true } });

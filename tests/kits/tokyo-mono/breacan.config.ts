@@ -2,16 +2,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The new core's config for the kit: the same three outputs, in the same places.
+// The new core's config for the kit: the same outputs, in the same places, with the Web output's stylesheet where the
+// core's css output wrote it and no components.css, which the kit did not write.
 import { defineConfig } from "breacan";
+import web from "breacan/web";
 import mealie from "@breacan/mealie";
 import obsidian from "@breacan/obsidian";
 import template from "@breacan/template";
 
 export default defineConfig({
-  addons: [template, obsidian, mealie],
+  addons: [web, template, obsidian, mealie],
   paths: { version: "VERSION" },
   options: {
+    web: { components: false },
     "@breacan/template": { from: "templates", to: "." },
     "@breacan/obsidian": {
       path: "ports/obsidian/tokyo-mono",

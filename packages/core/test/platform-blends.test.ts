@@ -33,7 +33,7 @@ const project = (platforms?: string) => {
   symlinkSync(core, join(dir, "node_modules/breacan"));
   writeFileSync(join(dir, "theme.toml"), THEME);
   writeFileSync(join(dir, "stand-ins.ts"), ADDON);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [standIns]${platforms ? `, platforms: ${platforms}` : ""} });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nexport default defineConfig({ addons: [web, standIns], options: { web: { components: false } }${platforms ? `, platforms: ${platforms}` : ""} });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -99,10 +99,10 @@ test("a blend for an unknown platform, an unknown follows and a bad blend each f
   expect(breacan(off, "blend", "android", "branded").stderr).toContain('blend: "android" is not a platform that is on here (platforms: web, ios)');
 });
 
-// A project with the core's css output alone, which runs on Web only.
+// A project with the Web output alone, which runs on Web only.
 const webOnly = (config: string) => {
   const dir = project();
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nexport default defineConfig(${config});\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nexport default defineConfig(${config.replace(/^\{/, "{ addons: [web],")});\n`);
   return dir;
 };
 
@@ -125,8 +125,9 @@ test("a platform only the config switches on still fails on a bad blend or an un
   const off = webOnly("{ platforms: { ios: false } }");
   expect(breacan(off, "build").stderr).toBe("");
   expect(Object.keys(report(off).platforms)).toEqual(["web"]);
-  const none = webOnly("{ options: { breacan: { css: false } } }");
-  expect(breacan(none, "blend").stdout).toBe("no platform is on here; add an output that runs on one, such as the css output for web, or name one under platforms in breacan.config.ts\n");
+  const none = project();
+  writeFileSync(join(none, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({});\n');
+  expect(breacan(none, "blend").stdout).toBe("no platform is on here; add an output that runs on one, such as breacan/web, the Web output, for web, or name one under platforms in breacan.config.ts\n");
 });
 
 test("a contract 1 field fails by name, saying what replaced it", () => {
@@ -266,17 +267,17 @@ test("a kit with an old [platform.<name>] table fails the theme that starts from
 
 test("blend with no platform on says so", () => {
   const dir = project();
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({ options: { breacan: { css: false } } });\n');
-  expect(breacan(dir, "blend").stdout).toContain("no platform is on here; add an output that runs on one, such as the css output for web");
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nexport default defineConfig({});\n');
+  expect(breacan(dir, "blend").stdout).toContain("no platform is on here; add an output that runs on one, such as breacan/web, the Web output, for web");
 });
 
-test("web: false leaves out every web output, the web renderer with the stylesheet it draws on", () => {
+test("web: false leaves out every web output, the Web output's stylesheet and components.css with it", () => {
   const dir = project("{ web: false }");
-  writeFileSync(join(dir, "breacan.config.ts"), read(dir, "breacan.config.ts").replace('import standIns from "./stand-ins.ts";', 'import standIns from "./stand-ins.ts";\nimport web from "breacan/web";').replace("addons: [standIns]", "addons: [web, standIns]"));
+  writeFileSync(join(dir, "breacan.config.ts"), read(dir, "breacan.config.ts").replace("options: { web: { components: false } }", "options: {}"));
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
   expect(built.stdout).not.toContain("tokens.css");
-  expect(built.stdout).not.toContain("ports/web");
+  expect(built.stdout).not.toContain("components.css");
   expect(Object.keys(report(dir).platforms)).toEqual(["ios", "android"]);
 });
 
@@ -311,7 +312,7 @@ export default defineAddon({ name: "probe", parts: [defineCommand({ name: "probe
 const drawing = (platforms: string) => {
   const dir = project(platforms);
   writeFileSync(join(dir, "probe.ts"), PROBE);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [standIns, probe], platforms: ${platforms} });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [web, standIns, probe], platforms: ${platforms} });\n`);
   expect(breacan(dir, "build").stderr).toBe("");
   return (...args: string[]) => JSON.parse(breacan(dir, "probe", ...args).stdout) as { html?: string; error?: string };
 };
@@ -336,7 +337,7 @@ test("render refuses a platform that is off or that the renderer does not draw, 
   const dir = project();
   writeFileSync(join(dir, "probe.ts"), PROBE);
   writeFileSync(join(dir, "stand-ins.ts"), ADDON.replace('defineOutput({ name: "app",', 'defineOutput({ name: "pane", platforms: ["ios"], draws: ["ios"], write: () => [], render: () => ({ html: "", anatomy: {} }) }),\n  defineOutput({ name: "app",'));
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [standIns, probe] });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport standIns from "./stand-ins.ts";\nimport probe from "./probe.ts";\nexport default defineConfig({ addons: [web, standIns, probe] });\n');
   expect(JSON.parse(breacan(dir, "probe", "pane", "android").stdout).error).toBe('the renderer of the output "pane" does not draw android (it draws: ios)');
 });
 

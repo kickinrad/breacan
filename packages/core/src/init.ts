@@ -8,8 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { addonModule, buildFresh, install, installable } from "./add.ts";
-import type { Addon, BasePart } from "./addon.ts";
-import { builtins } from "./builtins.ts";
+import type { Addon, BasePart, OptionSpec } from "./addon.ts";
 import dtcg from "./dtcg.ts";
 import web from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
@@ -26,7 +25,7 @@ const NOTES = "notes.md";
 const SNAPSHOT = "design/site.json";
 const DESIGN_MD = "@breacan/design-md";
 const STUDIO = "@breacan/studio";
-// The core's web renderer, which draws a platform in studio when its system has no renderer of its own.
+// The Web output, which writes the stylesheet: init wires it, and a project that leaves it out has no CSS file.
 const WEB = "breacan/web";
 
 export const INIT_FLAGS = {
@@ -42,12 +41,14 @@ Sets up the current folder: installs breacan and the addons, writes ${THEME} and
 
 ${describeFlags(INIT_FLAGS)}`;
 
-// The files a first build writes with no addon beyond the ones init always wires: the receipt, the css output, the
-// dtcg output and the web renderer's, at the paths their options default to. Another addon's files are not known until
-// it is installed.
+// The files a first build writes with no addon beyond the ones init always wires: the receipt, the Web output's
+// stylesheet and components.css, and the dtcg output's, at the paths their options default to. Another addon's files,
+// and the font files, are not known until it is installed.
 const planned = (name: string) => {
-  const folder = (addon: Addon, part: string) => addon.parts.find((each) => each.name === part)!.options!.path.default as string;
-  return [RECEIPT, folder(builtins, "css"), join(folder(dtcg, "dtcg"), `${name}.tokens.json`), join(folder(dtcg, "dtcg"), `${name}.resolver.json`), join(folder(web, "web"), "components.css")];
+  const defaults = (addon: Addon, part: string) => Object.fromEntries(Object.entries(addon.parts.find((each) => each.name === part)!.options!).map(([key, spec]) => [key, (spec as OptionSpec).default])) as Record<string, string>;
+  const { path, stylesheet } = defaults(web, "web");
+  const tokens = defaults(dtcg, "dtcg").path!;
+  return [RECEIPT, join(path!, stylesheet!), join(path!, "components.css"), join(tokens, `${name}.tokens.json`), join(tokens, `${name}.resolver.json`)];
 };
 
 type Source =

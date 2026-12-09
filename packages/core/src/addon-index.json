@@ -9,11 +9,10 @@
   {
     "name": "@breacan/apple",
     "type": "official",
-    "description": "Apple base and iOS output: Apple's values as the core roles, iOS's blend and the iOS component renderer.",
+    "description": "Apple HIG as a design system: its values as the core roles, an iOS renderer and the increased-contrast check.",
     "repository": "https://github.com/kickinrad/breacan",
     "parts": [
-      "base:apple",
-      "output:apple"
+      "base:apple"
     ]
   },
   {
@@ -35,12 +34,10 @@
   {
     "name": "@breacan/material",
     "type": "official",
-    "description": "Material 3: a base, the md.sys names and a Material renderer.",
+    "description": "Material 3 as a design system: its values, a renderer, and md-sys and components.css where Web follows it.",
     "repository": "https://github.com/kickinrad/breacan",
     "parts": [
-      "base:material",
-      "output:md-sys",
-      "output:material"
+      "base:material"
     ]
   },
   {

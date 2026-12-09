@@ -27,7 +27,7 @@ const project = (options = "{}", theme?: string) => {
   symlinkSync(core, join(dir, "node_modules/breacan"));
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/react-native"));
   if (theme !== undefined) writeFileSync(join(dir, "theme.toml"), theme);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport reactNative from "@breacan/react-native";\nexport default defineConfig({ addons: [reactNative], options: { breacan: { path: "styles/tokens.css" }, "@breacan/react-native": ${options} } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport reactNative from "@breacan/react-native";\nexport default defineConfig({ addons: [web, reactNative], options: { web: { path: "styles", components: false }, "@breacan/react-native": ${options} } });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -169,14 +169,14 @@ const platformProject = (theme: string) => {
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(here, "../../material"), join(dir, "node_modules/@breacan/material"));
   writeFileSync(join(dir, "apple.ts"), APPLE);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport material from "@breacan/material";\nimport reactNative from "@breacan/react-native";\nimport apple from "./apple.ts";\nexport default defineConfig({ addons: [material, apple, reactNative], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport material from "@breacan/material";\nimport reactNative from "@breacan/react-native";\nimport apple from "./apple.ts";\nexport default defineConfig({ addons: [web, material, apple, reactNative], options: { web: { path: "styles", components: false } } });\n`);
   return dir;
 };
 const TWO_PLATFORMS = 'name = "multi"\n\n[modes]\ndefault = "light"\nscheme = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[system.apple.roles]\n"apple.tint" = "#112233"\n\n[system.material.roles]\n"md.sys.color.surface-bright" = "#f1f1f1"\n';
 
 const withPlatforms = (dir: string, platforms: string) => {
   const config = join(dir, "breacan.config.ts");
-  writeFileSync(config, readFileSync(config, "utf8").replace("options: { breacan:", `platforms: ${platforms}, options: { breacan:`));
+  writeFileSync(config, readFileSync(config, "utf8").replace("options: { web:", `platforms: ${platforms}, options: { web:`));
 };
 
 test("each file holds its own platform's family: Apple's tokens on iOS, Material's on Android", async () => {

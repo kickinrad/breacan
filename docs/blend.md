@@ -10,7 +10,7 @@ Each platform a project builds for has one blend. The blend says how much of its
 
 ## Platforms
 
-The platforms are `web`, `ios` and `android`. A platform is on when an installed output runs on it or `breacan.config.ts` names it. The `css` output runs on `web`, `@breacan/apple`'s on `ios`, and `@breacan/react-native`'s on `ios` and `android`. To switch on a platform no output runs on, name it: `platforms: { ios: "theme", android: "theme" }`. Studio then previews it, and no file is written for it.
+The platforms are `web`, `ios` and `android`. A platform is on when an installed output runs on it or `breacan.config.ts` names it. The Web output (`breacan/web`) runs on `web`, and `@breacan/react-native`'s on `ios` and `android`. A design system such as `@breacan/apple` has no output, so it switches no platform on: a project with Apple and no other iOS output names iOS, `platforms: { ios: "theme" }`. To switch on a platform no output runs on, name it: `platforms: { ios: "theme", android: "theme" }`. Studio then previews it, and no file is written for it.
 
 A platform follows a design system (see [Design systems](platforms.md#design-systems)). Tartan is Breacán's own, always installed, and the foundation when the theme names none. A platform follows its default system when that is installed: Apple for `ios`, Material 3 for `android`. Otherwise it follows the theme's foundation. `web` has no default system, so it follows the foundation.
 
@@ -64,7 +64,7 @@ Four presets name the common blends.
 
 A blend is a preset, then each part that differs from it, comma-separated: `"branded, colour=apple"` is Branded with Apple's colour. `breacan blend` writes the nearest preset and the fewest parts. At `theme`, the platform draws the theme as it is.
 
-The Material outputs write only where Web follows Material, and follow Web's blend beyond the tokens:
+Material's own files (`components.css` and `md-sys.css` from the Web output, `md-sys.tokens.json` from the DTCG output) are written only where Web follows Material, and follow Web's blend beyond the tokens:
 
 - Material's colour harmonizes Material's status colours toward your theme's primary, as Material does on Android ([Harmonize colors](https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors), `Blend.harmonize` in material-color-utilities). A status whose harmonized colours would break a contrast rule in a mode keeps Material's own there, and the build warns. Your colour harmonizes nothing: the status colours stay as your theme sets them.
 - Material's motion moves each component on the M3 Expressive springs: `md.sys.motion.spring.expressive.default.effects` for a colour change and `md.sys.motion.spring.expressive.fast.spatial` for the switch's thumb (androidx's `ExpressiveMotionTokens.kt`, vendored in `material/material.tokens.json`). Your motion keeps your theme's easing and durations.

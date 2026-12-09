@@ -22,7 +22,7 @@ const project = (options: string) => {
   symlinkSync(join(here, ".."), join(dir, "node_modules/@breacan/image"));
   copyFileSync(join(here, "bands.png"), join(dir, "bands.png"));
   writeFileSync(join(dir, "theme.toml"), 'name = "bands"\n\n[roles]\n"color.fill.muted" = "image-1"\n"color.border.default" = "image-2"\n');
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport image from "@breacan/image";\nexport default defineConfig({ addons: [image], options: { breacan: { path: "tokens.css" }, "@breacan/image": ${options} } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport image from "@breacan/image";\nexport default defineConfig({ addons: [web, image], options: { web: { path: ".", components: false }, "@breacan/image": ${options} } });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {

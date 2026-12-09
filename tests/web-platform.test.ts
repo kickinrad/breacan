@@ -57,7 +57,7 @@ export default defineAddon({ name: "wide", parts: [defineBase({ name: "wide", ba
   writeFileSync(join(dir, "theme.toml"), 'name = "wide"\n');
   const built = breacan(dir, "build");
   expect(built.stderr).toBe("");
-  expect(read(dir, "ports/web/components.css")).toContain("73px");
+  expect(read(dir, "src/styles/components.css")).toContain("73px");
 });
 
 test("Web follows Tartan by name on Tokyo Material, a theme founded on Material, and takes Tartan's family", () => {

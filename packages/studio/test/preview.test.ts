@@ -7,7 +7,7 @@
 // breacan.config.ts and draws again; the config alone says which system a platform follows and which are off. A project
 // that `breacan init --yes` made, from a local registry, shows a button in a browser.
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
@@ -152,7 +152,7 @@ test("iOS set to follow Material in the config draws in Material's components, a
 });
 
 test("a theme on no other system shows Tartan above Web, with no blend to move", async () => {
-  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { breacan: { path: "styles/tokens.css" } } });\n`);
+  const dir = project(`import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, studio], options: { web: { path: "styles" } } });\n`);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   expect(await columns(page)).toEqual(["web"]);
@@ -195,3 +195,24 @@ test("a project breacan init --yes made shows a button in Preview, inside a brow
     server.kill();
   }
 }, 300_000);
+
+test("with Apple and no React Native, Preview draws iOS only where the config names it, in Apple's renderer", async () => {
+  const config = (platforms: string) => `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport apple from "@breacan/apple";\nimport studio from "@breacan/studio";\nexport default defineConfig({ addons: [web, apple, studio], options: { web: { path: "styles" } }${platforms} });\n`;
+  const dir = project(config(', platforms: { ios: "theme" }'));
+  unlinkSync(join(dir, "node_modules/@breacan/react-native"));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url, server } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  expect(await columns(page)).toEqual(["web", "ios"]);
+  expect(await page.getAttribute('iframe[data-platform="ios"]', "data-renderer")).toBe("apple");
+  expect(await (await frameOf(page, "ios")).$('[data-component="button"]')).not.toBeNull();
+  await page.close();
+  server.kill();
+  // Apple is a design system with no output: without the config naming iOS, no output runs on it, and it is off.
+  writeFileSync(join(dir, "breacan.config.ts"), config(""));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const plain = await studio(dir);
+  const off = await open(`${plain.url}#view=component&name=button`);
+  expect(await columns(off)).toEqual(["web"]);
+  await off.close();
+});

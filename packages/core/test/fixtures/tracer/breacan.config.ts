@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { defineConfig } from "breacan";
+import web from "breacan/web";
 
 export default defineConfig({
-  options: { breacan: { path: "styles/tokens.css" } },
+  addons: [web],
+  options: { web: { path: "styles", components: false } },
 });
