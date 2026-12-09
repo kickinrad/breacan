@@ -1,6 +1,6 @@
 {
   "name": "@breacan/agy",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Breacán AGY addon: an Antigravity plugin for the theme.",
   "type": "module",
   "license": "Apache-2.0",
