@@ -51,7 +51,7 @@ const breakable = (text) => text.split(/(?<=[./\]])|(?=\[)/).flatMap((piece, at)
 // Inline code in guidance text, between backticks.
 const inline = (text) => text.split(/`([^`]+)`/).map((piece, at) => (at % 2 ? make("code", { text: piece }) : piece.replace(/\*\*([^*]+)\*\*/g, "$1")));
 
-// A role links to its row of All values, which opens with the role's control and the focus on it.
+// A role links to its row of Tokens, which opens with the role's control and the focus on it.
 const roleLink = (role, mode, text = role) => make("a", { href: `#${new URLSearchParams({ view: "values", mode })}`, onclick: () => openRow(role) }, ...breakable(text));
 const partLink = (target, text) => (target ? make("a", { href: `#${new URLSearchParams(target)}` }, ...breakable(text)) : text);
 

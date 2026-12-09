@@ -32,24 +32,21 @@ const chrome = () => {
 };
 beforeAll(async () => { browser = await chromium.launch({ executablePath: chrome() }); }, 60_000);
 
-// Every colour option of mealie, each a palette entry of the fixture's day and night modes.
-const MEALIE = `{ path: "ports/harbour", primary: "sea", accent: "sea", secondary: "sea", success: "sea", info: "sea", warning: "sea", error: "sea", stars: "sea",
-  surface: "shade", "surface-container-low": "shade", "surface-container": "shade", "surface-container-high": "shade", "surface-container-highest": "ink", "on-surface": "ink", "on-surface-variant": "ink" }`;
 // Three panels of the project's own addon: one throws, one never answers, one holds a script that asks studio to write.
 const config = (more = "") => `import { appendFileSync } from "node:fs";
 import { defineAddon, defineConfig, defineOutput } from "breacan";
 import web from "breacan/web";
-import designMd from "@breacan/design-md";
-import mealie from "@breacan/mealie";
 import studio from "@breacan/studio";
 const none = () => [];
+// An addon that is not the project's own, with a panel.
+const shipped = defineAddon({ name: "shipped", parts: [defineOutput({ name: "shipped", write: none, panel: { title: "Shipped", page: () => ({ html: "<p>shipped</p>" }) } })] });
 const odd = defineAddon({ name: "odd", own: true, parts: [
   defineOutput({ name: "broken", write: none, panel: { title: "Broken", page: () => { throw new Error("the sea is dry"); } } }),
   defineOutput({ name: "stuck", write: none, panel: { title: "Stuck", page: () => new Promise(() => {}) } }),
   defineOutput({ name: "probe", write: none, panel: { title: "Probe", page: () => ({ html: "<!doctype html><body><p>probe</p><script>fetch('/api/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'day', table: 'roles', key: 'color.border.strong', value: 'sea' }) })</script></body>" }) } }),
   ${more}
 ] });
-export default defineConfig({ addons: [web, designMd, mealie, odd, studio], options: { web: { path: "styles" }, "@breacan/mealie": ${MEALIE} } });
+export default defineConfig({ addons: [web, shipped, odd, studio], options: { web: { path: "styles" } } });
 `;
 
 const project = (more = "") => {
@@ -58,10 +55,8 @@ const project = (more = "") => {
   cpSync(join(here, "fixture"), dir, { recursive: true });
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(core, join(dir, "node_modules/breacan"));
-  for (const [name, path] of [["studio", ".."], ["design-md", "../../design-md"], ["mealie", "../../mealie"]]) symlinkSync(join(here, path!), join(dir, `node_modules/@breacan/${name}`));
+  for (const [name, path] of [["studio", ".."]]) symlinkSync(join(here, path!), join(dir, `node_modules/@breacan/${name}`));
   writeFileSync(join(dir, "breacan.config.ts"), config(more));
-  // A palette entry no role reads, which night sets apart from day, so mealie's dark theme differs from its light one.
-  writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('sea = "#6cb6ff"', 'sea = "#6cb6ff"\nshade = "#101820"').replace('sea = "#0b5cad"', 'sea = "#0b5cad"\nshade = "#dfe6ee"'));
   return dir;
 };
 const studio = async (dir: string) => {
@@ -101,10 +96,10 @@ test("the project's own panels list by title under Project, and an output's pane
   const url = await studio(project());
   const page = await open(url);
   expect(await page.$$eval("#navigator section:has(h2:text-is('Panels')) a", (links) => links.map((link) => link.textContent))).toEqual(["Broken", "Stuck", "Probe"]);
-  expect(await page.$$eval("#navigator a", (links) => links.map((link) => link.textContent))).not.toContain("Mealie");
-  await page.goto(`${url}#view=project-panel&name=mealie`);
+  expect(await page.$$eval("#navigator a", (links) => links.map((link) => link.textContent))).not.toContain("Shipped");
+  await page.goto(`${url}#view=project-panel&name=shipped`);
   await page.waitForSelector("#status.problem");
-  expect(await page.textContent("#status.problem")).toBe('No panel "mealie". Showing broken.');
+  expect(await page.textContent("#status.problem")).toBe('No panel "shipped". Showing broken.');
   await page.close();
 }, 60_000);
 

@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
 
 The page has a header, a navigator and the views. The header shows the theme's name, its foundation ("Foundation: Material 3", or "Foundation: Tartan" on the built-in one) and the kits it uses by name, the mode switch, and a check badge. The badge shows only when something fails. It counts the problems `breacan check` finds, or says the build fails when the check stops at the build, and opens the review panel on the place that shows (see [Review](#review)). Studio's own chrome takes the scheme of the mode the header shows.
 
-The navigator lists three places: Theme, Preview and Files. A fourth, Project, shows only when the project's own addon adds a screen, a panel or an action. Each place's link opens its first page. While a place is open, its other pages show under it: All values under Theme, and the project's own screens, panels and actions under Project. Preview lists its own pages in its panel.
+The navigator lists three places: Theme, Preview and Files. A fourth, Project, shows only when the project's own addon adds a screen, a panel or an action. Each place's link opens its first page. While a place is open, its other pages show under it: Tokens under Theme, and the project's own screens, panels and actions under Project. Preview lists its own pages in its panel.
 
 A view's page names its place (`client/navigator.js`). Studio names each design system from `src/names.ts`: Tartan, Material 3, Apple HIG, Fluent 2, and another by its own name.
 
@@ -18,7 +18,7 @@ The Files page has a card for each of the project's outputs that writes a file (
 
 Under that sit the output's files, each opening as plain text. The files at the top of the folder they share come first, then the nested ones, each level in path order. Past five, the rest fold. The files under a `fonts/` folder fold apart, behind one closed "N font files" line. Each file of an app names its platform: the one its path names, such as `tokens.ios.ts`, else each platform that is on that the output runs on.
 
-All values, under Theme, lists the core roles and the palette colours in the header's mode (`GET /api/tokens`). It filters first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by the sources that kind holds. Each row has the value's name, the value and one source badge: the theme's name ("This theme" when theme.toml has none), a kit by its name, or the foundation's. A text style is one row per field, so each value has one source. While the theme does not build, the rows are the last good build's, with a line that says so.
+Tokens, under Theme, lists the core roles and the palette colours in the header's mode (`GET /api/tokens`). It filters first by kind (Colour, Type, Shape, Space, Motion, Elevation, Icons), then by the sources that kind holds. Each row has the value's name, the value and one source badge: the theme's name ("This theme" when theme.toml has none), a kit by its name, or the foundation's. A text style is one row per field, so each value has one source. While the theme does not build, the rows are the last good build's, with a line that says so.
 
 The sources come from `breacan check --json` (see [check --json](commands.md#check---json)); a value with no entry is the foundation's. Two sources with the same name, such as a kit with the theme's own name, read apart, and filter apart.
 
@@ -59,7 +59,7 @@ A panel file's path must be relative. It may start with one `./` but has no othe
 
 Studio opens on the Theme page, a specimen of the theme from `GET /api/theme`. A fact that cannot be read says why beside the others. The head shows the theme's name in its display face, its foundation and kits, and the check's verdict.
 
-Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: the theme's, each kit's, and the foundation's, from the sources `report()` gives. A role links to its row of All values, with its control open.
+Colour roles draws each mode on its own surface, side by side. Each role shows a sample of its colour with the text that reads on it, its name and its value. A line counts who set the roles: the theme's, each kit's, and the foundation's, from the sources `report()` gives. A role links to its row of Tokens, with its control open.
 
 The palette shows each colour in every mode side by side, grouped by what its roles colour: accents, status colours, surfaces and text, on colours, and those no role uses. Each names its source. Picking one opens its editor in the mode the header shows, which names the modes an edit reaches and how many roles it colours. A refused edit's reason shows in that editor. A form below the palette adds a colour in that mode. It refuses a name the palette has and a missing hex before it sends anything.
 
@@ -69,7 +69,7 @@ Guidance shows the [guidance chain](glossary.md) as headings, paragraphs and lis
 
 Check, under the head when there are problems, lists each problem `breacan check` finds. It reads them afresh whenever the page asks, so a file edited by hand shows without a build. A contrast problem is one folded row per role. It folds the surfaces the role fails on, with the ratio it needs, and each mode and platform it fails in, with that place's own ratio.
 
-A row also names the component parts the role reaches, each linking to the inspector. The role links to its row of All values, with its field focused. The build's own message shows once, as one line.
+A row also names the component parts the role reaches, each linking to the inspector. The role links to its row of Tokens, with its field focused. The build's own message shows once, as one line.
 
 Studio reads `breacan.config.ts` again when that file changes. So the badge counts what `breacan check` prints, and a config that does not load is the problem it shows.
 
@@ -101,7 +101,7 @@ The frames mark the inspected part with a solid outline. A dashed one marks each
 
 An edit that does not build, such as one that breaks a contrast floor, keeps the refused value in the field, marked invalid. The reason shows once, by the field: this part's failing pair first, and the build's other lines folded behind "and N more". An edit studio does not answer, or cannot reach, says its outcome is unknown and offers to read the theme again.
 
-Every edit, from the inspector, the palette or All values, is in the chosen mode. It writes the theme's plain tables for the default mode, or `[modes.<mode>.palette]` and `[modes.<mode>.roles]` for another. A theme with no `[modes]` of its own has one set of tables for every mode. A role set back to "As it starts" loses its line.
+Every edit, from the inspector, the palette or Tokens, is in the chosen mode. It writes the theme's plain tables for the default mode, or `[modes.<mode>.palette]` and `[modes.<mode>.roles]` for another. A theme with no `[modes]` of its own has one set of tables for every mode. A role set back to "As it starts" loses its line.
 
 Each edit changes one line of theme.toml (`packages/core/src/toml-edit.ts`, which `breacan review` shares). A key already set keeps its spelling and comment. A new key joins its own table in the spelling the table uses, or a new table beside its kin. Studio writes the new text to a file beside theme.toml's real path, with its mode, and renames it over the old one, so a crash never leaves theme.toml half written. A symlinked theme.toml stays a link. Then studio builds, as `breacan build` does, and every open page reloads its frames. An edit whose build fails puts theme.toml back as it was and shows the build's message. A blend change's build that runs past two minutes is stopped and fails the same way, saying so, so a stuck addon cannot hold later edits (`BREACAN_BUILD_TIMEOUT` sets the seconds).
 
@@ -111,7 +111,7 @@ The server answers only to `127.0.0.1` and `localhost` on its port, so a DNS-reb
 
 ## Review
 
-Review is a panel at the side of any place. The header's check badge opens it, and shows only when something fails; Close shuts it. It lists every problem `breacan check` finds, the core's and each addon's check (its kind reads as the check and its addon, such as "Brand · app"). Each problem shows Fix, Edit and Approve, and one it lacks shows disabled with its reason, such as "No automatic fix". Fix sets the value the problem names. Edit goes to the role's row of All values, and names the file for any other problem. Approve takes a reason a person types, and writes it through the same core path as [`breacan review`](commands.md#review). An approval with no reason is never sent, and studio never answers for the person. An approval recorded with no reason yet shows as pending until one is given. Fix and Approve rebuild, and the list redraws only when the problems change, so a reason being typed stays.
+Review is a panel at the side of any place. The header's check badge opens it, and shows only when something fails; Close shuts it. It lists every problem `breacan check` finds, the core's and each addon's check (its kind reads as the check and its addon, such as "Brand · app"). Each problem shows Fix, Edit and Approve, and one it lacks shows disabled with its reason, such as "No automatic fix". Fix sets the value the problem names. Edit goes to the role's row of Tokens, and names the file for any other problem. Approve takes a reason a person types, and writes it through the same core path as [`breacan review`](commands.md#review). An approval with no reason is never sent, and studio never answers for the person. An approval recorded with no reason yet shows as pending until one is given. Fix and Approve rebuild, and the list redraws only when the problems change, so a reason being typed stays.
 
 `GET /api/review` gives the problems with their fixes and approvals, and `POST /api/review` takes `{ fix: <id> }` or `{ approve: <id>, reason }`. Both come from the studio page only.
 

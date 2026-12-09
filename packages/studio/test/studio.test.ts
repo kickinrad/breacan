@@ -173,9 +173,9 @@ test("the navigator holds exactly Theme, Preview and Files on a kit with nothing
   // The fixture adds no screen, panel or action of its own, so Project is not a place.
   expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
   expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
-  // Theme's pages: the specimen and All values; Review is a panel the badge opens.
+  // Theme's pages: the specimen and Tokens; Review is a panel the badge opens.
   await page.click('#navigator a.place[data-place="theme"]');
-  expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["All values"]);
+  expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["Tokens"]);
   const visible = () => page.isVisible("#inspector");
   for (const [view, region] of [["theme", "theme"], ["values", "values"], ["files", "files"]]) {
     await page.goto(`${url}#view=${view}`);

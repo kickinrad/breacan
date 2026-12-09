@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* The All values page: two rows of filters over one list, and an open row's control under it. */
+/* The Tokens page: two rows of filters over one list, and an open row's control under it. */
 /* A chip's edge reads at 3:1 on the page's surface in both schemes. */
 .values { --chip-line: oklch(50% 0.012 80); }
 :root[data-scheme="dark"] .values { --chip-line: oklch(62% 0.012 80); }

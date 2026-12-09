@@ -16,7 +16,7 @@ bunx breacan add studio
 
 ## Usage
 
-The inspector, the Theme page's palette and All values set roles and palette colours back into `theme.toml`, one line each, then rebuild and reload. `--dev <url>` adds a frame of the project's own pages from its dev server.
+The inspector, the Theme page's palette and Tokens set roles and palette colours back into `theme.toml`, one line each, then rebuild and reload. `--dev <url>` adds a frame of the project's own pages from its dev server.
 
 `breacan init` installs it. In a project made before, add it with `breacan add studio`:
 
