@@ -28,7 +28,7 @@ const ACTION_FLAGS = {
 } as const;
 
 const LINT_FLAGS = {
-  rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as the agent-plugin's breacan.rules.json. Repeat it for each file." },
+  rules: { type: "string", multiple: true, value: "file", description: "A data rules file an addon wrote, such as a coding-agent addon's breacan.rules.json. Repeat it for each file." },
 } as const;
 
 // The css output's options, under `breacan` until the Web output took the stylesheet. Each fails with the block to write

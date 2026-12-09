@@ -1,7 +1,7 @@
 {
   "name": "@breacan/agent-plugin",
   "version": "0.0.0",
-  "description": "The Breacán agent-plugin addon.",
+  "description": "Retired: use @breacan/claude, @breacan/codex and @breacan/agy, one addon per coding agent.",
   "type": "module",
   "license": "Apache-2.0",
   "author": "William Tierney <wils@bestfootforward.business>",

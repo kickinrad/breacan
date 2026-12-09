@@ -8,10 +8,28 @@
       "package-name": "@breacan/agent-plugin",
       "initial-version": "0.1.0"
     },
+    "packages/agy": {
+      "release-type": "node",
+      "component": "agy",
+      "package-name": "@breacan/agy",
+      "initial-version": "0.1.0"
+    },
     "packages/apple": {
       "release-type": "node",
       "component": "apple",
       "package-name": "@breacan/apple",
+      "initial-version": "0.1.0"
+    },
+    "packages/claude": {
+      "release-type": "node",
+      "component": "claude",
+      "package-name": "@breacan/claude",
+      "initial-version": "0.1.0"
+    },
+    "packages/codex": {
+      "release-type": "node",
+      "component": "codex",
+      "package-name": "@breacan/codex",
       "initial-version": "0.1.0"
     },
     "packages/core": {

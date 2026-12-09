@@ -1,0 +1,6 @@
+name: "@breacan/codex"
+type: official
+description: "Codex output: a Codex plugin with the theme's skill."
+repository: https://github.com/kickinrad/breacan
+parts:
+  - output:codex

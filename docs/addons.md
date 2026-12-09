@@ -247,10 +247,10 @@ An output's `output(name)` returns the files another output writes, as it wrote 
 An output that reads the Web output's files takes them by role through `readWeb` from `breacan/web`, never by their place in `output("web")`:
 
 ```ts
-readWeb(context: { output }, when: { by: string; ifPresent?: boolean }): Promise<{ stylesheet: OutputFile; components?: OutputFile } | undefined>
+readWeb(context: { output }, when: { by: string; ifPresent?: boolean }): Promise<{ stylesheet: OutputFile; components?: OutputFile; system: OutputFile[] } | undefined>
 ```
 
-`readWeb(context, { by: "tailwind" })` gives the stylesheet, and `components.css` as `components` unless the config sets `components: false`. It confirms the project's output named `web` is `breacan/web`'s, and fails naming `by` when it is another output of that name. A project without the Web output, or with Web switched off, fails saying to add it, with the import and the `addons` line. With `ifPresent: true` it gives `undefined` there instead. Tailwind and Claude Design read the stylesheet through it.
+`readWeb(context, { by: "tailwind" })` gives the stylesheet, and `components.css` as `components` unless the config sets `components: false`. `system` is the web files of the design system Web follows, from its `webFiles` hook, in the order Web writes them, such as Material's `md-sys.css`; it is empty for Tartan. The font files are not among them. It confirms the project's output named `web` is `breacan/web`'s, and fails naming `by` when it is another output of that name. A project without the Web output, or with Web switched off, fails saying to add it, with the import and the `addons` line. With `ifPresent: true` it gives `undefined` there instead. Tailwind reads the stylesheet through it, and Claude Design all three.
 
 An addon's `needs` lists the addons whose outputs it reads, each as `breacan add` takes it, such as `needs: ["web"]` for Tailwind. `breacan add` wires each one the config lacks before the addon. It follows `needs` one level: it wires the needs of the addon it adds, and not the needs of those, so an addon whose need has needs of its own lists them too. A `needs` that is not a list of names fails when the project loads, naming the addon.
 
@@ -290,3 +290,34 @@ Two outputs ship as separate packages, each with the option `path`:
 
 - `@breacan/tailwind` writes Tailwind v4 theme variables in two blocks (default `src/styles/tailwind.css`) and names the Web output's stylesheet in its header, so it needs `web` in `addons` (`needs: ["web"]`, which `breacan add tailwind` wires). A colour keeps its runtime name, `--color-surface-default`, which is already Tailwind's, and holds the value in `@theme`. A variable that named itself would loop. The utility reads the same variable the stylesheet overrides per mode and per `[data-theme]` pin. Every other role points at the runtime variable in `@theme inline`: `--radius-control: var(--corner-control)`, `--spacing-*`, `--font-sans` (the body face), `--ease-*`, and the default transition's duration and timing. Inline makes the utility read `var(--corner-control)` itself, so a nested `[data-theme]` reaches it; a plain `@theme` would resolve the pointer once, at the root. `--font-display` and `--font-mono` hold their values, being named as their runtime variables are. A text style is written out as `--text-<role>` with its `--line-height`, `--letter-spacing` and `--font-weight`, since the runtime variable is one shorthand, so it does not change with a mode. Breakpoints and shadows stay Tailwind's. A test compiles the file with Tailwind's own compiler and reads each utility's rule.
 - `@breacan/react-native` writes typed TypeScript into a folder (default `ports/react-native`; a path that names a `.ts` file fails). It runs on iOS and Android, and each one that is on gets its file, `tokens.ios.ts` or `tokens.android.ts`. Both export `tokens` and `textStyles`, by mode. A file holds the family of the [design system](platforms.md#design-systems) its platform follows, or of the foundation, with the platform's [blend](blend.md) applied. So a system's own tokens, such as `md.sys.*`, are only in the file of a platform that follows it. Dimensions become points (a rem is 16), durations milliseconds, families their first face, and a unitless line height a number, in points. Shadows, typography and `md.comp.*` tokens stay out of `tokens`; the `type.*` roles become `textStyles`.
+
+### Coding agents
+
+Three outputs for coding agents ship as separate packages, one per agent, each in the Agents group: `@breacan/claude` (**Claude**), `@breacan/codex` (**Codex**) and `@breacan/agy` (**AGY**). Each writes one plugin folder, its option `path`, that the agent installs:
+
+| Agent | Manifest | Also |
+| --- | --- | --- |
+| Claude | `.claude-plugin/plugin.json` | the theme as a Claude Design System ([its README](../packages/claude/README.md#claude-design)) |
+| Codex | `.codex-plugin/plugin.json` | `"skills": "./skills/"`, and the version `paths.version` names |
+| AGY | `.antigravity-plugin/plugin.json` | the version `paths.version` names |
+
+Beside the manifest is the theme's skill, `skills/<theme name>/SKILL.md`, with a `references/` folder. It holds `components.md` (each component of the spec, with its Material 3 and Apple guidance) and `DESIGN.md` (the design-md output's file, so each needs `design-md`, which `breacan add` wires). When the foundation gives reference text, such as Material 3 or Apple, `foundation.md` holds it. It also holds `breacan.rules.json`, the theme's `notes.md` when set, and a copy of `theme.toml`, and `index.md` lists them all. The shared code is `pluginFiles` in `breacan/agents`.
+
+Agents that share a folder share its skill. Claude writes it if listed, else Codex, else AGY, whatever the order in `addons`. Each writes its own manifest, so no file is written twice. Two that would write the skill differently, such as with different `notes`, fail, naming the files that differ; give them the same options, or each its own `path`. Agents in separate folders each write the whole skill.
+
+Each takes the same options, under its own package name:
+
+| Option | Does |
+| --- | --- |
+| `path` | The plugin's folder, from the project root. Required. |
+| `description`, `repository` | The manifest's description (default: builds UI on the theme) and repository URL. |
+| `author`, `authorEmail`, `authorUrl` | The manifest's author; the email and URL need `author`. |
+| `ownSkill` | `true` when the theme holds its own `skills/<name>/SKILL.md` in the folder; the build then writes none and fails if it is missing. Default `false`, which writes a starter. |
+| `notes` | A Markdown file of the theme's own rules, copied into the references, and Claude Design's README. |
+| `theme` | The theme file copied into the references. Default `theme.toml`. |
+
+The theme's name must be kebab-case, at most 64 characters, with at least one letter.
+
+`breacan.rules.json` holds the theme's usage rules as data for `breacan lint --rules` (see [Commands and lint](commands.md#lint)). It has a `usage` record for each role with `contrast` data, listing the backgrounds it may sit on. It has a `variables` record naming every variable the theme and the component renderer define, and the `emoji-icon` check. A consumer that holds only the plugin, with no `theme.toml` and no addon, runs `breacan lint --rules <plugin>/skills/<name>/references/breacan.rules.json <paths>`, as the generated skill says.
+
+`@breacan/agent-plugin`, which wrote every agent's manifest from one output, is retired. A config that lists it, or sets options under its name, fails and names the imports to write. `codex` and `agy` under `"@breacan/claude"` fail too, naming the addon to add.

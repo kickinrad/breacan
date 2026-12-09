@@ -105,12 +105,11 @@ test("Mealie and Obsidian list under App themes", async () => {
   await page.close();
 });
 
+// Where a test adds a Web option to the Tokyo Material fixture's config.
+const WEB_STYLESHEET = 'stylesheet: "tokyo-material.css"';
+
 test("Tokyo Material's Web card shows its CSS at once and folds its fonts behind one closed disclosure a keyboard opens", async () => {
   const dir = tokyoKit();
-  // The fixture leaves components.css out, as the old kit did; this card holds the three stylesheets.
-  const config = read(dir, "breacan.config.ts");
-  expect(config).toContain(", components: false");
-  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ""));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
@@ -186,8 +185,8 @@ for (const width of [1440, 390]) {
 test("the Web card folds the files of the fonts folder the project names", async () => {
   const dir = tokyoKit();
   const config = read(dir, "breacan.config.ts");
-  expect(config).toContain(", components: false");
-  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ', fonts: "type-assets"'));
+  expect(config).toContain(WEB_STYLESHEET);
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(WEB_STYLESHEET, `${WEB_STYLESHEET}, fonts: "type-assets"`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
@@ -205,8 +204,8 @@ test("the Web card folds the files of the fonts folder the project names", async
 test("a fonts folder that is the Web output's own folds no stylesheet", async () => {
   const dir = tokyoKit();
   const config = read(dir, "breacan.config.ts");
-  expect(config).toContain(", components: false");
-  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ', fonts: "."'));
+  expect(config).toContain(WEB_STYLESHEET);
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(WEB_STYLESHEET, `${WEB_STYLESHEET}, fonts: "."`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const { groups } = await (await fetch(`${url}api/files`)).json();

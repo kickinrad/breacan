@@ -1,10 +1,12 @@
 [
   {
-    "name": "@breacan/agent-plugin",
+    "name": "@breacan/agy",
     "type": "official",
-    "description": "A skill folder for coding agents, and Claude Design files.",
+    "description": "AGY output: an Antigravity plugin with the theme's skill.",
     "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "parts": [
+      "output:agy"
+    ]
   },
   {
     "name": "@breacan/apple",
@@ -13,6 +15,24 @@
     "repository": "https://github.com/kickinrad/breacan",
     "parts": [
       "base:apple"
+    ]
+  },
+  {
+    "name": "@breacan/claude",
+    "type": "official",
+    "description": "Claude output: a Claude Code plugin with the theme's skill, and a Claude Design System.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": [
+      "output:claude"
+    ]
+  },
+  {
+    "name": "@breacan/codex",
+    "type": "official",
+    "description": "Codex output: a Codex plugin with the theme's skill.",
+    "repository": "https://github.com/kickinrad/breacan",
+    "parts": [
+      "output:codex"
     ]
   },
   {
