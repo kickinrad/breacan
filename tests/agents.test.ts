@@ -64,12 +64,16 @@ test("Claude, Codex and AGY in one folder: a manifest each, the skill written on
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 
-test("listed in any order, the skill goes to the first agent of Claude, Codex and AGY the project has", () => {
-  const dir = project(["web", "designMd", "agy", "codex"], { "@breacan/agy": SHARED, "@breacan/codex": '{ path: "./plugins/ember/" }' });
-  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
-  const owners = writers(dir);
-  expect(new Set(skillFiles(owners).map(([, output]) => output))).toEqual(new Set(["codex"]));
-  expect(Object.keys(owners).filter((path) => path.endsWith("plugin.json")).sort()).toEqual(["plugins/ember/.antigravity-plugin/plugin.json", "plugins/ember/.codex-plugin/plugin.json"]);
+test("in one folder the skill is Claude's if listed, else Codex's, else AGY's, whatever their order in addons", () => {
+  const cases: [string[], string][] = [[["codex", "claude", "agy"], "claude"], [["agy", "codex", "claude"], "claude"], [["agy", "codex"], "codex"], [["agy"], "agy"]];
+  for (const [agents, owner] of cases) {
+    // Codex's path is written another way, which the build reads as the same folder.
+    const dir = project(["web", "designMd", ...agents], Object.fromEntries(agents.map((agent) => [`@breacan/${agent}`, agent === "codex" ? '{ path: "./plugins/ember/" }' : SHARED])));
+    expect(breacan(dir, "build"), agents.join()).toMatchObject({ exitCode: 0, stderr: "" });
+    const owners = writers(dir);
+    expect(new Set(skillFiles(owners).map(([, output]) => output)), agents.join()).toEqual(new Set([owner]));
+    expect(Object.entries(owners).filter(([path]) => path.endsWith("plugin.json")).map(([, output]) => output).sort(), agents.join()).toEqual([...agents].sort());
+  }
 });
 
 test("agents in separate folders each write the whole skill", () => {

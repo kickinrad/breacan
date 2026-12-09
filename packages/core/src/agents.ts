@@ -8,9 +8,10 @@
 // components.md (each component of the spec with its Material 3 and Apple guidance), DESIGN.md (the roles and their
 // rules, from the design-md output), foundation.md (the reference text the foundation gives, when it gives one), the
 // theme's notes and theme.toml, breacan.rules.json (the usage rules as data, for `breacan lint --rules`), and index.md,
-// which lists them. Where several agents share a folder, the first of them in the order each addon gives (`after`)
-// writes the skill and the rest write their manifest alone, so no file is written twice; two that would write the
-// skill differently fail, naming the files that differ.
+// which lists them. Where several agents share a folder, a fixed order decides, not the order in addons: each addon
+// names the agents ahead of it (`after`: Claude, then Codex, then AGY), the first present writes the skill and the rest
+// write their manifest alone, so no file is written twice; two that would write the skill differently fail, naming the
+// files that differ.
 import { existsSync } from "node:fs";
 import { normalize } from "node:path";
 import type { OptionsOf, OutputContext, OutputFile, Token } from "./addon.ts";

@@ -303,7 +303,7 @@ Three outputs for coding agents ship as separate packages, one per agent, each i
 
 Beside the manifest is the theme's skill, `skills/<theme name>/SKILL.md`, with a `references/` folder. It holds `components.md` (each component of the spec, with its Material 3 and Apple guidance) and `DESIGN.md` (the design-md output's file, so each needs `design-md`, which `breacan add` wires). When the foundation gives reference text, such as Material 3 or Apple, `foundation.md` holds it. It also holds `breacan.rules.json`, the theme's `notes.md` when set, and a copy of `theme.toml`, and `index.md` lists them all. The shared code is `pluginFiles` in `breacan/agents`.
 
-Agents that share a folder share its skill. The first of Claude, Codex and AGY in the project writes it, and the others write their manifests alone, so no file is written twice. Two that would write the skill differently, such as with different `notes`, fail, naming the files that differ; give them the same options, or each its own `path`. Agents in separate folders each write the whole skill.
+Agents that share a folder share its skill. Claude writes it if listed, else Codex, else AGY, whatever the order in `addons`. Each writes its own manifest, so no file is written twice. Two that would write the skill differently, such as with different `notes`, fail, naming the files that differ; give them the same options, or each its own `path`. Agents in separate folders each write the whole skill.
 
 Each takes the same options, under its own package name:
 

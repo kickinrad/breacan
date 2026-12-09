@@ -18,7 +18,7 @@ It needs the `design-md` addon, which `breacan add` wires when the config lacks 
 
 ## Usage
 
-The plugin folder, the skill, its references and the options are the same for every coding-agent addon: see [Coding agents](../../docs/addons.md#coding-agents). Options go under `"@breacan/claude"` in `breacan.config.ts`. Claude's manifest has no version. Beside Codex or AGY in the same folder, Claude writes the skill and they write their manifests alone.
+The plugin folder, the skill, its references and the options are the same for every coding-agent addon: see [Coding agents](../../docs/addons.md#coding-agents). Options go under `"@breacan/claude"` in `breacan.config.ts`. Claude's manifest has no version. In a shared plugin folder, Claude writes the skill if listed, else Codex, else AGY, whatever the order in `addons`. Each writes its own manifest.
 
 ### Claude Design
 

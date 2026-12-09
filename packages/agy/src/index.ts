@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The AGY output: Antigravity's manifest, .antigravity-plugin/plugin.json, in the plugin folder under <path>, and the
-// skill and its references beside it (breacan/agents). Where Claude or Codex shares the folder, the first of them
-// writes the skill and AGY its manifest alone. Needs the design-md output.
+// skill and its references beside it (breacan/agents). Where Claude or Codex shares the folder, Claude if
+// present, else Codex, writes the skill and AGY its manifest alone, whatever the order in addons. Needs the design-md output.
 import { defineAddon, defineOutput, type OutputContext } from "breacan";
 import { pluginFiles, pluginOptions, type PluginOptions } from "breacan/agents";
 
