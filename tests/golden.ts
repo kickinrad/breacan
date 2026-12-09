@@ -193,6 +193,11 @@ for (const key of ["css/tokyo-material/docs/playground/tokyo-material.css", "css
 // rename above is its only other move.
 MOVES["css/boombox-design/docs/playground/boombox-design.css"] += " It gains --type-<role>-tracking: 0px for each of its six type roles (display, title, heading, body, label, caption): the stylesheet writes each role's tracking since #252, which this golden missed because no run set BOOMBOX_DESIGN.";
 
+// Material is a design system now: Web following it writes md-sys.css beside the stylesheet, and the dtcg output
+// md-sys.tokens.json and md-sys.day.tokens.json beside the tokens. Tokyo Material's Web follows Material, so its css and
+// dtcg goldens gain those three files. They are new paths, so no digest moved and MOVES has no entry for them; the
+// 0.33 kit wrote its md.sys names inside the stylesheet and tokens instead, as the entries above say.
+
 // React Native writes one file for each platform that is on, in place of its one tokens.ts.
 for (const platform of ["ios", "android"]) {
   MOVES[`react-native/boombox-design/ports/react-native/tokens.${platform}.ts`] = `tokens.ts is gone: ${platform} has its own file, with the same tokens and textStyles exports, from its platform's blend. Boombox's inputs here list no design system, so it follows the foundation at the theme blend, and both files are byte for byte what tokens.ts held.`;

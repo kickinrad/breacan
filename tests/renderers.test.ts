@@ -63,7 +63,7 @@ const probe = defineAddon({ name: "probe", parts: [
     console.log(JSON.stringify({ cached, during, kept: await problems() }));
   } }),
 ] });
-export default defineConfig({ addons: [web, material, apple, probe], options: { web: { path: "styles" } } });
+export default defineConfig({ addons: [web, material, apple, probe], options: { web: { path: "styles" } }, platforms: { ios: "theme" } });
 `;
 
 // Two modes on the material base, a palette and a few roles.

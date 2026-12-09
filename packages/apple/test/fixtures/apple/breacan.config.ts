@@ -6,4 +6,5 @@ import apple from "@breacan/apple";
 import { defineConfig } from "breacan";
 import web from "breacan/web";
 
-export default defineConfig({ addons: [web, apple], options: { web: { components: false } } });
+// No output runs on iOS, so the config names it to switch it on.
+export default defineConfig({ addons: [web, apple], options: { web: { components: false } }, platforms: { ios: "theme" } });

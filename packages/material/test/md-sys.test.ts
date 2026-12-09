@@ -47,7 +47,7 @@ const oldCss = readFileSync(join(old, "tokyo-material.css"), "utf8");
 // The new core's value of a name in a mode: the Web output's stylesheet's :root, over it the mode's pin, and the md-sys file's
 // aliases followed through both.
 const newValue = (mode: "night" | "day", name: string) => {
-  const scope = new Map([...declarations(read(fresh.dir, CSS), ":root"), ...declarations(read(fresh.dir, "ports/md-sys/md-sys.css"), ":root"),
+  const scope = new Map([...declarations(read(fresh.dir, CSS), ":root"), ...declarations(read(fresh.dir, "docs/playground/md-sys.css"), ":root"),
     ...(mode === "day" ? declarations(read(fresh.dir, CSS), '[data-theme="day"]') : [])]);
   const resolve = (value: string): string => value.replace(/var\((--[\w-]+)\)/g, (_, target) => resolve(scope.get(target) ?? `undefined ${target}`));
   return scope.has(name) ? resolve(scope.get(name)!) : undefined;
@@ -66,7 +66,7 @@ test("the kept 0.33 files are the frozen golden's bytes, so the comparison below
 test("the new core's build of the fixture writes exactly the --md-sys-* names the old css output wrote", () => {
   expect(fresh.stderr).toBe("");
   expect(fresh.ok).toBe(true);
-  const names = new Set([...sysNames(read(fresh.dir, CSS)), ...sysNames(read(fresh.dir, "ports/md-sys/md-sys.css"))]);
+  const names = new Set([...sysNames(read(fresh.dir, CSS)), ...sysNames(read(fresh.dir, "docs/playground/md-sys.css"))]);
   expect([...names].sort()).toEqual([...new Set(sysNames(oldCss))].sort());
   expect(names.size).toBe(309);
 });
@@ -83,7 +83,7 @@ test("every --md-sys-* value agrees with the old css in both modes, except the n
     }
   }
   expect(Object.keys(differ).sort()).toEqual(Object.keys(differences).sort());
-  // The md-sys output's blend keeps the kit's colour (branded), so nothing is harmonized (docs/blend.md).
+  // Web's blend keeps the kit's colour (branded), so md-sys.css harmonizes nothing (docs/blend.md).
   expect(new Set(Object.values(differences))).toEqual(new Set(["faces", "kit-derived", "contrast"]));
   // A face differs because the fixture states none, so the name is a font and the value is a family list.
   for (const [name, reason] of Object.entries(differences)) if (reason === "faces") expect(name).toMatch(/^--md-sys-typescale-[a-z-]+-font$/);
@@ -116,7 +116,7 @@ const references = (doc: Record<string, any>) => {
 };
 
 test("every reference in md-sys.tokens.json is valid DTCG: a curly reference names a whole token of the file, a $ref points at a path that exists in it", () => {
-  const doc = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json"));
+  const doc = JSON.parse(read(fresh.dir, "ports/tokens/md-sys.tokens.json"));
   const { curly, pointers, tokenAt } = references(doc);
   expect(curly.length).toBeGreaterThan(40);
   expect(pointers.length).toBeGreaterThan(15);
@@ -138,7 +138,7 @@ test("every reference in md-sys.tokens.json is valid DTCG: a curly reference nam
 
 test("the md.sys DTCG file's references resolve to the old dtcg output's values outside the faces", () => {
   const oldTokens = JSON.parse(readFileSync(join(old, "tokyo-material.tokens.json"), "utf8")).md.sys;
-  const doc = JSON.parse(read(fresh.dir, "ports/md-sys/md-sys.tokens.json"));
+  const doc = JSON.parse(read(fresh.dir, "ports/tokens/md-sys.tokens.json"));
   const fileTokens = doc.md.sys;
   expect(Object.keys(fileTokens).sort()).toEqual(["color", "elevation", "motion", "shape", "state", "typescale"]);
   // The colours are the base's, through the dtcg output; the md-sys file holds only the error roles it harmonizes.
@@ -174,9 +174,9 @@ test("a role that differs in a mode reaches the md.sys names through its variabl
   expect(built.stderr).toBe("");
   // The declaration is var(--corner-control) in both modes, so the stylesheet needs no pin; the Web output's stylesheet has the value.
   // Only the harmonized error colours, which differ by mode, are pinned.
-  const pinned = declarations(read(built.dir, "ports/md-sys/md-sys.css"), '[data-theme="day"]');
+  const pinned = declarations(read(built.dir, "docs/playground/md-sys.css"), '[data-theme="day"]');
   expect([...pinned.keys()].sort()).toEqual(["--md-sys-color-error", "--md-sys-color-error-container", "--md-sys-color-on-error", "--md-sys-color-on-error-container"]);
-  const day = JSON.parse(read(built.dir, "ports/md-sys/md-sys.day.tokens.json"));
+  const day = JSON.parse(read(built.dir, "ports/tokens/md-sys.day.tokens.json"));
   expect(day.md.sys.shape.corner.small.$value).toBe("{corner.control}");
   expect(day.corner.control.$value).toEqual({ value: 12, unit: "px" });
 });
@@ -187,7 +187,7 @@ test("[system.material.roles] sets the parts of a style no role carries, per mod
     .replace("[modes.day.system.material.roles]\n", '[modes.day.system.material.roles]\nmd.sys.typescale.display-large.size = "2.75rem"\n')
     .replace("[roles]\n", '[roles]\ntype.label = { family = "mono", weight = 600 }\n'));
   expect(built.stderr).toBe("");
-  const css = read(built.dir, "ports/md-sys/md-sys.css");
+  const css = read(built.dir, "docs/playground/md-sys.css");
   const root = declarations(css, ":root");
   expect(root.get("--md-sys-typescale-label-small-font")).toBe("var(--font-mono)");
   expect(root.get("--md-sys-typescale-label-small-size")).toBe("0.75rem");
@@ -197,9 +197,9 @@ test("[system.material.roles] sets the parts of a style no role carries, per mod
   expect(root.get("--md-sys-typescale-display-large-size")).toBe("3rem");
   expect(declarations(css, '[data-theme="day"]').get("--md-sys-typescale-display-large-size")).toBe("2.75rem");
   expect(css).toContain("@media (prefers-color-scheme: light) {\n  :root:not([data-theme]) {\n    --md-sys-typescale-display-large-size: 2.75rem;");
-  const tokens = JSON.parse(read(built.dir, "ports/md-sys/md-sys.tokens.json"));
+  const tokens = JSON.parse(read(built.dir, "ports/tokens/md-sys.tokens.json"));
   expect(tokens.md.sys.typescale["label-small"].font.$value).toBe("{font.mono}");
-  expect(JSON.parse(read(built.dir, "ports/md-sys/md-sys.day.tokens.json")).md.sys.typescale["display-large"].size.$value).toEqual({ value: 2.75, unit: "rem" });
+  expect(JSON.parse(read(built.dir, "ports/tokens/md-sys.day.tokens.json")).md.sys.typescale["display-large"].size.$value).toEqual({ value: 2.75, unit: "rem" });
   expect(Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "check"], { cwd: built.dir }).exitCode).toBe(0);
 });
 
@@ -217,12 +217,12 @@ test("a foundation and a theme: Material, then a kit: the same files as the one-
   writeFileSync(join(split.dir, "kit/theme.toml"), kit(read(fresh.dir, "theme.toml")));
   const built = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "build"], { cwd: split.dir, stderr: "pipe" });
   expect(built.stderr.toString()).toBe("");
-  for (const path of [CSS, TOKENS, "ports/md-sys/md-sys.css", "ports/md-sys/md-sys.tokens.json"]) expect(read(split.dir, path), path).toBe(read(fresh.dir, path));
+  for (const path of [CSS, TOKENS, "docs/playground/md-sys.css", "ports/tokens/md-sys.tokens.json"]) expect(read(split.dir, path), path).toBe(read(fresh.dir, path));
   const css = read(split.dir, CSS);
   expect(declarations(css, ":root").get("--corner-control")).toBe("8px");
   expect(declarations(css, ":root").get("--md-sys-color-primary")).toBeDefined();
   expect(JSON.parse(read(split.dir, TOKENS)).md.sys.color.primary).toBeDefined();
-  const sys = declarations(read(split.dir, "ports/md-sys/md-sys.css"), ":root");
+  const sys = declarations(read(split.dir, "docs/playground/md-sys.css"), ":root");
   expect(sys.get("--md-sys-shape-corner-small")).toBe("var(--corner-control)");
   expect(sys.get("--md-sys-motion-duration-short1")).toBe("50ms");
 });
@@ -230,7 +230,7 @@ test("a foundation and a theme: Material, then a kit: the same files as the one-
 test("a rem line height round-trips, a platform part's size or line height is above 0, and a carried face names family", () => {
   const built = project((text) => text.replace("[roles]\n", '[roles]\ntype.body = { size = "1rem", line-height = "1.0625rem" }\n'));
   expect(built.stderr).toBe("");
-  expect(declarations(read(built.dir, "ports/md-sys/md-sys.css"), ":root").get("--md-sys-typescale-body-large-line-height")).toBe("1.0625rem");
+  expect(declarations(read(built.dir, "docs/playground/md-sys.css"), ":root").get("--md-sys-typescale-body-large-line-height")).toBe("1.0625rem");
   for (const part of ['size = "0rem"', 'line-height = "-1rem"']) {
     expect(project((text) => text.replace("[system.material.roles]\n", `[system.material.roles]\nmd.sys.typescale.label-small.${part}\n`)).stderr).toContain("must be a px or rem length above 0");
   }

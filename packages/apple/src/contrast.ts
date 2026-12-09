@@ -11,13 +11,15 @@ import type { Token } from "breacan";
 import { cssValue } from "breacan/css";
 import { appleValues } from "./values.ts";
 
+/** Whether a token's value comes from Apple's base, or a base that starts from it. */
+export const fromApple = (token: Token): boolean => token.set === "apple" || token.set.startsWith("apple.");
+
 /** One mode's tokens at increased contrast: each colour from Apple's base takes its value at increased contrast. */
 export const increased = (tokens: Token[], dark: boolean): Token[] => {
   const more = appleValues(dark, true);
   return tokens.map((token) => {
-    const fromApple = token.set === "apple" || token.set.startsWith("apple.");
     const value = more.get(token.path);
-    if (!fromApple || token.alias || token.type !== "color" || !value) return token;
+    if (!fromApple(token) || token.alias || token.type !== "color" || !value) return token;
     const swapped = { ...token, value: value.value } as Token;
     return cssValue(swapped) === cssValue(token) ? token : swapped;
   });

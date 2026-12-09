@@ -19,7 +19,7 @@ import { climbs, leaves, realDestination, realInside } from "./paths.mjs";
 import { BUILDING, checkReceipt, drift, markBuilding, readReceipt, save, receipt, RECEIPT, Stale, staleOutputs } from "./receipt.mjs";
 import { adaptedProblems, chain, chainFor, TARTAN, type ContrastRead, fixTarget, foundationOf, loadInputs, movedBy, type Needed, platformsFor, problemId, readTheme, resolveAll, sourcesFor, THEME, type Theme, themeText, type ThemeReads, Unheld, withValue } from "./theme.ts";
 import { applyBlend, readBlend } from "./blend.ts";
-import { drawerOf, isDesignSystem, outputsOn, platformStates, systemChain } from "./platforms.ts";
+import { drawerOf, isDesignSystem, outputsOn, PlatformOff, platformStates, systemChain } from "./platforms.ts";
 import pkg from "../package.json" with { type: "json" };
 
 // semver.org's own expression for Semantic Versioning 2.0.0.
@@ -197,7 +197,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
   // A platform's system layer: each hook from the nearest design system in the chain of the system the platform follows.
   const layerOf = (platform: Platform): SystemLayer => {
     const state = states[platform];
-    if (!state) throw new Error(`layer(${JSON.stringify(platform)}): ${notOn(platform)}`);
+    if (!state) throw new PlatformOff(`layer(${JSON.stringify(platform)}): ${notOn(platform)}`);
     // The system's chain, then Tartan when the chain does not hold it: Tartan's layer is the root of every one.
     const own = systemChain(bases, state.follows).filter(isDesignSystem);
     const chained = [...own, ...bases.filter((base) => base.name === TARTAN && !own.includes(base))];

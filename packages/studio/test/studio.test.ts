@@ -532,7 +532,7 @@ test("a bad edit fails naming what is wrong, and writes nothing", async () => {
   expect(read(dir, "theme.toml")).toBe(before);
 });
 
-// A config with the web renderer and an addon of its own: a design system iOS follows (Apple's base, under the
+// A config with the web renderer and an addon of its own: a design system iOS follows (Apple's values, under the
 // addon's own name), and an output on iOS whose renderer draws it, as `render` says.
 const own = (render: string) => `import { defineAddon, defineConfig, defineOutput } from "breacan";
 import { SPEC } from "breacan/components";
@@ -543,7 +543,9 @@ import studio from "@breacan/studio";
 // A marked instance of every component, as the renderer contract asks.
 const instances = Object.entries(SPEC.components).map(([name, spec]) => renderComponent(name, spec.example)).join("");
 
-const own = defineAddon({ name: "own", parts: [apple.parts.find((part) => part.kind === "base"), defineOutput({ name: "own", platforms: ["ios"], draws: ["ios"], system: "apple", write: () => [], render: ${render} })] });
+// Apple's values without its renderer and check, so the output's renderer is the one that draws iOS.
+const { render: _render, draws: _draws, checks: _checks, ...values } = apple.parts.find((part) => part.kind === "base");
+const own = defineAddon({ name: "own", parts: [values, defineOutput({ name: "own", platforms: ["ios"], draws: ["ios"], system: "apple", write: () => [], render: ${render} })] });
 export default defineConfig({ addons: [web, own, studio], options: { web: { path: "styles" } } });
 `;
 

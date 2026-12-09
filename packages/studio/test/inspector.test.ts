@@ -69,6 +69,27 @@ test("a click on the button's root in the Material frame opens the inspector wit
   await page.close();
 });
 
+test("a click in a frame a design system's base draws reads that system's values, on a theme founded on another", async () => {
+  // The fixture stands on Tartan, and Android follows Material, whose base draws it: no output names the system.
+  const dir = project();
+  expect(read(dir, "theme.toml")).not.toContain("foundation");
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=button`);
+  const tonal = '[data-component="button"][data-variant="emphasis=tonal tone=neutral"]';
+  const background = '#inspector [data-property="background"]';
+  const values: Record<string, string> = {};
+  for (const [renderer, where] of [["tartan", "In the Tartan frame"], ["material", "In the Material 3 frame"]] as const) {
+    await (await frameOf(page, renderer)).click(tonal);
+    await page.waitForSelector(`#inspector .where:text("${where}")`);
+    values[renderer] = (await text(page, `${background} .value`))!;
+  }
+  // The theme sets no muted accent: the Material frame reads Material's own, not the theme's Tartan value.
+  expect(await text(page, `${background} .source`)).toBe("From Material 3, as md.sys.color.primary-container");
+  expect(values.material).not.toBe(values.tartan);
+  await page.close();
+});
+
 test("each frame's part shows that frame's own value and its base's source", async () => {
   // The Apple frame draws the theme through iOS's blend, so it can draw another value than its resolution gives.
   const config = read(project(), "breacan.config.ts").replace('platforms: { android:', 'platforms: { ios: "apple", android:');

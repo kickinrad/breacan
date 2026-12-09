@@ -1,8 +1,6 @@
 name: "@breacan/material"
 type: official
-description: "Material 3: a base, the md.sys names and a Material renderer."
+description: "Material 3 as a design system: its values, a renderer, and md-sys and components.css where Web follows it."
 repository: https://github.com/kickinrad/breacan
 parts:
   - base:material
-  - output:md-sys
-  - output:material

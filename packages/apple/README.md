@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # @breacan/apple
 
-The Breacán apple addon gives a theme Apple's values and draws the component spec as iOS controls. It has two parts: the `apple` base and the `apple` output. List it in `breacan.config.ts` with `addons: [apple]`.
+The Breacán apple addon is Apple's Human Interface Guidelines as a design system. It gives a theme Apple's values, draws the component spec as iOS controls in studio, and holds the theme to Apple's increased-contrast colours. It has one part, the `apple` base, and writes no files. List it in `breacan.config.ts` with `addons: [apple]`.
 
 ## Install
 
@@ -25,6 +25,8 @@ export default defineConfig({
   platforms: { ios: "tinted" },
 });
 ```
+
+No output of the addon runs on iOS, so iOS is on only when the config names it, as here, or another installed output runs on it, such as React Native's. Without either, studio shows no iOS column and Apple's check does not run.
 
 ## The base
 
@@ -45,22 +47,26 @@ It has none for the status colours of success, warning and info. It has none for
 
 `bun test` in this package prints the counts.
 
-## The `apple` output
+## The renderer and the check
 
-The `apple` output writes no files. It renders a page for studio that draws every component and screen of the core's spec as iOS controls. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. A theme that does not read on Apple's increased-contrast colours fails `breacan build` and `breacan check`. The output reads the spec's Apple row for each component:
+The base's renderer draws, for studio, every component and screen of the core's spec as iOS controls. No build writes its page. The controls are a Button, a TextField, a Picker in menu style, a Toggle in switch style and a Slider. They also include a segmented control for tabs, a GroupBox for a card, a list row, an Alert and a ProgressView. The renderer reads the spec's Apple row for each component:
 
 - `published` and `derived` components draw Apple's control. Its name is in the section's `data-source-name`, such as "Segmented control".
 - `kept` and `none` components (the chip and the banner) draw the spec's design.
 
-iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The renderer's exports are `renderComponent`, `renderScreen`, `page` and `CSS`.
+iOS has no checkbox or radio button, so the checkbox is a selection circle and the radio a list row with a checkmark. Tabs are a static specimen of a segmented control, without tab roles. In the page's anatomy table, the raised segment is the tabs' active indicator and the row's checkmark is the radio's. The page's styles come from the core's `stylesheet()` in `breacan/css`, with each mode again under `prefers-contrast: more` at Apple's increased-contrast colours.
+
+HIG Color asks for "an increased contrast option for each variant" ([System colors](https://developer.apple.com/design/human-interface-guidelines/color)). So the base's check, `@breacan/apple/increased-contrast`, holds the theme's roles to Apple's increased-contrast colours in every mode, where iOS is on and its blend takes colours from Apple. A theme that fails stops `breacan build` before it writes anything, and fails `breacan check`. With iOS off, or following another system, the check does not run.
+
+The addon takes no options. An old `path` fails the build, naming the line to remove.
 
 ## iOS's blend
 
-The `apple` base is the default design system for iOS, and the `apple` output runs on iOS. iOS's [blend](../../docs/blend.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan blend ios colour=apple` sets one part from the command line. Each value the blend took from Apple appears on the page with Apple's symbol.
+The `apple` base is the default design system for iOS. iOS's [blend](../../docs/blend.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan blend ios colour=apple` sets one part from the command line. Each value the blend took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 
-[The core's reference](../../docs/platforms.md#the-apple-base-and-output) describes both parts and their limits.
+[The core's reference](../../docs/platforms.md#the-apple-base) describes the base and its limits.
 
 ## Contributing
 

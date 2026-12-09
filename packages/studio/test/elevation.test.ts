@@ -54,7 +54,7 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
 
 test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
   // The fixture starts from tartan, so its tokens.css with Web on the theme has no --md-sys-color-shadow and its own red.
-  // With Web at Material's colour, the Material outputs' red is Material's, harmonized toward the theme's primary
+  // With Web at Material's colour, the red in Material's components.css and md-sys.css, which the Web output writes, is Material's, harmonized toward the theme's primary
   // (docs/blend.md). Web's one blend reaches tokens.css too, so the theme's comes from a build with Web on the theme.
   const fixture = readFileSync(join(import.meta.dir, "fixture/breacan.config.ts"), "utf8");
   const config = fixture.replace('platforms: { android: "branded" }', 'platforms: { web: { follows: "material", blend: "material" }, android: "branded" }');
@@ -65,7 +65,7 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   const plain = project(fixture);
   expect(breacan(plain, "build").out).toContain("wrote");
   const tokens = readFileSync(join(plain, "styles/tokens.css"), "utf8");
-  const [components, sys] = ["ports/material/components.css", "ports/md-sys/md-sys.css"].map((path) => readFileSync(join(dir, path), "utf8"));
+  const [components, sys] = ["styles/components.css", "styles/md-sys.css"].map((path) => readFileSync(join(dir, path), "utf8"));
   expect(tokens).not.toContain("--md-sys-color-shadow");
   // The default mode of the Material files, on :root.
   const root = (name: string) => `${components}\n${sys}`.match(new RegExp(`^:root \\{[^}]*?\\n  --${name}: (#[0-9a-f]{6});`, "m"))?.[1];

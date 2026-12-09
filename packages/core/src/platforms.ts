@@ -12,6 +12,10 @@ import { BLEND_DEFAULT } from "./blend.ts";
 import { chain, TARTAN } from "./theme.ts";
 import { CONFIG } from "./wire.ts";
 
+/** What `layer(platform)` throws for a platform that is off, so a built-in output that writes a platform's files only
+ * where it is on (the DTCG output, Web's) tells it from a layer that fails. */
+export class PlatformOff extends Error {}
+
 /**
  * The addon of each platform's own design system, which `breacan add` offers to install for an output that runs on
  * several platforms, before either addon is installed to read, with the name of its base. Once installed, the base's `defaultFor` is what the build

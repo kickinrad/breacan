@@ -89,11 +89,14 @@ export default ({ context, live }: Studio): View => {
   const inspect = async (path: string, modeName: string, renderer: string) => {
     const { name, component, combo, part, states } = readPart(path);
     if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
-    // A system's frame draws from that system's resolution, over its own base chain; any other from the theme's.
-    const platform = context.parts("output").find((each) => each.name === renderer)?.system;
     // Everything comes from one build: the one the frames show, kept while theme.toml does not build.
     const build = live.current();
     const { systems: platforms, mappings } = build;
+    // A system's frame draws from that system's resolution, over its own base chain; any other from the theme's. A
+    // design system's base draws under its own name, and Tartan's draws Tartan's family where the theme stands on
+    // another system; an output's renderer names the system it needs.
+    const drawer = context.parts("base").find((each) => each.name === renderer && typeof each.render === "function");
+    const platform = drawer ? (drawer.system || platforms[drawer.name] ? drawer.name : undefined) : context.parts("output").find((each) => each.name === renderer)?.system;
     // The theme's [contrast.exceptions] as the kits and theme.toml merge them, from the same read.
     const { exceptions } = build;
     const permutations = platform ? platforms[platform]?.permutations : build.permutations;

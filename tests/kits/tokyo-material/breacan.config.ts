@@ -11,7 +11,8 @@ import designMd from "@breacan/design-md";
 import material from "@breacan/material";
 import tailwind from "@breacan/tailwind";
 
-// The kit stands on Material 3: the material addon's base alone, since the kit writes no Material web files.
+// The kit stands on Material 3: the material addon's base alone. Web follows Material, so the Web output writes md-sys.css
+// beside the stylesheet, and the dtcg output md-sys.tokens.json beside the tokens.
 const foundation = defineAddon({ name: "material-foundation", parts: material.parts.filter((part) => part.kind === "base") });
 
 export default defineConfig({

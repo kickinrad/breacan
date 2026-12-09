@@ -10,6 +10,6 @@ import web from "breacan/web";
 export default defineConfig({
   addons: [web, material, dtcg],
   // Web follows Material at branded, so the renderer takes Material's motion and spacing, so its springs and elevation show (docs/blend.md).
-  options: { web: { path: "docs/playground", stylesheet: "tokyo-material.css", components: false } },
+  options: { web: { path: "docs/playground", stylesheet: "tokyo-material.css" } },
   platforms: { web: "branded" },
 });

@@ -4,10 +4,12 @@
 
 // The dtcg output: the theme's resolved tokens as DTCG 2025.10 files that any tool reads, Breacán too. <path>/<name>.tokens.json
 // holds the tokens, aliases resolved, and <path>/<name>.resolver.json is a DTCG resolver over it. The files are the
-// 0.x dtcg output's format byte for byte.
+// 0.x dtcg output's format byte for byte. Where Web is on, the design system it follows adds its own DTCG files
+// (`dtcgFiles`), such as Material's md-sys.tokens.json.
 import { join, resolve } from "node:path";
 import { defineAddon, defineOutput, type OutputContext, type OutputFile, type Token } from "./addon.ts";
 import { text } from "./header.mjs";
+import { PlatformOff } from "./platforms.ts";
 import { EXTENSION } from "./theme.ts";
 
 const options = {
@@ -30,7 +32,7 @@ const file = (tokens: Token[], description: string) => {
 // The default mode's tokens in <name>.tokens.json; each other mode's file holds the tokens whose value differs from
 // it. The resolver is the document's one modifier, the modes, over those files, with each mode's scheme and media query
 // in its $extensions, as the 0.x output wrote it.
-const write = ({ theme: { name, version, modes }, permutations: [first, ...rest], options }: OutputContext<{ path: string }>): OutputFile[] => {
+const write = async ({ theme: { name, version, modes }, permutations: [first, ...rest], options, layer }: OutputContext<{ path: string }>): Promise<OutputFile[]> => {
   const dir = options.path;
   if (resolve(dir) === resolve("tokens")) throw new Error("dtcg: tokens/ is the project's own token source; write the output elsewhere");
   const header = text({ name, version }, "dtcg");
@@ -52,7 +54,17 @@ const write = ({ theme: { name, version, modes }, permutations: [first, ...rest]
     } } } } }),
     resolutionOrder: [{ $ref: "#/sets/base" }, ...(moded ? [{ $ref: "#/modifiers/mode" }] : [])],
   };
-  return [...files, { path: join(dir, `${name}.resolver.json`), content: `${JSON.stringify(resolver, null, 2)}\n` }];
+  return [...files, { path: join(dir, `${name}.resolver.json`), content: `${JSON.stringify(resolver, null, 2)}\n` }, ...(await webFiles(dir, layer))];
+};
+
+// The DTCG files of the design system Web follows, in the output's folder: none where Web is off.
+const webFiles = async (dir: string, layer: OutputContext<unknown>["layer"]): Promise<OutputFile[]> => {
+  let web;
+  try { web = layer("web"); } catch (error) {
+    if (error instanceof PlatformOff) return [];
+    throw error;
+  }
+  return (await web.dtcgFiles()).map((file) => ({ ...file, path: join(dir, file.path) }));
 };
 
 /** The dtcg addon: `addons: [dtcg]` in breacan.config.ts. */

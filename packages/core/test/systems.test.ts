@@ -301,3 +301,28 @@ test("only a project's own addon carries screens, panels, checks, rules and acti
   writeFileSync(join(later, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport mine, { probe } from "./own.ts";\nimport late from "./late.ts";\nexport default defineConfig({ addons: [mine, probe, late] });\n');
   expect(breacan(later, "build").stderr).toContain('late: two panels are named "notes", and panel(name) finds one by its name');
 });
+
+test("the DTCG output writes the DTCG files of the system Web follows where Web is on, and none where it is off", () => {
+  const withDtcg = (dir: string, config: string) => writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nimport web from "breacan/web";\nimport fruit from "./fruit.ts";\nexport default defineConfig({ ${config} });\n`);
+  const written = (dir: string) => (JSON.parse(read(dir, "breacan.receipt.json")).outputs as { path: string }[]).map((each) => each.path).filter((path) => path.startsWith("ports/tokens/")).sort();
+  // Web follows fruit: its DTCG files sit beside the theme's tokens.
+  const on = project();
+  withDtcg(on, 'addons: [web, dtcg, fruit], platforms: { web: { follows: "fruit" } }');
+  expect(breacan(on, "build").stderr).toBe("");
+  expect(written(on)).toEqual(["ports/tokens/fruit.tokens.json", "ports/tokens/p.resolver.json", "ports/tokens/p.tokens.json"]);
+  // Web on and following Tartan: Tartan has no DTCG files.
+  withDtcg(on, "addons: [web, dtcg, fruit]");
+  expect(breacan(on, "build").stderr).toBe("");
+  expect(written(on)).toEqual(["ports/tokens/p.resolver.json", "ports/tokens/p.tokens.json"]);
+  // No output runs on Web and the config does not name it: Web is off, so no system adds a file.
+  withDtcg(on, "addons: [dtcg, fruit]");
+  expect(breacan(on, "build").stderr).toBe("");
+  expect(written(on)).toEqual(["ports/tokens/p.resolver.json", "ports/tokens/p.tokens.json"]);
+  // A system's DTCG files that fail fail the build, naming the system: only Web being off leaves them out.
+  const broken = project({ fruit: FRUIT(`
+    dtcgFiles: () => { throw new Error("no tokens"); },`) });
+  withDtcg(broken, 'addons: [web, dtcg, fruit], platforms: { web: { follows: "fruit" } }');
+  const said = breacan(broken, "build");
+  expect(said.exitCode).toBe(1);
+  expect(said.stderr).toContain("the dtcgFiles of the system fruit failed: no tokens");
+});

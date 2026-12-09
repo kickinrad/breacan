@@ -4,7 +4,7 @@
 
 // The md.sys.* names Material consumers read: `--md-sys-*` CSS variables and `md.sys.*` DTCG tokens, as the 0.x CLI wrote
 // them, aliased to the core's roles. The colours come with the base, which sets every md.sys.color.* role and writes
-// it through the Web and dtcg outputs, except the error roles: the Material outputs harmonize them to the primary
+// it through the Web and dtcg outputs, except the error roles: Material's own web and DTCG files harmonize them to the primary
 // (harmonize.ts), so this file writes their harmonized values. It also holds the rest of md.sys (type scale, shape,
 // motion, state and elevation), which no base sets: each name takes the value of the core role mapping.json says carries it
 // (type.body is md.sys.typescale.body-large), so a theme's role moves it, and Material's own vendored value
@@ -29,7 +29,7 @@ export interface SysEntry {
 }
 
 const GROUPS = ["typescale", "shape", "motion", "state", "elevation"];
-// Material's names for the status colours the Material outputs harmonize; success, warning and info have none.
+// Material's names for the status colours its own files harmonize; success, warning and info have none.
 const HARMONIZED = ["error", "on-error", "error-container", "on-error-container"].map((name) => `md.sys.color.${name}`);
 // The core role that carries a system token or a whole type style, by the token's path.
 const roleOf = new Map(Object.entries(mapping.roles).flatMap(([role, row]) => ("token" in row && row.token ? [[row.token, role] as const] : [])));
@@ -128,30 +128,6 @@ export const sysModesOf = (permutations: Permutation[]): SysModes => {
   const varying = new Set(modes.slice(1).flatMap(({ entries }) => entries.filter((entry, at) => entry.css !== modes[0]!.entries[at]!.css || JSON.stringify(entry.value) !== JSON.stringify(modes[0]!.entries[at]!.value)).map((entry) => entry.path)));
   return { modes, varying };
 };
-
-/**
- * The md.sys stylesheet: every name on :root in the default mode, then each name that differs between modes as each
- * other mode's @media block on `:root:not([data-theme])` and each mode's [data-theme] pin, as the core's Web output
- * writes its modes. A theme whose names agree in every mode gets :root alone.
- */
-export const sysCssByMode = ({ modes }: SysModes): string => {
-  const block = (selector: string, entries: SysEntry[], indent = "") => `${indent}${selector} {\n${entries.map(({ path, css }) => `${indent}  --${path.replaceAll(".", "-")}: ${css};`).join("\n")}\n${indent}}\n`;
-  // A name whose declaration is the same in every mode, such as var(--corner-control), follows the mode through the variable it names.
-  const varying = new Set(modes.slice(1).flatMap(({ entries }) => entries.filter((entry, at) => entry.css !== modes[0]!.entries[at]!.css).map((entry) => entry.path)));
-  if (!varying.size) return sysCss(modes[0]!.entries);
-  const only = (entries: SysEntry[]) => entries.filter((entry) => varying.has(entry.path));
-  return [
-    sysCss(modes[0]!.entries),
-    ...modes.slice(1).map(({ mode, entries }) => {
-      if (!mode.media) throw new Error(`material: the mode ${mode.name} has no media query`);
-      return `@media ${mode.media} {\n${block(":root:not([data-theme])", only(entries), "  ")}}\n`;
-    }),
-    ...modes.map(({ mode, entries }) => block(`[data-theme="${mode.name}"]`, only(entries))),
-  ].join("");
-};
-
-export const sysCss = (entries: SysEntry[]): string =>
-  `:root {\n${entries.map(({ path, css }) => `  --${path.replaceAll(".", "-")}: ${css};`).join("\n")}\n}\n`;
 
 // A role's path as a JSON Pointer into the document, such as `#/type/body/$value/fontSize`.
 const pointer = (path: string, field?: string) => `#/${[...path.split("."), ...(field ? ["$value", field] : [])].join("/")}`;

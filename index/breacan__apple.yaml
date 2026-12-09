@@ -1,7 +1,6 @@
 name: "@breacan/apple"
 type: official
-description: "Apple base and iOS output: Apple's values as the core roles, iOS's blend and the iOS component renderer."
+description: "Apple HIG as a design system: its values as the core roles, an iOS renderer and the increased-contrast check."
 repository: https://github.com/kickinrad/breacan
 parts:
   - base:apple
-  - output:apple

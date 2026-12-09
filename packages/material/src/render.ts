@@ -11,9 +11,9 @@
 // carries its row in the spec's coverage table as data: published, derived from Material's pieces, or kept (Material
 // has none, so the spec's own design is drawn in Material's tokens).
 import { SPEC, componentTokens } from "breacan/components";
-import { cssFont, cssValue, cssVar, withTracking } from "breacan/css";
+import { cssFont, cssVar } from "breacan/css";
 import { componentCss as webCss, anatomyTable, page as webPage, renderComponent, renderScreen, type ComponentMode } from "breacan/web";
-import type { Permutation, Token } from "breacan";
+import type { Token } from "breacan";
 import { tokenAt } from "./colors.ts";
 import { LEVELS, shadowCss } from "./elevation.ts";
 import { settle, springEasing } from "./motion.ts";
@@ -78,50 +78,25 @@ const ELEVATION_CSS = `.md-elevation { display: grid; place-items: center; inlin
 ${LEVELS.map(({ level, height }) => `.md-elevation[data-level="${level}"] { box-shadow: ${shadowCss(`${height}px`)}; }`).join("\n")}`;
 const ELEVATION = `<section class="bc-specimen" id="elevation" data-elevation><h2>elevation</h2><div class="bc-row">${LEVELS.map(({ level }) => `<div class="md-elevation" data-level="${level}">${level}</div>`).join("")}</div></section>`;
 
-/**
- * The theme's role variables as the platform's resolutions give them, so the page draws Material's values whatever
- * base the theme starts from: the default mode on `:root`, each other mode in a `@media` block of its query, and each
- * mode pinned by `[data-theme="<mode>"]` on any element. A block holds every variable that differs between modes,
- * and resets (`initial`) one that a mode lacks, as the core's Web output does.
- */
-export const variables = (resolved: Permutation[]): string => {
-  // Each text style's tracking is a variable of its own beside it, as the Web output writes it (`withTracking`).
-  const permutations = resolved.map((each) => ({ ...each, tokens: withTracking(each.tokens) }));
-  const [first, ...rest] = permutations;
-  if (!first) throw new Error("material: the renderer has no resolution to draw");
-  const each = permutations.map(({ tokens }) => new Map(tokens.map((token) => [token.path, token])));
-  const value = (token: Token) => cssValue(token);
-  const varying = new Set([...each[0]!.keys()].filter((path) => each.some((tokens) => !tokens.has(path) || value(tokens.get(path)!) !== value(each[0]!.get(path)!))));
-  for (const tokens of each.slice(1)) for (const path of tokens.keys()) if (!each[0]!.has(path)) varying.add(path);
-  const block = (selector: string, index: number, indent = "") => {
-    const lines = [`${indent}  color-scheme: ${permutations[index]!.mode.scheme};`, ...[...varying].map((path) => {
-      const token = each[index]!.get(path);
-      return `${indent}  ${cssVar({ segments: path.split(".") })}: ${token ? value(token) : "initial"};`;
-    })];
-    return `${indent}${selector} {\n${lines.join("\n")}\n${indent}}`;
-  };
-  const root = `:root {\n  color-scheme: ${first.mode.scheme};\n${[...each[0]!.values()].map((token) => `  ${cssVar(token)}: ${value(token)};`).join("\n")}\n}`;
-  const media = rest.map((each, at) => {
-    if (!each.mode.media) throw new Error(`material: the mode ${each.mode.name} has no media query`);
-    return `@media ${each.mode.media} {\n${block(":root:not([data-theme])", at + 1, "  ")}\n}`;
-  });
-  return [root, ...media, ...permutations.map((each, at) => block(`[data-theme="${each.mode.name}"]`, at))].join("\n");
-};
-
 /** The renderer's stylesheet: the web renderer's token rules and Material 3's anatomy over them, with its springs when `springs`. */
 export const componentCss = (components: Token[], modes: ComponentMode[], springs: boolean): string => `${webCss(components, SPEC, modes)}\n${layer(springs)}`;
 
 const esc = (value: string) => value.replace(/[&<>"]/g, (char) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" })[char]};`);
 
 /**
- * The static page: the gallery and the screens drawn as Material 3. Each component's section carries its row in the
- * spec's coverage table as data, for studio's source badge: `data-source` (published, derived, kept or none),
- * `data-source-name` (Material's name for it, when it has one) and `data-source-cite` (its Material 3 page). A last
- * section, `#elevation`, shows Material's six elevation levels. `icons` is the web renderer's (`breacan/web`).
+ * The static page: the gallery and the screens drawn as Material 3, on `sheet`, the components' stylesheet the Web
+ * output writes as components.css, inline in place of the web renderer's own, so the frame draws those very bytes.
+ * Each component's section carries its row in the spec's coverage table as data, for studio's source badge:
+ * `data-source` (published, derived, kept or none), `data-source-name` (Material's name for it, when it has one) and
+ * `data-source-cite` (its Material 3 page). A last section, `#elevation`, shows Material's six elevation levels.
+ * `icons` is the web renderer's (`breacan/web`).
  */
-export const page = ({ name, variables, components, modes = [], icons, springs }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string; springs: boolean }): string => {
-  let html = webPage({ name, variables, components, modes, icons }).replace("</style>", `${layer(springs)}${ELEVATION_CSS}\n</style>`).replace("\n</main>", `\n${ELEVATION}\n</main>`);
-  if (!html.includes(LAYER)) throw new Error("material: the web renderer's page has no stylesheet to add the Material layer to");
+export const page = ({ name, variables, components, modes = [], icons, sheet }: { name: string; variables: string; components: Token[]; modes?: ComponentMode[]; icons?: string; sheet: string }): string => {
+  const own = webCss(components, SPEC, modes);
+  let html = webPage({ name, variables, components, modes, icons });
+  if (!html.includes(`\n${own}\n`)) throw new Error("material: the web renderer's page has no component stylesheet to replace with Material's");
+  if (!sheet.includes(LAYER)) throw new Error("material: the components' stylesheet has no Material layer");
+  html = html.replace(`\n${own}\n`, () => `\n${sheet}\n`).replace("</style>", () => `${ELEVATION_CSS}\n</style>`).replace("\n</main>", () => `\n${ELEVATION}\n</main>`);
   if (!html.includes(ELEVATION)) throw new Error("material: the web renderer's page has no main to add the elevation levels to");
   for (const [component, { platforms: { material } }] of Object.entries(SPEC.components)) {
     const open = `<section class="bc-specimen" id="component-${component}" data-component="${component}">`;
