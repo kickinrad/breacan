@@ -252,7 +252,7 @@ readWeb(context: { output }, when: { by: string; ifPresent?: boolean }): Promise
 
 `readWeb(context, { by: "tailwind" })` gives the stylesheet, and `components.css` as `components` unless the config sets `components: false`. It confirms the project's output named `web` is `breacan/web`'s, and fails naming `by` when it is another output of that name. A project without the Web output, or with Web switched off, fails saying to add it, with the import and the `addons` line. With `ifPresent: true` it gives `undefined` there instead. Tailwind and Claude Design read the stylesheet through it.
 
-An addon's `needs` lists the addons whose outputs it reads, each as `breacan add` takes it, such as `needs: ["web"]` for Tailwind. `breacan add` wires each one the config lacks before the addon. A `needs` that is not a list of names fails when the project loads, naming the addon.
+An addon's `needs` lists the addons whose outputs it reads, each as `breacan add` takes it, such as `needs: ["web"]` for Tailwind. `breacan add` wires each one the config lacks before the addon. It follows `needs` one level: it wires the needs of the addon it adds, and not the needs of those, so an addon whose need has needs of its own lists them too. A `needs` that is not a list of names fails when the project loads, naming the addon.
 
 ### Options
 
@@ -260,7 +260,7 @@ All parts of one addon share the addon's options block. The core checks the bloc
 
 A value of the wrong type fails, naming the addon and the option. So does an option no part declares, and that failure lists the known ones. So does a required option left unset or a block for an addon the project lacks.
 
-A part's `removed` maps an option it no longer takes to what to write instead, and a config that sets one fails with that message. The message is a string, or a function of the addon's whole block as the config gives it and `{ addons }`, the names of the addons the project lists, so it can name the exact line to write. A function must take any value the config can give, such as `1n`. One that throws, or gives no text, still fails naming the addon and the option, with its own error beside it.
+A part's `removed` maps an option it no longer takes to what to write instead, and a config that sets one fails with that message. The message is a string, or a function of the addon's whole block as the config gives it and `{ addons }`, the names of the addons the config's `addons` lists, in its order, so it can name the exact line to write. The list leaves out `breacan`, the core's built-ins, which every project has. A function must take any value the config can give, such as `1n`. One that throws, or gives no text, still fails naming the addon and the option, with its own error beside it and what it threw as the error's `cause`.
 
 ### Reserved names
 
