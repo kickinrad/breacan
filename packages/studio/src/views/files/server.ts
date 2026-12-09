@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Files page's server part. GET /api/files gives each output the project has that writes a file, in its group (Your
-// apps, App themes, Tools, Agents): its name, what it is for, its files and whether the receipt holds them. A file under
-// a fonts/ folder is marked as a font, and an app's file names the platforms it runs on. An output no build has run is
+// apps, App themes, Tools, Agents): its name, what it is for, its files and whether the receipt holds them. A file in
+// the Web output's fonts folder is marked as a font, and an app's file names the platforms it runs on. An output no build has run is
 // listed too, with no files, since the receipt cannot yet say what it writes.
-import { OUTPUT_GROUPS, type OutputPart, type Platform, type PlatformState } from "breacan";
+import { relative, resolve } from "node:path";
+import { OUTPUT_GROUPS, type OutputPart, type OutputSummary, type Platform, type PlatformState } from "breacan";
 import { PLATFORM_NAMES } from "../../names.ts";
 import { json, type Studio, type View } from "../../respond.ts";
 
@@ -24,17 +25,24 @@ export const platformsOf = (path: string, part: Pick<OutputPart, "platforms">, s
 };
 
 /**
- * An output's files as its card lists them: the ones at the top of the folder they share first, then the nested ones,
- * each level in the receipt's order. `font` marks a file under a fonts/ folder below that shared folder, so a project
- * folder that is itself named fonts folds nothing.
+ * The Web output's fonts folder as the receipt spells paths, from its `path` and `fonts` options. None for another
+ * output, and none when that folder holds the output's own folder, since the stylesheets would fold with the fonts.
  */
-export const arranged = (paths: string[]) => {
-  const folders = paths.map((path) => path.split("/").slice(0, -1));
-  let shared = 0;
-  while (folders.length && folders[0]![shared] !== undefined && folders.every((each) => each[shared] === folders[0]![shared])) shared++;
-  return paths.map((path, at) => ({ path, below: folders[at]!.slice(shared) }))
-    .sort((a, b) => a.below.length - b.below.length)
-    .map(({ path, below }) => ({ path, ...(below.includes("fonts") && { font: true }) }));
+const fontsFolder = (root: string, { name, addon, options }: OutputSummary) => {
+  const { path, fonts } = options;
+  if (name !== "web" || addon !== "web" || typeof path !== "string" || typeof fonts !== "string") return undefined;
+  const folder = resolve(root, path, fonts);
+  return relative(folder, resolve(root, path)).startsWith("..") ? relative(root, folder) : undefined;
+};
+
+/**
+ * An output's files as its card lists them: the ones at the top of the folder they share first, then the nested ones,
+ * each level in the receipt's order. `font` marks a file under the folder `fonts`.
+ */
+const arranged = (paths: string[], fonts: string | undefined) => {
+  const depth = (path: string) => path.split("/").length;
+  return [...paths].sort((a, b) => depth(a) - depth(b))
+    .map((path) => ({ path, ...(fonts !== undefined && path.startsWith(`${fonts}/`) && { font: true }) }));
 };
 
 const failure = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -56,7 +64,7 @@ export default ({ context, live }: Studio): View => {
         name: part.name,
         title: part.title ?? part.name,
         ...(part.summary && { summary: part.summary }),
-        files: arranged(summary.files ?? []).map((file) => ({ ...file, ...(part.group === "apps" && { platforms: platformsOf(file.path, part, states) }) })),
+        files: arranged(summary.files ?? [], fontsFolder(context.root, summary)).map((file) => ({ ...file, ...(part.group === "apps" && { platforms: platformsOf(file.path, part, states) }) })),
         // The receipt's word on the files: it holds them as they are, they differ from it, or no build has written them.
         state: summary.files === undefined ? "not-built" : summary.error === undefined ? "current" : "stale",
         group: part.group,

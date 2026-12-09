@@ -140,18 +140,18 @@ test("Tokyo Material's Web card shows its CSS at once and folds its fonts behind
   await page.close();
 }, 90_000);
 
-// Outputs that write nothing, one beside an output with files and one alone in its group, and one with a single font
-// file under a fonts/ folder, whose own folder is itself under one named fonts.
+// Outputs that write nothing, one beside an output with files and one alone in its group, and one that is not Web whose
+// files sit under fonts/ folders.
 const QUIET = `import { defineAddon, defineOutput } from "breacan";
 const file = (path) => ({ path, content: "x\\n" });
 export default defineAddon({ name: "quiet", parts: [
   defineOutput({ name: "silent", group: "tools", write: () => [] }),
   defineOutput({ name: "mute", group: "themes", write: () => [] }),
-  defineOutput({ name: "typed", group: "tools", write: () => ["brand/fonts/kit/fonts/one.woff2", "brand/fonts/kit/deep/er/mark.svg", "brand/fonts/kit/type.css"].map(file) }),
+  defineOutput({ name: "typed", group: "tools", write: () => ["dist/fonts/readme.md", "dist/fonts/one.woff2", "dist/type.css"].map(file) }),
 ] });
 `;
 
-test("an output that writes no file has no card, nor its group, and one font file folds by itself", async () => {
+test("an output that writes no file has no card, nor its group, and only the Web card folds fonts", async () => {
   const dir = project(`import { defineConfig } from "breacan";
 import studio from "@breacan/studio";
 import quiet from "./quiet.ts";
@@ -163,9 +163,9 @@ export default defineConfig({ addons: [quiet, studio] });
   const page = await open(`${url}#view=files`);
   await page.waitForSelector("#files article");
   expect(await groups(page)).toEqual([["Tools", ["typed"]]]);
-  // The top file first, then the nested ones; the font apart, behind its own summary.
-  expect(await card(page, "typed").locator("a").allTextContents()).toEqual(["brand/fonts/kit/type.css", "brand/fonts/kit/deep/er/mark.svg", "brand/fonts/kit/fonts/one.woff2"]);
-  expect(await card(page, "typed").locator("summary").textContent()).toBe("1 font file");
+  // The top file first, then the nested ones; a fonts/ folder or a font's extension on another output folds nothing.
+  expect(await card(page, "typed").locator("a").allTextContents()).toEqual(["dist/type.css", "dist/fonts/one.woff2", "dist/fonts/readme.md"]);
+  expect(await card(page, "typed").locator("details").count()).toBe(0);
   await page.close();
 }, 60_000);
 
@@ -182,6 +182,38 @@ for (const width of [1440, 390]) {
     await page.close();
   });
 }
+
+test("the Web card folds the files of the fonts folder the project names", async () => {
+  const dir = tokyoKit();
+  const config = read(dir, "breacan.config.ts");
+  expect(config).toContain(", components: false");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ', fonts: "type-assets"'));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector("#files article .list");
+  const web = card(page, "web");
+  const all = await web.locator("li a").allTextContents();
+  const named = all.filter((path) => path.startsWith("docs/playground/type-assets/"));
+  expect(named.length).toBeGreaterThan(1);
+  const fonts = web.locator("details", { has: page.locator("summary", { hasText: "font file" }) });
+  expect(await fonts.locator("li a").allTextContents()).toEqual(named);
+  expect(await web.locator("summary").allTextContents()).toEqual([`${named.length} font files`]);
+  await page.close();
+}, 90_000);
+
+test("a fonts folder that is the Web output's own folds no stylesheet", async () => {
+  const dir = tokyoKit();
+  const config = read(dir, "breacan.config.ts");
+  expect(config).toContain(", components: false");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ', fonts: "."'));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const { groups } = await (await fetch(`${url}api/files`)).json();
+  const files = groups.flatMap((group: { outputs: { name: string; files: { path: string; font?: boolean }[] }[] }) => group.outputs).find((each: { name: string }) => each.name === "web").files;
+  expect(files.map((each: { path: string }) => each.path)).toContain("docs/playground/fonts.css");
+  expect(files.filter((each: { font?: boolean }) => each.font)).toEqual([]);
+}, 90_000);
 
 const PROBE = `import { defineAddon, defineOutput } from "breacan";
 export default defineAddon({ name: "probe", parts: [defineOutput({ name: "probe", group: "tools", write: () => [{ path: "dist/probe.txt", content: "x\\n" }] })] });
