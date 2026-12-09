@@ -1,6 +1,6 @@
 {
   "name": "@breacan/claude",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Breacán Claude addon: a Claude Code plugin and a Claude Design System for the theme.",
   "type": "module",
   "license": "Apache-2.0",
