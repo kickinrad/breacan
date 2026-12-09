@@ -224,7 +224,7 @@ test("a build that fails on a malformed exception shows its message in Review wi
   await page.close();
 });
 
-test("on a theme that has not built, Review's Edit on a failing pair opens its role's field in All values, and a valid value saves", async () => {
+test("on a theme that has not built, Review's Edit on a failing pair opens its role's field in Tokens, and a valid value saves", async () => {
   const dir = own(true);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=theme&review=open`);

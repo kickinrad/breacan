@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Theme's All values page, on the fixture and on the Tokyo kit, through the real CLI and Chrome: every value shows one
+// Theme's Tokens page, on the fixture and on the Tokyo kit, through the real CLI and Chrome: every value shows one
 // source, the kind filter, then the source filter, each narrow the list, and a row the editor can change takes an edit.
 import { expect, test } from "bun:test";
 import type { Page } from "playwright-core";
@@ -28,6 +28,8 @@ for (const [label, make, foundation] of [["the fixture", () => project(), "Tarta
     const page = await open(url);
     await page.goto(`${url}#view=values`);
     await page.waitForSelector("#values .token");
+    // The page is headed by its name, and the route keeps "values".
+    expect(await page.textContent("#values-heading")).toStartWith("Tokens");
 
     // The kinds, in order, and the first one on.
     expect(await page.$$eval("#token-kinds button", (list) => list.map((each) => each.getAttribute("data-value")))).toEqual(KINDS);
@@ -161,7 +163,7 @@ test("a theme that stops building keeps the last good build's rows for a page op
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  // The first page never opens All values: the rows come from the build, not from a page that was open.
+  // The first page never opens Tokens: the rows come from the build, not from a page that was open.
   const first = await open(`${url}#view=theme`);
   await first.waitForSelector("#theme-colours");
   writeFileSync(join(dir, "theme.toml"), readFileSync(join(dir, "theme.toml"), "utf8").replace('ink = "#1b2430"', 'ink = "#zzzzzz"'));
@@ -226,7 +228,7 @@ for (const [what, name, label] of [["no name", undefined, "This theme"], ["the n
   });
 }
 
-test("editing a row in All values writes theme.toml, and the row shows the new value", async () => {
+test("editing a row in Tokens writes theme.toml, and the row shows the new value", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const before = read(dir, "theme.toml");

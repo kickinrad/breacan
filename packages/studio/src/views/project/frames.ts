@@ -68,7 +68,7 @@ export const frames = ({ context, live }: Studio): View => {
   // one draw, and a burst of requests starts one worker. It holds the build it was drawn from (a build, here or on disk,
   // replaces it), and the modified times of theme.toml, its kits and the config. A failed draw is dropped, so the next
   // request draws again.
-  // shortcut: a file a panel reads on its own (design-md's `body`) does not change the key, so its change shows after
+  // shortcut: a file a panel reads on its own does not change the key, so its change shows after
   // the next build; upgrade when a part can name the files it reads.
   const drawn = new Map<string, { build: unknown; stamps: string; page: Promise<Page> }>();
   const pageOf = async (field: Field, name: string, mode: string | undefined) => {

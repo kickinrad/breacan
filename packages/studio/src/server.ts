@@ -95,6 +95,7 @@ const shell = (name: string, styles: string[]) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(name)} studio</title>
+<link rel="icon" href="data:,">
 ${styles.map((style) => `<link rel="stylesheet" href="/${style}">`).join("\n")}
 </head>
 <body>

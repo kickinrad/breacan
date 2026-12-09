@@ -61,7 +61,7 @@ test("the Theme page is a specimen: foundation, check, each mode's colour roles,
   }
   // Who set the roles: the fixture sets a few, and Material 3 gives the rest.
   expect(await page.textContent("#theme-colours .count")).toMatch(/^\d+ from harbour · \d+ from Material 3$/);
-  // A role links to its row of All values.
+  // A role links to its row of Tokens.
   expect(await page.getAttribute('#theme-colours [data-mode="night"] [data-role="color.accent.default"] a', "href")).toBe("#view=values&mode=night");
 
   // The palette: each colour in both modes, grouped by what it colours, with its source.
@@ -328,7 +328,7 @@ test("studio opens on a theme that misses a contrast floor, and the Theme page g
     expect(surfaceLine, label).toContain(`${label} ${printedRatio(place!, "default")}:1`);
   }
   expect(new Set(["day", "day (material)", "day (apple)"].map((label) => surfaceLine.match(new RegExp(`${label.replace(/[()]/g, "\\$&")} ([\\d.]+):1`))![1])).size).toBeGreaterThan(1);
-  // The role links to All values, and a component part it reaches to the inspector.
+  // The role links to Tokens, and a component part it reaches to the inspector.
   expect(await page.getAttribute("#theme-check summary a", "href")).toBe("#view=values&mode=day");
   expect(await page.$$eval('#theme-check .pairs a[href*="view=component"]', (links) => links.map((each) => each.getAttribute("href")))).toEqual(expect.arrayContaining(["#view=component&name=text-field&part=placeholder&mode=day"]));
   // The frames say there is no build to show yet, and why.
@@ -373,7 +373,7 @@ test("Check says a problem once, and a narrow page breaks no name mid-word and s
   await page.close();
 });
 
-test("a role links to its row of All values with its field focused, and Rebuild writes an output edited by hand again", async () => {
+test("a role links to its row of Tokens with its field focused, and Rebuild writes an output edited by hand again", async () => {
   const dir = project(CONFIG);
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
@@ -445,7 +445,7 @@ test("before the first build, Check names the missing receipt once", async () =>
   await page.close();
 });
 
-test("a failure in night only links its summary to night's All values", async () => {
+test("a failure in night only links its summary to night's Tokens", async () => {
   const dir = project(CONFIG);
   // Dark grey muted text on night's dark surfaces misses its floor in night alone.
   const theme = read(dir, "theme.toml").replace('[modes.night.roles]', '[modes.night.roles]\ncolor.text.muted = "dim"').replace('[modes.night.palette]', '[modes.night.palette]\ndim = "#333333"');

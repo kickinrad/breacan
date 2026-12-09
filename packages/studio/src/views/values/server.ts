@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The All values page's server part. GET /api/tokens gives every token of each mode as a kind, a path, a value and one
+// The Tokens page's server part. GET /api/tokens gives every token of each mode as a kind, a path, a value and one
 // source, in the page's words; a text style gives one row per field, so each value has one source. The state gives
 // each mode's palette and editable roles, and POST /api/edit writes one value into theme.toml, keeping every other
 // line, and rebuilds. A build that fails puts theme.toml back as it was and reports why.
