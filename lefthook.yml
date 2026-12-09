@@ -9,39 +9,11 @@ pre-commit:
       glob: ["packages/studio/src/**"]
       run: scripts/prose-hook.sh --studio
 # The hook runs only what the push changes, and CI stays the full gate. A push that deletes a branch runs nothing. A
-# change to one addon runs that package's tests. A change to the core, or to anything outside `packages/` other than
-# Markdown, runs the whole suite, since every addon and the kit goldens build on it. A base it cannot diff against
-# (a force-push, a missing ref) also runs the whole suite.
+# change to an addon runs that package's tests. A change to the core runs the core tests that cover the changed files
+# (falling back to core unit tests when no test statically imports them). Anything else outside `packages/` other than
+# Markdown, or a base it cannot diff against (a force-push, a missing ref), runs the whole suite.
 pre-push:
   jobs:
     - name: tests
       use_stdin: true
-      run: |
-        zero=0000000000000000000000000000000000000000
-        paths=""
-        while read -r _ local_sha _ remote_sha; do
-          [ "$local_sha" = "$zero" ] && continue
-          if [ "$remote_sha" = "$zero" ]; then
-            base=$(git merge-base origin/main "$local_sha" 2>/dev/null) || { paths=ALL; break; }
-          else
-            base=$remote_sha
-          fi
-          files=$(git diff --name-only "$base" "$local_sha" 2>/dev/null) || { paths=ALL; break; }
-          paths="$paths
-        $files"
-        done
-        [ -z "$(printf %s "$paths" | tr -d '[:space:]')" ] && { echo "pre-push: nothing to test"; exit 0; }
-        dirs=""
-        for f in $(printf %s "$paths" | grep -v '^$'); do
-          case "$f" in
-            ALL|packages/core/*) dirs=ALL; break ;;
-            packages/*/*) dirs="$dirs packages/$(echo "$f" | cut -d/ -f2)" ;;
-            *.md|docs/*|plans/*) ;;
-            *) dirs=ALL; break ;;
-          esac
-        done
-        case "$dirs" in
-          ALL) exec mise run test ;;
-          "") echo "pre-push: only Markdown changed, no tests"; exit 0 ;;
-          *) exec bun test $(printf '%s\n' $dirs | sort -u) ;;
-        esac
+      run: bun scripts/test-changed.mjs --pre-push
