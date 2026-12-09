@@ -22,7 +22,7 @@ The plugin folder, the skill, its references and the options are the same for ev
 
 ### Claude Design
 
-`claude-design/project/` holds the files of a Claude Design System artifact; publish that folder to the artifact. It has `tokens.json` (the artifact type's list-shaped tokens), `tokens.css` (the same values) and `components/bundle.css`. The bundle is the Web output's files as it writes them, byte for byte: the stylesheet, `components.css`, and the web files of the system Web follows. So a theme whose Web follows Material 3 bundles Material's `components.css` and `md-sys.css`. The folder also has a README (the `notes` file, without its title, when set), a `Cover`, and a `components/<Name>/preview.html` and `README.md` for each component of the spec.
+`claude-design/project/` holds the files of a Claude Design System artifact; publish that folder to the artifact. It has `tokens.json` (the artifact type's list-shaped tokens), `tokens.css` (the same values) and `components/bundle.css`. The bundle is the Web output's files as it writes them, byte for byte: the stylesheet, `components.css`, and the stylesheets among the web files of the system Web follows; a system file that is not CSS stays out. So a theme whose Web follows Material 3 bundles Material's `components.css` and `md-sys.css`. The folder also has a README (the `notes` file, without its title, when set), a `Cover`, and a `components/<Name>/preview.html` and `README.md` for each component of the spec.
 
 With `platforms: { web: false }`, or no `breacan/web` in `addons`, the build writes the plugin and no Claude Design files. With `components: false` in the `web` options, the build fails: the bundle needs `components.css`.
 
