@@ -138,3 +138,39 @@ test("studio's Files lists Claude, Codex and AGY as separate entries under Agent
   expect(of("claude").files).toContainEqual({ path: "plugins/ember/skills/ember/SKILL.md" });
   for (const each of agents.outputs) expect(each.state).toBe("current");
 }, 60_000);
+
+// The project a reader of the retirement message writes by following it: the addons its import lines name, each given
+// the old options block, without codex and agy where the message says so, and the web options without components:
+// false where the message says so.
+const follow = (message: string, given: Record<string, unknown>, web: Record<string, unknown> = {}) => {
+  const agents = [...message.matchAll(/^ {2}import (\w+) from "@breacan\/\1";$/gm)].map((match) => match[1]!);
+  const block = { ...given };
+  if (message.includes("without codex and agy")) { delete block.codex; delete block.agy; }
+  const webBlock = { ...web };
+  if (message.includes("remove components: false from the web options")) delete webBlock.components;
+  const options: Record<string, string> = Object.fromEntries(agents.map((agent) => [`@breacan/${agent}`, JSON.stringify(block)]));
+  if (Object.keys(webBlock).length) options.web = JSON.stringify(webBlock);
+  return project(["web", "designMd", ...agents], options);
+};
+const retired = (given: Record<string, unknown>, web?: Record<string, unknown>) => {
+  const failed = breacan(project(["web", "designMd", "agentPlugin"], { "@breacan/agent-plugin": JSON.stringify(given), ...(web && { web: JSON.stringify(web) }) }), "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toStartWith(RETIRED);
+  return failed.stderr;
+};
+
+test("with components: false in the web options, the retirement message says to remove it, and the project that follows it builds", () => {
+  const given = { path: "plugins/ember" };
+  const message = retired(given, { components: false });
+  expect(message).toContain("Also remove components: false from the web options: Claude Design bundles the Web output's components.css.");
+  expect(breacan(follow(message, given, { components: false }), "build")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("codex or agy set to any value: the retirement message says to drop both, and the project that follows it builds", () => {
+  for (const switches of [{ codex: false }, { agy: false }, { codex: false, agy: false }, { codex: true, agy: false }]) {
+    const given = { path: "plugins/ember", ...switches };
+    const message = retired(given);
+    expect(message, JSON.stringify(switches)).toContain("its options without codex and agy");
+    expect(breacan(follow(message, given), "build"), JSON.stringify(switches)).toMatchObject({ exitCode: 0, stderr: "" });
+  }
+});

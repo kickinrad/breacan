@@ -166,3 +166,20 @@ test("another output named web is not read as the stylesheet: Claude Design fail
   expect(failed.stderr).toBe('breacan: claude reads the Web output\'s stylesheet, and the output "web" here is not breacan/web\'s: give the project\'s own output another name, and add import web from "breacan/web" with web in addons\n');
   expect(existsSync(join(dir, "plugins/ember/claude-design"))).toBe(false);
 });
+
+test("a system's web files that are not text CSS stay out of the bundle, and the build does not fail on them", () => {
+  const dir = project();
+  // A design system whose web files are a stylesheet, a JSON file and bytes: only the stylesheet is CSS to bundle.
+  writeFileSync(join(dir, "odd.ts"), `import { defineAddon, defineBase } from "breacan";
+export default defineAddon({ name: "odd", parts: [defineBase({ name: "odd", base: "tartan", system: true, tokens: () => ({ tokens: {} }), webFiles: () => [{ path: "odd.css", content: ":root { --odd-gap: 7px; }\\n" }, { path: "metadata.json", content: '{ "odd": true }\\n' }, { path: "mark.bin", content: new Uint8Array([0, 159, 146, 150]) }] })] });
+`);
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, readFileSync(config, "utf8").replace("addons: [web,", "addons: [odd, web,").replace('import { defineConfig } from "breacan";', 'import { defineConfig } from "breacan";\nimport odd from "./odd.ts";').replace("options: {", 'platforms: { web: { follows: "odd" } }, options: {'));
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  expect(existsSync(join(dir, "src/styles/mark.bin"))).toBe(true);
+  const bundle = file(dir, "components/bundle.css");
+  expect(bundle).toContain("--odd-gap: 7px;");
+  expect(bundle).not.toContain('"odd": true');
+  expect(bundle).not.toContain("mark.bin");
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});

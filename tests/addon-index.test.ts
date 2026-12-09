@@ -75,3 +75,12 @@ test("file names follow the package name", () => {
   expect(fileFor("breacan-foo")).toBe("breacan-foo.yaml");
   expect(fileFor("@author/breacan-foo")).toBe("author__breacan-foo.yaml");
 });
+
+test("each coding agent's entry lists the parts its addon provides", async () => {
+  const { entries } = load(join(root, "index"));
+  for (const agent of ["claude", "codex", "agy"]) {
+    const addon = (await import(join(root, "packages", agent, "src/index.ts"))).default as { parts: { kind: string; name: string }[] };
+    const entry = entries.find((each) => (each as { name: string }).name === `@breacan/${agent}`) as { parts: string[] };
+    expect(entry.parts, agent).toEqual(addon.parts.map((part) => `${part.kind}:${part.name}`));
+  }
+});
