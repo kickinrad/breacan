@@ -46,7 +46,7 @@ const act = (button, answer, body, done) => async (event) => {
 
 const editWay = (problem) => {
   if (problem.kind === "receipt") return make("a", { href: "#view=theme", text: "Rebuild on the Theme page" });
-  if (problem.token && !problem.kind.includes("/")) return make("a", { href: `#${new URLSearchParams({ view: "values", ...(problem.mode && { mode: problem.mode }) })}`, onclick: () => openRow(problem.token), text: "Edit in All values" });
+  if (problem.token && !problem.kind.includes("/")) return make("a", { href: `#${new URLSearchParams({ view: "values", ...(problem.mode && { mode: problem.mode }) })}`, onclick: () => openRow(problem.token), text: "Edit in Tokens" });
   const file = problem.fix?.file ?? problem.approve?.file ?? problem.file;
   return make("span", { text: file ? `Edit ${file}` : "Edit by hand" });
 };

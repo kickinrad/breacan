@@ -5,7 +5,7 @@
 // The Files place, through the real CLI and Chrome: a card for each output in its group, each with what it is for,
 // whether its files are current, and its files, an app's each with the platforms it runs on; and no controls.
 import { expect, test } from "bun:test";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { breacan, browser, here, open, project, read, setup, studio, tokyoKit } from "./harness.ts";
@@ -105,19 +105,69 @@ test("Mealie and Obsidian list under App themes", async () => {
   await page.close();
 });
 
-test("Tokyo Material's Files shows one Web card under Your apps, which holds its CSS", async () => {
+test("Tokyo Material's Web card shows its CSS at once and folds its fonts behind one closed disclosure a keyboard opens", async () => {
   const dir = tokyoKit();
+  // The fixture leaves components.css out, as the old kit did; this card holds the three stylesheets.
+  const config = read(dir, "breacan.config.ts");
+  expect(config).toContain(", components: false");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ""));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
   await page.waitForSelector("#files article");
   const apps = await page.$$eval('#files section[data-group="apps"] article h4', (list) => list.map((each) => each.textContent!));
   expect(apps.filter((title) => /web|css/i.test(title))).toEqual(["Web"]);
-  expect(await card(page, "web").locator(".list li").allTextContents()).toContain("docs/playground/tokyo-material.cssWeb");
-  // Past five files, the rest fold.
-  expect(await card(page, "web").locator("summary").textContent()).toMatch(/^\d+ more files$/);
+  const web = card(page, "web");
+  for (const name of ["tokyo-material.css", "md-sys.css", "components.css"]) expect(await web.locator(`a:text-is("docs/playground/${name}")`).isVisible()).toBe(true);
+  // Every font file, and no other, sits in the one disclosure, which names how many it holds.
+  const fonts = web.locator("details", { has: page.locator("summary", { hasText: "font file" }) });
+  const inside = await fonts.locator("li a").allTextContents();
+  const all = await web.locator("li a").allTextContents();
+  expect(inside.length).toBeGreaterThan(1);
+  expect(inside).toEqual(all.filter((path) => path.startsWith("docs/playground/fonts/")));
+  expect(all.slice(-inside.length)).toEqual(inside);
+  expect(await web.locator("details").count()).toBe(1);
+  const summary = fonts.locator("summary");
+  expect(await summary.textContent()).toBe(`${inside.length} font files`);
+  expect([await fonts.getAttribute("open"), await fonts.locator("li").first().isVisible()]).toEqual([null, false]);
+  // The summary is a disclosure by that name, reached by Tab from the last file above it and opened by Enter.
+  expect(await web.ariaSnapshot()).toContain(`${inside.length} font files`);
+  await web.locator("ul.list a").nth(all.length - inside.length - 1).focus();
+  await page.keyboard.press("Tab");
+  expect(await summary.evaluate((each) => each === document.activeElement)).toBe(true);
+  await page.keyboard.press("Enter");
+  expect(await fonts.locator("li").first().isVisible()).toBe(true);
   await page.close();
 }, 90_000);
+
+// Outputs that write nothing, one beside an output with files and one alone in its group, and one that is not Web whose
+// files sit under fonts/ folders.
+const QUIET = `import { defineAddon, defineOutput } from "breacan";
+const file = (path) => ({ path, content: "x\\n" });
+export default defineAddon({ name: "quiet", parts: [
+  defineOutput({ name: "silent", group: "tools", write: () => [] }),
+  defineOutput({ name: "mute", group: "themes", write: () => [] }),
+  defineOutput({ name: "typed", group: "tools", write: () => ["dist/fonts/readme.md", "dist/fonts/one.woff2", "dist/type.css"].map(file) }),
+] });
+`;
+
+test("an output that writes no file has no card, nor its group, and only the Web card folds fonts", async () => {
+  const dir = project(`import { defineConfig } from "breacan";
+import studio from "@breacan/studio";
+import quiet from "./quiet.ts";
+export default defineConfig({ addons: [quiet, studio] });
+`);
+  writeFileSync(join(dir, "quiet.ts"), QUIET);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector("#files article");
+  expect(await groups(page)).toEqual([["Tools", ["typed"]]]);
+  // The top file first, then the nested ones; a fonts/ folder or a font's extension on another output folds nothing.
+  expect(await card(page, "typed").locator("a").allTextContents()).toEqual(["dist/type.css", "dist/fonts/one.woff2", "dist/fonts/readme.md"]);
+  expect(await card(page, "typed").locator("details").count()).toBe(0);
+  await page.close();
+}, 60_000);
 
 for (const width of [1440, 390]) {
   test(`at ${width} wide, the Files page fits the screen`, async () => {
@@ -132,6 +182,61 @@ for (const width of [1440, 390]) {
     await page.close();
   });
 }
+
+test("the Web card folds the files of the fonts folder the project names", async () => {
+  const dir = tokyoKit();
+  const config = read(dir, "breacan.config.ts");
+  expect(config).toContain(", components: false");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ', fonts: "type-assets"'));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector("#files article .list");
+  const web = card(page, "web");
+  const all = await web.locator("li a").allTextContents();
+  const named = all.filter((path) => path.startsWith("docs/playground/type-assets/"));
+  expect(named.length).toBeGreaterThan(1);
+  const fonts = web.locator("details", { has: page.locator("summary", { hasText: "font file" }) });
+  expect(await fonts.locator("li a").allTextContents()).toEqual(named);
+  expect(await web.locator("summary").allTextContents()).toEqual([`${named.length} font files`]);
+  await page.close();
+}, 90_000);
+
+test("a fonts folder that is the Web output's own folds no stylesheet", async () => {
+  const dir = tokyoKit();
+  const config = read(dir, "breacan.config.ts");
+  expect(config).toContain(", components: false");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ', fonts: "."'));
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const { groups } = await (await fetch(`${url}api/files`)).json();
+  const files = groups.flatMap((group: { outputs: { name: string; files: { path: string; font?: boolean }[] }[] }) => group.outputs).find((each: { name: string }) => each.name === "web").files;
+  expect(files.map((each: { path: string }) => each.path)).toContain("docs/playground/fonts.css");
+  expect(files.filter((each: { font?: boolean }) => each.font)).toEqual([]);
+}, 90_000);
+
+const PROBE = `import { defineAddon, defineOutput } from "breacan";
+export default defineAddon({ name: "probe", parts: [defineOutput({ name: "probe", group: "tools", write: () => [{ path: "dist/probe.txt", content: "x\\n" }] })] });
+`;
+
+test("an output whose recorded files are all unusable keeps its card, out of date", async () => {
+  const dir = project(`import { defineConfig } from "breacan";
+import studio from "@breacan/studio";
+import probe from "./probe.ts";
+export default defineConfig({ addons: [probe, studio] });
+`);
+  writeFileSync(join(dir, "probe.ts"), PROBE);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  // A folder now stands where the file was.
+  renameSync(join(dir, "dist/probe.txt"), join(dir, "dist/probe.old"));
+  mkdirSync(join(dir, "dist/probe.txt"));
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector('#files :text("Reading the files.")', { state: "detached" });
+  expect(await groups(page)).toEqual([["Tools", ["probe"]]]);
+  expect(await card(page, "probe").locator(".state").textContent()).toBe("Out of date");
+  await page.close();
+});
 
 test("a theme.toml that stops parsing keeps the Files answer, from the last good build", async () => {
   const dir = project();

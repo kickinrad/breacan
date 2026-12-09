@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The All values page: every value the theme resolves to, in the header's mode, filtered first by kind, then by
+// The Tokens page: every value the theme resolves to, in the header's mode, filtered first by kind, then by
 // source. Each row shows the value's name, the value and one source badge, and a row the editor can change has Edit,
 // which opens its control there; a change goes to /api/edit. The Theme page's palette and the inspector beside the
 // Library edit through `edit` here, so studio has one way to write theme.toml.
 import { $, make, region, status } from "/client/dom.js";
 
 export const order = 15;
-export const pages = () => [{ view: "values", place: "theme", label: "All values" }];
+export const pages = () => [{ view: "values", place: "theme", label: "Tokens" }];
 
 const ID = "values";
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -199,7 +199,7 @@ const row = (mode) => (token) => {
 
 const show = () => {
   const here = root();
-  const heading = (...rest) => make("h2", { id: "values-heading" }, "All values", ...rest);
+  const heading = (...rest) => make("h2", { id: "values-heading" }, "Tokens", ...rest);
   if (!facts) { here.replaceChildren(heading(), make("p", { text: "Reading the theme." })); return; }
   if (facts.error) {
     // With no values to list, the row a link asked for still takes its edit, so a theme that does not build can be

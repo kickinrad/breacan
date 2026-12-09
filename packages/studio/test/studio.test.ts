@@ -169,13 +169,26 @@ test("the navigator holds exactly Theme, Preview and Files on a kit with nothing
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
+  // Loading Theme logs no error and makes no request that fails, the browser's own request for an icon included.
+  const quiet = await browser.newPage();
+  const wrong: string[] = [];
+  quiet.on("console", (message) => message.type() === "error" && wrong.push(`${message.text()} ${message.location().url}`));
+  quiet.on("pageerror", (error) => wrong.push(error.message));
+  quiet.on("requestfailed", (request) => wrong.push(`failed: ${request.url()}`));
+  quiet.on("response", (response) => response.status() >= 400 && wrong.push(`${response.status()}: ${response.url()}`));
+  await quiet.goto(`${url}#view=theme`);
+  await quiet.waitForSelector("#theme-guidance");
+  // The icon is asked for after the load, with no event to wait on.
+  await quiet.waitForTimeout(1000);
+  expect(wrong).toEqual([]);
+  await quiet.close();
   const page = await open(`${url}#view=screen`);
   // The fixture adds no screen, panel or action of its own, so Project is not a place.
   expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
   expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
-  // Theme's pages: the specimen and All values; Review is a panel the badge opens.
+  // Theme's pages: the specimen and Tokens; Review is a panel the badge opens.
   await page.click('#navigator a.place[data-place="theme"]');
-  expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["All values"]);
+  expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["Tokens"]);
   const visible = () => page.isVisible("#inspector");
   for (const [view, region] of [["theme", "theme"], ["values", "values"], ["files", "files"]]) {
     await page.goto(`${url}#view=${view}`);
