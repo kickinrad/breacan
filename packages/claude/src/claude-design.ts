@@ -4,8 +4,9 @@
 
 // Claude Design: the theme as the files of a Claude Design System artifact, which the Claude output writes under
 // <path>/claude-design/project/ (publish that folder to the artifact). tokens.json is the type's list-shaped tokens and
-// tokens.css the same values as the page compiles them. components/bundle.css is the Web output's stylesheet and its
-// components.css, byte for byte, so a theme whose Web follows Material 3 bundles Material's. Each component of the spec
+// tokens.css the same values as the page compiles them. components/bundle.css is the Web output's stylesheet, its
+// components.css and the web files of the system Web follows, byte for byte and in the order Web writes them, so a
+// theme whose Web follows Material 3 bundles Material's components.css and the md-sys.css it reads. Each component of the spec
 // is a components/<Name>/preview.html drawn by the web renderer, with its README, and Cover is drawn from the accent
 // roles and the corner scale. With Web switched off or the Web output left out, none is written. The artifact's index
 // (project/design-system.json) is the publisher's, not written here.
@@ -96,7 +97,7 @@ export const claudeDesign = async (context: OutputContext<{ path: string; notes?
   // and nothing to write. The Web output's files are taken by their role, so another output named "web" fails.
   const web = await readWeb(context, { by: "claude", ifPresent: true });
   if (!web) return [];
-  const { stylesheet, components: sheet } = web;
+  const { stylesheet, components: sheet, system } = web;
   if (!sheet) throw new Error(`claude: Claude Design bundles the Web output's components.css, and the web options set components: false; remove components: false from options.web in breacan.config.ts`);
   const title = theme.name;
   const [{ tokens }] = permutations;
@@ -136,9 +137,11 @@ export const claudeDesign = async (context: OutputContext<{ path: string; notes?
     "",
   ].join("\n");
 
-  for (const file of [stylesheet, sheet]) if (typeof file.content !== "string") throw new Error(`the Web output writes ${file.path} as bytes, and claude reads it as text for Claude Design`);
-  // The faces, then the theme's variables, then the components' stylesheet over them.
-  const bundle = [`/* ${header} */`, ...fontLinks(tokens).map((href) => `@import url("${href}");`), (stylesheet.content as string).trim(), (sheet.content as string).trim(), ""].join("\n");
+  const shipped = [stylesheet, sheet, ...system];
+  for (const file of shipped) if (typeof file.content !== "string") throw new Error(`the Web output writes ${file.path} as bytes, and claude reads it as text for Claude Design`);
+  // The faces, then the Web output's files as it writes them: the theme's variables, the components' stylesheet over
+  // them, and the system's own, whose values (md-sys.css's harmonized roles) win as they do on a page of the Web files.
+  const bundle = [`/* ${header} */`, ...fontLinks(tokens).map((href) => `@import url("${href}");`), ...shipped.map((file) => (file.content as string).trim()), ""].join("\n");
 
   const preview = (group: string | undefined, height: number, inner: string) => `${card(group, height)}\n<!-- ${header} -->\n${inner}\n`;
   return [

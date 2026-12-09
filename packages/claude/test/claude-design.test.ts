@@ -84,23 +84,27 @@ test("tokens.css holds the same values, and bundle.css the Web output's styleshe
   expect(bundle).toContain(readFileSync(join(dir, "src/styles/components.css"), "utf8").trim().split("\n").slice(1).join("\n"));
 });
 
-// The Web output's components.css on a theme that stands on Material 3 is Material's: its anatomy layer and the
-// shadow colour it draws in, which the Tartan layer has none of.
-test("on a Material 3 theme, the bundle holds Material's components.css, the very file the Web output writes", () => {
+// The Web output's files on a theme that stands on Material 3 are Material's: components.css with its anatomy layer
+// and the shadow colour it draws in, which the Tartan layer has none of, and md-sys.css with the --md-sys-* values.
+// claude-design.browser.test.ts draws the bundle in Chrome.
+test("on a Material 3 theme, the bundle holds the Web output's files, Material's included, byte for byte in Web's order", () => {
   const dir = project();
   const config = join(dir, "breacan.config.ts");
   writeFileSync(config, readFileSync(config, "utf8").replace("addons: [web,", "addons: [web, material,").replace('import { defineConfig } from "breacan";', 'import { defineConfig } from "breacan";\nimport material from "@breacan/material";'));
   writeFileSync(join(dir, "theme.toml"), 'name = "ember"\nfoundation = "material"\n');
   expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
-  const sheet = readFileSync(join(dir, "src/styles/components.css"), "utf8");
-  expect(sheet).toContain("/* Material 3 anatomy */");
-  expect(sheet).toContain("--md-sys-color-shadow");
-  // The file's own first line is the build's header naming the output web; the bundle carries the rest as it is.
-  const [header, ...body] = sheet.trim().split("\n");
-  expect(header).toContain("output web");
+  expect(readFileSync(join(dir, "src/styles/components.css"), "utf8")).toContain("/* Material 3 anatomy */");
+  // Each file's own first line is the build's header naming the output web; the bundle carries the rest as it is.
+  const body = (file: string) => {
+    const [header, ...rest] = readFileSync(join(dir, "src/styles", file), "utf8").trim().split("\n");
+    expect(header).toContain("output web");
+    return rest.join("\n");
+  };
   const bundle = file(dir, "components/bundle.css");
-  expect(bundle).toContain(`\n${body.join("\n")}\n`);
-  expect(bundle.trimEnd().endsWith(body.join("\n"))).toBe(true);
+  const at = ["tokens.css", "components.css", "md-sys.css"].map((each) => bundle.indexOf(`\n${body(each)}\n`));
+  expect(at.every((each) => each > 0)).toBe(true);
+  expect(at).toEqual([...at].sort((x, y) => x - y));
+  expect(bundle.trimEnd().endsWith(body("md-sys.css"))).toBe(true);
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
 });
 

@@ -470,10 +470,15 @@ const webOptions = {
   components: { type: "boolean", description: "Whether it writes components.css, the components' stylesheet in the style of the design system Web follows; false leaves it out.", default: true },
 } as const;
 
-/** The Web output's files a reader takes by role (`readWeb`): the stylesheet, and components.css unless `components: false`. */
+/**
+ * The Web output's files a reader takes by role (`readWeb`): the stylesheet, components.css unless `components: false`,
+ * and the web files of the system Web follows, such as Material's md-sys.css, in the order Web writes them (none for
+ * Tartan). The font files are not among them.
+ */
 export interface WebFiles {
   stylesheet: OutputFile;
   components?: OutputFile;
+  system: OutputFile[];
 }
 
 // Each list of files this output's write returned, with the files in it by role. output("web") hands a reader that
@@ -513,7 +518,7 @@ const write = async ({ platforms, options, layer, warn }: OutputContext<OptionsO
     }
   }
   const files = named.flatMap(([, each]) => each);
-  written.set(files, { stylesheet: stylesheetFile, ...(componentsFile && { components: componentsFile }) });
+  written.set(files, { stylesheet: stylesheetFile, ...(componentsFile && { components: componentsFile }), system: named.at(-1)![1] });
   return files;
 };
 

@@ -226,8 +226,8 @@ for (const key of ["agent-plugin/tokyo-material/plugins/tokyo-material/skills/to
 
 // One addon per coding agent: the Claude output writes the old agent-plugin output's folder, beside Codex and AGY, and
 // its generated header names the output claude where it named agent-plugin. That line is the only one that moved in
-// the four reference files below. Claude Design bundles the Web output's components.css, which on Tokyo Material is
-// Material's (the kit no longer sets components: false). Codex's and AGY's manifests, and docs/playground/components.css
+// the four reference files below. Claude Design bundles the Web output's components.css and md-sys.css, which on
+// Tokyo Material are Material's (the kit no longer sets components: false). Codex's and AGY's manifests, and docs/playground/components.css
 // in the css golden, are new paths, so they need no entry; the skill's other files are byte for byte what they were.
 const CLAUDE_HEADER = " The header names the output claude, where it named agent-plugin: one addon per coding agent, and Claude writes the shared skill.";
 const references = "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references";
@@ -237,7 +237,7 @@ for (const file of ["components.md", "index.md", "notes.md"]) {
   MOVES[key] += CLAUDE_HEADER;
 }
 MOVES[`${references}/foundation.md`] = `It has no frozen digest; against the new golden main held (c16b27d6), it moved.${CLAUDE_HEADER}`;
-MOVES["agent-plugin/tokyo-material/plugins/tokyo-material/claude-design/project/components/bundle.css"] = "After the faces and the Web output's stylesheet, which are as they were, it holds the Web output's components.css byte for byte, which on Tokyo Material is Material's: the shadow colour per mode and the Material 3 anatomy layer over the web renderer's rules, where it held the web renderer's rules alone.";
+MOVES["agent-plugin/tokyo-material/plugins/tokyo-material/claude-design/project/components/bundle.css"] = "After the faces and the Web output's stylesheet, which are as they were, it holds the rest of the files the Web output writes, byte for byte and in its order, which on Tokyo Material are Material's: components.css (the shadow colour per mode and the Material 3 anatomy layer over the web renderer's rules, where it held the web renderer's rules alone), then md-sys.css, the --md-sys-* values components.css reads, such as --md-sys-shape-corner-full, which the stylesheet lacks.";
 
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
 // the component spec, so each file below differs for the reason beside it. Removed and added paths need none.

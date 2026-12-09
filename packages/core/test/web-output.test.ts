@@ -193,7 +193,7 @@ const READER = `import { defineAddon, defineOutput } from "breacan";
 import { readWeb } from "breacan/web";
 export default defineAddon({ name: "reader", parts: [defineOutput({ name: "reader", write: async (context) => {
   const found = await readWeb(context, { by: "reader", ifPresent: process.env.IF_PRESENT === "1" });
-  return [{ path: "read.json", content: JSON.stringify(found ? { stylesheet: found.stylesheet.path, components: found.components?.path ?? null } : "absent") }];
+  return [{ path: "read.json", content: JSON.stringify(found ? { stylesheet: found.stylesheet.path, components: found.components?.path ?? null, system: found.system.map((file) => file.path) } : "absent") }];
 } })] });
 `;
 const reading = (addons: string, rest = "") => {
@@ -203,13 +203,13 @@ const reading = (addons: string, rest = "") => {
   return dir;
 };
 
-test("readWeb gives the Web output's stylesheet and components.css by role, whatever their names and order", () => {
+test("readWeb gives the Web output's stylesheet, components.css and the system's web files by role, whatever their names and order", () => {
   const dir = reading("web, pear, reader", ', options: { web: { path: "site", stylesheet: "kit.css" } }, platforms: { web: { follows: "pear" } }');
   expect(build(dir, { PEAR_FILE: "a-first.css" }).stderr).toBe("");
-  expect(JSON.parse(readFileSync(join(dir, "read.json"), "utf8"))).toEqual({ stylesheet: "site/kit.css", components: "site/components.css" });
+  expect(JSON.parse(readFileSync(join(dir, "read.json"), "utf8"))).toEqual({ stylesheet: "site/kit.css", components: "site/components.css", system: ["site/a-first.css"] });
   const off = reading("web, reader", ", options: { web: { components: false } }");
   expect(build(off).stderr).toBe("");
-  expect(JSON.parse(readFileSync(join(off, "read.json"), "utf8"))).toEqual({ stylesheet: "src/styles/tokens.css", components: null });
+  expect(JSON.parse(readFileSync(join(off, "read.json"), "utf8"))).toEqual({ stylesheet: "src/styles/tokens.css", components: null, system: [] });
 });
 
 test("readWeb fails by name on another output called web, and without the Web output says to add it, or gives nothing with ifPresent", () => {

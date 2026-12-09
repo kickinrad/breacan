@@ -247,10 +247,10 @@ An output's `output(name)` returns the files another output writes, as it wrote 
 An output that reads the Web output's files takes them by role through `readWeb` from `breacan/web`, never by their place in `output("web")`:
 
 ```ts
-readWeb(context: { output }, when: { by: string; ifPresent?: boolean }): Promise<{ stylesheet: OutputFile; components?: OutputFile } | undefined>
+readWeb(context: { output }, when: { by: string; ifPresent?: boolean }): Promise<{ stylesheet: OutputFile; components?: OutputFile; system: OutputFile[] } | undefined>
 ```
 
-`readWeb(context, { by: "tailwind" })` gives the stylesheet, and `components.css` as `components` unless the config sets `components: false`. It confirms the project's output named `web` is `breacan/web`'s, and fails naming `by` when it is another output of that name. A project without the Web output, or with Web switched off, fails saying to add it, with the import and the `addons` line. With `ifPresent: true` it gives `undefined` there instead. Tailwind and Claude Design read the stylesheet through it.
+`readWeb(context, { by: "tailwind" })` gives the stylesheet, and `components.css` as `components` unless the config sets `components: false`. `system` is the web files of the design system Web follows, from its `webFiles` hook, in the order Web writes them, such as Material's `md-sys.css`; it is empty for Tartan. The font files are not among them. It confirms the project's output named `web` is `breacan/web`'s, and fails naming `by` when it is another output of that name. A project without the Web output, or with Web switched off, fails saying to add it, with the import and the `addons` line. With `ifPresent: true` it gives `undefined` there instead. Tailwind reads the stylesheet through it, and Claude Design all three.
 
 An addon's `needs` lists the addons whose outputs it reads, each as `breacan add` takes it, such as `needs: ["web"]` for Tailwind. `breacan add` wires each one the config lacks before the addon. It follows `needs` one level: it wires the needs of the addon it adds, and not the needs of those, so an addon whose need has needs of its own lists them too. A `needs` that is not a list of names fails when the project loads, naming the addon.
 
