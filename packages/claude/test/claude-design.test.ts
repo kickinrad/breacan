@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Claude Design, as the coding-agent output writes it, through a real build: the files of a Claude Design System artifact, with the markers its
+// Claude Design, as the Claude output writes it, through a real build: the files of a Claude Design System artifact, with the markers its
 // page reads on line 1, a preview and README for each component of the spec, and a tokens.json in the page's shape.
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -22,9 +22,9 @@ const project = (options = "{}") => {
   dirs.push(dir);
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(here, "../../core"), join(dir, "node_modules/breacan"));
-  for (const name of ["agent-plugin", "design-md"]) symlinkSync(join(here, "../..", name), join(dir, "node_modules/@breacan", name));
+  for (const name of ["claude", "design-md", "material"]) symlinkSync(join(here, "../..", name), join(dir, "node_modules/@breacan", name));
   writeFileSync(join(dir, "theme.toml"), THEME);
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: [web, designMd, agentPlugin], options: { web: { components: false }, "@breacan/agent-plugin": { path: "plugins/ember", ...${options} } } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport designMd from "@breacan/design-md";\nimport claude from "@breacan/claude";\nexport default defineConfig({ addons: [web, designMd, claude], options: { "@breacan/claude": { path: "plugins/ember", ...${options} } } });\n`);
   return dir;
 };
 const breacan = (dir: string, ...args: string[]) => {
@@ -73,13 +73,45 @@ test("tokens.json: a theme, the colour roles with their jobs, the type styles an
   expect(data.opacity.tokens.map((token: { name: string }) => token.name)).toContain("state-hover");
 });
 
-test("tokens.css holds the same values, and bundle.css the variables then the component rules", () => {
+test("tokens.css holds the same values, and bundle.css the Web output's stylesheet then its components.css, byte for byte", () => {
   const dir = built();
   expect(file(dir, "tokens.css")).toContain("--color-accent-default: #b3410c;");
   expect(file(dir, "tokens.css")).toContain(".type-body { font-family: var(--font-body);");
   const bundle = file(dir, "components/bundle.css");
   expect(bundle.indexOf("--color-accent-default: #b3410c;")).toBeLessThan(bundle.indexOf(".bc-button"));
   expect(bundle).toContain("--comp-button-root-corner");
+  expect(bundle).toContain(readFileSync(join(dir, "src/styles/tokens.css"), "utf8").trim().split("\n").slice(1).join("\n"));
+  expect(bundle).toContain(readFileSync(join(dir, "src/styles/components.css"), "utf8").trim().split("\n").slice(1).join("\n"));
+});
+
+// The Web output's components.css on a theme that stands on Material 3 is Material's: its anatomy layer and the
+// shadow colour it draws in, which the Tartan layer has none of.
+test("on a Material 3 theme, the bundle holds Material's components.css, the very file the Web output writes", () => {
+  const dir = project();
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, readFileSync(config, "utf8").replace("addons: [web,", "addons: [web, material,").replace('import { defineConfig } from "breacan";', 'import { defineConfig } from "breacan";\nimport material from "@breacan/material";'));
+  writeFileSync(join(dir, "theme.toml"), 'name = "ember"\nfoundation = "material"\n');
+  expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
+  const sheet = readFileSync(join(dir, "src/styles/components.css"), "utf8");
+  expect(sheet).toContain("/* Material 3 anatomy */");
+  expect(sheet).toContain("--md-sys-color-shadow");
+  // The file's own first line is the build's header naming the output web; the bundle carries the rest as it is.
+  const [header, ...body] = sheet.trim().split("\n");
+  expect(header).toContain("output web");
+  const bundle = file(dir, "components/bundle.css");
+  expect(bundle).toContain(`\n${body.join("\n")}\n`);
+  expect(bundle.trimEnd().endsWith(body.join("\n"))).toBe(true);
+  expect(breacan(dir, "check")).toMatchObject({ exitCode: 0, stderr: "" });
+});
+
+test("a Web output that writes no components.css fails, naming the option, rather than bundle the stylesheet alone", () => {
+  const dir = project();
+  const config = join(dir, "breacan.config.ts");
+  writeFileSync(config, readFileSync(config, "utf8").replace("options: {", "options: { web: { components: false },"));
+  const failed = breacan(dir, "build");
+  expect(failed.exitCode).toBe(1);
+  expect(failed.stderr).toBe("breacan: claude: Claude Design bundles the Web output's components.css, and the web options set components: false; remove components: false from options.web in breacan.config.ts\n");
+  expect(existsSync(join(dir, "plugins/ember"))).toBe(false);
 });
 
 test("the notes option becomes the README without its title, and a changed notes file fails the check", () => {
@@ -98,7 +130,7 @@ test("a theme with modes shows a theme per mode: colours by mode in tokens.json,
   const dir = project('{}');
   writeFileSync(join(dir, "theme.toml"), `${THEME}\n[modes]\ndefault = "day"\nscheme = "light"\n\n[modes.night]\nmedia = "(prefers-color-scheme: dark)"\nscheme = "dark"\n\n[modes.night.palette]\nink = "#f4efe6"\npaper = "#14110f"\nflame = "#ff9a66"\n\n[modes.night.roles]\n"color.accent.default" = "night.flame"\n"color.accent.default" = "night.paper"\n`.replace('"color.accent.default" = "night.paper"', '"color.surface.default" = "night.paper"\n"color.text.default" = "night.ink"'));
   writeFileSync(join(dir, "VERSION"), "2.1.0\n");
-  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ paths: { version: "VERSION" }, addons: [web, designMd, agentPlugin], options: { web: { components: false }, "@breacan/agent-plugin": { path: "plugins/ember" } } });\n`);
+  writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport web from "breacan/web";\nimport designMd from "@breacan/design-md";\nimport claude from "@breacan/claude";\nexport default defineConfig({ paths: { version: "VERSION" }, addons: [web, designMd, claude], options: { "@breacan/claude": { path: "plugins/ember" } } });\n`);
   expect(breacan(dir, "build")).toMatchObject({ exitCode: 0, stderr: "" });
   const data = JSON.parse(file(dir, "tokens.json"));
   expect(data.color.themes).toEqual([{ id: "day", name: "Day" }, { id: "night", name: "Night" }]);
@@ -124,9 +156,9 @@ test("a theme name with no letter fails, naming it, since the bundle's script ne
 test("another output named web is not read as the stylesheet: Claude Design fails by name rather than bundle its file", () => {
   const dir = project();
   writeFileSync(join(dir, "fake.ts"), 'import { defineAddon, defineOutput } from "breacan";\nexport default defineAddon({ name: "fake", parts: [defineOutput({ name: "web", write: () => [{ path: "arbitrary.json", content: "{}" }] })] });\n');
-  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport fake from "./fake.ts";\nimport designMd from "@breacan/design-md";\nimport agentPlugin from "@breacan/agent-plugin";\nexport default defineConfig({ addons: [fake, designMd, agentPlugin], options: { "@breacan/agent-plugin": { path: "plugins/ember" } } });\n');
+  writeFileSync(join(dir, "breacan.config.ts"), 'import { defineConfig } from "breacan";\nimport fake from "./fake.ts";\nimport designMd from "@breacan/design-md";\nimport claude from "@breacan/claude";\nexport default defineConfig({ addons: [fake, designMd, claude], options: { "@breacan/claude": { path: "plugins/ember" } } });\n');
   const failed = breacan(dir, "build");
   expect(failed.exitCode).toBe(1);
-  expect(failed.stderr).toBe('breacan: agent-plugin reads the Web output\'s stylesheet, and the output "web" here is not breacan/web\'s: give the project\'s own output another name, and add import web from "breacan/web" with web in addons\n');
+  expect(failed.stderr).toBe('breacan: claude reads the Web output\'s stylesheet, and the output "web" here is not breacan/web\'s: give the project\'s own output another name, and add import web from "breacan/web" with web in addons\n');
   expect(existsSync(join(dir, "plugins/ember/claude-design"))).toBe(false);
 });

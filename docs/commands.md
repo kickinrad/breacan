@@ -128,7 +128,7 @@ With `--yes`, it runs without asking, for a person who has already said yes. Wit
 
 `breacan lint [<path>…]` flags a value hand-typed in source that the theme defines, one `path:line: rule: value` line per finding, and exits 1 when it finds any. With no path it reads the project root. It reads a file with one of the extensions `.css`, `.scss`, `.yaml`, `.yml`, `.py`, `.js`, `.mjs`, `.ts`, `.jinja`, `.html`, `.kt`, `.kts`, `.astro`, `.tsx`, `.jsx`, `.vue` and `.svelte`, and skips hidden folders, `node_modules` and generated files. The built-in rules are colour, motion, type size, radius, spacing and z-index. A line with `lint: own <why>` and a reason is a deliberate local value and passes.
 
-`breacan lint --rules <file>` adds the rules of a data rules file, and `--rules` repeats. An addon writes such a file so that a project holding only the file, not the theme, lints against the theme's rules. The agent-plugin's `breacan.rules.json` is one.
+`breacan lint --rules <file>` adds the rules of a data rules file, and `--rules` repeats. An addon writes such a file so that a project holding only the file, not the theme, lints against the theme's rules. The [coding-agent addons'](addons.md#coding-agents) `breacan.rules.json` is one.
 
 Lint runs in a folder with no `theme.toml` or `breacan.config.ts` too, with the built-in rules and the files given. The file is `{ "rules": [ … ] }`, each record one of three kinds. A record of any other kind fails the load, naming the file and the known kinds. A file from a newer Breacán is never half read. The kinds are:
 

@@ -51,6 +51,7 @@ export const owner = (kit: string, path: string): string | undefined => {
   if (path.startsWith("ports/tokens/")) return "dtcg";
   if (path.startsWith("ports/react-native/")) return "react-native";
   if (path.startsWith("ports/tailwind/")) return "tailwind";
+  // The coding-agent folder, which Claude, Codex and AGY write together, keeps the old agent-plugin output's golden.
   if (kit === "tokyo-material" && path.startsWith("plugins/")) return "agent-plugin";
   if (kit === "tokyo-mono" && /^(base16|ports|plugins)\//.test(path)) return "template";
   return undefined;
@@ -89,8 +90,9 @@ export const prepare = (kit: Kit, dir: string) => {
 };
 
 /** The output part that writes a golden addon's files now, where the 0.33 name is gone: the Web output (`web`) writes
- * what the old css output did, so its golden keeps the name css. */
-const OUTPUT_OF: Record<string, string> = { css: "web" };
+ * what the old css output did, so its golden keeps the name css, and the Claude output (`claude`, beside Codex and AGY)
+ * the old agent-plugin's folder, so its golden keeps the name agent-plugin. */
+const OUTPUT_OF: Record<string, string> = { css: "web", "agent-plugin": "claude" };
 export const outputOf = (addon: string): string => OUTPUT_OF[addon] ?? addon;
 
 /** The names of the output parts the new core has in the prepared project. */
@@ -221,6 +223,21 @@ for (const key of ["agent-plugin/tokyo-material/plugins/tokyo-material/skills/to
   if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
   MOVES[key] += " It lists foundation.md, the foundation's reference text.";
 }
+
+// One addon per coding agent: the Claude output writes the old agent-plugin output's folder, beside Codex and AGY, and
+// its generated header names the output claude where it named agent-plugin. That line is the only one that moved in
+// the four reference files below. Claude Design bundles the Web output's components.css, which on Tokyo Material is
+// Material's (the kit no longer sets components: false). Codex's and AGY's manifests, and docs/playground/components.css
+// in the css golden, are new paths, so they need no entry; the skill's other files are byte for byte what they were.
+const CLAUDE_HEADER = " The header names the output claude, where it named agent-plugin: one addon per coding agent, and Claude writes the shared skill.";
+const references = "agent-plugin/tokyo-material/plugins/tokyo-material/skills/tokyo-material/references";
+for (const file of ["components.md", "index.md", "notes.md"]) {
+  const key = `${references}/${file}`;
+  if (!(key in MOVES)) throw new Error(`golden: no move to extend for ${key}`);
+  MOVES[key] += CLAUDE_HEADER;
+}
+MOVES[`${references}/foundation.md`] = `It has no frozen digest; against the new golden main held (c16b27d6), it moved.${CLAUDE_HEADER}`;
+MOVES["agent-plugin/tokyo-material/plugins/tokyo-material/claude-design/project/components/bundle.css"] = "After the faces and the Web output's stylesheet, which are as they were, it holds the Web output's components.css byte for byte, which on Tokyo Material is Material's: the shadow colour per mode and the Material 3 anatomy layer over the web renderer's rules, where it held the web renderer's rules alone.";
 
 // The agent addons' moves (design-md, claude-design, agent-plugin): the new core writes neutral role names and describes
 // the component spec, so each file below differs for the reason beside it. Removed and added paths need none.

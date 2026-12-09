@@ -49,6 +49,26 @@ const OWN_FIELDS = ["screens", "panels", "checks", "rules", "actions"] as const;
 
 export const isTable = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
+// The addons that are gone, each with what to write in its place, from its options block as the config gives it. A
+// config that lists one, or sets options under its name, fails with that message before anything else is read.
+const AGENTS = [["claude", "Claude"], ["codex", "Codex"], ["agy", "AGY"]] as const;
+const listOf = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0]!);
+export const RETIRED: Record<string, (given: Record<string, unknown>) => string> = {
+  "@breacan/agent-plugin": (given) => {
+    // It wrote Claude's manifest always, and Codex's and AGY's where their switches were true.
+    const kept = AGENTS.filter(([agent]) => agent === "claude" || given[agent] === true).map(([agent]) => agent);
+    const switched = AGENTS.filter(([agent]) => agent !== "claude" && kept.includes(agent)).map(([agent, title]) => `${agent}: true is the ${title} addon now`);
+    const other = AGENTS.find(([agent]) => !kept.includes(agent));
+    return [
+      "@breacan/agent-plugin is retired: each coding agent is its own addon, @breacan/claude, @breacan/codex and @breacan/agy. To write what it wrote, replace",
+      '  import agentPlugin from "@breacan/agent-plugin";',
+      "with",
+      ...kept.map((agent) => `  import ${agent} from "@breacan/${agent}";`),
+      `list ${listOf(kept)} in addons in its place, and give ${listOf(kept.map((agent) => `"@breacan/${agent}"`))} its options${switched.length ? ` without codex and agy (${switched.join(", ")})` : ""}.${other ? ` Add another agent the same way, such as bunx breacan add ${other[0]}.` : ""}`,
+    ].join("\n");
+  },
+};
+
 /** No project here or above: the one failure that `--help` may answer without one. */
 export class NoProject extends Error {}
 
@@ -241,6 +261,9 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
     try { module = await import(version === undefined ? pathToFileURL(file).href : `${file}?version=${version}`); }
     catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message}`, { cause: error }); }
     config = checkConfig(module.default);
+  }
+  for (const name of new Set([...(config.addons ?? []).map((addon) => addon.name), ...Object.keys(config.options ?? {})])) {
+    if (Object.hasOwn(RETIRED, name)) throw new Error(`${CONFIG}: ${RETIRED[name]!(config.options?.[name] ?? {})}`);
   }
   const addons = [builtins, ...(config.addons ?? [])];
   checkAddons(addons);

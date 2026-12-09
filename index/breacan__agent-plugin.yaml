@@ -1,5 +1,0 @@
-name: "@breacan/agent-plugin"
-type: official
-description: "A skill folder for coding agents, and Claude Design files."
-repository: https://github.com/kickinrad/breacan
-parts: []

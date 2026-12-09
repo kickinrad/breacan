@@ -1,6 +1,8 @@
 {
   "tokyo-material": {
+    "plugins/tokyo-material/.antigravity-plugin/plugin.json": "5deacdb6695c7a39f88a380cddf553be7a8a258dec2e51bf1ca8e03e167d6dd5",
     "plugins/tokyo-material/.claude-plugin/plugin.json": "609c35c89421a625339c212d83fa2915f1b147c52087e2f3243c6ed01d6c725b",
+    "plugins/tokyo-material/.codex-plugin/plugin.json": "29b64dd12d37f1d21f2265665d4a7642a87e878d4ecc1a0f5d6de6d871d05d07",
     "plugins/tokyo-material/claude-design/project/README.md": "234eb73edc4ee9f33d435b06c06aa4e10973e707a68136373d7b02e99d560450",
     "plugins/tokyo-material/claude-design/project/components/Banner/README.md": "9cf2188bf41b3893af7cf31d9340b1312ea7a455e1a705cd676861166498aaaf",
     "plugins/tokyo-material/claude-design/project/components/Banner/preview.html": "024bebbaef984d5f96526f470203dde9af275667f2cada3f0d85a8b1e6ff2791",
@@ -33,16 +35,16 @@
     "plugins/tokyo-material/claude-design/project/components/Tabs/preview.html": "4686fd99011f63024eac91d1124926d228b85ad261414a5b4116b9e9401064af",
     "plugins/tokyo-material/claude-design/project/components/TextField/README.md": "c0d63e17ba50b885682840812b83ac206e2135b3fffe6ac7f378da59d5446535",
     "plugins/tokyo-material/claude-design/project/components/TextField/preview.html": "e54b156df21340f49cbe83da9e4ded6f0e0e4c5a1536c0b8d1eb8878e8e17301",
-    "plugins/tokyo-material/claude-design/project/components/bundle.css": "701ccfcaa6eb72dada10ad47a43fd6cd1a6884e82b752b03e53129f7fc946074",
+    "plugins/tokyo-material/claude-design/project/components/bundle.css": "b8d1b22d9161ff8982a6eb8dcf59d52eb0b7f65fa9b7bec975ec7a29f62a66a6",
     "plugins/tokyo-material/claude-design/project/components/bundle.js": "341342192a5b998249f7d5b1f950c258ec7374b75296043b9f70d4dd5ec54f5d",
     "plugins/tokyo-material/claude-design/project/tokens.css": "2d97bbdb181f82bf406b925f9ec853223b19e27268cdb0f180a4d46275a5b8bd",
     "plugins/tokyo-material/claude-design/project/tokens.json": "94ab45f7710ca0e9ce18a9d06dc76a51b14e0a2b6124a80263342f32749b49bf",
     "plugins/tokyo-material/skills/tokyo-material/references/DESIGN.md": "cd9dc4f74c90753dac14a0df91798f26192f5668af30e2b8a3745853f12c3b1d",
     "plugins/tokyo-material/skills/tokyo-material/references/breacan.rules.json": "a8bd4ed1a1b0ffb7dcac53bfac8f52156296b53b8271e528b701698fc4119a3d",
-    "plugins/tokyo-material/skills/tokyo-material/references/components.md": "0c0f4bc12085194d55556c6f5955b0fbafce5de2b5ece33b6cad94d03673ff32",
-    "plugins/tokyo-material/skills/tokyo-material/references/foundation.md": "c16b27d671cda3ca392afb3e12f1977b8b7f63f123c134d7e8c1f5182a097500",
-    "plugins/tokyo-material/skills/tokyo-material/references/index.md": "dea402b3f4b2f710d9e53fab2fe56ae0e5b06917c44e85d7318c28aa7a29d330",
-    "plugins/tokyo-material/skills/tokyo-material/references/notes.md": "2770ca5ce343037789b96a481d1a3720266d459a584b581daac533abbc28f3cc",
+    "plugins/tokyo-material/skills/tokyo-material/references/components.md": "7f57511af19ba487fe511ecaaeaf3ab9d7498c9a3c8b790ca4212bd58fec1e07",
+    "plugins/tokyo-material/skills/tokyo-material/references/foundation.md": "720272b6264eae1a85ad9a61e473a66207c06673c557f2467e9cae7339e34ad6",
+    "plugins/tokyo-material/skills/tokyo-material/references/index.md": "9c27740f23dc2cf882d43ee8719d93357d015cb7a472b2e5ea81f5418a310b53",
+    "plugins/tokyo-material/skills/tokyo-material/references/notes.md": "dc24e074b28a75018486f7ff9577085503f7e7c5e3e97a69657f571beab1d220",
     "plugins/tokyo-material/skills/tokyo-material/references/theme.toml": "755de0324a3561e517cebba86f57017c79612267e804c7208b598a3f97361359"
   }
 }

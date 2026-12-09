@@ -1,0 +1,5 @@
+name: "@breacan/agy"
+type: official
+description: "AGY output: an Antigravity plugin with the theme's skill."
+repository: https://github.com/kickinrad/breacan
+parts: []

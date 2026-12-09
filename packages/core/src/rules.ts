@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Data rules for `breacan lint --rules <file>`: a JSON file of rule records that an addon writes, such as the
-// agent-plugin's breacan.rules.json, so a project that holds only the file lints against a theme it does not build.
+// Data rules for `breacan lint --rules <file>`: a JSON file of rule records that an addon writes, such as
+// the coding-agent addons' breacan.rules.json, so a project that holds only the file lints against a theme it does not build.
 // The file is `{ "rules": [ … ] }`, each record one of the kinds below. A record of any other kind fails the load, so a
 // file from a newer Breacán is never half-read.
 //   usage      { variable, on[] }  a text colour on a background its rule does not list

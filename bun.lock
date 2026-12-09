@@ -28,8 +28,29 @@
         "breacan": "*",
       },
     },
+    "packages/agy": {
+      "name": "@breacan/agy",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "breacan": "*",
+      },
+    },
     "packages/apple": {
       "name": "@breacan/apple",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "breacan": "*",
+      },
+    },
+    "packages/claude": {
+      "name": "@breacan/claude",
+      "version": "0.0.0",
+      "peerDependencies": {
+        "breacan": "*",
+      },
+    },
+    "packages/codex": {
+      "name": "@breacan/codex",
       "version": "0.0.0",
       "peerDependencies": {
         "breacan": "*",
@@ -166,7 +187,13 @@
 
     "@breacan/agent-plugin": ["@breacan/agent-plugin@workspace:packages/agent-plugin"],
 
+    "@breacan/agy": ["@breacan/agy@workspace:packages/agy"],
+
     "@breacan/apple": ["@breacan/apple@workspace:packages/apple"],
+
+    "@breacan/claude": ["@breacan/claude@workspace:packages/claude"],
+
+    "@breacan/codex": ["@breacan/codex@workspace:packages/codex"],
 
     "@breacan/design-md": ["@breacan/design-md@workspace:packages/design-md"],
 
