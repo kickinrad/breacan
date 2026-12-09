@@ -105,19 +105,69 @@ test("Mealie and Obsidian list under App themes", async () => {
   await page.close();
 });
 
-test("Tokyo Material's Files shows one Web card under Your apps, which holds its CSS", async () => {
+test("Tokyo Material's Web card shows its CSS at once and folds its fonts behind one closed disclosure a keyboard opens", async () => {
   const dir = tokyoKit();
+  // The fixture leaves components.css out, as the old kit did; this card holds the three stylesheets.
+  const config = read(dir, "breacan.config.ts");
+  expect(config).toContain(", components: false");
+  writeFileSync(join(dir, "breacan.config.ts"), config.replace(", components: false", ""));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=files`);
   await page.waitForSelector("#files article");
   const apps = await page.$$eval('#files section[data-group="apps"] article h4', (list) => list.map((each) => each.textContent!));
   expect(apps.filter((title) => /web|css/i.test(title))).toEqual(["Web"]);
-  expect(await card(page, "web").locator(".list li").allTextContents()).toContain("docs/playground/tokyo-material.cssWeb");
-  // Past five files, the rest fold.
-  expect(await card(page, "web").locator("summary").textContent()).toMatch(/^\d+ more files$/);
+  const web = card(page, "web");
+  for (const name of ["tokyo-material.css", "md-sys.css", "components.css"]) expect(await web.locator(`a:text-is("docs/playground/${name}")`).isVisible()).toBe(true);
+  // Every font file, and no other, sits in the one disclosure, which names how many it holds.
+  const fonts = web.locator("details", { has: page.locator("summary", { hasText: "font file" }) });
+  const inside = await fonts.locator("li a").allTextContents();
+  const all = await web.locator("li a").allTextContents();
+  expect(inside.length).toBeGreaterThan(1);
+  expect(inside).toEqual(all.filter((path) => path.startsWith("docs/playground/fonts/")));
+  expect(all.slice(-inside.length)).toEqual(inside);
+  expect(await web.locator("details").count()).toBe(1);
+  const summary = fonts.locator("summary");
+  expect(await summary.textContent()).toBe(`${inside.length} font files`);
+  expect([await fonts.getAttribute("open"), await fonts.locator("li").first().isVisible()]).toEqual([null, false]);
+  // The summary is a disclosure by that name, reached by Tab from the last file above it and opened by Enter.
+  expect(await web.ariaSnapshot()).toContain(`${inside.length} font files`);
+  await web.locator("ul.list a").nth(all.length - inside.length - 1).focus();
+  await page.keyboard.press("Tab");
+  expect(await summary.evaluate((each) => each === document.activeElement)).toBe(true);
+  await page.keyboard.press("Enter");
+  expect(await fonts.locator("li").first().isVisible()).toBe(true);
   await page.close();
 }, 90_000);
+
+// Outputs that write nothing, one beside an output with files and one alone in its group, and one with a single font
+// file under a fonts/ folder, whose own folder is itself under one named fonts.
+const QUIET = `import { defineAddon, defineOutput } from "breacan";
+const file = (path) => ({ path, content: "x\\n" });
+export default defineAddon({ name: "quiet", parts: [
+  defineOutput({ name: "silent", group: "tools", write: () => [] }),
+  defineOutput({ name: "mute", group: "themes", write: () => [] }),
+  defineOutput({ name: "typed", group: "tools", write: () => ["brand/fonts/kit/fonts/one.woff2", "brand/fonts/kit/deep/er/mark.svg", "brand/fonts/kit/type.css"].map(file) }),
+] });
+`;
+
+test("an output that writes no file has no card, nor its group, and one font file folds by itself", async () => {
+  const dir = project(`import { defineConfig } from "breacan";
+import studio from "@breacan/studio";
+import quiet from "./quiet.ts";
+export default defineConfig({ addons: [quiet, studio] });
+`);
+  writeFileSync(join(dir, "quiet.ts"), QUIET);
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=files`);
+  await page.waitForSelector("#files article");
+  expect(await groups(page)).toEqual([["Tools", ["typed"]]]);
+  // The top file first, then the nested ones; the font apart, behind its own summary.
+  expect(await card(page, "typed").locator("a").allTextContents()).toEqual(["brand/fonts/kit/type.css", "brand/fonts/kit/deep/er/mark.svg", "brand/fonts/kit/fonts/one.woff2"]);
+  expect(await card(page, "typed").locator("summary").textContent()).toBe("1 font file");
+  await page.close();
+}, 60_000);
 
 for (const width of [1440, 390]) {
   test(`at ${width} wide, the Files page fits the screen`, async () => {

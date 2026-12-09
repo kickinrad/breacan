@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Files page's server part. GET /api/files gives each output the project has, in its group (Your apps, App themes,
-// Tools, Agents): its name, what it is for, its files and whether the receipt holds them. An app's file names the
-// platforms it runs on.
+// The Files page's server part. GET /api/files gives each output the project has that writes a file, in its group (Your
+// apps, App themes, Tools, Agents): its name, what it is for, its files and whether the receipt holds them. A file under
+// a fonts/ folder is marked as a font, and an app's file names the platforms it runs on. An output no build has run is
+// listed too, with no files, since the receipt cannot yet say what it writes.
 import { OUTPUT_GROUPS, type OutputPart, type Platform, type PlatformState } from "breacan";
 import { PLATFORM_NAMES } from "../../names.ts";
 import { json, type Studio, type View } from "../../respond.ts";
@@ -22,6 +23,20 @@ export const platformsOf = (path: string, part: Pick<OutputPart, "platforms">, s
   return (named.length ? named : on).map((platform) => PLATFORM_NAMES[platform]);
 };
 
+/**
+ * An output's files as its card lists them: the ones at the top of the folder they share first, then the nested ones,
+ * each level in the receipt's order. `font` marks a file under a fonts/ folder below that shared folder, so a project
+ * folder that is itself named fonts folds nothing.
+ */
+export const arranged = (paths: string[]) => {
+  const folders = paths.map((path) => path.split("/").slice(0, -1));
+  let shared = 0;
+  while (folders.length && folders[0]![shared] !== undefined && folders.every((each) => each[shared] === folders[0]![shared])) shared++;
+  return paths.map((path, at) => ({ path, below: folders[at]!.slice(shared) }))
+    .sort((a, b) => a.below.length - b.below.length)
+    .map(({ path, below }) => ({ path, ...(below.includes("fonts") && { font: true }) }));
+};
+
 const failure = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export default ({ context, live }: Studio): View => {
@@ -34,12 +49,13 @@ export default ({ context, live }: Studio): View => {
     const parts = new Map(context.parts("output").map((part) => [part.name, part]));
     const outputs = listed.flatMap((summary) => {
       const part = parts.get(summary.name);
-      if (!part) return [];
+      // An output the last build ran and that wrote nothing has no card; one whose files are unknown keeps its own.
+      if (!part || summary.files?.length === 0) return [];
       return [{
         name: part.name,
         title: part.title ?? part.name,
         ...(part.summary && { summary: part.summary }),
-        files: (summary.files ?? []).map((path) => ({ path, ...(part.group === "apps" && { platforms: platformsOf(path, part, states) }) })),
+        files: arranged(summary.files ?? []).map((file) => ({ ...file, ...(part.group === "apps" && { platforms: platformsOf(file.path, part, states) }) })),
         // The receipt's word on the files: it holds them as they are, they differ from it, or no build has written them.
         state: summary.files === undefined ? "not-built" : summary.error === undefined ? "current" : "stale",
         group: part.group,

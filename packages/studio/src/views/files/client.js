@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // The Files page: a card for each of the project's outputs, in its group. A card names the output, says what it is
-// for and whether its files are current, and lists them, each an app's with the platforms it runs on; past the first
-// few, the rest fold. It holds no controls.
+// for and whether its files are current, and lists them, each an app's with the platforms it runs on. Past the first
+// few, the rest fold, and its font files fold together after them. It holds no controls.
 import { make, region } from "/client/dom.js";
 
 export const order = 6;
@@ -31,10 +31,14 @@ const card = (output) => make("article", { class: "card", "data-output": output.
   output.summary ? make("p", { class: "summary", text: output.summary }) : undefined,
   ...files(output.files));
 
+const list = (all) => make("ul", { class: "list" }, ...all.map(file));
+const folded = (all, label) => (all.length ? make("details", {}, make("summary", { text: label }), list(all)) : undefined);
+const counted = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
 const files = (all) => {
-  const [head, rest] = [all.slice(0, SHOWN_FILES), all.slice(SHOWN_FILES)];
-  return [head.length ? make("ul", { class: "list" }, ...head.map(file)) : undefined,
-    rest.length ? make("details", {}, make("summary", { text: `${rest.length} more ${rest.length === 1 ? "file" : "files"}` }), make("ul", { class: "list" }, ...rest.map(file))) : undefined];
+  const [fonts, others] = [all.filter((each) => each.font), all.filter((each) => !each.font)];
+  const [head, rest] = [others.slice(0, SHOWN_FILES), others.slice(SHOWN_FILES)];
+  return [head.length ? list(head) : undefined, folded(rest, counted(rest.length, "more file")), folded(fonts, counted(fonts.length, "font file"))];
 };
 
 const show = () => {
