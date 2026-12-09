@@ -53,14 +53,17 @@ const setIn = (config: ReturnType<typeof configOf>["config"], name: string, opti
   for (const [key, value] of Object.entries(options)) config.options[name][key] = value;
 };
 
-/** Whether the config's code imports from the module `from`. */
-export const importsFrom = (code: string, from: string) => parseModule(code).imports.$items.some((each) => each.from === from);
+// The module's default import, which is the addon; a named import from it, such as readWeb, is not.
+const defaultImport = <T extends { from: string; imported: string }>(items: T[], from: string) => items.find((each) => each.from === from && each.imported === "default");
+
+/** Whether the config's code imports the module `from`'s default, its addon. */
+export const importsFrom = (code: string, from: string) => defaultImport(parseModule(code).imports.$items, from) !== undefined;
 
 /** The config's code with the addon imported and listed, and its options set. An addon already wired is not listed twice. */
 export const wire = (code: string, { from, name, options }: Wiring) => {
   const ident = identOf(from);
   const { mod, config } = configOf(code, `import ${from} and add it to addons`);
-  const imported = mod.imports.$items.find((each) => each.from === from);
+  const imported = defaultImport(mod.imports.$items, from);
   if (!imported) {
     const taken = mod.imports.$items.find((each) => each.local === ident);
     if (taken) throw new Error(`breacan.config.ts already imports "${ident}" from ${taken.from}; import ${from} under another name and add it to addons by hand`);
@@ -74,6 +77,11 @@ export const wire = (code: string, { from, name, options }: Wiring) => {
   return `${generateCode(mod).code.trimEnd()}\n`;
 };
 
+/** What setPlatform throws where it cannot edit the config's platforms safely: the config's `line` it stops at. */
+export class EditByHand extends Error {
+  constructor(message: string, readonly line: number) { super(message); }
+}
+
 /**
  * The config's code with `platform`'s blend set under `platforms`: as the blend of an entry that names the system
  * the platform follows (`{ follows, blend }`), else as the entry itself.
@@ -82,7 +90,10 @@ export const setPlatform = (code: string, platform: string, blend: string) => {
   const { mod, config } = configOf(code, `set platforms.${platform} to ${JSON.stringify(blend)}`);
   // One rule: the config and its platforms map are plain object literals with plain keys, so the edit is the whole
   // truth. A spread, a computed key or a name could hold or override the entry, so anything else is set by hand.
-  const refuse = (node: Node) => { throw new Error(`${CONFIG}:${node.loc?.start.line ?? 1}: breacan sets platforms only in a plain object literal with plain keys; set platforms.${platform} to ${JSON.stringify(blend)} on this line by hand`); };
+  const refuse = (node: Node) => {
+    const line = node.loc?.start.line ?? 1;
+    throw new EditByHand(`${CONFIG}:${line}: breacan sets platforms only in a plain object literal with plain keys; set platforms.${platform} to ${JSON.stringify(blend)} on this line by hand`, line);
+  };
   const root = config.$ast as Node;
   if (!plain(root)) refuse(root);
   const map = propertyOf(root, "platforms");

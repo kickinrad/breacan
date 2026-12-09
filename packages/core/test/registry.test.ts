@@ -153,7 +153,7 @@ test("add apple on a config whose platforms is not written in place leaves it, p
   const after = readFileSync(join(dir, "breacan.config.ts"), "utf8");
   expect(after).toContain("const platforms = {};");
   expect(after).not.toContain("ios");
-  expect(added.stdout).toContain('breacan.config.ts:3: iOS stays off: Apple\'s design system draws only iOS, no output here runs on it, and breacan edits platforms only where it is an object written in place with plain keys; to see iOS, write ios: "theme" in platforms\n');
+  expect(added.stdout).toContain('breacan.config.ts:3: iOS stays off: Apple\'s design system draws only iOS, no output here runs on it, and breacan edits platforms only where the config and its platforms are objects written in place with plain keys; to see iOS, write ios: "theme" in platforms\n');
   expect(breacan(dir, "check")).toMatchObject({ exitCode: 0 });
 }, 240_000);
 

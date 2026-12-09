@@ -11,7 +11,7 @@ import type { Addon, OptionSpec, OutputPart } from "./addon.ts";
 import index from "./addon-index.json" with { type: "json" };
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
 import { appearing, OWN_SYSTEM } from "./platforms.ts";
-import { CONFIG, importsFrom, setPlatform, STARTER, wire } from "./wire.ts";
+import { CONFIG, EditByHand, importsFrom, setPlatform, STARTER, wire } from "./wire.ts";
 
 export const ADD_FLAGS = {
   option: { type: "string", multiple: true, value: "name=value", description: "Set an option of the addon in breacan.config.ts. Repeat it for each option." },
@@ -175,8 +175,15 @@ export const add = async (root: string, args: string[]) => {
   code = wire(code, { from, name: addon.name, options });
   code = systems.reduce((each, system) => wire(each, { from: system }), code);
   // Apple's design system draws only iOS, so where no output runs on iOS and the config does not name it, iOS is
-  // switched on, or the newcomer would see no iOS at all. An entry the config already has stays as it is.
-  if (from === OWN_SYSTEM.ios!.addon && !(await iosNamedOrRun(root))) code = setPlatform(code, "ios", "theme");
+  // switched on, or the newcomer would see no iOS at all. An entry the config already has stays as it is. Where the
+  // config's platforms cannot be edited safely, the add still finishes, and prints the line to write.
+  let byHand: string | undefined;
+  if (from === OWN_SYSTEM.ios!.addon && !(await iosNamedOrRun(root))) {
+    try { code = setPlatform(code, "ios", "theme"); } catch (error) {
+      if (!(error instanceof EditByHand)) throw error;
+      byHand = `${CONFIG}:${error.line}: iOS stays off: Apple's design system draws only iOS, no output here runs on it, and breacan edits platforms only where the config and its platforms are objects written in place with plain keys; to see iOS, write ios: "theme" in platforms`;
+    }
+  }
   await writeFile(file, code);
   let built: string;
   try { built = buildFresh(root); }
@@ -187,4 +194,5 @@ export const add = async (root: string, args: string[]) => {
   }
   console.log(`added ${[...added, from, ...systems].join(", ")} to ${CONFIG}`);
   process.stdout.write(built);
+  if (byHand) console.log(byHand);
 };
