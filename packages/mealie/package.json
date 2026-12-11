@@ -1,6 +1,6 @@
 {
   "name": "@breacan/mealie",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The Breacán mealie addon.",
   "type": "module",
   "license": "Apache-2.0",
