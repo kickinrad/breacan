@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Material 3's baseline colour roles, light and dark, from the vendored androidx tokens (material/, Apache-2.0).
+// Material 3's baseline colour roles, light and dark, from the vendored androidx tokens (material.tokens.json, Apache-2.0).
 // The vendored roles are ColorDarkTokens.kt's; ColorLightTokens.kt names each light role's tone in the same palettes.
 // https://m3.material.io/styles/color/roles
 import vendored from "../material.tokens.json" with { type: "json" };

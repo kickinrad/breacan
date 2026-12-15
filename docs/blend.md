@@ -67,7 +67,7 @@ A blend is a preset, then each part that differs from it, comma-separated: `"bra
 Material's own files (`components.css` and `md-sys.css` from the Web output, `md-sys.tokens.json` from the DTCG output) are written only where Web follows Material, and follow Web's blend beyond the tokens:
 
 - Material's colour harmonizes Material's status colours toward your theme's primary, as Material does on Android ([Harmonize colors](https://github.com/material-components/material-components-android/blob/master/docs/theming/Color.md#harmonize-colors), `Blend.harmonize` in material-color-utilities). A status whose harmonized colours would break a contrast rule in a mode keeps Material's own there, and the build warns. Your colour harmonizes nothing: the status colours stay as your theme sets them.
-- Material's motion moves each component on the M3 Expressive springs: `md.sys.motion.spring.expressive.default.effects` for a colour change and `md.sys.motion.spring.expressive.fast.spatial` for the switch's thumb (androidx's `ExpressiveMotionTokens.kt`, vendored in `material/material.tokens.json`). Your motion keeps your theme's easing and durations.
+- Material's motion moves each component on the M3 Expressive springs: `md.sys.motion.spring.expressive.default.effects` for a colour change and `md.sys.motion.spring.expressive.fast.spatial` for the switch's thumb (androidx's `ExpressiveMotionTokens.kt`, vendored in `packages/material/material.tokens.json`). Your motion keeps your theme's easing and durations.
 
 The `react-native` output harmonizes nothing and has no springs: its blends move the tokens only.
 

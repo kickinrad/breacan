@@ -83,7 +83,7 @@ for (const [label, blend] of [["at the kit's own blend", undefined], ["with Mate
   });
   // Material's filled button: md.comp.filled-button.container-color is md.sys.color.primary, label-text-color is
   // md.sys.color.on-primary, and md.comp.button-small.container-shape-round is md.sys.shape.corner.full (9999px), in
-  // the vendored androidx tokens (material/material.tokens.json).
+  // the vendored androidx tokens (packages/material/material.tokens.json).
   expect(drawn.variant).toBe("emphasis=filled tone=neutral");
   expect(drawn.primary).toMatch(/^rgb\(/);
   expect(drawn.background).toBe(drawn.primary);

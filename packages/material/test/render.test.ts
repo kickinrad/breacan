@@ -124,9 +124,8 @@ test("a component Material publishes or builds from pieces has published tokens,
   }
 });
 
-test("the package carries what it reads: its vendored copy equals material/, and its source imports nothing outside the package", () => {
+test("the package carries what it reads: its source imports nothing outside the package", () => {
   const here = join(import.meta.dir, "..");
-  expect(readFileSync(join(here, "material.tokens.json"), "utf8")).toBe(readFileSync(join(here, "../../material/material.tokens.json"), "utf8"));
   for (const file of readdirSync(join(here, "src"))) {
     const text = readFileSync(join(here, "src", file), "utf8");
     for (const [, from] of text.matchAll(/from "(\.[^"]+)"/g)) expect(join(here, "src", from!).startsWith(here), `${file}: ${from}`).toBe(true);

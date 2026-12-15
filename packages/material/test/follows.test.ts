@@ -86,7 +86,7 @@ test("Material's renderer draws a platform that follows another system in Materi
   const [ios, web] = [breacan(dir, "drawn", "material", "ios"), breacan(dir, "drawn", "material", "web")];
   writeFileSync(join(dir, "breacan.config.ts"), config);
   expect(ios.stderr).toBe("");
-  // Material's light surface: md.sys.color.surface is md.ref.palette.neutral98, #fef7ff (material/material.tokens.json).
+  // Material's light surface: md.sys.color.surface is md.ref.palette.neutral98, #fef7ff (packages/material/material.tokens.json).
   expect(JSON.parse(ios.stdout).html).toMatch(/:root \{\n  color-scheme: light;\n  --color-surface-default: #fef7ff;/);
   expect(JSON.parse(web.stdout).error).toStartWith("web is not on here");
 });
