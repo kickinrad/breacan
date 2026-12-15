@@ -2,5 +2,3 @@ name: "@breacan/claude"
 type: official
 description: "Claude output: a Claude Code plugin with the theme's skill, and a Claude Design System."
 repository: https://github.com/kickinrad/breacan
-parts:
-  - output:claude

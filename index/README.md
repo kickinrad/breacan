@@ -16,7 +16,6 @@ Name each file for the package: drop the `@`, and turn `/` into `__` (`@breacan/
 | `type` | `official`, `verified`, `community` or `paid`. Only `official` may use the `@breacan` scope. |
 | `description` | One line, 120 characters or fewer. |
 | `repository` | An `https://` URL. |
-| `parts` | The parts it provides, each `input:<name>`, `base:<name>`, `output:<name>` or `command:<name>`. `[]` for an addon with none yet. |
 
 `mise run index` checks every entry, and that `packages/core/src/addon-index.json`, the copy `breacan add` lists offline, matches. `mise run index -- --write` rewrites that copy.
 

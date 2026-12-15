@@ -2,5 +2,3 @@ name: "@breacan/image"
 type: official
 description: "Input: a starting palette from an image."
 repository: https://github.com/kickinrad/breacan
-parts:
-  - input:image

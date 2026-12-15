@@ -3,115 +3,84 @@
     "name": "@breacan/agy",
     "type": "official",
     "description": "AGY output: an Antigravity plugin with the theme's skill.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "output:agy"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/apple",
     "type": "official",
     "description": "Apple HIG as a design system: its values as the core roles, an iOS renderer and the increased-contrast check.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "base:apple"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/claude",
     "type": "official",
     "description": "Claude output: a Claude Code plugin with the theme's skill, and a Claude Design System.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "output:claude"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/codex",
     "type": "official",
     "description": "Codex output: a Codex plugin with the theme's skill.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "output:codex"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/design-md",
     "type": "official",
     "description": "DESIGN.md output for coding agents.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/image",
     "type": "official",
     "description": "Input: a starting palette from an image.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "input:image"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/material",
     "type": "official",
     "description": "Material 3 as a design system: its values, a renderer, and md-sys and components.css where Web follows it.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "base:material"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/mealie",
     "type": "official",
     "description": "Mealie theme output.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/obsidian",
     "type": "official",
     "description": "Obsidian theme output.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/react-native",
     "type": "official",
     "description": "React Native theme output.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/studio",
     "type": "official",
     "description": "The studio: preview every platform and edit the theme.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "command:studio"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/tailwind",
     "type": "official",
     "description": "Tailwind theme output.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/template",
     "type": "official",
     "description": "Template output: fill your own files from tokens.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": []
+    "repository": "https://github.com/kickinrad/breacan"
   },
   {
     "name": "@breacan/website",
     "type": "official",
     "description": "Input: a starting palette and primitives from a live website.",
-    "repository": "https://github.com/kickinrad/breacan",
-    "parts": [
-      "input:website",
-      "command:site"
-    ]
+    "repository": "https://github.com/kickinrad/breacan"
   }
 ]

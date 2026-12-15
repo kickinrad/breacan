@@ -2,5 +2,3 @@ name: "@breacan/studio"
 type: official
 description: "The studio: preview every platform and edit the theme."
 repository: https://github.com/kickinrad/breacan
-parts:
-  - command:studio

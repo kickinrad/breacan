@@ -81,7 +81,7 @@ A hand edit to an output shows once, in Check. Studio rebuilds when theme.toml c
 
 Studio opens on a theme that does not build. That covers a missed contrast floor, a theme.toml that does not parse and a base that is missing. The frames say that no build has drawn yet, and the Theme page gives the reason in place of the specimen. The modes come from theme.toml. The first build that works draws the frames.
 
-Each view is a folder in `packages/studio/src/views/`, which studio lists at start, so a new view changes no other file. It may hold `server.ts` (its share of the state and its routes), `client.js` (its part of the page) and `style.css`. The comments in `server.ts` and `client/main.js` give each file's shape. Preview's view (`views/library/`) has `onFrameLoad`, which hands another view each frame's page as it loads.
+Each view is a folder in `packages/studio/src/views/`, listed by name in `packages/studio/src/server.ts`. It holds `server.ts` (its share of the state and its routes), `client.js` (its part of the page) and `style.css`. The comments in `server.ts` and `client/main.js` give each file's shape. Preview's view (`views/library/`) has `onFrameLoad`, which hands another view each frame's page as it loads.
 
 The inspector is the column beside Preview's frames. A click on a part in any frame opens it, matched against the renderer's anatomy table (see [Renderers](addons.md#renderers)) and the instance's `data-variant` and `data-state`. When one spot holds several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.
 

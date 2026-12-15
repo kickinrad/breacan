@@ -2,4 +2,3 @@ name: "@breacan/react-native"
 type: official
 description: "React Native theme output."
 repository: https://github.com/kickinrad/breacan
-parts: []
