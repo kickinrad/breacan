@@ -151,17 +151,3 @@ test("a kit named md-sys builds beside Material's md-sys files, which keep their
   expect(resolver.modifiers.mode.contexts.dark).toEqual([{ $ref: "md-sys-kit.dark.tokens.json" }]);
   expect(breacan(dir, "check").exitCode).toBe(0);
 });
-
-test("Material's and Apple's removed options give a line for any value: a string quoted, anything else by its key", () => {
-  const options = (block: string) => {
-    const dir = project('name = "harbour"\n', `{}, options: ${block}`);
-    const built = breacan(dir, "build");
-    expect(built.exitCode).toBe(1);
-    return built.stderr;
-  };
-  expect(options('{ "@breacan/material": { sysPath: 1n } }')).toBe('breacan: @breacan/material: the option "sysPath" is gone; remove sysPath from the "@breacan/material" options: the Web output writes md-sys.css in its folder (options.web.path), and the DTCG output writes md-sys.tokens.json in its own (options.dtcg.path)\n');
-  expect(options('{ "@breacan/material": { webPath: (() => { const loop: Record<string, unknown> = {}; loop.loop = loop; return loop; })() } }')).toBe('breacan: @breacan/material: the option "webPath" is gone; remove webPath from the "@breacan/material" options: the Web output writes Material\'s components.css in its folder (options.web.path)\n');
-  expect(options('{ "@breacan/material": { sysPath: "ports/md" } }')).toContain('remove sysPath: "ports/md" from');
-  expect(options('{ "@breacan/apple": { path: 1n } }')).toBe('breacan: @breacan/apple: the option "path" is gone; remove path from the "@breacan/apple" options: Apple is a design system, which writes no files; studio draws its page on iOS, so switch iOS on if no output runs there, under platforms in breacan.config.ts: platforms: { ios: "theme" }\n');
-  expect(options('{ "@breacan/apple": { path: "ports/apple" } }')).toContain('remove path: "ports/apple" from');
-});

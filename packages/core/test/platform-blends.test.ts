@@ -172,21 +172,6 @@ test("one function picks who draws a platform: the nearest renderer in its syste
   expect(() => drawerOf([builtins, orphan], "android", "fruit")).toThrow('base "pip" is not one this project has (bases: tartan, fruit)');
 });
 
-test("the old setting key fails with the line to write, and breacan look fails naming breacan blend, before any write", () => {
-  const dir = project('{ ios: "branded", android: { follows: "fruit", setting: "fruit, colour=theme" } }');
-  const built = breacan(dir, "build");
-  expect(built.exitCode).toBe(1);
-  expect(built.stderr).toBe('breacan: breacan.config.ts: platforms.android: the key "setting" is gone, renamed to blend; write android: { follows: "fruit", blend: "fruit, colour=theme" }\n');
-  expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
-  // The line echoes no arguments, so one with spaces in it is never shown without its quotes.
-  for (const args of [[], ["ios"], ["ios", "colour=fruit"], ["web", " colour = theme "]]) {
-    const looked = breacan(dir, "look", ...args);
-    expect(looked.exitCode).toBe(1);
-    expect(looked.stderr).toBe('breacan: the command "look" is gone, renamed to blend; run breacan blend with the same arguments\n');
-  }
-  expect(read(dir, "breacan.config.ts")).toContain('android: { follows: "fruit", setting: "fruit, colour=theme" }');
-});
-
 test("a platforms map that is not a table, an empty blend and following the foundation by name each fail", () => {
   const fails = (platforms: string) => breacan(project(platforms), "build").stderr;
   expect(fails('"branded"')).toContain('breacan.config.ts: platforms must map each platform (web, ios, android) to its blend, such as { web: "branded" }');
@@ -240,29 +225,14 @@ test("a [system.<name>] table reaches that system's family and no other", () => 
   expect(breacan(dir, "build").stderr).toContain("theme.toml: system must be a table of design systems, such as system.material.roles");
 });
 
-test("an old [platform.<name>] table fails, naming the [system.<name>] one to write", () => {
-  const dir = project();
+test("a [platform] table is an unknown key, at the top and in a mode", () => {
   const fails = (tables: string) => {
+    const dir = project();
     writeFileSync(join(dir, "theme.toml"), `${THEME}\n${tables}`);
-    const done = breacan(dir, "build");
-    expect(done.exitCode).not.toBe(0);
-    return done.stderr;
+    return breacan(dir, "build").stderr;
   };
-  expect(fails('[platform.material.roles]\n"md.sys.color.shadow" = "#000000"\n')).toContain("theme.toml: [platform.material.roles] is now [system.material.roles]; rename every platform table to system");
-  expect(fails('[platform.fruit.components]\n')).toContain("[platform.fruit.components] is now [system.fruit.components]");
-  expect(fails("[platform.fruit]\n")).toContain("[platform.fruit] is now [system.fruit]");
-  expect(fails("[platform]\n")).toContain("[platform] is now [system]");
-  expect(fails('[modes]\ndefault = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\n\n[modes.dark.platform.fruit.roles]\n"fruit.gap" = "7px"\n')).toContain("[modes.dark.platform.fruit.roles] is now [modes.dark.system.fruit.roles]");
-});
-
-test("a kit with an old [platform.<name>] table fails the theme that starts from it, naming the kit and the new table", () => {
-  const dir = project();
-  mkdirSync(join(dir, "kit"));
-  writeFileSync(join(dir, "kit/theme.toml"), 'name = "kit"\n\n[platform.material.roles]\n"md.sys.color.shadow" = "#000000"\n');
-  writeFileSync(join(dir, "theme.toml"), `theme = "kit/theme.toml"\n${THEME}`);
-  const done = breacan(dir, "build");
-  expect(done.exitCode).not.toBe(0);
-  expect(done.stderr).toContain("the kit kit/theme.toml: [platform.material.roles] is now [system.material.roles]");
+  expect(fails("[platform.fruit.roles]\n")).toContain('unknown key "platform"');
+  expect(fails('[modes]\ndefault = "light"\n\n[modes.dark]\nmedia = "(prefers-color-scheme: dark)"\n\n[modes.dark.platform.fruit.roles]\n')).toContain('the mode dark has an unknown key "platform"');
 });
 
 test("blend with no platform on says so", () => {

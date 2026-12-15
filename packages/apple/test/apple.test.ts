@@ -104,12 +104,6 @@ test("a theme on Apple has a \"From Apple HIG\" section in DESIGN.md, with Apple
   expect(from).toContain("human-interface-guidelines/sheets");
 });
 
-test("a path option left from when Apple wrote a page fails, naming the line to remove", () => {
-  const run = breacan(project(BRAND, { path: "ports/ios" }), "build");
-  expect(run.exitCode).toBe(1);
-  expect(run.out).toContain('@breacan/apple: the option "path" is gone; remove path: "ports/ios" from the "@breacan/apple" options: Apple is a design system, which writes no files');
-});
-
 test("Apple is a design system with no output: it writes no file, and iOS is on only where the config names it", () => {
   const dir = project(BRAND);
   expect(breacan(dir, "build").exitCode).toBe(0);
@@ -213,20 +207,6 @@ test("in a two-mode theme the blend changes each mode's values, and lists them b
   const shape = twoModes({ ios: "theme, shape=apple" });
   expect(modes(shape, "corner.control")).toEqual(["day", "night"]);
   expect(modes(shape, "color.surface.default")).toEqual([]);
-});
-
-test("an old look, dial, keep or take fails and says what to write instead", () => {
-  const fail = (options: Record<string, string>) => {
-    const run = breacan(project(BRAND, options), "build");
-    expect(run.exitCode).not.toBe(0);
-    return run.out;
-  };
-  expect(fail({ look: "branded" })).toContain('the option "look" is gone; set iOS\'s blend instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan blend ios branded');
-  expect(fail({ dial: "native" })).toContain('the option "dial" is gone; set iOS\'s blend instead');
-  expect(fail({ dial: "signature" })).toContain('"theme" for the old signature');
-  expect(fail({ keep: "type" })).toContain('the option "keep" is gone; set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as theme');
-  expect(fail({ take: "type" })).toContain('the option "take" is gone; set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as apple');
-  expect(fail({ nope: "x" })).toContain("nope");
 });
 
 test("a theme whose own roles fail on the platform's family fails in the core, naming the platform", () => {
@@ -359,7 +339,7 @@ test("breacan blend sets iOS's colour to Apple from the CLI: the accent turns sy
   expect(blend().out).toContain("ios  follows apple: branded, colour=apple");
 });
 
-test("platforms: { ios: { follows: \"apple\", blend: \"tinted\" } } builds and breacan blend shows it; the old setting key and breacan look fail with the line to write", () => {
+test("platforms: { ios: { follows: \"apple\", blend: \"tinted\" } } builds and breacan blend shows it", () => {
   const dir = project(BLUE);
   const config = (entry: string) => writeFileSync(join(dir, "breacan.config.ts"), `import apple from "@breacan/apple";\nimport { defineConfig } from "breacan";\n\nexport default defineConfig({ addons: [apple], platforms: { ios: ${entry} } });\n`);
   const run = (...args: string[]) => {
@@ -377,20 +357,6 @@ test("platforms: { ios: { follows: \"apple\", blend: \"tinted\" } } builds and b
   expect(shown.stdout).toContain("ios  follows apple: tinted");
   expect(shown.stdout).toMatch(/colour\s+theme/);
   expect(shown.stdout).toMatch(/type\s+apple/);
-  // The old key fails, naming the line to write, and the build writes nothing.
-  const receipt = readFileSync(join(dir, "breacan.receipt.json"), "utf8");
-  config('{ follows: "apple", setting: "tinted" }');
-  const old = run("build");
-  expect(old.exitCode).toBe(1);
-  expect(old.stderr).toContain('breacan.config.ts: platforms.ios: the key "setting" is gone, renamed to blend; write ios: { follows: "apple", blend: "tinted" }');
-  expect(readFileSync(join(dir, "breacan.receipt.json"), "utf8")).toBe(receipt);
-  // The old command fails, naming the command to run, and changes nothing.
-  config('{ follows: "apple", blend: "tinted" }');
-  const before = readFileSync(join(dir, "breacan.config.ts"), "utf8");
-  const looked = run("look", "ios", "branded");
-  expect(looked.exitCode).toBe(1);
-  expect(looked.stderr).toBe('breacan: the command "look" is gone, renamed to blend; run breacan blend with the same arguments\n');
-  expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toBe(before);
 });
 
 test("a blend that breaks the theme's contrast rules fails the build, and breacan blend puts the config's bytes back", () => {

@@ -17,7 +17,7 @@ import { colors, follow, tokenAt, vendored } from "./colors.ts";
 import { publishedComponents } from "./components.ts";
 import { LEVELS, shadowValue } from "./elevation.ts";
 import { guidance } from "./guidance.ts";
-import { REMOVED, dtcgFiles, render, webFiles, webLayer } from "./system.ts";
+import { dtcgFiles, render, webFiles, webLayer } from "./system.ts";
 
 /** A row of mapping.json: the core's mapping row, and for a judged status colour its seed and its part of the group. */
 export interface MaterialRow extends MappingRow {
@@ -158,5 +158,5 @@ export const materialTokens = (dark: boolean) => {
 export const materialBase = defineBase({
   name: "material", base: "tartan", system: true, defaultFor: ["android"], guidance, modes: { light: "light", dark: "dark" },
   tokens: ({ scheme }) => materialTokens(scheme === "dark"),
-  removed: REMOVED, render, draws: ["web", "ios", "android"], webLayer, webFiles, dtcgFiles,
+  render, draws: ["web", "ios", "android"], webLayer, webFiles, dtcgFiles,
 });

@@ -8,7 +8,7 @@
 // mapping table, and values.ts holds the numbers behind its rows.
 import { defineAddon, defineBase, type Mapping, type TokenTree } from "breacan";
 import { GUIDANCE } from "./guidance.ts";
-import { REMOVED, increasedContrast, render } from "./system.ts";
+import { increasedContrast, render } from "./system.ts";
 import { ALIASES, DISPLAY_TYPE, appleValues, rows } from "./values.ts";
 
 export { rows } from "./values.ts";
@@ -49,7 +49,7 @@ export default defineAddon({
     defineBase({
       name: "apple", base: "tartan", system: true, defaultFor: ["ios"], guidance: GUIDANCE, modes: { light: "light", dark: "dark" },
       tokens: ({ scheme }) => appleTokens(scheme === "dark"),
-      removed: REMOVED, render, draws: ["ios"], checks: [increasedContrast],
+      render, draws: ["ios"], checks: [increasedContrast],
     }),
   ],
 });

@@ -95,49 +95,12 @@ test("a stylesheet that names no file, or two of its files at one path, fail nam
   expect(existsSync(join(system, "src"))).toBe(false);
 });
 
-// Each option the core's css output took under `breacan`, the message it now fails with, and, where the message gives a
-// line to write, the config that follows it: the addons and options it names, with the old block gone.
-const REFUSED: [string, string, string | undefined][] = [
-  ["css: false", 'the option "css" is gone; the core writes no stylesheet unless a project lists the Web output, so remove css: false and leave breacan/web out of addons', 'export default { options: {} };\n'],
-  ["css: true", 'the option "css" is gone; the stylesheet is the Web output\'s now, so remove css and add web (import web from "breacan/web") to addons', withWeb()],
-  ['path: "docs/playground/kit.css"', 'the option "path" is gone; the stylesheet is the Web output\'s now; move it: add web (import web from "breacan/web") to addons, and under options write web: { path: "docs/playground", stylesheet: "kit.css" }', withWeb(', options: { web: { path: "docs/playground", stylesheet: "kit.css" } }')],
-  ['path: "site/components.css"', 'the option "path" is gone; the stylesheet is the Web output\'s now; move it: add web (import web from "breacan/web") to addons, and under options write web: { path: "site", stylesheet: "components.css", components: false }', withWeb(', options: { web: { path: "site", stylesheet: "components.css", components: false } }')],
-  ['path: "styles/tokens.css", fonts: "styles/type"', 'the option "path" is gone; the stylesheet is the Web output\'s now; move it: add web (import web from "breacan/web") to addons, and under options write web: { path: "styles", stylesheet: "tokens.css", fonts: "type" }', withWeb(', options: { web: { path: "styles", stylesheet: "tokens.css", fonts: "type" } }')],
-  ['fonts: "src/styles/fonts"', 'the option "fonts" is gone; the fonts are the Web output\'s now; move them: add web (import web from "breacan/web") to addons, and under options write web: { path: "src/styles", stylesheet: "tokens.css" }', withWeb(', options: { web: { path: "src/styles", stylesheet: "tokens.css" } }')],
-  ['fonts: "public/fonts"', 'the option "fonts" is gone; the fonts are the Web output\'s now; move them: add web (import web from "breacan/web") to addons, and under options write web: { path: "src/styles", stylesheet: "tokens.css" }; the Web output keeps its fonts in a folder inside its path, so they move from public/fonts to src/styles/fonts', withWeb(', options: { web: { path: "src/styles", stylesheet: "tokens.css" } }')],
-  ["path: 3", 'the option "path" is gone; the stylesheet is the Web output\'s now; move it: add web (import web from "breacan/web") to addons, and under options write web: { path: "<folder>", stylesheet: "<file in it>", fonts: "<folder in it>" }', undefined],
-  ["path: 1n", 'the option "path" is gone; the stylesheet is the Web output\'s now; move it: add web (import web from "breacan/web") to addons, and under options write web: { path: "<folder>", stylesheet: "<file in it>", fonts: "<folder in it>" }', undefined],
-  ['fontsFrom: "src/styles"', 'the option "fontsFrom" is gone; it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";', 'export default {};\n'],
-];
-
-test("each option the core's css output took fails with the line to write, before anything is written, and the config that follows the line builds", () => {
-  for (const [options, message, follows] of REFUSED) {
-    const dir = project(`export default { options: { breacan: { ${options} } } };\n`);
-    const built = build(dir);
-    expect(built.exitCode).toBe(1);
-    expect(built.stderr).toBe(`breacan: breacan: ${message}\n`);
-    expect(existsSync(join(dir, "breacan.receipt.json"))).toBe(false);
-    if (follows === undefined) continue;
-    writeFileSync(join(dir, "breacan.config.ts"), follows);
-    const again = build(dir);
-    expect(again.stderr, options).toBe("");
-    expect(again.exitCode, options).toBe(0);
-  }
-  // The path the old line gave a stylesheet named components.css keeps the stylesheet there, and nothing else.
-  const site = project(withWeb(', options: { web: { path: "site", stylesheet: "components.css", components: false } }'));
-  expect(build(site).stderr).toBe("");
-  expect(written(site)).toEqual(["site/components.css"]);
-  expect(readFileSync(join(site, "site/components.css"), "utf8")).toContain("--color-accent-default:");
-});
-
-test("css: false beside the old Web output says to keep Web, which writes the stylesheet now, and the config that follows it builds both files", () => {
+test("the core takes no option: one set under breacan fails, before anything is written", () => {
   const dir = project(withWeb(", options: { breacan: { css: false } }"));
   const built = build(dir);
   expect(built.exitCode).toBe(1);
-  expect(built.stderr).toBe("breacan: breacan: the option \"css\" is gone; remove css: false and keep web in addons: the Web output writes the stylesheet now too, beside components.css in its folder, options.web.path, which is src/styles unless set (the old Web output's was ports/web)\n");
-  writeFileSync(join(dir, "breacan.config.ts"), withWeb());
-  expect(build(dir).stderr).toBe("");
-  expect(written(dir)).toEqual(["src/styles/components.css", "src/styles/tokens.css"]);
+  expect(built.stderr).toBe('breacan: breacan: unknown option "css"; this addon takes no options\n');
+  expect(existsSync(join(dir, "src"))).toBe(false);
 });
 
 test("an addon's message for a removed option that throws, or gives no text, still names the addon and the option", () => {

@@ -160,7 +160,7 @@ test("an app with no foundation on a platform kit, then a kit declaring tartan, 
   expect(checkJson(app).report.theme!.foundation).toBe("plat");
 });
 
-test("a foundation the chain contradicts, or a retired name for Tartan, fails and names the line to write", () => {
+test("a foundation the chain contradicts, or no name the project has, fails and names the line to write", () => {
   const says = (theme: string) => {
     const { exitCode, report } = checkJson(project(theme));
     expect(exitCode).toBe(1);
@@ -169,8 +169,7 @@ test("a foundation the chain contradicts, or a retired name for Tartan, fails an
     return report.problems[0]!.message;
   };
   expect(says('foundation = "tartan"\ntheme = "./platkit/theme.toml"\n')).toContain('foundation is "tartan", but the theme starts from the design system plat (the themes it starts from included: platkit/theme.toml); a theme has one foundation');
-  expect(says('foundation = "breacan"\n')).toContain('foundation "breacan" is gone: the built-in design system is Tartan now; write foundation = "tartan"');
-  expect(says('foundation = "neutral"\n')).toContain('foundation "neutral" is gone: the built-in design system is Tartan now; write foundation = "tartan"');
+  expect(says('foundation = "breacan"\n')).toContain('foundation "breacan" is not one this project has; name "tartan", or add the addon that gives "breacan"');
   expect(says('foundation = "scheme"\n')).toContain('foundation "scheme" is Tartan\'s seeded base, not a foundation; write foundation = "tartan"');
   expect(says('foundation = "material"\n')).toContain('foundation "material" is not one this project has; name "tartan", or add the addon that gives "material"');
   expect(says('foundation = ""\n')).toContain('foundation must name one, "tartan" or a base such as "material", not ""');

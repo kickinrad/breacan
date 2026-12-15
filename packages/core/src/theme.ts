@@ -29,8 +29,6 @@ export const THEME = "theme.toml";
 export const TARTAN = "tartan";
 /** The seeded Tartan base, which a project with the scheme addon builds its foundation on instead of `tartan`. */
 const SEEDED_BASE = "scheme";
-/** The foundation names Tartan had before, each refused with the line to write instead. */
-const RETIRED_FOUNDATIONS = ["breacan", "neutral"];
 const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "system"];
 const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "system"];
 // [fonts]: each face and the role it sets. A face is a family or a list of them, the fallbacks after it.
@@ -315,8 +313,6 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   try { toml = Bun.TOML.parse(text); }
   catch (error) { return fail(`not valid TOML (${(error as Error).message})`); }
   if (!isTable(toml)) return fail("not a table");
-  if (toml.base !== undefined) fail('base is gone: name the foundation with foundation = "tartan", "material" or another base the project has, and the kit with theme = "../design/theme.toml" (a list layers several)');
-  refuseOldTable("", toml.platform);
   for (const key of Object.keys(toml)) if (!KEYS.includes(key)) fail(`unknown key "${key}" (expected ${KEYS.join(", ")})`);
   const name = toml.name ?? "theme";
   if (typeof name !== "string" || !NAME.test(name)) fail(`name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
@@ -347,7 +343,6 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
 const readFoundation = (value: unknown, bases?: string[]) => {
   if (value === undefined) return undefined;
   if (typeof value !== "string" || !value) fail(`foundation must name one, "${TARTAN}" or a base such as "material", not ${JSON.stringify(value)}`);
-  if (RETIRED_FOUNDATIONS.includes(value)) fail(`foundation "${value}" is gone: the built-in design system is Tartan now; write foundation = "${TARTAN}"`);
   if (value === SEEDED_BASE) fail(`foundation "${value}" is Tartan's seeded base, not a foundation; write foundation = "${TARTAN}"`);
   if (value !== TARTAN && bases && !bases.includes(value as string)) fail(`foundation "${value}" is not one this project has; name "${TARTAN}", or add the addon that gives "${value}"`);
   return value as string;
@@ -497,25 +492,6 @@ const readSystems = (table: string, value: unknown) => {
   return { roles, components };
 };
 
-// The `platform` table is the old name of [system.<name>] (a platform is now Web, iOS or Android). It fails, naming itself and
-// its replacement; `at` is "" or `modes.<mode>.`.
-const refuseOldTable = (at: string, value: unknown) => {
-  if (value === undefined) return;
-  const [name, tables] = (isTable(value) && Object.entries(value)[0]) || [];
-  const group = isTable(tables) ? Object.keys(tables)[0] : undefined;
-  const rest = [name, group].filter((each) => each !== undefined).map((each) => `.${each}`).join("");
-  fail(renamed(at, rest));
-};
-const renamed = (at: string, rest: string) => `[${at}platform${rest}] is now [${at}system${rest}]; rename every platform table to system`;
-
-/** Refuses a key that would write the old table into theme.toml, in the words the reader refuses the table with. */
-export const refuseOldKey = (key: string) => {
-  const [, at = "", path] = key.match(/^(modes\.[^.]+\.)?platform\.(.+)$/) ?? [];
-  if (path === undefined) return;
-  const rest = path.split(".").slice(0, 2).map((each) => `.${each}`).join("");
-  throw new ThemeError(`review: ${renamed(at, rest)}. Hand over ${at}system.${path}, not ${key}`);
-};
-
 // A tokens table: a path to a value, or to a table holding `value` and optionally `type` and `description` (`why` is read as one).
 const readTokens = (table: string, value: unknown) => {
   if (value !== undefined && !isTable(value)) fail(`${table} must be a table`);
@@ -608,7 +584,6 @@ const readModes = (value: unknown, partial = false): { first?: string; modes: Re
     if (!NAME.test(mode)) fail(`${mode} is not a valid mode name`);
     if (mode === first) fail(`${mode} is the default mode; its tables are the theme's plain palette and roles`);
     if (!isTable(table)) fail(`the mode ${mode} must be a table, with media = "(prefers-color-scheme: light)" for example`);
-    refuseOldTable(`modes.${mode}.`, (table as Record<string, unknown>).platform);
     for (const key of Object.keys(table as object)) if (!MODE_KEYS.includes(key)) fail(`the mode ${mode} has an unknown key "${key}" (expected ${MODE_KEYS.join(", ")})`);
     const t = table as Record<string, unknown>;
     if (!(partial && t.media === undefined) && (typeof t.media !== "string" || !t.media)) fail(needsMedia(mode));

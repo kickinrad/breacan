@@ -418,7 +418,5 @@ test("a list of themes chains its entries in order, later over earlier, over the
   expect(says({ "app/theme.toml": "theme = []\n" })).toContain("theme must name a kit by its theme.toml's path");
   expect(says({ "app/theme.toml": 'foundation = "nothing"\n' })).toContain('foundation "nothing" is not one this project has');
   expect(says({ "app/theme.toml": 'theme = "fruit"\n' })).toContain('theme names "fruit", which is a foundation, not a kit: write foundation = "fruit"');
-  expect(says({ "app/theme.toml": 'foundation = "neutral"\n' })).toContain('foundation "neutral" is gone: the built-in design system is Tartan now; write foundation = "tartan"');
-  expect(says({ "app/theme.toml": 'base = "neutral"\n' })).toContain('base is gone: name the foundation with foundation = "tartan"');
-  expect(says({ "app/theme.toml": 'base = ["../kit/theme.toml"]\n' })).toContain("and the kit with theme = ");
+  expect(says({ "app/theme.toml": 'base = "tartan"\n' })).toContain('unknown key "base"');
 });

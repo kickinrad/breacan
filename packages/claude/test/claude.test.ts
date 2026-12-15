@@ -157,14 +157,6 @@ test("Claude writes its own manifest alone, with no version", () => {
   expect(JSON.parse(at(dir, ".claude-plugin/plugin.json")).version).toBeUndefined();
 });
 
-for (const [agent, title] of [["codex", "Codex"], ["agy", "AGY"]] as const) {
-  test(`the old switch ${agent}: true fails, naming the ${title} addon to add`, () => {
-    const result = breacan(project(`{ path: "plugins/ember", ${agent}: true }`), "build");
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toBe(`breacan: @breacan/claude: the option "${agent}" is gone; ${title} is its own addon now: remove ${agent} from the "@breacan/claude" options, add import ${agent} from "@breacan/${agent}" to breacan.config.ts, list ${agent} in addons, and give "@breacan/${agent}" the same path\n`);
-  });
-}
-
 test("on a theme that stands on Material 3, the skill folder holds Material's reference, listed in the index", () => {
   const dir = project(undefined, "[web, material, designMd, claude]");
   const config = join(dir, "breacan.config.ts");

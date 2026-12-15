@@ -83,8 +83,6 @@ A bad value fails the build, naming the platform and what a blend can be. Two mo
 
 The core holds each platform's family, with its blend applied, to your theme's contrast rules in every mode. Your approved exceptions and required pairs count. A blend that breaks one fails the build, naming the pair, the mode and the platform. Set the part that breaks to theme, or set your colours to read on the system's.
 
-An older release set these per output, as `look` on `@breacan/apple`, `webLook` and `sysLook` on `@breacan/material`, and `iosLook` and `androidLook` on `@breacan/react-native`. Each fails the build now and says what to write under `platforms`. The blend was once called a setting: a `platforms` entry with the key `setting` fails and gives the line to write with `blend`, and `breacan look` fails and names the `breacan blend` command to run.
-
 ## For an addon
 
 An output lists the platforms it runs on as `platforms`. The core applies each platform's blend once per build and gives the result in `context.platforms`, by platform (see [Addons](addons.md#addons-and-parts)). An entry has the system the platform follows (`follows`) and its blend (`blend`). It also has each part's switch (`parts`), the family with the blend applied (`permutations`), and each value the blend changed (`changes`).

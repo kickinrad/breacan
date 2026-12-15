@@ -113,21 +113,3 @@ test("Tokyo Material's fixture names no old per-output look option, builds, and 
   expect(design).toContain("\n## From Material 3\n\nAnswer from Material's sources, in this order");
   expect(design).toContain("1. **Tokens first.** `@breacan/material`");
 });
-
-test("each option Material took as an output fails by name, with the line to write", () => {
-  const { dir } = built('name = "on"\nfoundation = "material"\n');
-  const config = readFileSync(join(dir, "breacan.config.ts"), "utf8");
-  const said = (options: Record<string, string>) => {
-    writeFileSync(join(dir, "breacan.config.ts"), config.replace("platforms: {}", `platforms: {}, options: { "@breacan/material": ${JSON.stringify(options)} }`));
-    return breacan(dir, "build");
-  };
-  const sys = said({ sysPath: "ports/md-sys" });
-  expect(sys.exitCode).toBe(1);
-  expect(sys.stderr).toContain('@breacan/material: the option "sysPath" is gone; remove sysPath: "ports/md-sys" from the "@breacan/material" options: the Web output writes md-sys.css in its folder (options.web.path), and the DTCG output writes md-sys.tokens.json in its own (options.dtcg.path)');
-  const web = said({ webPath: "ports/material" });
-  expect(web.exitCode).toBe(1);
-  expect(web.stderr).toContain('@breacan/material: the option "webPath" is gone; remove webPath: "ports/material" from the "@breacan/material" options: the Web output writes Material\'s components.css in its folder (options.web.path)');
-  for (const old of ["sysLook", "webLook"]) expect(said({ [old]: "branded" }).stderr).toContain(`the option "${old}" is gone; set Web's blend instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", blend: "branded" } }`);
-  writeFileSync(join(dir, "breacan.config.ts"), config);
-  expect(breacan(dir, "build").exitCode).toBe(0);
-});

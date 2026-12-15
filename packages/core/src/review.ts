@@ -11,7 +11,6 @@ import { resolve } from "node:path";
 import type { CommandContext, Problem } from "./addon.ts";
 import { describeFlags, readFlags, type FlagSpec } from "./cli.ts";
 import { writable } from "./checks.ts";
-import { refuseOldKey } from "./theme.ts";
 import { setValue } from "./toml-edit.ts";
 
 // A store's text: empty while the file does not exist yet, which the write creates. Any other failure is the file's.
@@ -127,7 +126,6 @@ export const applyReview = async (context: CommandContext<Record<string, unknown
   // An addon's store is checked where it really is, at the write: a link there may lead out of the project or onto an output.
   if (file !== theme) await writable(context.root, new Set((await context.outputs()).flatMap((each) => each.files ?? [])), "review: the", file);
   // A check's key is the addon's own claim, so one under the theme's old table is refused before anything is written.
-  if (resolve(context.root, file) === resolve(context.root, theme)) for (const [key] of writes) refuseOldKey(key);
   const read = file === theme ? own : await readStore(context.root, file);
   let text = read;
   for (const [key, value] of writes) text = setValue(text, key, value, file);
