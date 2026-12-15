@@ -9,7 +9,6 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bundle, fileFor, load } from "../scripts/addon-index.mjs";
-import { RETIRED } from "../packages/core/src/project.ts";
 import { root } from "./helpers.ts";
 
 const good = `name: "@breacan/demo"\ntype: official\ndescription: "A demo."\nrepository: https://github.com/kickinrad/breacan\nparts:\n  - output:demo\n`;
@@ -28,8 +27,7 @@ test("every entry passes, the bundled copy matches, and each @breacan package is
   expect(readFileSync(join(root, "packages/core/src/addon-index.json"), "utf8")).toBe(bundle(entries));
   const names = entries.map((entry) => (entry as { name: string }).name);
   const packages = readdirSync(join(root, "packages")).filter((dir) => dir !== "core");
-  // A retired package stays only so a config that names it gets the core's upgrade message; breacan add offers it not.
-  for (const dir of packages) expect(names.includes(`@breacan/${dir}`)).toBe(!Object.hasOwn(RETIRED, `@breacan/${dir}`));
+  for (const dir of packages) expect(names.includes(`@breacan/${dir}`)).toBe(true);
 });
 
 test("the script exits 1 on a bad entry in an isolated index, naming the file, and 0 on the repo's index", () => {

@@ -1,13 +1,22 @@
 name: release
+# A push to main refreshes the preview alone. npm releases are parked: release-please and the publish run only when
+# someone starts this workflow by hand with `release` on.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Run release-please and publish to npm
+        type: boolean
+        default: false
 permissions: {}
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 jobs:
   release-please:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -33,6 +42,7 @@ jobs:
   # The rolling `preview` prerelease: every public package packed from main, for projects that install before npm has
   # them (docs/preview.md). The built-in token is enough; nothing goes to npm.
   preview:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
