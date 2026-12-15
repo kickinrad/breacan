@@ -236,3 +236,35 @@ test("an unknown option fails and lists the known ones", () => {
   expect(result.exitCode).not.toBe(0);
   expect(result.stderr).toContain("notes");
 });
+
+test("DESIGN.md lists the theme's brand assets and their mode files, and has no such section without any", () => {
+  const plain = project();
+  expect(breacan(plain, "build").exitCode).toBe(0);
+  expect(headings(readFileSync(join(plain, "DESIGN.md"), "utf8"))).not.toContain("Brand assets");
+
+  const dir = project();
+  for (const file of ["logo.svg", "logo-other.svg", "grain.png"]) writeFileSync(join(dir, file), file);
+  const theme = readFileSync(join(dir, "theme.toml"), "utf8");
+  writeFileSync(join(dir, "theme.toml"), `${theme}
+[assets]
+logo = { path = "logo.svg", alt = "Ember" }
+texture.grain = { path = "grain.png", tile = true }
+
+[modes]
+default = "light"
+scheme = "light"
+
+[modes.print]
+media = "print"
+scheme = "light"
+
+[modes.print.assets]
+logo = "logo-other.svg"
+`);
+  const built = breacan(dir, "build");
+  expect(built.exitCode, built.stderr).toBe(0);
+  const text = readFileSync(join(dir, "DESIGN.md"), "utf8");
+  expect(headings(text)).toContain("Brand assets");
+  expect(text).toContain('- `logo`: `logo.svg`; stands for "Ember"; in the print mode `logo-other.svg`\n- `texture.grain`: `grain.png`; repeats as a tile');
+  expect(lint(join(dir, "DESIGN.md")).summary).toMatchObject({ errors: 0, warnings: 0 });
+});

@@ -86,7 +86,7 @@ A bare `breacan add` lists the addon index, a line each of name, type and descri
 
 A source names who supplied the value, not who bound the role to it. The check follows each alias and palette name to the last table that writes a value. So a kit that binds `color.text.default` to `ink` gives a source of `theme` when the project sets its own `ink`. A base role that follows `color.accent.default` has the source of the accent.
 
-A source is `{ "source": "theme" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry.
+A source is `{ "source": "theme" }` for a value from the project's own theme.toml or an input, and `{ "source": "kit", "kit": "<file>" }` for one from a kit. A path with no entry is the foundation's. A text style splits into its fields (`type.body.family`, `size`, `weight`, `line-height` and `tracking`), so that each value has one source. A platform family's own values have no entry. A [brand asset](theme.md#brand-assets) has an entry at `assets.<slot>`, the source of the file the mode uses.
 
 `theme` is there whenever theme.toml reads, and `theme.sources` whenever the theme's tables compile, so a failing contrast pair keeps both. A mode whose own tables fail, such as `[modes.dark.roles]` naming no role, has no sources, and the other modes keep theirs. When the build fails before either, its problem says why. A `breacan.config.ts` that does not load prints `{ "ok": false, "problems": [...] }` with its one `build` problem.
 

@@ -89,6 +89,16 @@ SPDX-License-Identifier: Apache-2.0
 .space .space-sample { block-size: 0.625rem; min-inline-size: 2px; border-radius: 2px; background: var(--mark); }
 .space code { text-align: end; }
 
+/* Brand assets on the header mode's surface. */
+.theme .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; }
+.theme .assets figure { display: grid; gap: 0.5rem; margin: 0; min-inline-size: 0; }
+.theme .assets .art, .theme .assets .tile { block-size: 9rem; border: 1px solid var(--line); border-radius: 8px; }
+.theme .assets .art { display: grid; place-items: center; padding: 0.75rem; min-inline-size: 0; }
+.theme .assets img { max-inline-size: 100%; max-block-size: 7.5rem; }
+.theme .assets .tile { background-repeat: repeat; }
+.theme .assets figcaption { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: baseline; font-size: 0.8125rem; }
+.theme .assets .alt { flex-basis: 100%; order: 1; }
+
 /* Live components, each in its own frame with its source badge. */
 .theme .live { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; align-items: start; }
 .live-frame { display: grid; gap: 0.5rem; margin: 0; min-inline-size: 0; }

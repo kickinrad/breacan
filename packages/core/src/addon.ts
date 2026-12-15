@@ -326,6 +326,19 @@ export interface BaseResult {
   mapping?: Mapping;
 }
 
+/** A brand asset the theme declares: a named slot and its image file. */
+export interface AssetEntry {
+  /** The slot, such as `logo` or `texture.grain`. */
+  key: string;
+  /** The file's path from the root. */
+  path: string;
+  /** The text that stands for the image. */
+  alt?: string;
+  /** Whether the image repeats to fill a surface. */
+  tile?: boolean;
+  /** The file each mode puts in its place, by mode name. */
+  modes?: Record<string, string>;
+}
 export interface OutputContext<O> extends Talk {
   /**
    * The theme: its name, the version `paths.version` names (when set), its modes (the default first), the exceptions its
@@ -333,7 +346,7 @@ export interface OutputContext<O> extends Talk {
    * the kits it starts from, nearest first, and the same kits as `layers`, in the order their tables lie, each over the
    * ones before. `breacan/guidance` resolves `foundation` and `layers` into the chain.
    */
-  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[]; foundation: { name: string; guidance?: string }; kits: Kit[]; layers: Kit[] };
+  theme: { name: string; version?: string; modes: ThemeMode[]; contrast: ContrastException[]; pairs: ContrastPair[]; foundation: { name: string; guidance?: string }; kits: Kit[]; layers: Kit[]; assets: AssetEntry[] };
   /**
    * The resolutions of each design system the theme declares with a `[system.<name>]` table, a platform follows, or an
    * output needs (its `system`), by the system's name (`apple`, `material`): the theme's own modes, each resolved with
@@ -430,7 +443,7 @@ export interface OutputSummary {
  * them: each kit's from the farthest, then theme.toml's own, a later one replacing one of its name and `drop = true`
  * removing it. A pending exception, with no `why`, is listed too.
  */
-export type ThemeRead = ThemeLayers & { file: string; layers: Kit[]; bases: string[]; systemBases: Record<string, string[]>; statesModes: boolean; exceptions: { name: string; fg: string; bg: string; min: number }[] };
+export type ThemeRead = ThemeLayers & { file: string; layers: Kit[]; bases: string[]; systemBases: Record<string, string[]>; statesModes: boolean; exceptions: { name: string; fg: string; bg: string; min: number }[]; assets: AssetEntry[] };
 
 /** A part of a snapshot that cannot be had: the reason, as the error that stopped it says it. */
 export interface Unread { error: string }

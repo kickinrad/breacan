@@ -25,6 +25,7 @@ Each term has one meaning in Breacán's docs and code. A name in brackets is an 
 | --- | --- | --- |
 | theme | What you bring: your colours, type and shapes, written in `theme.toml`. Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. `theme = ` in theme.toml names the themes a theme brings in. See [Kits](theme.md#kits). | look; base (for a kit) |
 | palette | A theme's named raw colours. | |
+| brand asset | An image that carries a theme's identity, such as its logo or a texture, in a named slot. See [theme.toml](theme.md#brand-assets). | |
 | role | A neutral name for a job, such as `color.text.muted`. See [theme.toml](theme.md#roles). | contract role; `md.sys.*` in the core |
 | foundation | The design system a theme is built on: Tartan unless the theme names another, such as Material 3 or Apple HIG. Its values fill what the theme leaves out. A kit is never a foundation. See [theme.toml](theme.md#project-files). | built on |
 | Tartan | Breacán's built-in design system: a value for every role, its colours after GitHub Primer's. A theme that names no other foundation stands on it, and `theme.toml` calls it `"tartan"`. | Default, `breacan`, `neutral` |
