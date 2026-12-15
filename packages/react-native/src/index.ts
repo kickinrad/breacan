@@ -14,8 +14,6 @@ import { cssTypography, cssValue } from "breacan/css";
 const options = {
   path: { type: "string", description: "The folder for tokens.ios.ts and tokens.android.ts, from the project root.", default: "ports/react-native" },
 } as const;
-const moved = (platform: string) => `set ${platform}'s blend instead, under platforms in breacan.config.ts: platforms: { ${platform}: "branded" }, or run breacan blend ${platform} branded (docs/blend.md)`;
-const removed = { iosLook: moved("ios"), androidLook: moved("android") };
 
 // A rem is the web's root font size, 16px by default; em and % depend on a parent React Native does not have.
 const REM = 16;
@@ -92,4 +90,4 @@ const write = ({ platforms, options: { path } }: OutputContext<{ path: string }>
 };
 
 /** The react-native addon: `addons: [reactNative]` in breacan.config.ts. */
-export default defineAddon({ name: "@breacan/react-native", parts: [defineOutput({ name: "react-native", title: "React Native", group: "apps", summary: "A typed file of the theme's values for iOS and for Android, for a React Native or Expo app.", platforms: ["ios", "android"], options, removed, write })] });
+export default defineAddon({ name: "@breacan/react-native", parts: [defineOutput({ name: "react-native", title: "React Native", group: "apps", summary: "A typed file of the theme's values for iOS and for Android, for a React Native or Expo app.", platforms: ["ios", "android"], options, write })] });
