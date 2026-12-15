@@ -3,19 +3,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // bun scripts/golden.mjs [kit...]
-// Rebuild frozen kits in scratch copies and rewrite the core's goldens, one file per addon (tests/kits/golden/new/, see
-// docs/golden.md), printing each digest that moved. A kit's section is kept only where the core's bytes differ from the
-// frozen golden in tests/kits/golden/, which this script never writes. Every kit with a checkout is built by default
-// (BOOMBOX_DESIGN names Boombox's).
+// Rebuild frozen kits in scratch copies and rewrite their goldens, one file for each output (tests/kits/golden/, see
+// docs/golden.md), printing each digest that moved. Every kit with a checkout is built by default (BOOMBOX_DESIGN names
+// Boombox's).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build, kits, prepare, readGolden, writeGolden, goldenAddons } from "../tests/golden.ts";
+import { build, kits, prepare, readGolden, writeGolden } from "../tests/golden.ts";
 
 const names = process.argv.slice(2);
 const chosen = kits.filter((kit) => names.length ? names.includes(kit.name) : kit.source);
-for (const name of names) if (!chosen.some((kit) => kit.name === name)) { console.error(`no kit "${name}", or its checkout is not set`); process.exit(2); }
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+for (const name of names) if (!chosen.some((kit) => kit.name === name)) { console.error(`no kit "${name}"`); process.exit(2); }
 
 for (const kit of chosen) {
   if (!kit.source) { console.error(`${kit.name}: set BOOMBOX_DESIGN to its pre-breacan checkout`); process.exit(2); }
@@ -23,19 +21,13 @@ for (const kit of chosen) {
   try {
     prepare(kit, dir);
     const built = build(kit, dir);
-    let added = 0;
-    for (const addon of [...new Set([...Object.keys(built), ...goldenAddons()])]) {
-      const files = built[addon];
-      const before = readGolden("new", addon)[kit.name];
-      const keep = files && !same(files, readGolden("old", addon)[kit.name]);
-      if (!files) continue;
-      writeGolden("new", addon, kit.name, keep ? files : undefined);
-      added += Object.keys(keep ? files : {}).filter((path) => before?.[path] === undefined).length;
-      for (const path of Object.keys({ ...before, ...(keep ? files : {}) })) {
-        const was = before?.[path], now = keep ? files[path] : undefined;
-        if (was !== now && was !== undefined) console.log(`${kit.name} ${addon} ${path}: ${was?.slice(0, 8) ?? "none"} -> ${now?.slice(0, 8) ?? "none"}`);
+    const before = readGolden(kit.name);
+    for (const output of new Set([...Object.keys(before), ...Object.keys(built)])) {
+      for (const path of new Set([...Object.keys(before[output] ?? {}), ...Object.keys(built[output] ?? {})])) {
+        const was = before[output]?.[path], now = built[output]?.[path];
+        if (was !== now) console.log(`${kit.name} ${output} ${path}: ${was?.slice(0, 8) ?? "none"} -> ${now?.slice(0, 8) ?? "none"}`);
       }
     }
-    if (added) console.log(`${kit.name}: ${added} new golden entries`);
+    writeGolden(kit.name, built);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
