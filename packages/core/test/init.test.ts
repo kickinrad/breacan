@@ -255,3 +255,24 @@ test("add's one question: a flag answers it, both flags fail, and an answer othe
   expect(ownSystems(["ios", "android"], {}, () => "Yes")).toBe(true);
   expect(() => ownSystems(["ios", "android"], {}, () => "maybe")).toThrow('add: answer yes or no, not "maybe"; or give --systems or --no-systems');
 });
+
+test("add refuses a config that is a link out of the project, and writes nothing", () => {
+  for (const target of ["export default {};\n", undefined]) {
+    const dir = folder('name = "p"\n');
+    const outside = join(folder(), "elsewhere.ts");
+    if (target !== undefined) writeFileSync(outside, target);
+    symlinkSync(outside, join(dir, "breacan.config.ts"));
+    const refused = breacan(dir, "add", "dtcg");
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toBe("breacan: add: the config file breacan.config.ts leads outside the project\n");
+    expect(existsSync(outside) ? readFileSync(outside, "utf8") : undefined).toBe(target);
+  }
+});
+
+test("init refuses a path that is a dangling link, before it writes through it", () => {
+  const dir = folder();
+  const outside = join(folder(), "elsewhere.toml");
+  symlinkSync(outside, join(dir, "theme.toml"));
+  expect(breacan(dir, "init", "--yes").stderr).toContain("already has theme.toml");
+  expect(existsSync(outside)).toBe(false);
+});

@@ -7,11 +7,12 @@
 // common blends. The config's `platforms` map holds each platform's (platforms.ts), and the core hands each output
 // the family of each platform it runs on with the blend applied (`context.platforms`). docs/blend.md has the model.
 import { existsSync } from "node:fs";
-import { chmod, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { readFile, realpath } from "node:fs/promises";
+import { join } from "node:path";
 import type { CommandContext, Permutation, Platform, PlatformState, Token } from "./addon.ts";
 import { buildFresh } from "./add.ts";
 import { inProject } from "./checks.ts";
+import { replaceFile } from "./replace.ts";
 import { readFlags } from "./cli.ts";
 import { cssValue } from "./css.ts";
 import { CONFIG, setPlatform } from "./wire.ts";
@@ -162,20 +163,6 @@ as web, shows its blend part by part: whether each part takes the system's value
 Each change is a stop (theme, branded, tinted, or the system's name, such as apple), or a part set to the system or to
 theme, such as colour=apple or type=theme. The parts are ${PARTS.join(", ")}. The changes apply in order, the new
 blend is written under platforms in ${CONFIG}, and the project builds; a build that fails puts the config back.`;
-
-// Atomic, as studio writes theme.toml: the bytes go to a file beside the real one, with its mode, which then replaces it,
-// so a crash or a failed write never leaves the config empty or half written.
-const replaceFile = async (real: string, content: string | Uint8Array) => {
-  const temporary = join(dirname(real), `.${basename(real)}.${process.pid}.tmp`);
-  try {
-    await writeFile(temporary, content);
-    await chmod(temporary, (await stat(real)).mode & 0o7777);
-    await rename(temporary, real);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-};
 
 /**
  * Applies `changes` to the blend of `platform` (a stop, or a part set to the system or to theme, as `setBlend` reads

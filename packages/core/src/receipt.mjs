@@ -7,10 +7,11 @@
 // by hand, fails naming the file. A newer engine that would write different bytes does not fail a check; the next
 // build takes it.
 import { createHash } from "node:crypto";
-import { readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { leaves, realInside } from "./paths.mjs";
 import { headerProblem } from "./header.mjs";
+import { replaceFile } from "./replace.ts";
 
 export const RECEIPT = "breacan.receipt.json";
 /** The tree no longer matches the receipt: `stale` lists each file that differs, or the receipt itself, as `{ file, message }`. */
@@ -113,11 +114,7 @@ export const markBuilding = async () => {
 };
 
 /** Writes the receipt whole: to a file of its own, then renamed over it, so a reader never sees half of it. */
-export const save = async (text) => {
-  const temporary = `${RECEIPT}.${process.pid}.tmp`;
-  await writeFile(temporary, text);
-  await rename(temporary, RECEIPT);
-};
+export const save = (text) => replaceFile(resolve(RECEIPT), text);
 
 // What differs on disk from the receipt, reading no addon code: each input gone or changed since the build, then each
 // output missing, without its header or edited by hand. With `only`, the outputs in that set; an output outside it is

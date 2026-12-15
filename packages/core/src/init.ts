@@ -4,7 +4,7 @@
 
 // `breacan init`: sets a project up in place. It installs the core and the default addons, writes theme.toml and
 // breacan.config.ts, and builds.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { addonModule, buildFresh, install, installable } from "./add.ts";
@@ -49,6 +49,13 @@ const planned = (name: string) => {
   const { path, stylesheet } = defaults(web, "web");
   const tokens = defaults(dtcg, "dtcg").path!;
   return [RECEIPT, join(path!, stylesheet!), join(path!, "components.css"), join(tokens, `${name}.tokens.json`), join(tokens, `${name}.resolver.json`)];
+};
+
+// Whether anything is at the path: a link that leads nowhere counts, since a write would go through it.
+const present = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+const refuseTaken = (root: string, files: string[]) => {
+  const taken = files.filter((file) => present(join(root, file)));
+  if (taken.length) throw new Error(`init: it would overwrite ${taken.join(", ")}; move ${taken.length === 1 ? "it" : "them"} first`);
 };
 
 type Source =
@@ -130,7 +137,7 @@ export const init = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("init", args, INIT_FLAGS);
   if (positionals.length) throw new Error(`init: takes no arguments, not "${positionals[0]}"; to install an addon, run breacan add`);
   for (const file of [THEME, CONFIG]) {
-    if (existsSync(join(root, file))) throw new Error(`init: ${root} already has ${file}; to install an addon, run breacan add`);
+    if (present(join(root, file))) throw new Error(`init: ${root} already has ${file}; to install an addon, run breacan add`);
   }
   const yes = flags.yes ?? false;
   const name = flags.name ?? ask("Theme name", basename(root).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "") || "theme", yes);
@@ -141,15 +148,16 @@ export const init = async (root: string, args: string[]) => {
   const addons = (flags.addons ?? ask("Addons to install", DEFAULT_ADDONS, yes)).split(",").map((each) => each.trim()).filter((each) => each && each !== "none").map(addonModule);
   const guidance = addons.includes(DESIGN_MD);
 
-  // Init changes nothing until it will succeed, so it refuses every path it would write that already exists.
-  const taken = [...planned(name), ...(guidance ? [NOTES] : []), ...(source.kind === "website" ? [SNAPSHOT] : [])].filter((file) => existsSync(join(root, file)));
-  if (taken.length) throw new Error(`init: it would overwrite ${taken.join(", ")}; move ${taken.length === 1 ? "it" : "them"} first`);
+  // Init changes nothing until it will succeed, so it refuses every path it would write that already exists. These are
+  // known before anything is installed; the rest of the build's files are known once the trial build has run.
+  refuseTaken(root, [...planned(name), ...(guidance ? [NOTES] : []), ...(source.kind === "website" ? [SNAPSHOT] : [])]);
 
   // The install, the page read and the first build run in a staging folder. Only when they pass is the project written.
   const stage = mkdtempSync(join(tmpdir(), "breacan-init-"));
   let plan;
   try { plan = await trial(root, stage, { flags, name, source, addons, guidance }); }
   finally { rmSync(stage, { recursive: true, force: true }); }
+  refuseTaken(root, plan.outputs);
 
   const saved = ["package.json", "bun.lock", "bun.lockb"].map((file) => [file, existsSync(join(root, file)) ? readFileSync(join(root, file)) : undefined] as const);
   const hadModules = existsSync(join(root, "node_modules"));
@@ -253,5 +261,6 @@ const trial = async (root: string, stage: string, { flags, name, source, addons,
     writeFileSync(join(stage, NOTES), notes);
   }
   buildFresh(stage);
-  return { packages, theme: themeOf(kit), config, notes, snapshot };
+  const { outputs } = JSON.parse(readFileSync(join(stage, RECEIPT), "utf8")) as { outputs: { path: string }[] };
+  return { packages, theme: themeOf(kit), config, notes, snapshot, outputs: outputs.map((each) => each.path) };
 };

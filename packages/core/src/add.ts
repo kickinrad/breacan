@@ -9,6 +9,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Addon, OptionSpec, OutputPart } from "./addon.ts";
 import index from "./addon-index.json" with { type: "json" };
+import { inProject } from "./checks.ts";
 import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
 import { appearing, OWN_SYSTEM } from "./platforms.ts";
 import { CONFIG, EditByHand, importsFrom, setPlatform, STARTER, wire } from "./wire.ts";
@@ -128,6 +129,7 @@ export const add = async (root: string, args: string[]) => {
   if (positionals.length === 0 && !flags.option?.length) return console.log(listIndex());
   if (positionals.length !== 1) throw new Error("add: name one addon, such as `breacan add tailwind`");
   const from = addonModule(positionals[0]);
+  await inProject(root, new Set(), "add: the config", CONFIG);
   if (installable(from)) install(root, [from]);
 
   let addon: Addon;

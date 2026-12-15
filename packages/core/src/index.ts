@@ -6,6 +6,7 @@
 // core roles.
 export { CONTRACT, OUTPUT_GROUPS, PLATFORMS, defineAddon, defineBase, defineCommand, defineConfig, defineInput, defineOutput } from "./addon.ts";
 export { buildFreshAsync } from "./add.ts";
+export { replaceFile } from "./replace.ts";
 export { BLEND_DEFAULT, BLEND_PARTS, applyBlend, blendPartOf, blendPresets, blendValue, readBlend, setBlend, writeBlend, type BlendSwitches, type BlendChange, type BlendPart } from "./blend.ts";
 export { paletteOf } from "./palette.ts";
 export { ROLES, roleAt, type Role } from "./roles.ts";

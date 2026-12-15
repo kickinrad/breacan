@@ -6,7 +6,7 @@
 // the workspace packages (scripts/local-registry.mjs). It needs the network once, for Verdaccio and for the
 // packages the core depends on; it never publishes to npm.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startRegistry } from "../../../scripts/local-registry.mjs";
@@ -334,4 +334,14 @@ test("the script prints its address and the one line that points bun at it, and 
   expect(printed).not.toContain("marker-that-must-not-print");
   const url = printed.match(/^registry: (\S+)$/m)?.[1];
   expect(printed).toBe(`registry: ${url}\nexport BUN_CONFIG_REGISTRY=${url}\nrunning until Ctrl-C\n`);
+}, 240_000);
+
+test("init refuses a DESIGN.md its first build would write over, and leaves it as it was", () => {
+  const dir = project();
+  writeFileSync(join(dir, "DESIGN.md"), "# Mine\n");
+  const refused = breacan(dir, "init", "--yes");
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stderr).toContain("init: it would overwrite DESIGN.md; move it first");
+  expect(readFileSync(join(dir, "DESIGN.md"), "utf8")).toBe("# Mine\n");
+  for (const file of ["theme.toml", "breacan.config.ts", "package.json"]) expect(existsSync(join(dir, file)), file).toBe(false);
 }, 240_000);
