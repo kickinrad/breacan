@@ -219,11 +219,50 @@ export interface OwnPanel extends Panel<Record<string, unknown>> {
   name: string;
 }
 
-/** A panel or screen as `panels()` and `screens()` list it: its output's name, or its own on an own addon's list, and its title, and `own` when a project's own addon supplies it. */
+/**
+ * The sizes a screen may name for its `viewport`, each a width and height in CSS px: a phone's, a tablet's, a desktop
+ * browser's and a 16:9 television's. Studio draws a screen at its size, and its Preview's Size choice offers the first three.
+ */
+export const VIEWPORTS = {
+  phone: { width: 390, height: 844 },
+  tablet: { width: 820, height: 1180 },
+  desktop: { width: 1280, height: 800 },
+  tv: { width: 1280, height: 720 },
+} as const;
+/** The size a screen is drawn at: one of `VIEWPORTS` by name, or a width and height in CSS px, each a positive number. */
+export type Viewport = keyof typeof VIEWPORTS | { width: number; height: number };
+
+/**
+ * What a screen draws: a page, and, when the page marks components as a renderer's does, their anatomy table, so a
+ * click on a part in studio opens it. The table follows a renderer's rules for each component it names (a spec
+ * component, each part a spec part, each with at least one selector), and the page marks an instance of each one it
+ * names with `data-component`, `data-variant` and `data-state`; it need not name every component.
+ */
+export interface ScreenPage extends Page {
+  anatomy?: AnatomyTable;
+}
+
+/** An output's screen: a panel, with the size it is drawn at, and a page that may carry an anatomy table. */
+export interface Screen<O> {
+  title: string;
+  /** The size studio draws it at; with none, Preview draws it at the size its Size choice picks, as it draws Web. */
+  viewport?: Viewport;
+  page(context: PanelContext<O>): ScreenPage | Promise<ScreenPage>;
+}
+/** A screen a project's own addon lists on the addon itself, keyed by `name` as an own panel is. */
+export interface OwnScreen extends Screen<Record<string, unknown>> {
+  name: string;
+}
+
+/**
+ * A panel or screen as `panels()` and `screens()` list it: its output's name, or its own on an own addon's list, and its
+ * title, `own` when a project's own addon supplies it, and, for a screen that names one, its `viewport`.
+ */
 export interface PanelEntry {
   name: string;
   title: string;
   own?: true;
+  viewport?: Viewport;
 }
 
 /** A file an output writes, its path from the project root: text, or bytes such as a font. Only text gets the generated header. */
@@ -568,7 +607,7 @@ export interface CommandContext<O> {
   render(name: string, platform?: Platform): Promise<RenderedPage>;
   /** The output parts that have a panel, then each panel an own addon lists itself, each with its title. It runs no panel. A panel with no `title` or `page` fails when the project loads, naming it. */
   panels(): PanelEntry[];
-  /** The output parts that have a screen, then each screen an own addon lists itself, each with its title. It runs no screen. */
+  /** The output parts that have a screen, then each screen an own addon lists itself, each with its title and the viewport it names. It runs no screen. */
   screens(): PanelEntry[];
   /**
    * The page the panel of output `name` draws in the mode named `mode` (the theme's default mode when omitted), from
@@ -576,8 +615,11 @@ export interface CommandContext<O> {
    * the theme lacks, naming its modes, and for a panel that throws or returns no `html`, naming the output.
    */
   panel(name: string, mode?: string): Promise<Page>;
-  /** The page the screen of output `name` draws in the mode named `mode`, as `panel` draws a panel, and it fails in the same ways. */
-  screen(name: string, mode?: string): Promise<Page>;
+  /**
+   * The page the screen of output `name` draws in the mode named `mode`, as `panel` draws a panel, and it fails in the
+   * same ways, and for an anatomy table that breaks `ScreenPage`'s rules, naming the screen.
+   */
+  screen(name: string, mode?: string): Promise<ScreenPage>;
 }
 
 /**
@@ -854,9 +896,10 @@ export interface OutputPart<S extends OptionsSchema = OptionsSchema> extends Par
   panel?: Panel<OptionsOf<S>>;
   /**
    * A page of the project's own app drawn with the theme, shown in studio's Project place in the mode the header names. It
-   * is a panel in every rule: the same `page(context)`, the same sandbox, and a page that is `{ html, files? }`.
+   * is a panel in every rule: the same `page(context)`, the same sandbox, and a page that is `{ html, files? }`; and it
+   * may name the `viewport` it is drawn at and return an `anatomy` table (`ScreenPage`).
    */
-  screen?: Panel<OptionsOf<S>>;
+  screen?: Screen<OptionsOf<S>>;
 }
 /** A CLI verb. It throws to fail; the message is what the CLI prints. */
 export interface CommandPart<S extends OptionsSchema = OptionsSchema> extends PartShape<S> {
@@ -886,10 +929,11 @@ export interface Addon {
   needs?: string[];
   /**
    * On a project's own addon (`own: true`) only, which may then carry these with no part at all: pages of the app drawn
-   * with the theme, each `{ name, title, page }` and a panel in every rule. Its context is an output's, with every
-   * platform that is on in `platforms`. Studio shows them under Project.
+   * with the theme, each `{ name, title, viewport?, page }` and a panel in every rule, as an output's `screen` is. Its
+   * context is an output's, with every platform that is on in `platforms`. Studio shows them under Project, and as
+   * columns in Preview.
    */
-  screens?: OwnPanel[];
+  screens?: OwnScreen[];
   /** On a project's own addon only: panels, as `screens` are. */
   panels?: OwnPanel[];
   /** On a project's own addon only: checks `breacan check` adds, with the context a screen gets less `mode`. */

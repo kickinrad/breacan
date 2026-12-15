@@ -32,7 +32,7 @@ A panel beside the navigator lists the spec's components and screens, and each c
 
 The compare bar above the frames picks four things:
 
-- **Columns:** each platform that is on, by name, and Project live. One column always stays ticked. A column's own preview shows in that column alone, and the bar says the others lack it.
+- **Columns:** each platform that is on, by name, each of the project's own screens, by its title, and Project live. One column always stays ticked. A column's own preview shows in that column alone, and the bar says the others lack it.
 - **Both modes:** a frame per mode in each column. The header's switch picks the one mode otherwise. A theme with one mode offers no choice.
 - **Size:** Phone (390 px wide), Tablet (820 px) or Desktop (1280 px), for the browser. A phone's frame always draws at 390 px. Each frame draws at its width, scaled to fit its column down to half. Past that the columns stack as rows.
 - **States and variants:** for a component, a chip group for each variant axis (such as emphasis and tone) and one for its states. With no chip pressed, the frames show every case the renderers' galleries draw (`data-case`). A chip narrows them to the cases with that value, and All clears them. Below 48rem the chips fold away.
@@ -45,7 +45,11 @@ Each frame is the page the core's `render(name, platform)` returns, drawn from t
 
 A column that fails to draw gets a frame that shows its message ("iOS could not be drawn"), and the other frames still draw. Its group stays in the panel with a not-drawn note above any previews it drew before, and studio's log gives the cause. While theme.toml does not build, each frame keeps the last page it drew, and a note above the frames says so. A project with no platform on gets a line that says to add what it builds with, such as breacan/web.
 
-The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. `--dev <url>` adds the Project live column, with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
+A screen of the project's own addon (see [Screens](addons.md#screens)) is a column too, so a 16:9 television screen can sit beside a desktop one, or beside Web, iOS and Android. It starts unticked while a platform is on; with none on, the screens show. Its caption gives its size, such as "TV, 1280 × 720". It draws its whole page at the size its `viewport` names, in a device to match: a phone, a tablet, a television on a stand, or a browser window for a desktop or a size given in px. It keeps its shape, scaled down to fit its column both ways, so it never makes the columns stack. A screen with no `viewport` draws as Web does, at the Size chosen. The column is `screen:<name>` in the address's `cols`, and studio draws it from `/screen/<name>/?mode=<mode>`.
+
+A screen's frame has `sandbox` with `allow-same-origin` alone, and its page comes with a CSP to match (`sandbox allow-same-origin`). It runs no script and sends no form, so it cannot call the edit API, but studio can read its page. When the screen returns an anatomy table, a click on a part it marks opens the inspector, as in a renderer's frame.
+
+The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. A screen draws the mode itself, from its address. `--dev <url>` adds the Project live column, with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
 
 The address's hash holds the view, the name and the inspected part. It also holds every choice Preview makes, and `review=open` while the review panel shows, so a reload or a copied link opens the same view. An example is `#view=component&name=switch&cols=web,ios&mode=day&modes=all&size=tablet&show=selected&from=shared`. A choice left at its default stays out of the hash.
 
@@ -83,7 +87,7 @@ Studio opens on a theme that does not build. That covers a missed contrast floor
 
 Each view is a folder in `packages/studio/src/views/`, listed by name in `packages/studio/src/server.ts`. It holds `server.ts` (its share of the state and its routes), `client.js` (its part of the page) and `style.css`. The comments in `server.ts` and `client/main.js` give each file's shape. Preview's view (`views/library/`) has `onFrameLoad`, which hands another view each frame's page as it loads.
 
-The inspector is the column beside Preview's frames. A click on a part in any frame opens it, matched against the renderer's anatomy table (see [Renderers](addons.md#renderers)) and the instance's `data-variant` and `data-state`. When one spot holds several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.
+The inspector is the column beside Preview's frames. A click on a part in any frame opens it, matched against the renderer's anatomy table (see [Renderers](addons.md#renderers)), or a screen's own, and the instance's `data-variant` and `data-state`. When one spot holds several parts, such as a slider's track, fill and thumb, the inspector lists them to pick from.
 
 For the keyboard, a skip link after the navigator leads to the list of the chosen component's parts, and Enter on one opens it. Enter on a focused part in a frame opens that part. Esc in a changed field puts its value back, and otherwise closes the inspector.
 
@@ -91,7 +95,7 @@ The hash's `part` is the part's component token path without `comp.` and the pro
 
 For each property the part sets, the inspector names its component token, such as `comp.button.root.background`. It names the role the token uses, such as `color.accent.default`, or says the spec sets the value. It gives the value in the chosen mode. It says who set that value: the theme's name (theme.toml or an input), a kit, a design system by name, or the component's default. It also gives the part's contrast pair, its ratio, the ratio its role needs, and whether it passes.
 
-The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A frame whose output names a design system, such as `apple`, reads them from that system's resolution (the snapshot's `resolved.systems`). Any other frame, `web` included, reads them from the theme's own. The source comes from that frame's chain, through `resolved.mappings`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as a platform's [blend](blend.md) can, the inspector names both.
+The values are the inspected frame's: the frame last clicked while its column shows, else the first column's. A frame whose output names a design system, such as `apple`, reads them from that system's resolution (the snapshot's `resolved.systems`). Any other frame, `web` and a project's own screen included, reads them from the theme's own. The source comes from that frame's chain, through `resolved.mappings`: the first base that publishes, derives or judges the role, or else the nearest that keeps it. It reads "From Material 3", "Computed" or "Our pick". When a frame draws a role with another value than its resolution gives, as a platform's [blend](blend.md) can, the inspector names both.
 
 A theme's `[contrast.exceptions]` entry for that pair lowers the floor, as the build's check does, and the inspector names the exception.
 
@@ -117,6 +121,6 @@ Review is a panel at the side of any place. The header's check badge opens it, a
 
 ## Project
 
-A project's own addon (`own: true`, see [A project's own addon](addons.md#a-projects-own-addon)) shows under Project. Its screens (`screen`) and panels (`panel`) draw in a sandboxed frame in the mode the header shows, at `/screen/<output>/` and `/panel/<output>/`, as a panel is served. Its checks show in Review.
+A project's own addon (`own: true`, see [A project's own addon](addons.md#a-projects-own-addon)) shows under Project. Its screens (`screen`) and panels (`panel`) draw in a sandboxed frame in the mode the header shows, at `/screen/<output>/` and `/panel/<output>/`, as a panel is served. Here a screen's frame has no `allow-same-origin`, so it keeps an opaque origin. Its screens are also columns in Preview, at their own sizes. Its checks show in Review.
 
 Actions lists every action the project's addons add, with its summary. Running one opens a dialog that asks the action's question. The dialog is a step in the page: it stops other websites and replayed requests, using a single-use token that `POST /api/ask` issues and `POST /api/act` spends. It does not stop a program on your computer. Any program running as you can run an action, as it can with `breacan action --yes`. The line the action returns shows under it.

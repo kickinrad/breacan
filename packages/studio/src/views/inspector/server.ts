@@ -9,6 +9,9 @@
 // an edit of the role writes and how many parts use the role; and the part's contrast pair. Edits go through the
 // editor's POST /api/edit, so studio has one writer of theme.toml.
 //
+// A frame is a renderer's, by its output's or base's name, or a project's own screen's in Preview, as `screen.<name>`:
+// no part's name holds a ".", so the two never meet. A screen draws the theme's own values, with no system.
+//
 // A part's path is its component token's path without `comp.` and the property, as the hash holds it:
 // `<component>.<axis values>….<part>.<states>…`, such as `button.outlined.root` or `switch.thumb.selected`.
 import type { Token } from "breacan";
@@ -56,6 +59,9 @@ export const readPart = (path: string) => {
   return { name, component, combo, part, states: rest };
 };
 
+/** A project's own screen's frame name, as Preview's client writes it (`views/library/client.js`). */
+const SCREEN_FRAME = "screen.";
+
 export default ({ context, live }: Studio): View => {
   // shortcut: each renderer's anatomy table is read once, since the spec and the renderers are fixed while studio runs; read it again per build if a renderer's table ever follows the theme.
   const anatomies = new Map<string, Promise<unknown>>();
@@ -88,7 +94,8 @@ export default ({ context, live }: Studio): View => {
 
   const inspect = async (path: string, modeName: string, renderer: string) => {
     const { name, component, combo, part, states } = readPart(path);
-    if (!context.renderers().includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${context.renderers().join(", ") || "none"})`);
+    const frames = [...context.renderers(), ...context.screens().filter((each) => each.own).map((each) => `${SCREEN_FRAME}${each.name}`)];
+    if (!frames.includes(renderer)) throw new Error(`no frame "${renderer}" (frames: ${frames.join(", ") || "none"})`);
     // Everything comes from one build: the one the frames show, kept while theme.toml does not build.
     const build = live.current();
     const { systems: platforms, mappings } = build;

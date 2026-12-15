@@ -7,6 +7,9 @@
 // neither a screen nor a component, such as Material's elevation levels. The compare bar's states and variants are each
 // component's gallery cases, named as every renderer's gallery names them (`data-case`).
 //
+// `viewports` gives each size a frame or a screen is drawn at (the core's `VIEWPORTS`): the bar's Size choice and a
+// project's own screen's column both read it. A screen's column is drawn from the Project place's frames.
+//
 // A column is a platform that is on, from the snapshot studio holds (`report.platforms`): the system it follows, its
 // blend, and the output whose renderer draws it (`drawer`). Its frame is that renderer's page for the platform, at
 // /frame/<platform>/, with the files it names beside it under that folder, with the faces it names loaded (`withFaces`
@@ -17,7 +20,7 @@
 // `breacan blend` calls, and rebuilds. GET /api/blend?platform=<platform> gives the side-by-side table: for each role the
 // system sets, the theme's value, the system's value and where the system's value comes from, by mode.
 import { extname } from "node:path";
-import { buildFreshAsync, BLEND_PARTS, blendPartOf, blendPresets, blendValue, PLATFORMS, readBlend, ROLES, writeBlend, type Mapping, type MappingRow, type Platform, type PlatformState, type RenderedPage, type Token } from "breacan";
+import { buildFreshAsync, BLEND_PARTS, VIEWPORTS, blendPartOf, blendPresets, blendValue, PLATFORMS, readBlend, ROLES, writeBlend, type Mapping, type MappingRow, type Platform, type PlatformState, type RenderedPage, type Token } from "breacan";
 import { axes, casesOf, combos, SPEC } from "breacan/components";
 import { cssValue } from "breacan/css";
 import { withFaces } from "breacan/fonts";
@@ -212,7 +215,7 @@ export default async ({ context, live, dev }: Studio): Promise<View> => {
       const platforms = shown.map((each) => each.platform);
       return {
         screens: Object.keys(SPEC.screens), components: Object.keys(SPEC.components), cases: CASES, columns: shown, ...(columnsError && { columnsError }),
-        previews: previews(platforms), renderers: context.renderers(), systemOf: systemOf(), undrawn: platforms.filter((each) => undrawn.has(`platform/${each}`)), dev,
+        previews: previews(platforms), renderers: context.renderers(), systemOf: systemOf(), viewports: VIEWPORTS, undrawn: platforms.filter((each) => undrawn.has(`platform/${each}`)), dev,
         kept: live.problem() === undefined ? [] : platforms.filter((each) => lastGood.has(`platform/${each}`)),
       };
     },

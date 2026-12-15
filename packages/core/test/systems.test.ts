@@ -302,6 +302,86 @@ test("only a project's own addon carries screens, panels, checks, rules and acti
   expect(breacan(later, "build").stderr).toContain('late: two panels are named "notes", and panel(name) finds one by its name');
 });
 
+// A project's own addon with screens drawn at a size of their own, one marking a card for studio's inspector.
+const SCREENS = `import { defineAddon, defineCommand, defineOutput } from "breacan";
+const CARD = '<article class="tile" data-component="card" data-variant="" data-state=""><h3 class="tile-title">Lights</h3><p class="tile-note">On</p></article>';
+export const anatomy = { card: { root: [{ selector: ".tile" }], headline: [{ selector: ".tile-title" }], supporting: [{ selector: ".tile-note" }] } };
+export default defineAddon({
+  name: "my-app", own: true,
+  parts: [defineOutput({ name: "site", write: () => [], screen: { title: "Site", viewport: "desktop", page: () => ({ html: CARD, anatomy }) } })],
+  screens: [
+    { name: "tv", title: "Living room", viewport: "tv", page: () => ({ html: CARD, anatomy }) },
+    { name: "phone", title: "Phone", viewport: "phone", page: () => ({ html: "<p>phone</p>" }) },
+    { name: "tablet", title: "Tablet", viewport: "tablet", page: () => ({ html: "<p>tablet</p>" }) },
+    { name: "kiosk", title: "Kiosk", viewport: { width: 1080, height: 1920 }, page: () => ({ html: "<p>kiosk</p>" }) },
+    { name: "plain", title: "Plain", page: () => ({ html: "<p>plain</p>" }) },
+  ],
+});
+export const probe = defineAddon({ name: "probe", parts: [defineCommand({ name: "probe", summary: "s", run: async ({ screens, screen }) => {
+  const drawn = await Promise.all(screens().map((each) => screen(each.name).then((page) => page.anatomy ?? null, (error) => error.message)));
+  console.log(JSON.stringify({ screens: screens(), drawn }));
+} })] });
+`;
+
+test("a screen names the size it is drawn at, a preset or a width and height, and screens() lists it without drawing it", () => {
+  const dir = own(SCREENS);
+  expect(breacan(dir, "build").stderr).toBe("");
+  const out = probe(dir);
+  expect(out.screens).toEqual([
+    { name: "site", title: "Site", own: true, viewport: "desktop" },
+    { name: "tv", title: "Living room", own: true, viewport: "tv" },
+    { name: "phone", title: "Phone", own: true, viewport: "phone" },
+    { name: "tablet", title: "Tablet", own: true, viewport: "tablet" },
+    { name: "kiosk", title: "Kiosk", own: true, viewport: { width: 1080, height: 1920 } },
+    { name: "plain", title: "Plain", own: true },
+  ]);
+  // A screen's anatomy table comes back with its page; a screen without one has none.
+  const anatomy = { card: { root: [{ selector: ".tile" }], headline: [{ selector: ".tile-title" }], supporting: [{ selector: ".tile-note" }] } };
+  expect(out.drawn).toEqual([anatomy, anatomy, null, null, null, null]);
+});
+
+test("a viewport that is no preset, or no positive width and height, fails as the project loads, as does one on a panel", () => {
+  const fails = (viewport: string) => breacan(own(SCREENS.replace('viewport: "tv"', `viewport: ${viewport}`)), "build").stderr;
+  const said = (shown: string) => `my-app: the screen "tv" must name its viewport as one of phone, tablet, desktop, tv, or as { width, height } in px, each a positive number, not ${shown}`;
+  expect(fails('"watch"')).toContain(said('"watch"'));
+  expect(fails('"TV"')).toContain(said('"TV"'));
+  expect(fails("{ width: 0, height: 720 }")).toContain(said('{"width":0,"height":720}'));
+  expect(fails("{ width: -1280, height: 720 }")).toContain(said('{"width":-1280,"height":720}'));
+  expect(fails("{ width: 1280 }")).toContain(said('{"width":1280}'));
+  expect(fails('{ width: "1280", height: 720 }')).toContain(said('{"width":"1280","height":720}'));
+  expect(fails("{ width: Infinity, height: 720 }")).toContain(said('{"width":null,"height":720}'));
+  expect(fails("{ width: 1280, height: 720, depth: 1 }")).toContain(said('{"width":1280,"height":720,"depth":1}'));
+  expect(fails("null")).toContain(said("null"));
+  expect(fails("undefined")).toContain(said("undefined"));
+  // An output's screen is held to the same rule.
+  expect(breacan(own(SCREENS.replace('viewport: "desktop"', 'viewport: "wide"')), "build").stderr).toContain('my-app: the screen "site" must name its viewport as one of phone, tablet, desktop, tv');
+  // Only a screen is drawn at a size of its own.
+  const panel = SCREENS.replace("screens: [", 'panels: [{ name: "notes", title: "Notes", viewport: "tv", page: () => ({ html: "" }) }],\n  screens: [');
+  expect(breacan(own(panel), "build").stderr).toContain('my-app: the panel "notes" has a viewport, which only a screen has; remove it');
+});
+
+test("a screen's anatomy table follows a renderer's rules for each component it names, and a broken one fails its draw, naming the screen", () => {
+  const drawn = (anatomy: string, html?: string) => {
+    let text = SCREENS.replace("page: () => ({ html: CARD, anatomy }) },\n    { name: \"phone\"", `page: () => ({ html: ${html ?? "CARD"}, anatomy: ${anatomy} }) },\n    { name: "phone"`);
+    expect(text).not.toBe(SCREENS);
+    const dir = own(text);
+    return probe(dir).drawn[1];
+  };
+  const where = 'the screen "tv" of my-app';
+  expect(drawn('"card"')).toBe(`${where} returns an anatomy that is not a table: give each component it marks, by name, its parts, each with its selectors (docs/addons.md#screens)`);
+  expect(drawn('{ tile: { root: [{ selector: ".tile" }] } }')).toStartWith(`${where} names "tile" in its anatomy table, which is no component (components: button,`);
+  expect(drawn("{ card: {} }")).toBe(`${where} gives card no parts in its anatomy table: give each part it draws its selectors`);
+  expect(drawn('{ card: { title: [{ selector: ".tile-title" }] } }')).toBe(`${where} names "title" of card in its anatomy table, which is no part of it (parts: root, headline, supporting)`);
+  expect(drawn("{ card: { root: [] } }")).toBe(`${where} gives no selector for card's root in its anatomy table`);
+  expect(drawn('{ card: { root: [{ selector: ".tile::after" }] } }')).toBe(`${where} gives card's root a selector that is not { selector, pseudo? }: selector finds the element, and pseudo carries the "::" part`);
+  expect(drawn('{ card: { root: [".tile"] } }')).toBe(`${where} gives card's root a selector that is not { selector, pseudo? }: selector finds the element, and pseudo carries the "::" part`);
+  // Each component it names has a marked instance, and an instance carries both marks.
+  expect(drawn('{ card: { root: [{ selector: ".tile" }] }, button: { root: [{ selector: "button" }] } }')).toBe(`${where} names button in its anatomy table but marks no instance of it with data-component, data-variant and data-state (docs/addons.md#screens)`);
+  expect(drawn('{ card: { root: [{ selector: ".tile" }] } }', `'<div data-component="card" data-variant="">x</div>'`)).toBe(`${where} marks an instance of card with no data-state`);
+  // A part table that names only some of a component's parts is whole: a screen draws what it draws.
+  expect(drawn('{ card: { root: [{ selector: ".tile", pseudo: "::before" }] } }')).toEqual({ card: { root: [{ selector: ".tile", pseudo: "::before" }] } });
+});
+
 test("the DTCG output writes the DTCG files of the system Web follows where Web is on, and none where it is off", () => {
   const withDtcg = (dir: string, config: string) => writeFileSync(join(dir, "breacan.config.ts"), `import { defineConfig } from "breacan";\nimport dtcg from "breacan/dtcg";\nimport web from "breacan/web";\nimport fruit from "./fruit.ts";\nexport default defineConfig({ ${config} });\n`);
   const written = (dir: string) => (JSON.parse(read(dir, "breacan.receipt.json")).outputs as { path: string }[]).map((each) => each.path).filter((path) => path.startsWith("ports/tokens/")).sort();

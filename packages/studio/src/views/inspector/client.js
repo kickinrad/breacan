@@ -8,10 +8,12 @@
 // chosen component's parts: Enter on one opens it, and Esc closes it. It shows each property's component token, role,
 // value and origin, and the part's contrast pair, and edits a role through the Palette page's `edit`, saying first
 // the modes it reaches and how many parts use the role. In the frames it marks the part and
-// outlines the other parts that use the role being edited. The part sits in the hash as `part`.
+// outlines the other parts that use the role being edited. The part sits in the hash as `part`. A project's own screen
+// in Preview is a frame like a renderer's: its anatomy table is the one its page returns, and it draws the theme's own
+// values.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
-import { columnsShown, drawerOf, onFrameLoad } from "/views/library/client.js";
+import { columnsShown, drawerOf, onFrameLoad, SCREEN_FRAME } from "/views/library/client.js";
 import { edit, keeping, list, reachOf, refusal } from "/views/values/client.js";
 
 export const order = 80;
@@ -53,10 +55,13 @@ const pathOf = (component, variant, part, states) => {
   return [component, ...marks, part, ...states].join(".");
 };
 
+// A frame's anatomy table: a renderer's, or a screen's own, which the next build may change.
 const anatomies = new Map();
+const isScreen = (frame) => frame?.startsWith(SCREEN_FRAME);
 const anatomyOf = (renderer) => {
   if (!anatomies.has(renderer)) {
-    anatomies.set(renderer, fetch(`/api/anatomy?renderer=${encodeURIComponent(renderer)}`).then(async (response) => {
+    const address = isScreen(renderer) ? `/api/anatomy/screen?name=${encodeURIComponent(renderer.slice(SCREEN_FRAME.length))}` : `/api/anatomy?renderer=${encodeURIComponent(renderer)}`;
+    anatomies.set(renderer, fetch(address).then(async (response) => {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? `studio answered ${response.status}`);
       return body;
@@ -150,11 +155,14 @@ const NOTHING = "Nothing to inspect: Project live shows your app as it is. Tick 
 let clicked;
 const frameShown = () => {
   // Each column shown, by the output whose renderer draws it.
-  const columns = columnsShown(route).map(drawerOf).filter((each) => state.renderers.includes(each));
+  const columns = columnsShown(route).map(drawerOf).filter((each) => state.renderers.includes(each) || isScreen(each));
   return columns.includes(clicked) ? clicked : columns[0];
 };
-// A frame as the Library names it: by its platform, or as the frame that draws the theme with no platform.
-const frameName = (name) => (state.systemOf[name] ? `the ${layerName(state.systemOf[name], state.languages)}` : `your theme's ${name}`);
+// A frame as the Library names it: by its platform, by a screen's title, or as the frame that draws the theme with no platform.
+const frameName = (name) => {
+  if (isScreen(name)) return `the ${state.projectScreens.find((each) => `${SCREEN_FRAME}${each.name}` === name)?.title ?? name.slice(SCREEN_FRAME.length)} screen's`;
+  return state.systemOf[name] ? `the ${layerName(state.systemOf[name], state.languages)}` : `your theme's ${name}`;
+};
 
 // Opens a part in a mode, the route's unless a frame of another mode was clicked; the same part from another frame
 // reads that frame's values.
@@ -429,6 +437,8 @@ const load = async () => {
 /** Keeps the state; a redraw after a build reads the part again, so it shows the new build's values. */
 export const draw = (next) => {
   state = next;
+  // A build may change a screen's page, and its table with it.
+  for (const frame of anatomies.keys()) if (isScreen(frame)) anatomies.delete(frame);
   // A fresh read of the theme settles an edit whose outcome was unknown; a refusal stays by its field.
   for (const [key, last] of reasons) if (last.outcome.kind === "unknown") reasons.delete(key);
   if (route && shown) load();

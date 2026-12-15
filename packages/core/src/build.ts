@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
-import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformBlend, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
+import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformBlend, PlatformState, Problem, PanelEntry, RenderedPage, ScreenPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread, Viewport } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
 import { assetEntries } from "./assets.ts";
 import { addonProblems } from "./checks.ts";
@@ -626,12 +626,15 @@ export const commandContext = (loaded: Project, part: Holder, args: string[]): C
 };
 
 // The outputs that have a panel or a screen, then each one an own addon lists itself, each with its title; `own` marks
-// a project's own addon's.
-const entries = (project: Project, field: "panel" | "screen") => [
-  ...project.addons.flatMap((addon) => addon.parts.flatMap((part) =>
-    (part.kind === "output" && part[field] !== undefined ? [{ name: part.name, title: part[field].title, ...(addon.own && { own: true as const }) }] : []))),
-  ...project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((each) => ({ name: each.name, title: each.title, own: true as const }))),
-];
+// a project's own addon's, and a screen's entry carries the viewport it names.
+const entries = (project: Project, field: "panel" | "screen"): PanelEntry[] => {
+  const entry = (name: string, page: { title: string; viewport?: Viewport }, own: boolean | undefined): PanelEntry =>
+    ({ name, title: page.title, ...(own && { own: true as const }), ...(page.viewport !== undefined && { viewport: page.viewport }) });
+  return [
+    ...project.addons.flatMap((addon) => addon.parts.flatMap((part) => (part.kind === "output" && part[field] !== undefined ? [entry(part.name, part[field], addon.own)] : []))),
+    ...project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((each) => entry(each.name, each, true))),
+  ];
+};
 
 // One draw of a panel or screen, an output's or one an own addon lists itself, in the mode named, from the project as
 // `build` would give it.
@@ -649,10 +652,11 @@ const draw = async (project: Project, field: "panel" | "screen", name: string, m
   // A page calls its own writer code; output() would make it wait on itself.
   const base = contextFor(ownEntry?.addon ?? found!);
   const context = { ...base, mode: drawn, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name && found ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
-  const page = await Promise.resolve().then(() => own.page(context)).catch((error) => {
+  const page: ScreenPage = await Promise.resolve().then(() => own.page(context)).catch((error) => {
     throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   });
-  checkPage(where, "{ html, files? }", page);
+  checkPage(where, field === "screen" ? "{ html, files?, anatomy? }" : "{ html, files? }", page);
+  if (field === "screen" && page.anatomy !== undefined) checkScreenAnatomy(where, page.anatomy, page.html);
   return page;
 };
 
@@ -690,20 +694,47 @@ const checkPage = (where: string, shape: string, page: unknown): void => {
 // A renderer's anatomy table must find every part of every component in the spec, each with at least one selector.
 const checkAnatomy = (where: string, anatomy: unknown) => {
   if (!isTable(anatomy)) throw new Error(`${where} returns no anatomy table: give { anatomy } a selector for every part of every component (docs/addons.md#renderers)`);
-  const isSelector = (each: unknown) => isTable(each) && typeof each.selector === "string" && each.selector !== "" && !each.selector.includes("::") && (each.pseudo === undefined || (typeof each.pseudo === "string" && each.pseudo.startsWith("::")));
   for (const [component, { parts }] of Object.entries(SPEC.components)) {
-    const own = anatomy[component];
-    for (const part of Object.keys(parts)) {
-      const selectors = isTable(own) ? own[part] : undefined;
-      if (!Array.isArray(selectors) || !selectors.length) throw new Error(`${where} gives no selector for ${component}'s ${part} in its anatomy table`);
-      if (!selectors.every(isSelector)) throw new Error(`${where} gives ${component}'s ${part} a selector that is not { selector, pseudo? }: selector finds the element, and pseudo carries the "::" part`);
-    }
+    for (const part of Object.keys(parts)) checkSelectors(where, anatomy, component, part);
   }
 };
+// One part's selectors in an anatomy table: at least one, each { selector, pseudo? }.
+const checkSelectors = (where: string, anatomy: Record<string, unknown>, component: string, part: string) => {
+  const own = anatomy[component];
+  const selectors = isTable(own) ? own[part] : undefined;
+  const isSelector = (each: unknown) => isTable(each) && typeof each.selector === "string" && each.selector !== "" && !each.selector.includes("::") && (each.pseudo === undefined || (typeof each.pseudo === "string" && each.pseudo.startsWith("::")));
+  if (!Array.isArray(selectors) || !selectors.length) throw new Error(`${where} gives no selector for ${component}'s ${part} in its anatomy table`);
+  if (!selectors.every(isSelector)) throw new Error(`${where} gives ${component}'s ${part} a selector that is not { selector, pseudo? }: selector finds the element, and pseudo carries the "::" part`);
+};
 
-// Every component of the spec has an instance in the page with the contract's marks, and no instance lacks one. A
-// section carries data-component alone; an instance carries data-variant and data-state beside it.
+// A screen's anatomy table, when it gives one, by a renderer's rules for each component it names: a spec component,
+// each part a spec part with its selectors, and an instance of it marked in the page. It need not name every component.
+const checkScreenAnatomy = (where: string, anatomy: unknown, html: string) => {
+  if (!isTable(anatomy)) throw new Error(`${where} returns an anatomy that is not a table: give each component it marks, by name, its parts, each with its selectors (docs/addons.md#screens)`);
+  const known = Object.keys(SPEC.components);
+  for (const [component, parts] of Object.entries(anatomy)) {
+    const spec = SPEC.components[component];
+    if (!spec) throw new Error(`${where} names "${component}" in its anatomy table, which is no component (components: ${known.join(", ")})`);
+    if (!isTable(parts) || !Object.keys(parts).length) throw new Error(`${where} gives ${component} no parts in its anatomy table: give each part it draws its selectors`);
+    for (const part of Object.keys(parts)) {
+      if (!Object.hasOwn(spec.parts, part)) throw new Error(`${where} names "${part}" of ${component} in its anatomy table, which is no part of it (parts: ${Object.keys(spec.parts).join(", ")})`);
+      checkSelectors(where, anatomy, component, part);
+    }
+  }
+  const marked = marksIn(where, html);
+  const unmarked = Object.keys(anatomy).filter((component) => !marked.has(component));
+  if (unmarked.length) throw new Error(`${where} names ${unmarked.join(", ")} in its anatomy table but marks no instance of ${unmarked.length > 1 ? "them" : "it"} with data-component, data-variant and data-state (docs/addons.md#screens)`);
+};
+
+// Every component of the spec has an instance in the page with the contract's marks, and no instance lacks one.
 const checkMarks = (where: string, html: string) => {
+  const marked = marksIn(where, html);
+  const missing = Object.keys(SPEC.components).filter((component) => !marked.has(component));
+  if (missing.length) throw new Error(`${where} marks no instance of ${missing.join(", ")} with data-variant and data-state (docs/addons.md#renderers)`);
+};
+// The components a page marks an instance of. A section carries data-component alone; an instance carries data-variant
+// and data-state beside it, and one with only one of them fails.
+const marksIn = (where: string, html: string) => {
   const marked = new Set<string>();
   for (const [tag] of html.matchAll(/<[a-z][^>]*\sdata-component="[^"]*"[^>]*>/gi)) {
     const attribute = (name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
@@ -712,6 +743,5 @@ const checkMarks = (where: string, html: string) => {
     if (variant === undefined || state === undefined) throw new Error(`${where} marks an instance of ${component} with no ${variant === undefined ? "data-variant" : "data-state"}`);
     marked.add(component!);
   }
-  const missing = Object.keys(SPEC.components).filter((component) => !marked.has(component));
-  if (missing.length) throw new Error(`${where} marks no instance of ${missing.join(", ")} with data-variant and data-state (docs/addons.md#renderers)`);
+  return marked;
 };
