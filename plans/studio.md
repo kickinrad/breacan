@@ -2,7 +2,7 @@
 title: "Studio: compare, inspect and addon panels"
 slug: studio
 type: plan
-status: in-progress
+status: done
 priority: high
 project: breacan-addons
 run: here

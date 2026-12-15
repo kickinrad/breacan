@@ -2,7 +2,7 @@
 title: "Breacán: a small core with addons"
 slug: breacan-addons
 type: plan
-status: in-progress
+status: done
 priority: high
 run: here
 appetite: project
