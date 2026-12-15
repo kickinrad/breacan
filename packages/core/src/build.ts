@@ -11,6 +11,7 @@ import { realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import type { BasePart, CheckReport, CommandContext, OutputFile, OutputPart, OutputSummary, Part, Permutation, Platform, PlatformDrawn, PlatformBlend, PlatformState, Problem, RenderedPage, Snapshot, SystemContext, SystemLayer, Talk, ThemeMode, ThemeRead, Unread } from "./addon.ts";
 import { PLATFORMS } from "./addon.ts";
+import { assetEntries } from "./assets.ts";
 import { addonProblems } from "./checks.ts";
 import { SPEC } from "./components.ts";
 import { stamp, wantsHeader } from "./header.mjs";
@@ -87,6 +88,8 @@ const readOf = (project: Project, reads: ThemeReads = new Map()) => readTheme(pr
 const prepare = async (project: Project, say: Say, reads: ThemeReads = new Map(), given?: Theme, extra: Needed[] = []) => {
   const theme = given ?? await readOf(project, reads);
   const inputs = [theme.file, ...(theme.kits ?? []), project.configFile].filter((path): path is string => path !== undefined);
+  // Each asset file the theme names, in any mode, is an input: editing one makes the build stale.
+  inputs.push(...assetEntries(theme.assets, theme.modes).flatMap((each) => [each.path, ...Object.values(each.modes ?? {})]));
   // The kit's version, read from the file `paths.version` names; it goes in each header. A project that sets no path has none.
   let version: string | undefined;
   const versionFile = project.config.paths?.version;
@@ -158,7 +161,7 @@ const machine = async (project: Project, say: Say = LOUD, prepared?: Prepared, e
     : PLATFORMS.filter((platform) => states[platform]));
   // A renderer drawing `drawn` gets that platform's blend beside its own platforms'.
   const contextFor = (output: Holder, drawn?: Platform) => ({
-    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []) },
+    theme: { name: theme.name, version: theme.version, modes: theme.modes, contrast, pairs: theme.pairs ?? [], foundation, kits: kitsOf(raw), layers: kitsOf(raw, raw.layers ?? []), assets: assetEntries(raw.assets, raw.modes) },
     permutations,
     systems,
     platforms: Object.fromEntries([...new Set([...ownPlatforms(output), ...(drawn ? [drawn] : [])])].filter((platform) => states[platform]).map((platform) => [platform, platformOf(platform)])),
@@ -461,7 +464,7 @@ const themeOf = (project: Project, theme: Theme): ThemeRead => {
   const systemBases = Object.fromEntries(platformsFor(theme, bases, neededSystems(project, theme).needed).map((system) => [system, names(chainFor(theme.base, bases, system))]));
   const kits = kitsOf(theme);
   const exceptions = Object.values(theme.contrast ?? {}).map(({ name, fg, bg, min }) => ({ name, fg, bg, min }));
-  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, layers: kitsOf(theme, theme.layers ?? []), bases: names(chain(theme.base, bases)), systemBases, statesModes: theme.modes !== undefined, exceptions };
+  return { file: theme.file, ...(theme.named && { name: theme.name }), foundation: foundationOf(theme, bases), kits, layers: kitsOf(theme, theme.layers ?? []), bases: names(chain(theme.base, bases)), systemBases, statesModes: theme.modes !== undefined, exceptions, assets: assetEntries(theme.assets, theme.modes) };
 };
 
 // A step that failed, kept as the error that stopped it, so each view of one run can say why it has none.

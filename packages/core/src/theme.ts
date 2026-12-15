@@ -16,6 +16,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { leaves } from "./paths.mjs";
+import { type Assets, readAssets } from "./assets.ts";
 import { LENGTH } from "./css.ts";
 import type { BasePart, ContrastException, ContrastPair, InputPart, InputResult, Mapping, OptionsOf, OptionsSchema, Permutation, Problem, Scheme, SystemResolution, Source, ThemeMode, Token, TokenTree } from "./addon.ts";
 import { contrast, luminance, mix, srgb, textSafe } from "./color.mjs";
@@ -29,8 +30,8 @@ export const THEME = "theme.toml";
 export const TARTAN = "tartan";
 /** The seeded Tartan base, which a project with the scheme addon builds its foundation on instead of `tartan`. */
 const SEEDED_BASE = "scheme";
-const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "system"];
-const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "system"];
+const KEYS = ["name", "foundation", "theme", "modes", "palette", "roles", "fonts", "components", "tokens", "derived", "contrast", "system", "assets"];
+const MODE_KEYS = ["media", "scheme", "palette", "roles", "components", "tokens", "derived", "system", "assets"];
 // [fonts]: each face and the role it sets. A face is a family or a list of them, the fallbacks after it.
 const FONTS: Record<string, string> = { body: "font.body", display: "font.display", mono: "font.mono", icon: "icon.set" };
 const CONTRAST_KEYS = ["fg", "bg", "min", "why"];
@@ -78,6 +79,8 @@ export interface Theme {
   fonts?: Record<string, string | string[]>;
   /** [derived]: colours computed from the palette or the theme's roles, by name, in the order they are computed. */
   derived?: Record<string, DerivedRule>;
+  /** [assets]: each brand asset slot, its file and the theme.toml that names it. */
+  assets?: Assets;
   /** [contrast.exceptions]: each named exception to a role pair's floor. One with no `why` is pending and lowers nothing. */
   contrast?: Record<string, HeldException>;
   /** [[contrast.pairs]]: the colour pairs the theme requires, beside the roles' own. */
@@ -127,6 +130,8 @@ export interface ModeTables {
   platformComponents?: Record<string, Record<string, string | number>>;
   /** What the mode computes otherwise: a [derived] entry here replaces the default mode's of that name in this mode. */
   derived?: Record<string, DerivedRule>;
+  /** The files this mode puts in place of the theme's assets. */
+  assets?: Assets;
 }
 /** A `[tokens]` entry: a value, or a table with the value and what the value alone cannot say. */
 export type TokenSpec = string | number | { value: unknown; type?: string; description?: string };
@@ -147,6 +152,16 @@ const flatten = (table: Record<string, unknown>, at: string[] = []): [string, un
  * `bases` are the project's base parts.
  */
 export const readTheme = async (root: string, file: string, bases?: string[], seen: string[] = [], scope = projectScope(root), reads: ThemeReads = new Map()): Promise<Theme> => {
+  const theme = await mergedTheme(root, file, bases, seen, scope, reads);
+  // A kit's mode may replace a slot an earlier kit declares, so only the theme a project names is held to it.
+  if (!seen.length) {
+    for (const [mode, tables] of Object.entries(theme.modes ?? {})) {
+      for (const key of Object.keys(tables.assets ?? {})) if (!Object.hasOwn(theme.assets ?? {}, key)) fail(`the mode ${mode}'s asset ${key} replaces no asset; declare ${key} for every mode first`);
+    }
+  }
+  return theme;
+};
+const mergedTheme = async (root: string, file: string, bases: string[] | undefined, seen: string[], scope: string[], reads: ThemeReads): Promise<Theme> => {
   const { theme: own, entries, first } = await readThemeFile(root, file, bases, scope, reads);
   if (!entries.some((entry) => entry.kit)) {
     if (own.drops?.length) fail(`the ${own.drops[0]} exception is dropped, but the theme starts from no kit`);
@@ -248,6 +263,7 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
         palette: merge(under.palette, over.palette), roles: merge(under.roles, over.roles), platform: byPlatform(under.platform, over.platform),
         components: merge(under.components, over.components), tokens: merge(under.tokens, over.tokens),
         platformComponents: byPlatform(under.platformComponents, over.platformComponents), derived: merge(under.derived, over.derived),
+        assets: merge(under.assets, over.assets),
       };
     }
   } else modes = kit.modes;
@@ -256,7 +272,7 @@ const overKit = (kit: Theme, own: Theme, first: string | undefined, path: string
     file: own.file, name: own.name, ...(own.named && { named: true }), base: kit.base, ...(own.foundation !== undefined && { foundation: own.foundation }), ...(inherited !== undefined && { inherited }),
     palette: merge(kit.palette, own.palette), roles: merge(kit.roles, own.roles), platform: byPlatform(kit.platform, own.platform),
     components: merge(kit.components, own.components), tokens: merge(kit.tokens, own.tokens), platformComponents: byPlatform(kit.platformComponents, own.platformComponents),
-    fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), ...contrastOver(kit, own, path),
+    fonts: merge(kit.fonts, own.fonts), derived: merge(kit.derived, own.derived), assets: merge(kit.assets, own.assets), ...contrastOver(kit, own, path),
     kits: [path, ...(kit.kits ?? [])], ...(modes && { modes }),
     origins: Object.fromEntries([...new Set([...Object.keys(kit.origins ?? {}), ...Object.keys(own.origins ?? {})])].map((mode) => [mode, merge(kit.origins?.[mode], own.origins?.[mode])])),
   };
@@ -326,13 +342,13 @@ const readThemeFile = async (root: string, file: string, bases: string[] | undef
   if (given !== undefined && (!stated.length || stated.some((each) => typeof each !== "string" || !each))) fail('theme must name a kit by its theme.toml\'s path or an installed package, or list them in order, such as ["../brand/theme.toml", "../app/theme.toml"]');
   const base = parts.length === 1 ? parts[0]! : parts;
   const entries = [...parts.map((name) => ({ name, kit: undefined as { path: string; scope: string[] } | undefined })), ...(stated as string[]).map((name) => ({ name, kit: kitOf(root, file, name, scope, bases) }))];
-  const read = readModes(toml.modes, entries.some((entry) => entry.kit));
+  const read = readModes(toml.modes, entries.some((entry) => entry.kit), (mode, value) => readAssets(root, file, scope, value, fail, mode));
   const modes = read?.modes;
   const systems = readSystems("system", toml.system);
   const theme: Theme = {
     file, name: name as string, ...(toml.name !== undefined && { named: true }), base, ...(foundation !== undefined && { foundation }), palette: readPalette("palette", toml.palette), roles: readRoles("roles", toml.roles), platform: systems.roles,
     components: readRoles("components", toml.components), tokens: readTokens("tokens", toml.tokens), platformComponents: systems.components,
-    fonts: readFonts(toml.fonts), derived: readDerived("derived", toml.derived), ...readContrast(toml.contrast), ...(modes && { modes }),
+    fonts: readFonts(toml.fonts), derived: readDerived("derived", toml.derived), assets: readAssets(root, file, scope, toml.assets, fail), ...readContrast(toml.contrast), ...(modes && { modes }),
   };
   theme.origins = originsOf(theme);
   return { theme, entries, ...(read?.first !== undefined && { first: read.first }) };
@@ -564,7 +580,7 @@ const GROUPS = new Set([...ROLES.map((role) => role.path.split(".")[0]), "palett
 // the base chain does not give one. Every other key is a mode, a table of its own with the media query that selects it.
 // A theme on a kit may leave out `default` and each mode's `media`, which the kit states (`partial`); the modes then
 // hold only the modes it gives tables, and its default, when it names one, comes back as `first`.
-const readModes = (value: unknown, partial = false): { first?: string; modes: Record<string, ModeTables> } | undefined => {
+const readModes = (value: unknown, partial: boolean, assetsOf: (mode: string, value: unknown) => Assets): { first?: string; modes: Record<string, ModeTables> } | undefined => {
   if (value === undefined) return undefined;
   if (!isTable(value)) return fail('the modes setting must be a table, such as default = "night"');
   const { default: first, scheme: firstScheme, ...others } = value;
@@ -590,7 +606,7 @@ const readModes = (value: unknown, partial = false): { first?: string; modes: Re
     if (t.media !== undefined && !isMediaQueryList(t.media as string)) fail(`the mode ${mode} media ${JSON.stringify(t.media)} is not a media query list, such as "(prefers-color-scheme: light)" or "screen and (min-width: 40rem)"`);
     modes[mode] = {
       ...(t.media !== undefined && { media: t.media as string }), ...(t.scheme !== undefined && { scheme: readScheme(`modes.${mode}`, t.scheme) }),
-      palette: readPalette(`modes.${mode}.palette`, t.palette), roles: readRoles(`modes.${mode}.roles`, t.roles), ...tablesOf(readSystems(`modes.${mode}.system`, t.system), `modes.${mode}`, t),
+      palette: readPalette(`modes.${mode}.palette`, t.palette), roles: readRoles(`modes.${mode}.roles`, t.roles), ...tablesOf(readSystems(`modes.${mode}.system`, t.system), `modes.${mode}`, t), assets: assetsOf(mode, t.assets),
     };
   }
   return { ...(first !== undefined && { first: first as string }), modes };
@@ -724,7 +740,10 @@ export const sourcesOf = (theme: Theme, document: ResolverDocument, modes: Theme
         return source ? [[at, source] as const] : [];
       });
     });
-    return [mode, Object.fromEntries(entries)];
+    // Each brand asset's file is a value too: the mode's own where it replaces one.
+    const own = theme.modes && Object.hasOwn(theme.modes, mode) ? theme.modes[mode]!.assets : undefined;
+    const assets = Object.entries({ ...theme.assets, ...own }).map(([key, { from }]) => [`assets.${key}`, from === theme.file ? { source: "theme" } : { source: "kit", kit: from }] as const);
+    return [mode, Object.fromEntries([...entries, ...assets])];
   }
 };
 

@@ -19,13 +19,14 @@ A project's root is the nearest folder, from the cwd up, that holds `breacan.con
 | `name` | The theme's name, used in each generated header. The default is `theme`. |
 | `foundation` | The [foundation](glossary.md#what-a-theme-is-made-of) the theme stands on: `"tartan"`, or a design system the project has, such as `"material"` or `"apple"`. It roots the chain. A theme with no `foundation` stands on the design system its chain holds, the chains of the themes it uses included, or on Tartan when there is none. A chain with two design systems fails, and so does a `foundation` the chain contradicts. `"breacan"` and `"neutral"`, Tartan's old names, fail and give the line to write: `foundation = "tartan"`. |
 | `theme` | The theme or themes this one brings in: a kit's theme.toml by its path, or an installed package that exports one (see [Kits](theme.md#kits)). A list layers several, later over earlier. A kit is a foundation plus a theme, and `theme` names the theme part: Tokyo Material stands on Material 3 and brings the Tokyo Mono theme. |
-| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.system.<name>.roles]` and `[modes.<mode>.system.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
+| `[modes]` | `default = "<mode>"`, the mode the theme's own tables describe, and optionally its `scheme`. Each other mode is a table, `[modes.<mode>]`, with `media` (the query that selects it), `scheme` (`"light"` or `"dark"`), and its own `[modes.<mode>.palette]`, `[modes.<mode>.roles]`, `[modes.<mode>.components]`, `[modes.<mode>.derived]`, `[modes.<mode>.assets]`, `[modes.<mode>.system.<name>.roles]` and `[modes.<mode>.system.<name>.components]`. A mode is never named `default`, a whole number, `scheme`, or the name of a token group (a core role's group, `palette`, `comp`, or a group a base sets). `media` must be a media query list. |
 | `[palette]` | Named raw colours, each a `#rrggbb` hex. |
 | `[roles]` | Core role paths, such as `color.surface.default`, set to a palette name, a hex, a `px` or `rem` length, or a number. |
 | `[fonts]` | The theme's faces: `body`, `display` and `mono`, each a family or a list of families with the fallbacks last, and `icon`, the icon set's name (see [Fonts](theme.md#fonts)). |
 | `[derived]` | Colours computed from the palette or the theme's roles, by name (see [Derived colours](theme.md#derived-colours)). |
 | `[contrast]` | Named exceptions to a role pair's contrast floor, each `[contrast.exceptions.<name>]`, and the pairs the theme requires, `[[contrast.pairs]]` (see [Contrast](theme.md#contrast)). |
 | `[tokens]` | The theme's own tokens by path, such as a kit's `kit.spacing.1 = "0.25rem"`: a value read as a role's is, or a duration (`"150ms"`), or an alias (`"{corner.control}"`), or a table with `value`, `type` and `description` for what a plain value cannot say (`{ value = [0.25, 1, 0.5, 1], type = "cubicBezier" }`). They join the resolution in every mode and every platform, so every output sees them. A path may not be a core role (`[roles]`), a component token (`[components]`), in the `palette` group, or a token a declared system's base sets (`[system.<name>.roles]`). A table with a `value` and only `value`, `type` and `description` keys is a token; any other table is a group, so a group may have a child named `value`. |
+| `[assets]` | The theme's brand assets: named slots, such as `logo`, each an image file (see [Brand assets](theme.md#brand-assets)). |
 | `[system.<name>.roles]` | Role paths that design system `<name>` has of its own, such as `md.sys.color.surface-container-lowest` for `material`, set to the same kinds of value. A `[system.<name>]` table, even an empty one, declares the system: see [Design systems](platforms.md#design-systems). |
 | `[components]` and `[system.<name>.components]` | Component token paths, such as `comp.button.root.corner` (see [Components](components.md)). |
 
@@ -56,6 +57,30 @@ The kit's tables lie under the theme's own, table by table. Each of the theme's 
 A theme on a kit takes the kit's modes. It may add tables to them, such as `[modes.day.roles]`, without restating `default` or a mode's `media`. It may add a mode of its own, with its `media`. It keeps the kit's default mode, and naming another default fails.
 
 A kit's tables are the theme's decisions, so the build merges them into the theme's set and its tokens are `setBy: "theme"`. A platform's [blend](blend.md) treats them as the theme's.
+
+### Brand assets
+
+`[assets]` names the images that carry the theme's identity, one per slot. A slot is a name you choose, such as `logo`, `mark`, `favicon` or `texture.grain`. Its value is a path, or a table with `path`, `alt` (the text that stands for the image) and `tile` (`true` for an image that repeats to fill a surface). A slot's name uses letters, digits, `-` and `_`, with dots between its parts, and no part is `path`, `alt` or `tile`.
+
+```toml
+[assets]
+logo = "assets/logo.svg"
+mark = { path = "assets/mark.svg", alt = "The harbour mark" }
+
+[assets.texture]
+grain = { path = "assets/grain.png", tile = true }
+
+[modes.night.assets]
+logo = "assets/logo-night.svg"
+```
+
+A mode's table replaces a slot's file in that mode, and only the file: `alt` and `tile` stay the slot's. A slot needs a file for every mode before one mode replaces it.
+
+A path is read from the theme.toml that writes it, so a kit's paths are read from the kit. The file is an SVG, PNG, WebP or JPG. It must lie where that theme.toml's [kits](theme.md#kits) may lie: inside the project or its git repository, or inside the package for a package's theme. No part of the path may be a symlink, and an absolute path fails. A file that is not there fails too, naming the slot.
+
+A theme takes its kits' slots and replaces them by name. Slots merge as the palette does: the theme's own slot replaces the kit's, and a kit's replacement for a mode still applies in that mode. Replace it under `[modes.<mode>.assets]` too.
+
+The receipt holds each file a slot or a mode names, so `breacan check` fails when one changes. No output copies the files. An output gets them as `ctx.theme.assets` (see [Addons](addons.md)).
 
 ### Fonts
 
