@@ -8,6 +8,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import type { LintRule } from "./addon.ts";
+import { UsageError } from "./cli.ts";
 import { hasHeader } from "./header.mjs";
 
 export const EXTENSIONS = new Set([
@@ -54,7 +55,7 @@ export const BUILTIN_RULES: LintRule[] = [
 // A file, or every file under a directory with a linted extension, skipping hidden folders and node_modules.
 const files = (path: string): string[] => {
   let stat;
-  try { stat = statSync(path); } catch { throw new Error(`${path}: no such file or directory`); }
+  try { stat = statSync(path); } catch { throw new UsageError(`${path}: no such file or directory`); }
   if (!stat.isFile()) {
     return [...new Bun.Glob("**/*").scanSync({ cwd: path })].sort()
       .filter((file) => EXTENSIONS.has(extname(file)) && !file.split("/").includes("node_modules")).map((file) => join(path, file));

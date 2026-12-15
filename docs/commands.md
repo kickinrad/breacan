@@ -10,7 +10,7 @@ The core's command line and its lint rules.
 
 ## Commands
 
-`breacan` with no command, or with `--help`, lists the commands of the project's addons, and `breacan <command> --help` lists a command's options. Outside a project both list the core's. A command takes its options as flags, and every prompt has a flag, so a script never waits for an answer. An unknown flag fails and lists the known ones.
+`breacan` with no command, or with `--help`, lists the commands of the project's addons, and `breacan <command> --help` lists a command's options. Outside a project both list the core's. A command takes its options as flags, and every prompt has a flag, so a script never waits for an answer. An unknown flag fails and lists the known ones. Each core command's help ends with examples, and a command line it cannot take prints the first of them.
 
 | Command | Does |
 | --- | --- |

@@ -13,7 +13,7 @@ import type { CommandContext, Permutation, Platform, PlatformState, Token } from
 import { buildFresh } from "./add.ts";
 import { inProject } from "./checks.ts";
 import { replaceFile } from "./replace.ts";
-import { readFlags } from "./cli.ts";
+import { readFlags, UsageError } from "./cli.ts";
 import { cssValue } from "./css.ts";
 import { CONFIG, setPlatform } from "./wire.ts";
 
@@ -162,7 +162,13 @@ as web, shows its blend part by part: whether each part takes the system's value
 
 Each change is a stop (theme, branded, tinted, or the system's name, such as apple), or a part set to the system or to
 theme, such as colour=apple or type=theme. The parts are ${PARTS.join(", ")}. The changes apply in order, the new
-blend is written under platforms in ${CONFIG}, and the project builds; a build that fails puts the config back.`;
+blend is written under platforms in ${CONFIG}, and the project builds; a build that fails puts the config back.
+
+Examples:
+  breacan blend
+  breacan blend ios
+  breacan blend ios branded
+  breacan blend ios colour=theme`;
 
 /**
  * Applies `changes` to the blend of `platform` (a stop, or a part set to the system or to theme, as `setBlend` reads
@@ -203,7 +209,7 @@ export const blend = async ({ root, args, platforms }: Pick<CommandContext<unkno
     return console.log(on.length ? on.map((each) => `${each}  follows ${states[each]!.follows}: ${states[each]!.blend}`).join("\n") : `no platform is on here; add an output that runs on one, such as breacan/web, the Web output, for web, or name one under platforms in ${CONFIG}`);
   }
   const state = states[name as Platform];
-  if (!state) throw new Error(`blend: "${name}" is not a platform that is on here (platforms: ${on.join(", ") || "none"})`);
+  if (!state) throw new UsageError(`blend: "${name}" is not a platform that is on here (platforms: ${on.join(", ") || "none"})`);
   const platform = name as Platform;
   if (!changes.length) {
     const parts = readBlend(state.blend, state.follows, `${CONFIG}: platforms.${platform}`);

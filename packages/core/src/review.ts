@@ -9,7 +9,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { CommandContext, Problem } from "./addon.ts";
-import { describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { describeFlags, readOnlyFlags, type FlagSpec, UsageError } from "./cli.ts";
 import { writable } from "./checks.ts";
 import { setValue } from "./toml-edit.ts";
 
@@ -29,7 +29,12 @@ export const REVIEW_HELP = `usage: breacan review [--fix <id> | --approve <id> -
 
 Lists every problem breacan check finds, each with its id and the ways out: fix, edit and approve.
 
-${describeFlags(REVIEW_FLAGS)}`;
+${describeFlags(REVIEW_FLAGS)}
+
+Examples:
+  breacan review
+  breacan review --fix <id>
+  breacan review --approve <id> --reason "decorative only, never carries text"`;
 
 // Where a problem is edited by hand: the key a fix would set, else the file the problem names.
 const editOf = (problem: Problem, theme: string | undefined) => {
@@ -73,7 +78,7 @@ const listed = (problems: Problem[], theme: string | undefined) => problems.map(
 
 const find = (problems: Problem[], id: string) => {
   const found = problems.find((problem) => problem.id === id);
-  if (!found) throw new Error(`review: there is no problem ${JSON.stringify(id)}; ${problems.length ? `the problems are ${problems.map((each) => each.id).join(", ")}` : "the check finds none"}`);
+  if (!found) throw new UsageError(`review: there is no problem ${JSON.stringify(id)}; ${problems.length ? `the problems are ${problems.map((each) => each.id).join(", ")}` : "the check finds none"}`);
   return found;
 };
 
@@ -92,7 +97,7 @@ const writesFor = (problems: Problem[], flags: { fix?: string; approve?: string;
     if (named?.approve) throw new Error(`review: an approval names its ${named.kind === "contrast" ? "pair" : "id"}: ${named.id} is covered by ${named.approve.id}, which also clears ${named.approve.covers.filter((id) => id !== named.id).join(", ") || "nothing else"}`);
     if (named) throw new Error(`review: ${named.id} cannot be approved: ${approveOf(named, theme)}`);
     const ids = [...new Set(problems.flatMap((each) => (each.approve ? [each.approve.id] : [])))];
-    throw new Error(`review: there is no approval ${JSON.stringify(asked)}; ${ids.length ? `the approvals are ${ids.join(", ")}` : "no problem takes an approval"}`);
+    throw new UsageError(`review: there is no approval ${JSON.stringify(asked)}; ${ids.length ? `the approvals are ${ids.join(", ")}` : "no problem takes an approval"}`);
   }
   const { id, key, file = theme, record = {} } = problem.approve!;
   if (flags.yes) throw new Error(`review: only a person approves, so nothing was written for ${id} and breacan check still fails; a person runs breacan review --approve ${id} --reason "…" without --yes`);
@@ -108,9 +113,9 @@ export interface ReviewChoice { fix?: string; approve?: string; reason?: string;
  * `yes` it writes nothing and fails.
  */
 export const applyReview = async (context: CommandContext<Record<string, unknown>>, choice: ReviewChoice): Promise<string[]> => {
-  if (choice.fix !== undefined && choice.approve !== undefined) throw new Error("review: give --fix or --approve, not both");
-  if (choice.reason !== undefined && choice.approve === undefined) throw new Error("review: --reason goes with --approve");
-  if (choice.approve !== undefined && !choice.reason?.trim() && !choice.yes) throw new Error(`review: an approval needs a reason: --approve ${choice.approve} --reason "…"`);
+  if (choice.fix !== undefined && choice.approve !== undefined) throw new UsageError("review: give --fix or --approve, not both");
+  if (choice.reason !== undefined && choice.approve === undefined) throw new UsageError("review: --reason goes with --approve");
+  if (choice.approve !== undefined && !choice.reason?.trim() && !choice.yes) throw new UsageError(`review: an approval needs a reason: --approve ${choice.approve} --reason "…"`);
   // A theme.toml that does not read has only its build problem to list, which names the file itself.
   const theme = await context.theme().then((layers) => layers.file, () => undefined);
   if (theme === undefined) {
@@ -135,13 +140,13 @@ export const applyReview = async (context: CommandContext<Record<string, unknown
 };
 
 export const review = async (context: CommandContext<Record<string, unknown>>) => {
-  const { flags } = readFlags("review", context.args, REVIEW_FLAGS);
+  const flags = readOnlyFlags("review", context.args, REVIEW_FLAGS);
   const theme = await context.theme().then((layers) => layers.file, () => undefined);
   if (flags.fix !== undefined || flags.approve !== undefined) {
     console.log((await applyReview(context, flags)).join("\n"));
     // A build that still fails leaves its problems to the list below.
     await context.build().catch(() => undefined);
-  } else if (flags.reason !== undefined) throw new Error("review: --reason goes with --approve");
+  } else if (flags.reason !== undefined) throw new UsageError("review: --reason goes with --approve");
   const { problems } = await context.report();
   if (!problems.length) return console.log("nothing to review: breacan check passes");
   console.log(listed(problems, theme));

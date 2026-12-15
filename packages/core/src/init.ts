@@ -12,7 +12,7 @@ import type { Addon, BasePart, OptionSpec } from "./addon.ts";
 import dtcg from "./dtcg.ts";
 import web from "./web.ts";
 import { RECEIPT } from "./receipt.mjs";
-import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { ask, describeFlags, readFlags, type FlagSpec, UsageError } from "./cli.ts";
 import { foundationOf, readTheme, TARTAN, THEME } from "./theme.ts";
 import { CONFIG, STARTER, wire } from "./wire.ts";
 
@@ -39,7 +39,12 @@ export const INIT_HELP = `usage: breacan init [options]
 
 Sets up the current folder: installs breacan and the addons, writes ${THEME} and ${CONFIG}, and builds.
 
-${describeFlags(INIT_FLAGS)}`;
+${describeFlags(INIT_FLAGS)}
+
+Examples:
+  breacan init --yes
+  breacan init --name acme --from "#3b5bdb" --yes
+  breacan init --from ../design/theme.toml --yes`;
 
 // The files a first build writes with no addon beyond the ones init always wires: the receipt, the Web output's
 // stylesheet and components.css, and the dtcg output's, at the paths their options default to. Another addon's files,
@@ -70,7 +75,7 @@ export const sourceOf = (root: string, from: string): Source => {
   if (/^https?:\/\//.test(from)) return { kind: "website", url: from };
   if (HEX.test(from)) return { kind: "colour", seed: from };
   // shortcut: a bare six-hex word with a digit is taken for a colour missing its #; one of letters only, such as facade, stays a kit. Upgrade if a package named like a hex colour turns up.
-  if (/^(?=.*\d)[0-9a-fA-F]{6}$/.test(from)) throw new Error(`init: --from ${from}: a colour starts with #, such as #${from}`);
+  if (/^(?=.*\d)[0-9a-fA-F]{6}$/.test(from)) throw new UsageError(`init: --from ${from}: a colour starts with #, such as #${from}`);
   if (IMAGE.test(from)) {
     const file = relative(root, resolve(root, from));
     if (file.startsWith("..") || isAbsolute(file)) throw new Error(`init: --from ${from} lies outside ${root}; an image is read from the project, so move it in`);
@@ -135,16 +140,16 @@ const run = (root: string, verb: string) => {
 
 export const init = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("init", args, INIT_FLAGS);
-  if (positionals.length) throw new Error(`init: takes no arguments, not "${positionals[0]}"; to install an addon, run breacan add`);
+  if (positionals.length) throw new UsageError(`init: takes no arguments, not "${positionals[0]}"; to install an addon, run breacan add`);
   for (const file of [THEME, CONFIG]) {
     if (present(join(root, file))) throw new Error(`init: ${root} already has ${file}; to install an addon, run breacan add`);
   }
   const yes = flags.yes ?? false;
   const name = flags.name ?? ask("Theme name", basename(root).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "") || "theme", yes);
-  if (!NAME.test(name)) throw new Error(`init: the name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
+  if (!NAME.test(name)) throw new UsageError(`init: the name ${JSON.stringify(name)} must be letters, digits, "-" or "_"`);
   const from = flags.from ?? ask("Start from (a colour like #3b5bdb, an image file, a website address or a kit; empty for none)", "", yes);
   const source: Source = from ? sourceOf(root, from) : { kind: "none" };
-  if (flags.foundation !== undefined && !FOUNDATIONS.includes(flags.foundation)) throw new Error(`init: --foundation is one of ${FOUNDATIONS.join(", ")}, not ${JSON.stringify(flags.foundation)}`);
+  if (flags.foundation !== undefined && !FOUNDATIONS.includes(flags.foundation)) throw new UsageError(`init: --foundation is one of ${FOUNDATIONS.join(", ")}, not ${JSON.stringify(flags.foundation)}`);
   const addons = (flags.addons ?? ask("Addons to install", DEFAULT_ADDONS, yes)).split(",").map((each) => each.trim()).filter((each) => each && each !== "none").map(addonModule);
   const guidance = addons.includes(DESIGN_MD);
 
