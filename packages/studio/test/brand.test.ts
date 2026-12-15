@@ -99,17 +99,29 @@ test("an image request is refused for a slot or mode the theme lacks, a path, an
   await refused("asset/nope", "no such brand asset");
   await refused("asset/..%2Ftheme.toml", "no such brand asset");
   await refused("asset/assets%2Flogo.svg", "no such brand asset");
-  await refused("asset/%E0", "URI");
+  await refused("asset/%E0", "no such brand asset");
   await refused("asset/logo?mode=dusk", "no such mode");
 
   const outside = mkdtempSync(join(tmpdir(), "breacan-outside-"));
   try {
     writeFileSync(join(outside, "secret.svg"), SVG("red"));
     rmSync(join(dir, "assets/logo.svg"));
-    await refused("asset/logo", "which is not there");
+    await refused("asset/logo", "assets/logo.svg is not there");
     symlinkSync(join(outside, "secret.svg"), join(dir, "assets/logo.svg"));
-    await refused("asset/logo", "which lies outside");
+    await refused("asset/logo", "assets/logo.svg now leads elsewhere");
   } finally { rmSync(outside, { recursive: true, force: true }); }
+});
+
+test("while theme.toml does not build, the page keeps the last good build's assets and serves them", async () => {
+  const dir = branded();
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=theme&mode=day`);
+  const rows = await shownIn(page, "day");
+  writeFileSync(join(dir, "theme.toml"), read(dir, "theme.toml").replace('logo-night.svg', 'gone.svg'));
+  await page.waitForSelector("#theme-check pre.build");
+  expect(await shownIn(page, "day")).toEqual(rows.map(({ badge: _badge, ...row }) => ({ ...row, badge: undefined })));
+  expect((await fetch(`${url}asset/logo?mode=day`)).status).toBe(200);
+  await page.close();
 });
 
 test("a theme with no brand assets has no section for them", async () => {

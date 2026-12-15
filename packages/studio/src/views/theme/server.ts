@@ -115,13 +115,12 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
 
   // Each mode's colour roles and palette, the type scale, corners and spacing, from the build the frames show.
   const specimen = async () => {
-    const { permutations, unbuilt } = live.current();
+    const { permutations, assets, unbuilt } = live.current();
     // With no build yet, there are no values to show.
     if (unbuilt !== undefined) throw new Error(unbuilt);
     // A theme whose sources cannot be read still shows its values, and says why it has no sources beside them.
     const said = await attempt(sources);
     const from = "error" in said ? undefined : said;
-    const { assets } = await context.theme();
     const tokenMap = (tokens: Token[]) => new Map(tokens.map((token) => [token.path, token]));
     const modes = permutations.map(({ mode, tokens }) => {
       const at = tokenMap(tokens);
@@ -174,19 +173,23 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return at && !leaves(at) && (await stat(real).then((each) => each.isFile(), () => false)) ? real : undefined;
   };
 
-  // A brand asset's image, in the file its mode uses. theme() reads theme.toml and its kits again and holds every asset
-  // path to the core's rules, so a file that went missing, or became a link, since the page was drawn is refused here.
+  // A brand asset's image, in the file its mode uses, from the build the page shows. The core held each path to its
+  // rules at that read, so a file that has gone since, or now leads elsewhere (a link), is refused.
   const asset = async (slot: string, mode: string | null) => {
     const refused = (why: string) => new Response(why, { status: 404, headers: { ...NO_STORE, "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
-    let found;
-    try { found = (await context.theme()).assets.find((each) => each.key === decodeURIComponent(slot)); }
-    catch (error) { return refused(error instanceof Error ? error.message : String(error)); }
+    const { assets, assetFiles, permutations } = live.current();
+    const found = assets.find((each) => encodeURIComponent(each.key) === slot);
     if (!found) return refused("The theme has no such brand asset");
-    if (mode !== null && !live.current().permutations.some((each) => each.mode.name === mode)) return refused("The theme has no such mode");
+    if (mode !== null && !permutations.some((each) => each.mode.name === mode)) return refused("The theme has no such mode");
     const path = mode !== null && found.modes && Object.hasOwn(found.modes, mode) ? found.modes[mode]! : found.path;
     let bytes;
-    try { bytes = await readFile(join(context.root, path)); }
-    catch (error) { return refused(`${path} cannot be read (${(error as Error).message})`); }
+    try {
+      const real = await realpath(join(context.root, path));
+      if (real !== assetFiles.get(path)) return refused(`${path} now leads elsewhere, through a link`);
+      bytes = await readFile(real);
+    } catch (error) {
+      return refused((error as NodeJS.ErrnoException).code === "ENOENT" ? `${path} is not there` : `${path} cannot be read (${(error as Error).message})`);
+    }
     // Sandboxed, so a script in an SVG opened by its address never runs as studio's page.
     return new Response(bodyOf(bytes), { headers: { ...NO_STORE, "Content-Type": IMAGES[path.split(".").pop()!.toLowerCase()]!, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
   };

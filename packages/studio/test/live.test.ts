@@ -25,7 +25,7 @@ const project = () => {
   writeFileSync(join(root, "theme.toml"), 'name = "disk"\n');
   return root;
 };
-const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "tartan", exceptions: [] };
+const theme = { file: "theme.toml", statesModes: false, bases: [], systemBases: {}, kits: [], foundation: "tartan", exceptions: [], assets: [] };
 // A stand-in core whose snapshot read `text`, and whose check gives `report`.
 const context = (root: string, report: () => Promise<unknown>, text: Snapshot["text"] = 'name = "read"\n') => ({
   root,

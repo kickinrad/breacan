@@ -62,9 +62,16 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     if ("error" in read.resolved) { fail(read.resolved.error); permutations = modesOf(toml); } else permutations = read.resolved.permutations;
     // A theme on a kit states the kit's modes, though its own file may have no [modes].
     // A theme that does not read has no foundation to name.
-    let chains: Pick<ThemeRead, "statesModes" | "bases" | "systemBases" | "kits" | "exceptions"> & { foundation?: string } = { statesModes: false, bases: [], systemBases: {}, kits: [], exceptions: [] };
+    let chains: Pick<ThemeRead, "statesModes" | "bases" | "systemBases" | "kits" | "exceptions" | "assets"> & { foundation?: string } = { statesModes: false, bases: [], systemBases: {}, kits: [], exceptions: [], assets: [] };
     if ("error" in read.theme) fail(read.theme.error); else chains = read.theme;
-    const { statesModes, bases, systemBases, kits, foundation, exceptions } = chains;
+    const { statesModes, bases, systemBases, kits, foundation, exceptions, assets } = chains;
+    // Where each brand asset's file really is, as this read found it, so a later request serves that file and no other.
+    // One gone already has no entry, and its request is refused.
+    const assetFiles = new Map<string, string>();
+    for (const path of assets.flatMap((each) => [each.path, ...Object.values(each.modes ?? {})])) {
+      const real = await realpath(join(root, path)).catch(() => undefined);
+      if (real !== undefined) assetFiles.set(path, real);
+    }
     const problems: Problem[] = read.problems;
     // Who supplied each value, from this build, so a page that opens after a later edit fails shows both together.
     const reportError = unbuilt === undefined && "error" in read.report ? read.report.error : undefined;
@@ -73,7 +80,7 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     // frame kept from it after theme.toml stops building. A theme that does not resolve has neither yet.
     const { systems, mappings }: Pick<Exclude<Snapshot["resolved"], Unread>, "systems" | "mappings"> = unbuilt === undefined && !("error" in read.resolved) ? read.resolved : { systems: {}, mappings: {} };
     return {
-      file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, systemBases, kits, foundation, exceptions, systems, mappings, problems, report, reportError, unbuilt,
+      file: read.file, text: read.text, toml, parsed, permutations, statesModes, bases, systemBases, kits, foundation, exceptions, assets, assetFiles, systems, mappings, problems, report, reportError, unbuilt,
       name: typeof toml.name === "string" ? toml.name : "theme", ...(typeof toml.name === "string" && { named: true }),
     };
   };

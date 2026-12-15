@@ -104,7 +104,7 @@ const brand = (assets: AssetEntry[]) => (assets.length ? `## Brand assets
 
 Use these files as they are. Each path is from the project's root.
 
-${assets.map(({ key, path, alt, tile, modes }) => [`- \`${key}\`: \`${path}\``, ...(alt === undefined ? [] : [`stands for "${alt}"`]), ...(tile ? ["repeats as a tile"] : []), ...Object.entries(modes ?? {}).map(([mode, file]) => `in the ${mode} mode \`${file}\``)].join("; ")).join("\n")}` : undefined);
+${assets.map(({ key, path, alt, tile, modes }) => [`- \`${key}\`: \`${path}\``, ...(alt === undefined ? [] : [`stands for "${alt.replace(/\s+/g, " ")}"`]), ...(tile ? ["repeats as a tile"] : []), ...Object.entries(modes ?? {}).map(([mode, file]) => `in the ${mode} mode \`${file}\``)].join("; ")).join("\n")}` : undefined);
 
 const body = (chain: Layer[], colors: Record<string, string>, assets: AssetEntry[]) => {
   const notes = mergeChain(chain.filter((layer) => layer.from !== "foundation"));
