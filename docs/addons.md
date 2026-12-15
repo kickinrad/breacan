@@ -319,5 +319,3 @@ Each takes the same options, under its own package name:
 The theme's name must be kebab-case, at most 64 characters, with at least one letter.
 
 `breacan.rules.json` holds the theme's usage rules as data for `breacan lint --rules` (see [Commands and lint](commands.md#lint)). It has a `usage` record for each role with `contrast` data, listing the backgrounds it may sit on. It has a `variables` record naming every variable the theme and the component renderer define, and the `emoji-icon` check. A consumer that holds only the plugin, with no `theme.toml` and no addon, runs `breacan lint --rules <plugin>/skills/<name>/references/breacan.rules.json <paths>`, as the generated skill says.
-
-`@breacan/agent-plugin`, which wrote every agent's manifest from one output, is retired. A config that lists it, or sets options under its name, fails and names the imports to write. `codex` and `agy` under `"@breacan/claude"` fail too, naming the addon to add.

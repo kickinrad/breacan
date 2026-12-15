@@ -62,7 +62,7 @@ The addon takes no options. An old `path` fails the build, naming the line to re
 
 ## iOS's blend
 
-The `apple` base is the default design system for iOS. iOS's [blend](../../docs/blend.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. An old `look`, `dial`, `keep` or `take` option fails the build and says what to set instead. `breacan blend ios colour=apple` sets one part from the command line. Each value the blend took from Apple appears on the page with Apple's symbol.
+The `apple` base is the default design system for iOS. iOS's [blend](../../docs/blend.md), under `platforms` in `breacan.config.ts`, says part by part whether the iOS rendering takes Apple's values or keeps the theme's. `breacan blend ios colour=apple` sets one part from the command line. Each value the blend took from Apple appears on the page with Apple's symbol.
 
 A theme that sets `color.accent.default` should set `color.on-accent.default` too. Apple's on-accent is the black that reads on its own blue.
 

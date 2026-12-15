@@ -15,16 +15,6 @@ import { cssValue, stylesheet } from "breacan/css";
 import { fromApple, increased } from "./contrast.ts";
 import { anatomyTable, page, type Change } from "./render.ts";
 
-/** The options the apple addon no longer takes, each with what to write instead. */
-export const REMOVED = {
-  // A string quoted, any other value by its key alone, so the line holds for any value.
-  path: (given: Record<string, unknown>) => `remove ${typeof given.path === "string" ? `path: ${JSON.stringify(given.path)}` : "path"} from the "@breacan/apple" options: Apple is a design system, which writes no files; studio draws its page on iOS, so switch iOS on if no output runs there, under platforms in breacan.config.ts: platforms: { ios: "theme" }`,
-  look: 'set iOS\'s blend instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan blend ios branded (docs/blend.md)',
-  dial: 'set iOS\'s blend instead, under platforms in breacan.config.ts: "apple" for the old native, "tinted", "branded", or "theme" for the old signature (docs/blend.md)',
-  keep: 'set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as theme: platforms: { ios: "apple, type=theme" } (docs/blend.md)',
-  take: 'set iOS\'s blend instead, under platforms in breacan.config.ts, naming the part as apple: platforms: { ios: "theme, type=apple" } (docs/blend.md)',
-};
-
 const solid = (token: Token | undefined, role: string, mode: string) => {
   const css = token ? cssValue(token) : "";
   if (!/^#[0-9a-f]{6}$/i.test(css)) throw new Error(`apple: in mode ${mode}, ${role} is ${css || "unset"}, and the renderer holds it to a contrast ratio, which needs a solid colour`);

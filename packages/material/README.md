@@ -53,7 +53,7 @@ The base gives the files a platform that follows Material gets, and the outputs 
 | Web (`breacan/web`) | `md-sys.css` | The `--md-sys-*` custom properties Material's web components read, and the harmonized status colours |
 | DTCG (`breacan/dtcg`) | `md-sys.tokens.json`, and one file per other mode | The `md.sys.*` names as DTCG 2025.10 tokens |
 
-Each file goes in its output's folder: `components.css` and `md-sys.css` beside the Web stylesheet, and `md-sys.tokens.json` beside the theme's DTCG tokens. The addon takes no options. The old `sysPath` and `webPath` fail the build, naming the line to remove, and `sysLook` and `webLook` say to set Web's blend instead.
+Each file goes in its output's folder: `components.css` and `md-sys.css` beside the Web stylesheet, and `md-sys.tokens.json` beside the theme's DTCG tokens. The addon takes no options.
 
 A page that links the Web output's files alone draws Material's components: the stylesheet, `md-sys.css`, `components.css` and the fonts. Load `md-sys.css` and `components.css` after the stylesheet, so they win.
 

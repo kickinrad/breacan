@@ -9,7 +9,6 @@ import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { readGolden } from "../../../tests/golden.ts";
 import { scratch } from "../../../tests/helpers.ts";
 import differences from "./md-sys-differences.json";
 
@@ -29,7 +28,7 @@ const project = (theme?: (text: string) => string) => {
   return { dir, ok: built.exitCode === 0, stderr: built.stderr.toString() };
 };
 
-// The 0.33 binary's build of the kit, kept as files; the first test holds them to the frozen golden.
+// The 0.33 binary's build of the kit, kept as files; the first test holds their bytes.
 const old = join(import.meta.dir, "fixtures/0.33");
 const sha = (path: string) => createHash("sha256").update(readFileSync(join(old, path))).digest("hex");
 const fresh = project();
@@ -58,9 +57,9 @@ const oldValue = (mode: "night" | "day", value: string) => {
   return pair ? pair[mode === "day" ? 1 : 2] : value;
 };
 
-test("the kept 0.33 files are the frozen golden's bytes, so the comparison below reads the golden's bytes", () => {
-  expect(sha("tokyo-material.css")).toBe(readGolden("old", "css")["tokyo-material"][CSS]);
-  expect(sha("tokyo-material.tokens.json")).toBe(readGolden("old", "dtcg")["tokyo-material"][TOKENS]);
+test("the kept 0.33 files hold the bytes the 0.33 binary built, so the comparison below reads them", () => {
+  expect(sha("tokyo-material.css")).toBe("7d91b261842e30f7290715d85423e16b95fb8780802d8ba1357249760060be90");
+  expect(sha("tokyo-material.tokens.json")).toBe("fc33763ce589150579d5d43282d34a21a047529533d7b1d3734121e3e226e403");
 });
 
 test("the new core's build of the fixture writes exactly the --md-sys-* names the old css output wrote", () => {

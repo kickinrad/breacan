@@ -2,5 +2,3 @@ name: "@breacan/apple"
 type: official
 description: "Apple HIG as a design system: its values as the core roles, an iOS renderer and the increased-contrast check."
 repository: https://github.com/kickinrad/breacan
-parts:
-  - base:apple

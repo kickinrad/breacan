@@ -21,13 +21,6 @@ type Context = SystemContext<unknown>;
 const BLEND = `set Web's blend instead, under platforms in breacan.config.ts: platforms: { web: { follows: "material", blend: "branded" } }, or platforms: { web: "branded" } on a Material foundation (docs/blend.md)`;
 // The option as the config gives it: a string quoted, any other value by its key alone, so the line holds for any value.
 const quoted = (given: Record<string, unknown>, key: string) => (typeof given[key] === "string" ? `${key}: ${JSON.stringify(given[key])}` : key);
-export const REMOVED = {
-  sysPath: (given: Record<string, unknown>) => `remove ${quoted(given, "sysPath")} from the "@breacan/material" options: the Web output writes md-sys.css in its folder (options.web.path), and the DTCG output writes md-sys.tokens.json in its own (options.dtcg.path)`,
-  webPath: (given: Record<string, unknown>) => `remove ${quoted(given, "webPath")} from the "@breacan/material" options: the Web output writes Material's components.css in its folder (options.web.path)`,
-  sysLook: BLEND,
-  webLook: BLEND,
-};
-
 const fail = (message: string): never => { throw new Error(`material: ${message}`); };
 // The family the hook draws: Material's, or that of a system that extends Material and inherits these hooks (`context.system`).
 const ownFamily = ({ systems, system }: Context) => systems[system] ?? fail(`the ${system} system's resolution is missing from its context`);

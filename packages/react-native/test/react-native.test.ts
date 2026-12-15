@@ -262,10 +262,3 @@ test("each platform's file takes its own blend: Android's colour takes Material'
   expect(material.android.tokens.light.md.sys.color.primary).toBe(accent);
   expect(material.ios.tokens.light.color.accent.default).toBe("#1d4ed8");
 });
-
-test("an old iosLook or androidLook fails, saying to set the platform's blend instead", () => {
-  const ios = breacan(project('{ iosLook: "tinted" }'), "build");
-  expect(ios.exitCode).toBe(1);
-  expect(ios.stderr).toContain(`the option "iosLook" is gone; set ios's blend instead, under platforms in breacan.config.ts: platforms: { ios: "branded" }, or run breacan blend ios branded`);
-  expect(breacan(project('{ androidLook: "theme" }'), "build").stderr).toContain('the option "androidLook" is gone; set android\'s blend instead');
-});

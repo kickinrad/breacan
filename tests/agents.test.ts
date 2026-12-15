@@ -4,7 +4,7 @@
 
 // The coding-agent addons together, through the real CLI: Claude, Codex and AGY in one plugin folder write one skill
 // and a manifest each, in separate folders a skill each, and two that would write a shared skill differently fail.
-// The retired @breacan/agent-plugin fails with its upgrade message, and studio's Files lists each agent on its own.
+// Studio's Files lists each agent on its own.
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,6 @@ const IMPORTS: Record<string, string> = {
   claude: 'import claude from "@breacan/claude";',
   codex: 'import codex from "@breacan/codex";',
   agy: 'import agy from "@breacan/agy";',
-  agentPlugin: 'import agentPlugin from "@breacan/agent-plugin";',
   studio: 'import studio from "@breacan/studio";',
 };
 // A project with the addons named in `addons` (keys of IMPORTS), each addon's options as `options` gives them.
@@ -25,7 +24,7 @@ const project = (addons: string[], options: Record<string, string>) => {
   const dir = scratch("breacan-agents-");
   mkdirSync(join(dir, "node_modules/@breacan"), { recursive: true });
   symlinkSync(join(root, "packages/core"), join(dir, "node_modules/breacan"));
-  for (const name of ["claude", "codex", "agy", "agent-plugin", "design-md", "studio"]) symlinkSync(join(root, "packages", name), join(dir, "node_modules/@breacan", name));
+  for (const name of ["claude", "codex", "agy", "design-md", "studio"]) symlinkSync(join(root, "packages", name), join(dir, "node_modules/@breacan", name));
   writeFileSync(join(dir, "theme.toml"), THEME);
   writeFileSync(join(dir, "VERSION"), "2.1.0\n");
   writeFileSync(join(dir, "breacan.config.ts"), [
@@ -94,27 +93,12 @@ test("two agents in one folder that would write the skill differently fail, nami
   expect(existsSync(join(dir, "plugins"))).toBe(false);
 });
 
-const RETIRED = "breacan: breacan.config.ts: @breacan/agent-plugin is retired: each coding agent is its own addon, @breacan/claude, @breacan/codex and @breacan/agy. To write what it wrote, replace\n  import agentPlugin from \"@breacan/agent-plugin\";\nwith\n";
-
-test("a config that lists @breacan/agent-plugin fails, naming the three addons and the import to write", () => {
-  const failed = breacan(project(["web", "designMd", "agentPlugin"], {}), "build");
-  expect(failed.exitCode).toBe(1);
-  expect(failed.stderr).toBe(`${RETIRED}  import claude from "@breacan/claude";\nlist claude in addons in its place, and give "@breacan/claude" its options. Add another agent the same way, such as bunx breacan add codex.\n`);
-});
-
-test("options under @breacan/agent-plugin fail with the same message, even with the addon gone from addons", () => {
+test("options under a name that is no listed addon fail, naming it and the addons here", () => {
   const failed = breacan(project(["web", "designMd", "claude"], { "@breacan/agent-plugin": SHARED, "@breacan/claude": SHARED }), "build");
   expect(failed.exitCode).toBe(1);
-  expect(failed.stderr).toStartWith(`${RETIRED}  import claude from "@breacan/claude";\n`);
+  expect(failed.stderr).toBe('breacan: breacan.config.ts: options names "@breacan/agent-plugin", which is not an addon here (addons: breacan, web, @breacan/design-md, @breacan/claude)\n');
 });
 
-test("its old switches codex: true and agy: true are named, each with the addon to add", () => {
-  const failed = breacan(project(["web", "designMd", "agentPlugin"], { "@breacan/agent-plugin": '{ path: "plugins/ember", codex: true, agy: true }' }), "build");
-  expect(failed.exitCode).toBe(1);
-  expect(failed.stderr).toBe(`${RETIRED}  import claude from "@breacan/claude";\n  import codex from "@breacan/codex";\n  import agy from "@breacan/agy";\nlist claude, codex and agy in addons in its place, and give "@breacan/claude", "@breacan/codex" and "@breacan/agy" its options without codex and agy (codex: true is the Codex addon now, agy: true is the AGY addon now).\n`);
-});
-
-// studio's Files answer, from a studio on a free port.
 let server: { kill(): void } | undefined;
 afterEach(() => { server?.kill(); server = undefined; });
 const files = async (dir: string) => {
@@ -142,39 +126,3 @@ test("studio's Files lists Claude, Codex and AGY as separate entries under Agent
   expect(of("claude").files).toContainEqual({ path: "plugins/ember/skills/ember/SKILL.md" });
   for (const each of agents.outputs) expect(each.state).toBe("current");
 }, 60_000);
-
-// The project a reader of the retirement message writes by following it: the addons its import lines name, each given
-// the old options block, without codex and agy where the message says so, and the web options without components:
-// false where the message says so.
-const follow = (message: string, given: Record<string, unknown>, web: Record<string, unknown> = {}) => {
-  const agents = [...message.matchAll(/^ {2}import (\w+) from "@breacan\/\1";$/gm)].map((match) => match[1]!);
-  const block = { ...given };
-  if (message.includes("without codex and agy")) { delete block.codex; delete block.agy; }
-  const webBlock = { ...web };
-  if (message.includes("remove components: false from the web options")) delete webBlock.components;
-  const options: Record<string, string> = Object.fromEntries(agents.map((agent) => [`@breacan/${agent}`, JSON.stringify(block)]));
-  if (Object.keys(webBlock).length) options.web = JSON.stringify(webBlock);
-  return project(["web", "designMd", ...agents], options);
-};
-const retired = (given: Record<string, unknown>, web?: Record<string, unknown>) => {
-  const failed = breacan(project(["web", "designMd", "agentPlugin"], { "@breacan/agent-plugin": JSON.stringify(given), ...(web && { web: JSON.stringify(web) }) }), "build");
-  expect(failed.exitCode).toBe(1);
-  expect(failed.stderr).toStartWith(RETIRED);
-  return failed.stderr;
-};
-
-test("with components: false in the web options, the retirement message says to remove it, and the project that follows it builds", () => {
-  const given = { path: "plugins/ember" };
-  const message = retired(given, { components: false });
-  expect(message).toContain("Also remove components: false from the web options: Claude Design bundles the Web output's components.css.");
-  expect(breacan(follow(message, given, { components: false }), "build")).toMatchObject({ exitCode: 0, stderr: "" });
-});
-
-test("codex or agy set to any value: the retirement message says to drop both, and the project that follows it builds", () => {
-  for (const switches of [{ codex: false }, { agy: false }, { codex: false, agy: false }, { codex: true, agy: false }]) {
-    const given = { path: "plugins/ember", ...switches };
-    const message = retired(given);
-    expect(message, JSON.stringify(switches)).toContain("its options without codex and agy");
-    expect(breacan(follow(message, given), "build"), JSON.stringify(switches)).toMatchObject({ exitCode: 0, stderr: "" });
-  }
-});

@@ -1,8 +1,6 @@
 {
   "tokyo-material": {
-    "plugins/tokyo-material/.antigravity-plugin/plugin.json": "5deacdb6695c7a39f88a380cddf553be7a8a258dec2e51bf1ca8e03e167d6dd5",
     "plugins/tokyo-material/.claude-plugin/plugin.json": "609c35c89421a625339c212d83fa2915f1b147c52087e2f3243c6ed01d6c725b",
-    "plugins/tokyo-material/.codex-plugin/plugin.json": "29b64dd12d37f1d21f2265665d4a7642a87e878d4ecc1a0f5d6de6d871d05d07",
     "plugins/tokyo-material/claude-design/project/README.md": "234eb73edc4ee9f33d435b06c06aa4e10973e707a68136373d7b02e99d560450",
     "plugins/tokyo-material/claude-design/project/components/Banner/README.md": "9cf2188bf41b3893af7cf31d9340b1312ea7a455e1a705cd676861166498aaaf",
     "plugins/tokyo-material/claude-design/project/components/Banner/preview.html": "024bebbaef984d5f96526f470203dde9af275667f2cada3f0d85a8b1e6ff2791",

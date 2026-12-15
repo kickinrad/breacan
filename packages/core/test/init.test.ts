@@ -53,7 +53,7 @@ test("a command's --help lists its options", () => {
 
 test("a misspelled option fails and lists the known ones", () => {
   const dir = folder();
-  expect(breacan(dir, "init", "--sed", "#3b5bdb")).toMatchObject({ exitCode: 1, stderr: 'breacan: init: unknown option "--sed"; the known options are --name, --from, --foundation, --addons, --yes\n' });
+  expect(breacan(dir, "init", "--sed", "#3b5bdb")).toMatchObject({ exitCode: 1, stderr: 'breacan: init: unknown option "--sed"; the known options are --name, --from, --foundation, --addons, --yes\nexample: breacan init --yes\n' });
   expect(breacan(folder("name = \"p\"\nbase = \"tartan\"\n"), "add", "dtcg", "--opton", "x").stderr).toContain('unknown option "--opton"; the known options are --option');
   expect(() => readFlags("init", ["--yes", "--nope"], { yes: { type: "boolean", description: "" } })).toThrow('init: unknown option "--nope"; the known options are --yes');
 });
@@ -186,7 +186,7 @@ test("init refuses a folder where its build would overwrite a file, naming it, b
 
 test("a boolean option takes true or false, and a number takes a number", () => {
   const dir = folder('name = "p"\n');
-  expect(breacan(dir, "add", "scheme", "--option", "dark=yes").stderr).toBe('breacan: add: the option "dark" is true or false, not "yes"\n');
+  expect(breacan(dir, "add", "scheme", "--option", "dark=yes").stderr).toBe('breacan: add: the option "dark" is true or false, not "yes"\nexample: breacan add tailwind\n');
   expect(existsSync(join(dir, "breacan.config.ts"))).toBe(false);
   expect(breacan(dir, "add", "scheme", "--option", "seed=#3b5bdb", "--option", "dark=true").stderr).toBe("");
   expect(readFileSync(join(dir, "breacan.config.ts"), "utf8")).toContain("dark: true");
@@ -254,4 +254,56 @@ test("add's one question: a flag answers it, both flags fail, and an answer othe
   expect(ownSystems(["ios", "android"], {}, () => "n")).toBe(false);
   expect(ownSystems(["ios", "android"], {}, () => "Yes")).toBe(true);
   expect(() => ownSystems(["ios", "android"], {}, () => "maybe")).toThrow('add: answer yes or no, not "maybe"; or give --systems or --no-systems');
+});
+
+test("add refuses a config that is a link out of the project, and writes nothing", () => {
+  for (const target of ["export default {};\n", undefined]) {
+    const dir = folder('name = "p"\n');
+    const outside = join(folder(), "elsewhere.ts");
+    if (target !== undefined) writeFileSync(outside, target);
+    symlinkSync(outside, join(dir, "breacan.config.ts"));
+    const refused = breacan(dir, "add", "dtcg");
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toBe("breacan: add: the config file breacan.config.ts leads outside the project\n");
+    expect(existsSync(outside) ? readFileSync(outside, "utf8") : undefined).toBe(target);
+  }
+});
+
+test("init refuses a path that is a dangling link, before it writes through it", () => {
+  const dir = folder();
+  const outside = join(folder(), "elsewhere.toml");
+  symlinkSync(outside, join(dir, "theme.toml"));
+  expect(breacan(dir, "init", "--yes").stderr).toContain("already has theme.toml");
+  expect(existsSync(outside)).toBe(false);
+});
+
+test("every core command's --help ends with examples of that command, using only options it lists", () => {
+  const dir = folder();
+  for (const command of ["init", "add", "build", "check", "review", "action", "blend", "lint"]) {
+    const help = breacan(dir, command, "--help").stdout;
+    const [options, examples] = help.split("\nExamples:\n");
+    expect(examples, command).toBeDefined();
+    for (const line of examples!.trimEnd().split("\n")) {
+      expect(line).toStartWith(`  breacan ${command}`);
+      for (const flag of line.match(/--[a-z-]+/g) ?? []) expect(options, line).toContain(flag);
+    }
+  }
+  expect(breacan(dir, "--help").stdout).toContain("\nExamples:\n  breacan init");
+});
+
+test("a command line a command cannot take fails with a working example", () => {
+  const said = (...args: string[]) => breacan(folder('name = "p"\n'), ...args).stderr;
+  for (const [args, example] of [
+    [["init", "--sed", "x"], "breacan init --yes"],
+    [["add", "a", "b"], "breacan add tailwind"],
+    [["review", "--reason", "why"], "breacan review"],
+    [["action", "a", "b"], "breacan action"],
+    [["blend", "nowhere"], "breacan blend"],
+    [["lint", "missing"], "breacan lint src"],
+    [["build", "--nope"], "breacan build"],
+    [["check", "everything"], "breacan check"],
+  ] as const) {
+    const stderr = said(...args);
+    expect(stderr, args.join(" ")).toEndWith(`\nexample: ${example}\n`);
+  }
 });

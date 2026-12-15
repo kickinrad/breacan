@@ -13,8 +13,7 @@ export const TYPES = ["official", "verified", "community", "paid"];
 const SEGMENT = "[a-z0-9][a-z0-9-]*";
 const OFFICIAL = new RegExp(`^@breacan/${SEGMENT}$`);
 const COMMUNITY = new RegExp(`^(?:breacan-${SEGMENT}|@(?!breacan/)${SEGMENT}/breacan-${SEGMENT})$`);
-const PART = new RegExp(`^(?:input|base|output|command):${SEGMENT}$`);
-const FIELDS = ["name", "type", "description", "repository", "parts"];
+const FIELDS = ["name", "type", "description", "repository"];
 
 /** The file an addon's entry lives in: `@breacan/image` is `breacan__image.yaml`. */
 export const fileFor = (name) => `${name.replace(/^@/, "").replace("/", "__")}.yaml`;
@@ -28,7 +27,7 @@ export const load = (dir) => {
     let entry;
     try { entry = Bun.YAML.parse(readFileSync(join(dir, file), "utf8")); }
     catch (error) { fail(`not valid YAML (${error.message})`); continue; }
-    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) { fail("must be a mapping of name, type, description, repository and parts"); continue; }
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) { fail("must be a mapping of name, type, description and repository"); continue; }
     for (const key of FIELDS) if (entry[key] === undefined) fail(`missing "${key}"`);
     for (const key of Object.keys(entry)) if (!FIELDS.includes(key)) fail(`unknown field "${key}"; the fields are ${FIELDS.join(", ")}`);
     for (const key of ["name", "description", "repository"]) if (entry[key] !== undefined && (typeof entry[key] !== "string" || !entry[key].trim())) fail(`"${key}" must be a non-empty string`);
@@ -44,13 +43,6 @@ export const load = (dir) => {
     }
     if (typeof entry.description === "string" && (entry.description.length > 120 || entry.description.includes("\n"))) fail('"description" must be one line of 120 characters or fewer');
     if (typeof entry.repository === "string" && !/^https:\/\/\S+$/.test(entry.repository)) fail('"repository" must be an https:// URL');
-    if (entry.parts !== undefined) {
-      if (!Array.isArray(entry.parts)) fail('"parts" must be a list, [] for none');
-      else {
-        for (const part of entry.parts) if (typeof part !== "string" || !PART.test(part)) fail(`part ${JSON.stringify(part)} must be input:<name>, base:<name>, output:<name> or command:<name>`);
-        if (new Set(entry.parts).size !== entry.parts.length) fail('"parts" lists a part twice');
-      }
-    }
     entries.push({ file, entry });
   }
   const seen = new Map();

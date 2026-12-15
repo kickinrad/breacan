@@ -1,6 +1,6 @@
 {
   "base": "material",
-  "note": "Each key is a component token of the core's spec (packages/core/src/components.json) and each value the vendored androidx Material 3 token the base publishes for it (material/material.tokens.json, copied beside this file). A Material shape or elevation that a core role carries (mapping.json) aliases that role; any other is Material's own length.",
+  "note": "Each key is a component token of the core's spec (packages/core/src/components.json) and each value the vendored androidx Material 3 token the base publishes for it (material.tokens.json, beside this file). A Material shape or elevation that a core role carries (mapping.json) aliases that role; any other is Material's own length.",
   "tokens": {
     "comp.button.root.height": "md.comp.button-small.container-height",
     "comp.button.root.corner": "md.comp.button-small.container-shape-round",

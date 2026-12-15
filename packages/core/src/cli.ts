@@ -16,6 +16,9 @@ export interface FlagSpec {
 type FlagValue<F extends FlagSpec> = F["type"] extends "boolean" ? boolean : F["multiple"] extends true ? string[] : string;
 export type Flags<S extends Record<string, FlagSpec>> = { [K in keyof S]?: FlagValue<S[K]> };
 
+/** A command line the command cannot take. The CLI prints its message with the command's first `--help` example. */
+export class UsageError extends Error {}
+
 /** Reads `args` against `spec`. An unknown flag fails, listing the known ones. */
 export const readFlags = <S extends Record<string, FlagSpec>>(command: string, args: string[], spec: S) => {
   try {
@@ -27,10 +30,17 @@ export const readFlags = <S extends Record<string, FlagSpec>>(command: string, a
     return { flags: values as Flags<S>, positionals };
   } catch (error) {
     const { code, message } = error as NodeJS.ErrnoException;
-    if (code !== "ERR_PARSE_ARGS_UNKNOWN_OPTION") throw new Error(`${command}: ${message}`, { cause: error });
+    if (code !== "ERR_PARSE_ARGS_UNKNOWN_OPTION") throw new UsageError(`${command}: ${message}`, { cause: error });
     const given = message.match(/'(-[^']*)'/)?.[1] ?? "";
-    throw new Error(`${command}: unknown option "${given}"; the known options are ${Object.keys(spec).map((name) => `--${name}`).join(", ")}`, { cause: error });
+    throw new UsageError(`${command}: unknown option "${given}"; ${Object.keys(spec).length ? `the known options are ${Object.keys(spec).map((name) => `--${name}`).join(", ")}` : "it takes no options"}`, { cause: error });
   }
+};
+
+/** `readFlags` for a command that takes flags alone: an argument fails too. */
+export const readOnlyFlags = <S extends Record<string, FlagSpec>>(command: string, args: string[], spec: S) => {
+  const { flags, positionals } = readFlags(command, args, spec);
+  if (positionals.length) throw new UsageError(`${command}: takes no arguments, not "${positionals[0]}"`);
+  return flags;
 };
 
 /** The flags as `--help` lists them, one per line. */

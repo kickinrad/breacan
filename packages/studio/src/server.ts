@@ -3,41 +3,40 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // `breacan studio`'s server, on 127.0.0.1 only. It serves the studio page, the shell's client (client/), the shell's
-// state (the theme's name, foundation and kits, modes and check problems), an event stream, and every view in views/.
+// state (the theme's name, foundation and kits, modes and check problems), an event stream, and every view in VIEWS.
 //
-// A view is a folder, views/<view>/, found by listing that folder, so a new view changes no file outside its own. It
-// may hold server.ts (a default export that takes the `Studio` and returns a `View`: its share of /api/state and its
+// A view is a folder, views/<view>/, listed in VIEWS. It holds server.ts (a default export that takes the `Studio` and returns a `View`: its share of /api/state and its
 // routes), client.js (its part of the page, which client/main.js loads) and style.css (its styles, linked from the
 // page). After each build, every open page reloads its frames.
-import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import type { CommandContext } from "breacan";
 import { openLive } from "./live.ts";
 import { languageName, LANGUAGES, themeLabel } from "./names.ts";
 import { esc, html, json, NO_STORE, type Studio, type View } from "./respond.ts";
+import files from "./views/files/server.ts";
+import inspector from "./views/inspector/server.ts";
+import library from "./views/library/server.ts";
+import project from "./views/project/server.ts";
+import review from "./views/review/server.ts";
+import theme from "./views/theme/server.ts";
+import values from "./views/values/server.ts";
 
 export interface StudioOptions { port: number; dev?: string }
 
 const HERE = new URL("./", import.meta.url);
-// A view's folder name, which its files' paths carry: the listing and the routes share it.
-const VIEW_NAME = "[a-z][a-z0-9-]*";
+// Studio's views, each a folder in views/, in the order the page loads them.
+const VIEWS = { files, inspector, library, project, review, theme, values };
 // A file of the page: the shell's own, or a view's client or styles.
-const ASSET = new RegExp(`^/(client/[a-z-]+\\.(js|css)|views/${VIEW_NAME}/(client\\.js|style\\.css))$`);
+const ASSET = new RegExp(`^/(client/[a-z-]+\\.(js|css)|views/(${Object.keys(VIEWS).join("|")})/(client\\.js|style\\.css))$`);
 const ASSET_TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
-
-const has = (path: string) => existsSync(new URL(path, HERE));
 
 export const serve = async (context: CommandContext<Record<string, never>>, { port, dev }: StudioOptions) => {
   const live = await openLive(context);
   const studio: Studio = { context, live, dev };
-  const names = (await readdir(new URL("views/", HERE), { withFileTypes: true })).filter((each) => each.isDirectory()).map((each) => each.name).sort();
-  const misnamed = names.filter((name) => !new RegExp(`^${VIEW_NAME}$`).test(name));
-  if (misnamed.length) throw new Error(`studio: a view's folder name is lowercase letters, digits and "-", starting with a letter, not ${misnamed.map((name) => JSON.stringify(name)).join(", ")} (in ${new URL("views/", HERE).pathname})`);
-  const views: View[] = await Promise.all(names.filter((name) => has(`views/${name}/server.ts`))
-    .map(async (name) => (await import(new URL(`views/${name}/server.ts`, HERE).href)).default(studio) as View));
-  const clients = names.filter((name) => has(`views/${name}/client.js`));
+  const views: View[] = await Promise.all(Object.values(VIEWS).map((view) => view(studio)));
+  const names = Object.keys(VIEWS);
   const styles = [...(await readdir(new URL("client/", HERE))).filter((name) => name.endsWith(".css")).sort().map((name) => `client/${name}`),
-    ...names.filter((name) => has(`views/${name}/style.css`)).map((name) => `views/${name}/style.css`)];
+    ...names.map((name) => `views/${name}/style.css`)];
 
   const state = async (problems = live.current().problems) => {
     const current = live.current();
@@ -51,7 +50,7 @@ export const serve = async (context: CommandContext<Record<string, never>>, { po
       languages: LANGUAGES,
       problems,
       modes: current.permutations.map(({ mode }) => mode),
-      views: clients,
+      views: names,
       ...(live.problem() !== undefined && { problem: live.problem() }),
       ...Object.assign({}, ...await Promise.all(views.map((view) => view.state?.() ?? {}))),
     };

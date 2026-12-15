@@ -5,19 +5,12 @@
 // DTCG 2025.10 trees in, resolved tokens out. Layers merge in order, a later one overriding an earlier one;
 // a token set in two `strict` layers is an error. Groups pass their $type down, aliases resolve, and each
 // value becomes its CSS scalar.
-import { readFile } from "node:fs/promises";
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isToken = (node) => isObject(node) && "$value" in node;
 // A bare number or plain string with no type anywhere is a number or a string; anything else needs one.
 const bare = (value) => typeof value === "number" ? "number" : typeof value === "string" && !/^\{[^{}]+\}$/.test(value) ? "string" : undefined;
 const ALIAS = /^\{([^{}]+)\}$/;
-
-export const readTokens = async (file) => {
-  const text = await readFile(file, "utf8");
-  try { return JSON.parse(text); }
-  catch (error) { throw new Error(`${file} is not valid JSON: ${error.message}`); }
-};
 
 // A CSS variable name from a token path, in kebab case: words split at a case change, lower-cased, joined by "-".
 export const kebab = (segments) => segments.join(" ")

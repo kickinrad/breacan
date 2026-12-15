@@ -69,11 +69,6 @@ export const checkPlatforms = (config: Config, bases: BasePart[]) => {
     if (!(PLATFORMS as readonly string[]).includes(platform)) throw new Error(`${CONFIG}: platforms names "${platform}", which is not a platform (platforms: ${PLATFORMS.join(", ")})`);
     if (value === false) continue;
     if (typeof value === "string") { if (!value.trim()) throw new Error(`${at} is empty; give a blend such as "theme" or "branded"`); continue; }
-    // `setting` was the blend's old key: the entry fails with the line to write in its place.
-    if (isTable(value) && Object.hasOwn(value, "setting")) {
-      const line = Object.entries(value).map(([key, each]) => `${key === "setting" ? "blend" : key}: ${JSON.stringify(each)}`).join(", ");
-      throw new Error(`${at}: the key "setting" is gone, renamed to blend; write ${platform}: { ${line} }`);
-    }
     if (!isTable(value) || typeof value.follows !== "string" || (value.blend !== undefined && (typeof value.blend !== "string" || !value.blend.trim())) || Object.keys(value).some((key) => key !== "follows" && key !== "blend")) {
       throw new Error(`${at} must be a blend such as "branded", false to switch ${platform} off, or { follows: "<system>", blend: "<blend>" }, not ${JSON.stringify(value)}`);
     }

@@ -9,7 +9,8 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Addon, OptionSpec, OutputPart } from "./addon.ts";
 import index from "./addon-index.json" with { type: "json" };
-import { ask, describeFlags, readFlags, type FlagSpec } from "./cli.ts";
+import { inProject } from "./checks.ts";
+import { ask, describeFlags, readFlags, type FlagSpec, UsageError } from "./cli.ts";
 import { appearing, OWN_SYSTEM } from "./platforms.ts";
 import { CONFIG, EditByHand, importsFrom, setPlatform, STARTER, wire } from "./wire.ts";
 
@@ -26,7 +27,13 @@ With no addon, lists the addons in the index: name, type and description.
 <addon> is an official addon's short name, such as tailwind (the package @breacan/tailwind), a community addon's
 package name, such as breacan-foo or @author/breacan-foo, or scheme, dtcg or web, which the core ships.
 
-${describeFlags(ADD_FLAGS)}`;
+${describeFlags(ADD_FLAGS)}
+
+Examples:
+  breacan add tailwind
+  breacan add
+  breacan add react-native --systems
+  breacan add claude --option path=plugins/acme`;
 
 // The addons the core ships; no install needed.
 const CORE = ["scheme", "dtcg", "web"];
@@ -89,11 +96,11 @@ const schemaOf = (addon: Addon) => Object.assign({}, ...addon.parts.map((part) =
 // An option's value as its schema types it. A boolean is true or false, and a number is a number.
 const typed = (key: string, type: OptionSpec["type"] | undefined, value: string) => {
   if (type === "boolean") {
-    if (value !== "true" && value !== "false") throw new Error(`add: the option "${key}" is true or false, not ${JSON.stringify(value)}`);
+    if (value !== "true" && value !== "false") throw new UsageError(`add: the option "${key}" is true or false, not ${JSON.stringify(value)}`);
     return value === "true";
   }
   if (type === "number") {
-    if (value.trim() === "" || Number.isNaN(Number(value))) throw new Error(`add: the option "${key}" is a number, not ${JSON.stringify(value)}`);
+    if (value.trim() === "" || Number.isNaN(Number(value))) throw new UsageError(`add: the option "${key}" is a number, not ${JSON.stringify(value)}`);
     return Number(value);
   }
   return value;
@@ -107,12 +114,12 @@ export const listIndex = () => {
 
 /** The answer to add's one question: a flag's, --yes's, or the person's on the terminal (`asker`); with no terminal, yes. */
 export const ownSystems = (platforms: string[], flags: { systems?: boolean; "no-systems"?: boolean; yes?: boolean }, asker = ask) => {
-  if (flags.systems && flags["no-systems"]) throw new Error("add: give --systems or --no-systems, not both");
+  if (flags.systems && flags["no-systems"]) throw new UsageError("add: give --systems or --no-systems, not both");
   if (flags.systems || flags["no-systems"]) return flags.systems === true;
   const answer = asker(`It runs on ${platforms.join(" and ")}. Use each platform's own design system, such as Apple's on iOS and Material's on Android? (yes or no)`, "yes", flags.yes ?? false);
   if (/^y(es)?$/i.test(answer)) return true;
   if (/^no?$/i.test(answer)) return false;
-  throw new Error(`add: answer yes or no, not ${JSON.stringify(answer)}; or give --systems or --no-systems`);
+  throw new UsageError(`add: answer yes or no, not ${JSON.stringify(answer)}; or give --systems or --no-systems`);
 };
 
 // Whether iOS is already the config's to say: an output runs on it, or the config's platforms names it.
@@ -126,8 +133,9 @@ const iosNamedOrRun = async (root: string) => {
 export const add = async (root: string, args: string[]) => {
   const { flags, positionals } = readFlags("add", args, ADD_FLAGS);
   if (positionals.length === 0 && !flags.option?.length) return console.log(listIndex());
-  if (positionals.length !== 1) throw new Error("add: name one addon, such as `breacan add tailwind`");
+  if (positionals.length !== 1) throw new UsageError("add: name one addon, such as `breacan add tailwind`");
   const from = addonModule(positionals[0]);
+  await inProject(root, new Set(), "add: the config", CONFIG);
   if (installable(from)) install(root, [from]);
 
   let addon: Addon;
@@ -139,13 +147,13 @@ export const add = async (root: string, args: string[]) => {
   const options: Record<string, unknown> = {};
   for (const given of flags.option ?? []) {
     const [key, ...rest] = given.split("=");
-    if (!rest.length) throw new Error(`add: --option takes name=value, not "${given}"`);
+    if (!rest.length) throw new UsageError(`add: --option takes name=value, not "${given}"`);
     options[key] = typed(key, schema[key]?.type, rest.join("="));
   }
   for (const [key, spec] of Object.entries(schema)) {
     if (!spec.required || options[key] !== undefined) continue;
     const answer = ask(`${addon.name}: ${spec.description} (${key})`, "", false);
-    if (!answer) throw new Error(`add: ${addon.name} needs the option "${key}" (${spec.description}); pass --option ${key}=<value>`);
+    if (!answer) throw new UsageError(`add: ${addon.name} needs the option "${key}" (${spec.description}); pass --option ${key}=<value>`);
     options[key] = typed(key, spec.type, answer);
   }
 

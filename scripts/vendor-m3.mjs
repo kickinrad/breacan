@@ -2,20 +2,21 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// Vendors Google's generated androidx Compose Material 3 token files (Apache-2.0) as DTCG 2025.10 under material/,
-// the Material base's values (`@breacan/material`). References
+// Vendors Google's generated androidx Compose Material 3 token files (Apache-2.0) as DTCG 2025.10 as the Material base's values
+// (packages/material/material.tokens.json, the copy `@breacan/material` publishes), and the sources in material/manifest.json. References
 // become aliases by name; a declaration or value form not listed here throws naming file:line.
 //   bun scripts/vendor-m3.mjs [--sha <sha>]   write, at the manifest SHA unless given
 //   bun scripts/vendor-m3.mjs --check         re-fetch at the manifest SHA, exit 1 naming any differing file
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 // Where the data lives, whatever the working directory.
-const OUT = fileURLToPath(new URL('../material/', import.meta.url));
-// @breacan/material publishes without the repo's material/ folder, so it carries a copy of the tokens (a test holds the two equal).
-const PACKAGE_COPY = fileURLToPath(new URL('../packages/material/material.tokens.json', import.meta.url));
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const OUT = join(ROOT, 'material');
+const MANIFEST = 'material/manifest.json';
+const TOKENS = 'packages/material/material.tokens.json';
 const REPO = 'androidx/androidx';
 const M3_DIR = 'compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens';
 const TV_DIR = 'tv/tv-material/src/main/java/androidx/tv/material3';
@@ -160,7 +161,7 @@ const merge = (target, source, path = []) => {
   return target;
 };
 
-// Every file under material/ at a SHA, as path → content: the merged baseline, and the manifest naming its sources.
+// Each vendored file at a SHA, as path from the repo root → content: the merged baseline, and the manifest naming its sources.
 const build = async (sha) => {
   const raw = (dir, f) => fetchText(`https://raw.githubusercontent.com/${REPO}/${sha}/${dir}/${f}`);
   const m3 = await list(sha); const trees = [];
@@ -176,27 +177,26 @@ const build = async (sha) => {
   const merged = trees.sort(([a], [b]) => a.localeCompare(b)).reduce((tree, [, each]) => merge(tree, each), {});
   const files = [...m3.map((f) => `m3/${f}`), ...tvFiles.map((f) => `tv/${f}`)];
   return new Map([
-    ['manifest.json', json({ repo: REPO, sha, m3Dir: M3_DIR, tvDir: TV_DIR, files })],
-    ['material.tokens.json', json({ ...head(sha, `${M3_DIR} and ${TV_DIR}`, ['the files in manifest.json']), ...merged })],
+    [MANIFEST, json({ repo: REPO, sha, m3Dir: M3_DIR, tvDir: TV_DIR, files })],
+    [TOKENS, json({ ...head(sha, `${M3_DIR} and ${TV_DIR}`, ['the files in manifest.json']), ...merged })],
   ]);
 };
 
 const main = async (args) => {
-  const manifest = (() => { try { return JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8')); } catch { return null; } })();
+  const manifest = (() => { try { return JSON.parse(readFileSync(join(ROOT, MANIFEST), 'utf8')); } catch { return null; } })();
   const sha = args.includes('--sha') ? args[args.indexOf('--sha') + 1] : manifest?.sha;
   if (!sha) throw new Error('No material/manifest.json; pass --sha <sha>');
   const out = await build(sha);
   if (!args.includes('--check')) {
-    for (const [p, content] of out) { mkdirSync(dirname(join(OUT, p)), { recursive: true }); writeFileSync(join(OUT, p), content); }
-    copyFileSync(join(OUT, 'material.tokens.json'), PACKAGE_COPY);
+    for (const [p, content] of out) { mkdirSync(dirname(join(ROOT, p)), { recursive: true }); writeFileSync(join(ROOT, p), content); }
     return console.log(`Vendored ${out.size} files at ${sha}`);
   }
   const present = readdirSync(OUT, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
-    .map((e) => join(e.parentPath, e.name).slice(OUT.length));
-  const read = (p) => { try { return readFileSync(join(OUT, p), 'utf8'); } catch { return null; } };
+    .map((e) => join(e.parentPath, e.name).slice(ROOT.length));
+  const read = (p) => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return null; } };
   const bad = [...[...out].filter(([p, c]) => read(p) !== c).map(([p]) => p), ...present.filter((p) => !out.has(p))];
-  if (bad.length) { console.error(`material/ differs from ${REPO} at ${sha}:\n  ${bad.join('\n  ')}`); process.exit(1); }
-  console.log(`material/ matches ${REPO} at ${sha}`);
+  if (bad.length) { console.error(`the vendored files differ from ${REPO} at ${sha}:\n  ${bad.join('\n  ')}`); process.exit(1); }
+  console.log(`the vendored files match ${REPO} at ${sha}`);
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) await main(process.argv.slice(2));

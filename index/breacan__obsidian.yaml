@@ -2,4 +2,3 @@ name: "@breacan/obsidian"
 type: official
 description: "Obsidian theme output."
 repository: https://github.com/kickinrad/breacan
-parts: []

@@ -2,12 +2,6 @@
   "bump-minor-pre-major": true,
   "separate-pull-requests": true,
   "packages": {
-    "packages/agent-plugin": {
-      "release-type": "node",
-      "component": "agent-plugin",
-      "package-name": "@breacan/agent-plugin",
-      "initial-version": "0.1.0"
-    },
     "packages/agy": {
       "release-type": "node",
       "component": "agy",

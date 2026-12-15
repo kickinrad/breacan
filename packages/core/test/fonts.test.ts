@@ -75,17 +75,6 @@ test("a face Breacán does not serve writes nothing and is named in a warning", 
   expect(existsSync(join(dir, "src/styles/fonts"))).toBe(false);
 });
 
-test("a config that still sets fontsFrom fails with the line to write", () => {
-  const dir = project('body = ["Inter", "sans-serif"]');
-  for (const options of ['fontsFrom: "src/styles"', 'fontsFrom: "app/css"']) {
-    writeFileSync(join(dir, "breacan.config.ts"), `export default { options: { breacan: { ${options} } } };\n`);
-    const built = breacan(dir, "build");
-    expect(built.exitCode).toBe(1);
-    expect(built.stderr).toBe('breacan: breacan: the option "fontsFrom" is gone; it only fed a usage line, which is gone; remove it, and import fonts.css in your own stylesheet with a path from its folder, such as @import "./fonts/fonts.css";\n');
-  }
-  expect(existsSync(join(dir, "src/styles"))).toBe(false);
-});
-
 test("a theme naming only Inter writes Inter's files alone", () => {
   const dir = project('body = ["Inter", "sans-serif"]\ndisplay = ["Inter", "sans-serif"]\nmono = ["Inter", "monospace"]');
   expect(breacan(dir, "build").exitCode).toBe(0);
