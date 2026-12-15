@@ -162,6 +162,8 @@ export const init = async (root: string, args: string[]) => {
   let plan;
   try { plan = await trial(root, stage, { flags, name, source, addons, guidance }); }
   finally { rmSync(stage, { recursive: true, force: true }); }
+  // shortcut: the trial builds without a kit given by path, so a file only that kit's modes add is not checked; build
+  // the kit in the trial when one is lost this way.
   refuseTaken(root, plan.outputs);
 
   const saved = ["package.json", "bun.lock", "bun.lockb"].map((file) => [file, existsSync(join(root, file)) ? readFileSync(join(root, file)) : undefined] as const);

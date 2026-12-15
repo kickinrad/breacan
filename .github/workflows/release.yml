@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release-please:
-    if: github.event_name == 'workflow_dispatch' && inputs.release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
