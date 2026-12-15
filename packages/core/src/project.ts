@@ -7,7 +7,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CONTRACT, OUTPUT_GROUPS, PLATFORMS, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
+import { CONTRACT, OUTPUT_GROUPS, PLATFORMS, VIEWPORTS, type Addon, type Config, type OptionSpec, type Part } from "./addon.ts";
 import { builtins } from "./builtins.ts";
 import { checkPlatforms, isDesignSystem } from "./platforms.ts";
 import { THEME } from "./theme.ts";
@@ -74,6 +74,18 @@ const checkConfig = (config: unknown): Config => {
   return config as Config;
 };
 
+// A screen's viewport, when it names one: a size of VIEWPORTS by name, or exactly { width, height }, each a positive
+// finite number of CSS px. A panel has none: only a screen is drawn at a size of its own.
+const checkViewport = (addon: Addon, field: "panel" | "screen", name: string, entry: object) => {
+  if (!Object.hasOwn(entry, "viewport")) return;
+  const viewport: unknown = (entry as { viewport?: unknown }).viewport;
+  const where = `${addon.name}: the ${field} "${name}"`;
+  if (field === "panel") throw new Error(`${where} has a viewport, which only a screen has; remove it`);
+  const named = typeof viewport === "string" && Object.hasOwn(VIEWPORTS, viewport);
+  const sized = isTable(viewport) && Object.keys(viewport).sort().join() === "height,width" && [viewport.width, viewport.height].every((each) => typeof each === "number" && Number.isFinite(each) && each > 0);
+  if (!named && !sized) throw new Error(`${where} must name its viewport as one of ${Object.keys(VIEWPORTS).join(", ")}, or as { width, height } in px, each a positive number, not ${JSON.stringify(viewport) ?? String(viewport)}`);
+};
+
 // Each addon reads this contract, each part is of a known kind with a name no other part has, and only the
 // addon that owns a core verb provides it.
 const checkAddons = (addons: Addon[]) => {
@@ -134,6 +146,7 @@ const checkAddons = (addons: Addon[]) => {
       for (const field of ["panel", "screen"] as const) {
         if (part.kind !== "output" || part[field] === undefined) continue;
         if (pages[field].has(part.name)) throw new Error(`${addon.name}: two ${field}s are named "${part.name}", and ${field}(name) finds one by its name`);
+        checkViewport(addon, field, part.name, part[field]);
         pages[field].add(part.name);
       }
       if (part.kind === "output" && Object.hasOwn(part, "snippet")) throw new Error(`${addon.name}: the output "${part.name}" has snippet, which is gone; remove it`);
@@ -147,6 +160,7 @@ const checkAddons = (addons: Addon[]) => {
       for (const each of listed) {
         if (typeof each?.name !== "string" || !each.name.trim() || typeof each.title !== "string" || each.title === "" || typeof each.page !== "function") throw new Error(`${addon.name}: each of its ${field}s must be { name, title, page }: name keys it, title names its entry in studio, and page(context) draws it (${JSON.stringify(each?.name)})`);
         if (pages[field].has(each.name)) throw new Error(`${addon.name}: two ${field}s are named "${each.name}", and ${field}(name) finds one by its name`);
+        checkViewport(addon, field, each.name, each);
         pages[field].add(each.name);
       }
     }

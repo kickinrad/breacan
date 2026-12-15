@@ -174,7 +174,7 @@ import app from "./design/addon.ts";
 export default defineConfig({ addons: [app] });
 ```
 
-Its parts, checks, actions and options work as any addon's do. It sets `own: true` on the addon, so studio shows its screens, panels and actions under Project. Its output parts may carry a `screen`, `{ title, page(context) }`: a page of the app drawn with the theme, which follows every rule of a [panel](addons.md#panels). `screens()` and `screen(name, mode?)` on a command's context list and draw them as `panels()` and `panel()` do, and `panels()`, `screens()` and `actions()` mark an entry `own: true` when the project's own addon supplies it.
+Its parts, checks, actions and options work as any addon's do. It sets `own: true` on the addon, so studio shows its screens, panels and actions under Project. Its output parts may carry a `screen`, `{ title, viewport?, page(context) }`: a page of the app drawn with the theme, which follows every rule of a [panel](addons.md#panels) and may add a size and an anatomy table ([Screens](addons.md#screens)). `screens()` and `screen(name, mode?)` on a command's context list and draw them as `panels()` and `panel()` do, and `panels()`, `screens()` and `actions()` mark an entry `own: true` when the project's own addon supplies it.
 
 A project with nothing to write needs no output. Its own addon may carry `screens`, `panels`, `checks`, `rules` and `actions` on the addon itself, with `parts: []`:
 
@@ -186,7 +186,7 @@ export default defineAddon({
 });
 ```
 
-Each screen and panel there is `{ name, title, page }`, and `screen(name)` and `panel(name)` find it by its `name`. That name is unique among the project's screens, or panels, an output's included. Its pages and checks get an output's context with every platform that is on. Such an addon adds nothing to `outputs()`. Only an addon with `own: true` carries these itself; any other fails when the project loads and says to put them on a part.
+Each panel there is `{ name, title, page }`, and each screen `{ name, title, viewport?, page }`. `screen(name)` and `panel(name)` find it by its `name`. That name is unique among the project's screens, or panels, an output's included. Its pages and checks get an output's context with every platform that is on. Such an addon adds nothing to `outputs()`. Only an addon with `own: true` carries these itself; any other fails when the project loads and says to put them on a part.
 
 ### Renderers
 
@@ -235,6 +235,39 @@ It takes fonts and images from `files` or inline, each at a relative path. That 
 A command reaches panels through its context. `panels()` lists `{ name, title }` for each output with a panel and runs none. A panel with no `title` or `page` fails when the project loads, naming the addon and the output, so one bad panel never hides its siblings.
 
 `panel(name, mode?)` returns that output's page for the mode named, the theme's default mode when omitted. It fails for an unknown output, and for one with no panel, naming the ones that have. It fails for a mode the theme lacks, naming its modes. It fails for a panel that throws, naming the output and giving its message. `render` and `panel` fail for a page that is not an object with a string `html`, naming the output, and for `files` that are not a list of `{ path, content }`.
+
+### Screens
+
+A screen is a page of the project's own app drawn with the theme. It is an output's `screen`, or an entry in the `screens` of a [project's own addon](addons.md#a-projects-own-addon). It follows every rule of a [panel](addons.md#panels), and adds two things. It may name the size it is drawn at, and it may return an anatomy table, so a click on one of its parts opens studio's inspector.
+
+`viewport` names the size, in CSS px. It is one of `VIEWPORTS` by name, or `{ width, height }`, each a positive number:
+
+| `viewport` | Width × height |
+| --- | --- |
+| `"phone"` | 390 × 844 |
+| `"tablet"` | 820 × 1180 |
+| `"desktop"` | 1280 × 800 |
+| `"tv"` | 1280 × 720, 16:9 |
+| `{ width: 1080, height: 1920 }` | As given |
+
+A screen with no `viewport` is drawn at the size Preview's Size choice picks. Any other value, such as `"watch"`, `{ width: 0, height: 720 }` or `{ width: 1280 }`, fails when the project loads, naming the addon and the screen. A panel with a `viewport` fails the same way, since only a screen has a size.
+
+```ts
+export default defineAddon({
+  name: "my-app", own: true, parts: [],
+  screens: [{
+    name: "living-room", title: "Living room", viewport: "tv",
+    page: ({ mode }) => ({
+      html: `<article class="tile" data-component="card" data-variant="" data-state=""><h3 class="tile-title">Lights</h3></article>`,
+      anatomy: { card: { root: [{ selector: ".tile" }], headline: [{ selector: ".tile-title" }] } },
+    }),
+  }],
+});
+```
+
+`page` returns `{ html, files?, anatomy? }` (`ScreenPage`). `anatomy` is optional. When a screen gives it, it follows a [renderer's](addons.md#renderers) rules for each component it names. It names only components of the spec and parts of each, each part with at least one `{ selector, pseudo? }`. The page marks an instance of each component it names with `data-component`, `data-variant` and `data-state`, as a renderer's page does. Unlike a renderer's table, it need not name every component or every part: a screen draws what it draws. Keep `anatomy` the same in every mode, as `files` is.
+
+`screens()` lists `{ name, title, own?, viewport? }` for each screen and runs none, so studio knows each one's size before it draws. `screen(name, mode?)` returns its page, `anatomy` included, and fails as `panel()` does. It also fails for an anatomy table that breaks these rules, naming the screen and the component, part or mark at fault.
 
 ### Helpers
 
