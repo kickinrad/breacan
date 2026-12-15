@@ -4,7 +4,7 @@
 
 // The Theme page, where studio opens: a specimen of the theme. It shows the theme's name in its own display face, its
 // foundation and kits, the check, each mode's colour roles drawn in that mode, the palette (a colour opens an editor
-// that writes it in the header's mode), the type scale in its real faces, corners, spacing, live components with
+// that writes it in the header's mode), the brand assets on the header mode's surface, the type scale in its real faces, corners, spacing, live components with
 // their source badges, and the guidance chain. /api/theme holds the facts; the shell's state the rest.
 import { kindName, layerName, make, plain, region, sourceBadge, status } from "/client/dom.js";
 import { colourPair, edit, list, openRow, reachOf, refusal } from "/views/values/client.js";
@@ -218,6 +218,29 @@ const send = async (name, hex) => {
   if (refused) show();
 };
 
+// The theme's brand assets on the surface of the mode the header shows: each image in the file that mode uses, a tile
+// repeated to fill its box, with its name, its text and who supplied it. Nothing shows for a theme with none.
+const assets = () => {
+  const mode = facts.specimen.modes.find((each) => each.name === route.mode) ?? facts.specimen.modes[0];
+  if (!mode.assets.length) return [];
+  const value = (name) => mode.roles[`color.${name}`]?.value;
+  const image = ({ key, alt, tile }) => {
+    const src = `/asset/${encodeURIComponent(key)}?mode=${encodeURIComponent(mode.name)}&v=${version}`;
+    return tile
+      ? make("div", { class: "tile", role: "img", "aria-label": alt ?? slotName(key), "data-src": src, style: `background-image: url("${src}")` })
+      : make("div", { class: "art" }, make("img", { src, alt: alt ?? slotName(key) }));
+  };
+  return [section("assets", "Brand assets",
+    make("p", { class: "note", text: `Shown on the ${mode.name} surface, the mode the header shows.` }),
+    make("ul", { class: "assets", "data-mode": mode.name, style: `background: ${value("surface.default")}; color: ${value("text.default")}; --line: ${value("border.default")}` },
+      ...mode.assets.map((each) => make("li", { "data-asset": each.key }, make("figure", {}, image(each),
+        make("figcaption", {}, make("strong", { text: slotName(each.key) }),
+          ...(each.alt ? [make("span", { class: "alt", text: each.alt })] : []),
+          ...(each.source ? [make("span", { class: "badge", text: each.source })] : []))))))) ];
+};
+// A slot's name in words: texture.grain reads "Texture grain".
+const slotName = (key) => { const words = key.replace(/[._-]+/g, " ").trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
+
 const type = () => section("type", "Type",
   make("ul", { class: "typescale" }, ...facts.specimen.type.map((each) => make("li", { "data-style": each.name },
     make("span", { class: "meta" }, make("b", { text: each.name }), make("code", { text: `${each.size}/${each.lineHeight} · ${each.weight}${each.tracking && each.tracking !== "0px" ? ` · ${each.tracking}` : ""}` })),
@@ -276,7 +299,7 @@ const show = () => {
   if (!facts) { root.replaceChildren(...head(), make("p", { text: "Reading the theme." })); return; }
   // Live frames stay across a redraw, so they do not load again.
   const kept = root.querySelector("#theme-live");
-  const parts = facts.specimen.error ? [failure(facts.specimen)] : [colours(), palette(), make("div", { class: "foundations" }, type(), shapes())];
+  const parts = facts.specimen.error ? [failure(facts.specimen)] : [colours(), palette(), ...assets(), make("div", { class: "foundations" }, type(), shapes())];
   root.replaceChildren(...head(), ...(facts.fonts?.error ? [section("fonts", "Fonts", failure(facts.fonts))] : []), ...parts, kept && kept.dataset.version === String(version) ? kept : components(), guidance());
   root.querySelector("#theme-live").dataset.version = String(version);
   for (const iframe of root.querySelectorAll("iframe[data-live]")) pin(iframe);

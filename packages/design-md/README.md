@@ -25,6 +25,8 @@ The body is the theme's [guidance](../../docs/glossary.md). The foundation's com
 | `path` | The file to write, from the project root. Default `DESIGN.md`. |
 | `notes` | The theme's own notes, a Markdown file such as `notes.md`, from the project root. With none, and no guidance from the foundation or a kit, the body holds only the derived rules. The build reads it, so a change to it fails `breacan check` until you rebuild. |
 
+A theme with [brand assets](../../docs/theme.md#brand-assets) also gets a Brand assets section, which lists each slot's files from the project's root.
+
 ### notes.md
 
 [`template/notes.md`](template/notes.md) is the file to start from. Each `## ` heading is one of the nine sections, and the build fails on any other heading, naming it. The title and HTML comments are left out, and so is a section left empty. Text before the first section stays at the top of the body. A draft that no person has reviewed starts with this line, which the person deletes once they have checked it:

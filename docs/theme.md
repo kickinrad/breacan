@@ -60,7 +60,7 @@ A kit's tables are the theme's decisions, so the build merges them into the them
 
 ### Brand assets
 
-`[assets]` names the images that carry the theme's identity, one per slot. A slot is a name you choose, such as `logo`, `mark`, `favicon` or `texture.grain`. Its value is a path, or a table with `path`, `alt` (the text that stands for the image) and `tile` (`true` for an image that repeats to fill a surface). A slot's name uses letters, digits, `-` and `_`, with dots between its parts, and no part is `path`, `alt` or `tile`.
+`[assets]` names the theme's identity images, one per slot. A slot is a name you choose, such as `logo`, `mark`, `favicon` or `texture.grain`. Its value is a path, or a table with `path`, `alt` (the text that stands for the image) and `tile` (`true` for an image that repeats to fill a surface). A slot's name uses letters, digits, `-` and `_`, with dots between its parts, and no part is `path`, `alt` or `tile`.
 
 ```toml
 [assets]

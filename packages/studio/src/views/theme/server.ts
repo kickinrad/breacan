@@ -6,7 +6,7 @@
 // roles and palette, where each value comes from, the type scale, corners and spacing, the guidance chain (the
 // foundation's, the kits' and the theme's notes), the frame that draws the live components, and the check's problems grouped by role. GET /fonts.css and
 // /fonts/<file> load the faces the type scale names. POST /api/rebuild builds again. GET /file/<path> opens a file an
-// output wrote. Each fact is read on its own, so one that fails says so and the others still show.
+// output wrote, and GET /asset/<slot>?mode=<mode> a brand asset's image. Each fact is read on its own, so one that fails says so and the others still show.
 import { readFile, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
@@ -20,6 +20,8 @@ import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../
 /** A contrast problem's message: the pair, its ratio, and the floor, which a component token says belongs to a role. */
 const PAIR = /^(\S+) \((#\w+)\) reads ([\d.]+):1 on (\S+) \((#\w+)\), below the ([\d.]+):1 (.*)$/;
 const COLOURS = ROLES.filter((role) => role.type === "color").map((role) => role.path);
+// The types a brand asset may be, as the core holds them.
+const IMAGES: Record<string, string> = { svg: "image/svg+xml", png: "image/png", webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg" };
 const byGroup = (group: string) => ROLES.filter((role) => role.path.startsWith(`${group}.`) && role.type === "dimension").map((role) => role.path);
 
 /** The `@font-face` rules and font files of the served faces among `families`, from studio's own @fontsource packages.
@@ -119,6 +121,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     // A theme whose sources cannot be read still shows its values, and says why it has no sources beside them.
     const said = await attempt(sources);
     const from = "error" in said ? undefined : said;
+    const { assets } = await context.theme();
     const tokenMap = (tokens: Token[]) => new Map(tokens.map((token) => [token.path, token]));
     const modes = permutations.map(({ mode, tokens }) => {
       const at = tokenMap(tokens);
@@ -127,6 +130,7 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
       return {
         name: mode.name,
         scheme: mode.scheme,
+        assets: assets.map(({ key, alt, tile }) => ({ key, ...(alt !== undefined && { alt }), ...(tile && { tile }), ...(source && { source: source(`assets.${key}`) }) })),
         roles: Object.fromEntries(COLOURS.flatMap((path) => (at.has(path) ? [[path, { value: value(path), ...(source && { source: source(path) }) }]] : []))),
         palette: Object.fromEntries(tokens.filter((token) => token.segments[0] === "palette" && token.type === "color")
           .map((token) => [token.segments.slice(1).join("."), { value: cssValue(token), ...(source && { source: source(token.path) }) }])),
@@ -170,6 +174,23 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return at && !leaves(at) && (await stat(real).then((each) => each.isFile(), () => false)) ? real : undefined;
   };
 
+  // A brand asset's image, in the file its mode uses. theme() reads theme.toml and its kits again and holds every asset
+  // path to the core's rules, so a file that went missing, or became a link, since the page was drawn is refused here.
+  const asset = async (slot: string, mode: string | null) => {
+    const refused = (why: string) => new Response(why, { status: 404, headers: { ...NO_STORE, "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+    let found;
+    try { found = (await context.theme()).assets.find((each) => each.key === decodeURIComponent(slot)); }
+    catch (error) { return refused(error instanceof Error ? error.message : String(error)); }
+    if (!found) return refused("The theme has no such brand asset");
+    if (mode !== null && !live.current().permutations.some((each) => each.mode.name === mode)) return refused("The theme has no such mode");
+    const path = mode !== null && found.modes && Object.hasOwn(found.modes, mode) ? found.modes[mode]! : found.path;
+    let bytes;
+    try { bytes = await readFile(join(context.root, path)); }
+    catch (error) { return refused(`${path} cannot be read (${(error as Error).message})`); }
+    // Sandboxed, so a script in an SVG opened by its address never runs as studio's page.
+    return new Response(bodyOf(bytes), { headers: { ...NO_STORE, "Content-Type": IMAGES[path.split(".").pop()!.toLowerCase()]!, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
+  };
+
   return {
     // Whether theme.toml parses: the specimen comes from its build, so it is not read when it does not.
     state: () => ({ themeParsed: live.current().parsed }),
@@ -197,6 +218,8 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
         catch (error) { return new Response(error instanceof Error ? error.message : String(error), { status: 500, headers: NO_STORE }); }
         return file ? new Response(bodyOf(file.content), { headers: { ...NO_STORE, "Content-Type": "font/woff2" } }) : new Response("Not found", { status: 404 });
       }
+      const image = url.pathname.match(/^\/asset\/([^/]+)$/);
+      if (image) return asset(image[1]!, url.searchParams.get("mode"));
       const opened = url.pathname.match(/^\/file\/(.+)$/);
       if (!opened) return undefined;
       // Only a file an output wrote, as the receipt lists it, and only one inside the project: the route opens no other file.
