@@ -60,6 +60,17 @@ SPDX-License-Identifier: Apache-2.0
 .device[data-device="phone"] .chrome { position: absolute; z-index: 1; inset-block-start: 0.5rem; inset-inline-start: 50%; translate: -50% 0; pointer-events: none; background: oklch(12% 0 0); }
 .device[data-platform="ios"] .chrome { inline-size: 5.5rem; block-size: 1.5rem; border-radius: 999px; }
 .device[data-platform="android"] .chrome { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; }
+/* A project's own screen at a size of its own keeps its shape: its device hugs the scaled frame, centred in the pane. */
+.device[data-fixed] { justify-self: center; align-self: start; max-inline-size: none; inline-size: auto; }
+.device[data-fixed] .viewport { overflow: hidden; }
+/* Its column holds the device at the column's width, so the device fits the column rather than widen it. */
+.frame--screen { grid-template-columns: minmax(0, 1fr); }
+.frame--screen .size { color: var(--ink-2); font-size: 0.75rem; }
+.device[data-device="tablet"] { border: 0.75rem solid oklch(22% 0.005 70); border-radius: 1.5rem; background: oklch(22% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
+.device[data-device="tablet"] .viewport { border-radius: 0.5rem; }
+/* A television: a thin bezel, and a stand below it. */
+.device[data-device="tv"] { overflow: visible; margin-block-end: 1.25rem; border: 0.5rem solid oklch(18% 0.005 70); border-radius: 0.5rem; background: oklch(18% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
+.device[data-device="tv"]::after { content: ""; position: absolute; inset-block-start: calc(100% + 0.5rem); inset-inline-start: 50%; translate: -50% 0; inline-size: 30%; block-size: 0.75rem; border-radius: 0 0 0.375rem 0.375rem; background: oklch(28% 0.005 70); }
 
 /* A column's blend, above its device: the system it follows, then its stops, Fine-tune and See the values. */
 .frame figcaption .blend-slot { flex-basis: 100%; }

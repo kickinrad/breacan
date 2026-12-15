@@ -4,7 +4,8 @@
 
 // Preview: a panel that lists the components, the screens and each column's own previews, filtered by source, and a
 // compare bar over the columns. A column is a platform that is on (Web, iOS, Android), drawn in its device: a browser
-// for Web, a phone for iOS and Android. Above each sit the system it follows and its blend, folded while the blend
+// for Web, a phone for iOS and Android. A project's own screen is a column too, drawn whole at the size it names (a
+// phone, a tablet, a browser, or a 16:9 television) beside the platforms or other screens. Above each sit the system it follows and its blend, folded while the blend
 // is at theme: four stops, Fine-tune for its seven parts, and See the values for the side-by-side table. A change
 // writes breacan.config.ts and rebuilds (POST /api/blend), and every frame draws again.
 //
@@ -15,16 +16,20 @@
 //
 // Each column holds a frame per mode shown. The frames share studio's origin, so studio pins each to its mode
 // (data-theme on its root) and hides the rest of its page, and they scroll together. A frame draws at its size's width,
-// scaled to fit its column down to half; past that the columns stack. Project live is the project's own pages from its
-// dev server (--dev), another origin, so it shows its page as it is.
+// scaled to fit its column down to half; past that the columns stack. A screen's frame draws its mode itself
+// (?mode=<name>) and shows its whole page; it runs no script (`sandbox` with `allow-same-origin` alone), so studio can
+// read it for the inspector but the page can do nothing of its own. A screen with a size of its own keeps its shape,
+// scaled to fit both ways. Project live is the project's own pages from its dev server (--dev), another origin, so it
+// shows its page as it is.
 import { $, layerName, make, region, sourceBadge, status } from "/client/dom.js";
 import { go, href, moved } from "/client/route.js";
 
 export const order = 0;
 const HIDDEN = "data-studio-hidden";
-/** The widths a frame draws at, in CSS px: a phone's, a tablet's and a desktop's. */
-const SIZES = { phone: 390, tablet: 820, desktop: 1280 };
+/** The sizes the bar offers the browser, by the core's names for them (`state.viewports`). */
 const SIZE_NAMES = { phone: "Phone", tablet: "Tablet", desktop: "Desktop" };
+/** What a screen's size is called in its column's caption. */
+const VIEWPORT_NAMES = { ...SIZE_NAMES, tv: "TV" };
 // The smallest scale a frame draws at before the columns stack.
 const FLOOR = 0.5;
 const NARROW = "(max-width: 48rem)";
@@ -34,21 +39,43 @@ let state;
 
 // Each platform's column, in the bar's order.
 const platformsOf = (current) => current.columns.map((each) => each.platform);
-// The columns a project offers, in the bar's order: each platform's, then Project live's.
-const columnsOf = (current) => [...platformsOf(current), ...(current.dev ? ["project"] : [])];
+// A project's own screen's column, `screen:<name>` with the name escaped, so a list of columns splits at its commas.
+const SCREEN_COLUMN = "screen:";
+/** A project's own screen's frame, as the inspector names it, and as views/inspector/server.ts reads it. */
+export const SCREEN_FRAME = "screen.";
+const screensOf = (current) => (current.projectScreens ?? []).filter((each) => each.own);
+const screenColumn = (screen) => `${SCREEN_COLUMN}${encodeURIComponent(screen.name)}`;
+const screenOf = (column) => (column.startsWith(SCREEN_COLUMN) ? screensOf(state).find((each) => screenColumn(each) === column) : undefined);
+// The columns a project offers, in the bar's order: each platform's, each of its own screens, then Project live's.
+const columnsOf = (current) => [...platformsOf(current), ...screensOf(current).map(screenColumn), ...(current.dev ? ["project"] : [])];
+// The columns shown when the route names none: each platform's, or, with no platform on, each screen's.
+const defaultColumns = (current) => (platformsOf(current).length ? platformsOf(current) : screensOf(current).map(screenColumn));
 const columnOf = (column) => state.columns.find((each) => each.platform === column);
-// What a column is called: its platform, or Project live.
-const labelOf = (column) => (column === "project" ? "Project live" : columnOf(column)?.title ?? column);
+// What a column is called: its platform, its screen's title, or Project live.
+const labelOf = (column) => (column === "project" ? "Project live" : screenOf(column)?.title ?? columnOf(column)?.title ?? column);
 const previewOf = (name) => state.previews.find((each) => each.name === name);
 /** The columns the route shows: a column's own preview in that column alone, else those the route names, else every platform's. */
 export const columnsShown = (shown = route) => {
   if (shown?.view === "preview") return [previewOf(shown.name)?.column].filter(Boolean);
-  return shown?.cols ? shown.cols.split(",") : platformsOf(state);
+  return shown?.cols ? shown.cols.split(",") : defaultColumns(state);
 };
-/** The output whose renderer draws a column, which the inspector reads a frame's parts by; none for Project live or a column nothing draws. */
-export const drawerOf = (column) => columnOf(column)?.drawer;
-// The width a column's frame draws at: the browser's size, or a phone's.
-const widthOf = (column) => SIZES[column === "web" ? route?.size ?? "phone" : "phone"];
+/**
+ * The frame the inspector reads a column's parts by: the output whose renderer draws it, or a screen's own
+ * (`screen.<name>`); none for Project live or a column nothing draws.
+ */
+export const drawerOf = (column) => { const screen = screenOf(column); return screen ? `${SCREEN_FRAME}${screen.name}` : columnOf(column)?.drawer; };
+// The size a column's frame draws at, in CSS px: a screen's own, with its height, else the browser's size for Web or a
+// screen that names none, or a phone's. Only a size with a height keeps its shape.
+const sizeOf = (column) => {
+  const viewport = screenOf(column)?.viewport;
+  if (viewport !== undefined) return typeof viewport === "string" ? state.viewports[viewport] : viewport;
+  return { width: state.viewports[column === "web" || screenOf(column) ? route?.size ?? "phone" : "phone"].width };
+};
+const widthOf = (column) => sizeOf(column).width;
+// A screen's page in a mode, from the Project place's frames.
+const screenAddress = (column, mode) => `/screen/${encodeURIComponent(screenOf(column).name)}/?mode=${encodeURIComponent(mode)}`;
+// The device a screen's column draws: a phone, a tablet or a television by its size's name, else a browser.
+const deviceOf = (column) => { const viewport = screenOf(column)?.viewport; return ["phone", "tablet", "tv"].includes(viewport) ? viewport : "browser"; };
 const modesShown = () => (route.modes === "all" ? state.modes.map((each) => each.name) : [route.mode]);
 const casesOf = (name) => state.cases[name] ?? { axes: [], states: [], cases: [] };
 // Each chip a component offers: its axes' values, then its states.
@@ -69,14 +96,14 @@ const settleOwn = (current) => (asked) => {
     const named = asked.cols.split(",").filter(Boolean);
     for (const each of named) if (!columns.includes(each)) missed.push(["column", each]);
     const kept = columns.filter((each) => named.includes(each));
-    if (kept.length && kept.join() !== platformsOf(current).join()) own.cols = kept.join(",");
+    if (kept.length && kept.join() !== defaultColumns(current).join()) own.cols = kept.join(",");
   }
   if (asked.modes !== undefined) {
     if (asked.modes !== "all") missed.push(["mode choice", asked.modes]);
     else if (current.modes.length > 1) own.modes = "all";
   }
   if (asked.size !== undefined) {
-    if (!Object.hasOwn(SIZES, asked.size)) missed.push(["size", asked.size]);
+    if (!Object.hasOwn(SIZE_NAMES, asked.size)) missed.push(["size", asked.size]);
     else if (asked.size !== "phone") own.size = asked.size;
   }
   // A case another component has, such as one kept from the last, is no choice here, and the frames show every case.
@@ -137,7 +164,8 @@ const passes = (each, chosen, cases) => cases.axes.every((axis) => {
 // says so in its column's caption; a renderer that failed says why in the frame itself.
 const show = (iframe) => {
   const doc = documentOf(iframe);
-  if (!doc || !route || !VIEWS.includes(route.view)) return;
+  // A screen shows its whole page, in the mode its address names.
+  if (!doc || !route || !VIEWS.includes(route.view) || screenOf(iframe.dataset.platform)) return;
   if (state.modes.length > 1) doc.documentElement.dataset.theme = iframe.dataset.mode;
   if (!doc.getElementById("studio-view")) doc.head.append(Object.assign(doc.createElement("style"), { id: "studio-view", textContent: `[${HIDDEN}] { display: none !important; }` }));
   for (const each of doc.querySelectorAll(`[${HIDDEN}]`)) each.removeAttribute(HIDDEN);
@@ -191,8 +219,8 @@ let refreshState;
 const loaded = (iframe) => {
   const doc = documentOf(iframe);
   if (!doc) return;
-  // A frame that drew, or failed to, unlike the state last saw it: read the state again, so the panel says so.
-  if (doc.body.hasAttribute("data-error") !== state.undrawn.includes(iframe.dataset.platform)) refreshState?.();
+  // A platform's frame that drew, or failed to, unlike the state last saw it: read the state again, so the panel says so.
+  if (!screenOf(iframe.dataset.platform) && doc.body.hasAttribute("data-error") !== state.undrawn.includes(iframe.dataset.platform)) refreshState?.();
   show(iframe);
   iframe.contentWindow.addEventListener("scroll", () => follow(iframe), { passive: true });
   for (const listener of listeners) listener(iframe, doc, iframe.dataset.renderer);
@@ -200,23 +228,45 @@ const loaded = (iframe) => {
 
 // A frame draws at its size's width, scaled down to fit its pane but not below FLOOR, past which its pane scrolls, and
 // fills the pane's height. A transform scales it, as CSS zoom would, and keeps a click's point where the page's own hit
-// testing finds it.
+// testing finds it. A size with a height keeps its shape: the frame draws at both, scaled to fit the pane both ways,
+// and its device hugs it. Seen whole, it may scale below FLOOR, so it never makes the columns stack.
 const fit = (iframe) => {
-  const pane = iframe.parentElement;
+  const viewport = iframe.parentElement;
+  const pane = viewport.closest(".pane");
   // A hidden pane has no room to fit; it fits when it shows.
   if (!pane.clientWidth || !pane.clientHeight) return;
-  const width = widthOf(iframe.dataset.platform);
-  const scale = Math.max(FLOOR, Math.min(1, pane.clientWidth / width));
-  iframe.style.inlineSize = `${width}px`;
-  iframe.style.blockSize = `${pane.clientHeight / scale}px`;
-  iframe.style.transform = scale < 1 ? `scale(${scale})` : "";
+  const size = sizeOf(iframe.dataset.platform);
+  const draw = (width, height, scale) => {
+    iframe.style.inlineSize = `${width}px`;
+    iframe.style.blockSize = `${height}px`;
+    iframe.style.transform = scale < 1 ? `scale(${scale})` : "";
+  };
+  if (!size.height) {
+    viewport.style.inlineSize = viewport.style.blockSize = "";
+    const scale = Math.max(FLOOR, Math.min(1, viewport.clientWidth / size.width));
+    return draw(size.width, viewport.clientHeight / scale, scale);
+  }
+  // The room the device leaves its screen: the pane less its padding and mode line, and the device's border and chrome.
+  const device = viewport.parentElement;
+  const px = (value) => parseFloat(value) || 0;
+  const paneStyle = getComputedStyle(pane);
+  const deviceStyle = getComputedStyle(device);
+  const chrome = device.querySelector(".chrome");
+  const width = pane.clientWidth - px(paneStyle.paddingInlineStart) - px(paneStyle.paddingInlineEnd) - px(deviceStyle.borderInlineStartWidth) - px(deviceStyle.borderInlineEndWidth);
+  const height = pane.clientHeight - pane.querySelector(".mode").offsetHeight - px(paneStyle.paddingBlockEnd) - px(deviceStyle.borderBlockStartWidth) - px(deviceStyle.borderBlockEndWidth)
+    - (getComputedStyle(chrome).position === "absolute" ? 0 : chrome.offsetHeight) - px(deviceStyle.marginBlockEnd);
+  const scale = Math.min(1, width / size.width, height / size.height);
+  if (!(scale > 0)) return;
+  viewport.style.inlineSize = `${size.width * scale}px`;
+  viewport.style.blockSize = `${size.height * scale}px`;
+  draw(size.width, size.height, scale);
 };
 const fitting = new ResizeObserver((entries) => { for (const entry of entries) { const iframe = entry.target.querySelector("iframe[data-platform]"); if (iframe) fit(iframe); } });
 // The columns stack as rows when side by side they would scale a frame below FLOOR.
 const stack = () => {
   const frames = $("frames");
   const columns = Number(frames.style.getPropertyValue("--columns")) || 1;
-  const width = Math.max(SIZES.phone, ...columnsShown().map(widthOf));
+  const width = Math.max(state.viewports.phone.width, ...columnsShown().filter((column) => !sizeOf(column).height).map(widthOf));
   frames.toggleAttribute("data-stacked", columns > 1 && frames.clientWidth / columns < width * FLOOR);
 };
 const stacking = new ResizeObserver(() => stack());
@@ -225,27 +275,40 @@ const stacking = new ResizeObserver(() => stack());
 const columnFigure = (column) => {
   const found = $("frames").querySelector(`figure[data-frame="${CSS.escape(column)}"]`);
   if (found) return found;
+  const screen = screenOf(column);
   const caption = make("figcaption", {}, make("strong", { text: labelOf(column) }),
-    ...(column === "project" ? [make("span", { class: "address", text: state.dev })] : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true }), make("div", { class: "blend-slot" })]));
-  const figure = make("figure", { class: `frame${column === "project" ? " frame--project" : ""}`, "data-frame": column }, caption);
+    ...(column === "project" ? [make("span", { class: "address", text: state.dev })]
+      : screen ? [make("span", { class: "size", text: sizeText(screen.viewport) })]
+        : [make("span", { class: "source" }), make("span", { class: "missing", hidden: true }), make("div", { class: "blend-slot" })]));
+  const figure = make("figure", { class: `frame${column === "project" ? " frame--project" : screen ? " frame--screen" : ""}`, "data-frame": column }, caption);
   if (column === "project") figure.append(make("div", { class: "pane" }, make("iframe", { src: state.dev, title: "Project live" })));
   $("frames").append(figure);
   return figure;
 };
-// A column's pane for its `index`th mode, made when first shown.
-const paneOf = (figure, index) => {
+// A screen's size in its column's caption: its name and its width and height, or that it takes the bar's Size.
+const sizeText = (viewport) => {
+  if (viewport === undefined) return "At the Size chosen";
+  const { width, height } = typeof viewport === "string" ? state.viewports[viewport] : viewport;
+  return `${typeof viewport === "string" ? `${VIEWPORT_NAMES[viewport]}, ` : ""}${width} × ${height}`;
+};
+// A column's pane for its `index`th mode, made when first shown with that mode.
+const paneOf = (figure, index, mode) => {
   const panes = figure.querySelectorAll(".pane");
   if (panes[index]) return panes[index];
   const column = figure.dataset.frame;
-  const iframe = make("iframe", { src: `/platform/${encodeURIComponent(column)}/`, "data-platform": column, "data-renderer": drawerOf(column), onload: (event) => loaded(event.target) });
-  // The device the column's platform runs on, drawn in CSS: a browser's bar for Web, a phone's body for iOS and Android.
-  const browser = column === "web";
-  const device = make("div", { class: "device", "data-device": browser ? "browser" : "phone", "data-platform": column },
-    make("div", { class: "chrome", "aria-hidden": "true" }, ...(browser ? [make("span", { class: "dots" }), make("span", { class: "url" })] : [])),
+  const screen = screenOf(column);
+  // A screen's frame runs no script: `allow-same-origin` alone lets studio read its page, as it reads a platform's.
+  const iframe = make("iframe", { src: screen ? screenAddress(column, mode) : `/platform/${encodeURIComponent(column)}/`, ...(screen && { sandbox: "allow-same-origin" }),
+    "data-platform": column, "data-renderer": drawerOf(column), onload: (event) => loaded(event.target) });
+  // The device the column runs on, drawn in CSS: a browser's bar for Web, a phone's body for iOS and Android, and for a
+  // screen the device its size names.
+  const kind = screen ? deviceOf(column) : column === "web" ? "browser" : "phone";
+  const device = make("div", { class: "device", "data-device": kind, "data-platform": column, "data-fixed": Boolean(screen && sizeOf(column).height) },
+    make("div", { class: "chrome", "aria-hidden": "true" }, ...(kind === "browser" ? [make("span", { class: "dots" }), make("span", { class: "url" })] : [])),
     make("div", { class: "viewport" }, iframe));
   const pane = make("div", { class: "pane" }, make("p", { class: "mode" }), device);
   figure.append(pane);
-  fitting.observe(pane.querySelector(".viewport"));
+  fitting.observe(pane);
   return pane;
 };
 
@@ -514,8 +577,10 @@ export const update = (next, page) => {
     figure.style.order = String(order.indexOf(column));
     if (column === "project") continue;
     modes.forEach((mode, index) => {
-      const pane = paneOf(figure, index);
+      const pane = paneOf(figure, index, mode);
       const iframe = pane.querySelector("iframe");
+      // A screen draws its mode itself, so its frame loads the page for the mode the pane shows.
+      if (screenOf(column) && iframe.getAttribute("src") !== screenAddress(column, mode)) iframe.src = screenAddress(column, mode);
       // A blend can change which output draws the column; the next load draws with it.
       if (drawerOf(column)) iframe.dataset.renderer = drawerOf(column); else delete iframe.dataset.renderer;
       pane.querySelector(".mode").textContent = modes.length > 1 ? mode : "";
