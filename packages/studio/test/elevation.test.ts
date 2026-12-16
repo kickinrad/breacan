@@ -40,8 +40,8 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   const dusk = "color(srgb 0.101961 0.137255 0.494118";
   for (const { shadow } of drawn.levels) expect(shadow).toMatch(/^color\(srgb [\d. ]+\/ 0\.3\) [^,]+, color\(srgb [\d. ]+\/ 0\.15\) [^,]+$/);
   expect(drawn.levels[3]!.shadow).toBe(`${dusk} / 0.3) 0px 1px 3px 0px, ${dusk} / 0.15) 0px 4px 8px 3px`);
-  // Material raises a card to level 1 (md.comp.elevated-card.container-elevation).
-  expect(drawn.card).toBe(drawn.levels[1]!.shadow);
+  // The card is Material's outlined card: its outline, and no shadow (md.comp.outlined-card.container-elevation, level 0).
+  expect(drawn.card).toBe("none");
   // A colour change takes the default effects spring and the switch's thumb the fast spatial one, which overshoots.
   // Chrome gives each linear() stop its place, as in `linear(0 0%, 0.004 1%, …)`; the thumb lists one per property.
   const stops = (easing: string) => (easing.match(/^linear\(([^)]+)\)/)?.[1] ?? "").split(", ").map((stop) => Number.parseFloat(stop));
@@ -52,7 +52,7 @@ test("the Material frame shows elevation levels 0 to 5 as distinct two-layer sha
   expect(Math.max(...stops(drawn.thumb))).toBeGreaterThan(1);
 });
 
-test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised card, and no motion when reduced", async () => {
+test("the standalone Material files load after the theme's tokens.css and win: one red, the page's, a raised dialog, and no motion when reduced", async () => {
   // The fixture starts from tartan, so its tokens.css with Web on the theme has no --md-sys-color-shadow and its own red.
   // With Web at Material's colour, the red in Material's components.css and md-sys.css, which the Web output writes, is Material's, harmonized toward the theme's primary
   // (docs/blend.md). Web's one blend reaches tokens.css too, so the theme's comes from a build with Web on the theme.
@@ -73,7 +73,7 @@ test("the standalone Material files load after the theme's tokens.css and win: o
   expect(red).toMatch(/^#[0-9a-f]{6}$/);
   expect(tokens).not.toContain(`--color-status-danger-default: ${red};`);
   const page = await browser.newPage();
-  await page.setContent(`<!doctype html><style>${tokens}\n${components}\n${sys}</style><button class="bc-button bc-button--danger">Delete</button><article class="bc-card">Card</article><label class="bc-switch"><input class="bc-switch__track" type="checkbox" role="switch"></label>`);
+  await page.setContent(`<!doctype html><style>${tokens}\n${components}\n${sys}</style><button class="bc-button bc-button--danger">Delete</button><article class="bc-card">Card</article><article class="bc-dialog">Dialog</article><label class="bc-switch"><input class="bc-switch__track" type="checkbox" role="switch"></label>`);
   const drawn = () => page.evaluate(() => {
     const hex = (rgb: string) => `#${rgb.match(/\d+/g)!.slice(0, 3).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
     const thumb = getComputedStyle(document.querySelector(".bc-switch__track")!, "::before");
@@ -81,14 +81,16 @@ test("the standalone Material files load after the theme's tokens.css and win: o
       button: hex(getComputedStyle(document.querySelector(".bc-button")!).backgroundColor),
       error: getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-error").trim(),
       card: getComputedStyle(document.querySelector(".bc-card")!).boxShadow,
+      dialog: getComputedStyle(document.querySelector(".bc-dialog")!).boxShadow,
       duration: thumb.transitionDuration, easing: thumb.transitionTimingFunction,
     };
   });
   const normal = await drawn();
   expect(normal.button).toBe(red);
   expect(normal.error).toBe(root("md-sys-color-error")!);
-  // Material's shadow, black at 30% and 15%, at level 1: the tartan base's raised height is 1px.
-  expect(normal.card).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 2px 0px, color(srgb 0 0 0 / 0.15) 0px 1px 3px 1px");
+  // Material's shadow, black at 30% and 15%, at level 3: the tartan base's overlay height is 6px. The card is outlined, not raised.
+  expect(normal.dialog).toBe("color(srgb 0 0 0 / 0.3) 0px 1px 3px 0px, color(srgb 0 0 0 / 0.15) 0px 4px 8px 3px");
+  expect(normal.card).toBe("none");
   expect(normal.duration).not.toMatch(/^0s/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const reduced = await drawn();

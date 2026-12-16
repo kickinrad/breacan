@@ -77,7 +77,7 @@ The md.sys files also hold the rest of `md.sys`: the type scale, shape, motion (
 
 It is the core's web layer for the component spec, since the base publishes Material's values for those tokens, with one Material layer over it for what a token cannot say. Each rule cites the Material 3 token or page it follows. The layer covers the pressed shape morph of a button, the filter chip's check, and the checkbox and radio halos. It also covers the outlined field's notched label and 2px focus border, and the primary tab's rounded indicator.
 
-A raised part, such as a card, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels.
+A raised part, such as a dialog, draws Material's two shadows for its height. The key shadow is `md.sys.color.shadow` at 30%, and the ambient one at 15%. They are exact at each level, `md.sys.elevation.level0` to `level5`, and straight between two levels. The card is Material's outlined card: its outline, and no shadow.
 
 Where Web's blend takes Material's motion, transitions take M3 Expressive's springs. A colour change takes the default effects spring, and the switch's thumb the fast spatial one. Under `prefers-reduced-motion: reduce` every change lands at once, and the thumb drops its overshoot.
 

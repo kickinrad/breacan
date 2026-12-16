@@ -73,8 +73,10 @@ test("the page keeps the renderer contract: static specimens, a data-theme pin f
 
 test("the stylesheet raises each part on Material's two-layer shadows and moves on M3 Expressive's springs", () => {
   const sheet = read("docs/playground/components.css");
-  for (const part of [".bc-card", ".bc-dialog", ".bc-select .bc-select__field::picker(select)"]) expect(sheet).toContain(`\n${part} { box-shadow: 0 calc(`);
-  // A card's level 1, 1px high, is material-web's 0 1px 2px key and 0 1px 3px 1px ambient shadows.
+  for (const part of [".bc-dialog", ".bc-select .bc-select__field::picker(select)"]) expect(sheet).toContain(`\n${part} { box-shadow: 0 calc(`);
+  // The card is Material's outlined card, flat at md.comp.outlined-card.container-elevation (level 0) under its outline.
+  expect(sheet).not.toContain("\n.bc-card { box-shadow:");
+  // Level 1, 1px high, is material-web's 0 1px 2px key and 0 1px 3px 1px ambient shadows.
   expect(shadowCss("1px")).toContain("color-mix(in srgb, var(--md-sys-color-shadow) 30%, transparent), 0 ");
   const effects = tokenAt("md.sys.motion.spring.expressive.default.effects.stiffness").$value;
   expect(effects).toBe(1600);
@@ -110,7 +112,8 @@ test("the base publishes Material's lengths for the spec's tokens: each key is a
   expect(sheet).toContain("--comp-switch-track-height: 32px;");
   expect(sheet).toContain("--comp-button-root-height: 40px;");
   expect(sheet).toContain("--comp-button-root-corner: var(--corner-full);");
-  expect(sheet).toContain("--comp-card-root-elevation: var(--elevation-raised);");
+  expect(sheet).toContain("--comp-card-root-border-width: 1px;");
+  expect(sheet).not.toContain("--comp-card-root-elevation");
   expect(sheet).toContain("--comp-text-field-input-corner: 4px;");
   expect(sheet).toContain("--comp-tabs-tab-height: 48px;");
 });
