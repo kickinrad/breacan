@@ -25,6 +25,11 @@ export const FACES: Record<string, string> = {
   "PT Mono": "@fontsource/pt-mono",
 };
 
+// The stylesheet each face loads from its package, when not the package's default `index.css` (the weight axis alone).
+// Material Symbols loads `fill.css`, its weight and FILL face, so `font-variation-settings: "FILL" 1` draws an icon
+// filled (https://fontsource.org/fonts/material-symbols-outlined/install, https://developers.google.com/fonts/docs/material_symbols).
+const SHEETS: Record<string, string> = { "Material Symbols Outlined": "fill.css" };
+
 // The families a stylesheet resolves without a file: CSS's generic families and the system-font keywords.
 const VIEWERS = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+|math|emoji|fangsong|-apple-system|blinkmacsystemfont)$/i;
 
@@ -44,7 +49,7 @@ const find = (pkg: string, place: string): string | undefined => {
   }
 };
 
-// One package's faces, read once per process and folder: its default stylesheet (the weight axis), with each font
+// One package's faces, read once per process and folder: its stylesheet (`SHEETS`, else the weight axis), with each font
 // file's url as `{dir}/<file>`, and the files it names by their own names. Undefined when `from` cannot resolve it.
 const loaded = new Map<string, Loaded | undefined>();
 const load = (family: string, from: string, also: string): Loaded | undefined => {
@@ -55,13 +60,14 @@ const load = (family: string, from: string, also: string): Loaded | undefined =>
   // A missing package is not remembered, so one added later (`bun add`) is found by a studio that is already open.
   if (!root) return undefined;
   const files: Loaded["files"] = [];
-  const css = readFileSync(join(root, "index.css"), "utf8")
+  const sheet = SHEETS[family] ?? "index.css";
+  const css = readFileSync(join(root, sheet), "utf8")
     .replace(/font-family: '[^']+';/g, `font-family: ${JSON.stringify(family)};`)
     .replace(/url\(\.\/files\/([^)]+)\)/g, (_, file: string) => {
       files.push({ name: file, content: readFileSync(join(root, "files", file)) });
       return `url({dir}/${file})`;
     });
-  if (!files.length) throw new Error(`fonts: ${pkg}'s index.css names no font file`);
+  if (!files.length) throw new Error(`fonts: ${pkg}'s ${sheet} names no font file`);
   // The OFL travels with the font: the package's LICENSE holds its copyright line and the licence text.
   const faces = { pkg, license: readFileSync(join(root, "LICENSE"), "utf8"), css, files };
   loaded.set(key, faces);
@@ -86,10 +92,18 @@ export const facesOf = (families: string[], dir: string, from: string, also = im
   };
 };
 
-/** Each face the theme's resolutions name: every family of the font roles, and the icon set. */
-export const familiesOf = (tokens: Token[]): string[] => [...new Set(tokens
-  .filter((token) => (token.type === "fontFamily" && token.path.startsWith("font.")) || token.path === "icon.set")
-  .flatMap((token) => [token.value as string | string[]].flat()))];
+/** The face a font stack loads from the files the core serves: its first served face. The families behind it are
+ * fallbacks the viewer has, so a stack such as `["Google Sans Flex", "Roboto", "sans-serif"]` serves Google Sans Flex
+ * alone. Undefined when the stack names no served face. */
+export const servedOf = (stack: string | string[]): string | undefined => [stack].flat().find((family) => Object.hasOwn(FACES, family));
+
+/** Each face the theme's resolutions serve: the first served face of each font role's stack, and the icon set. */
+export const familiesOf = (tokens: Token[]): string[] => [...new Set(tokens.flatMap((token) => {
+  if (token.path === "icon.set") return [token.value as string | string[]].flat();
+  if (token.type !== "fontFamily" || !token.path.startsWith("font.")) return [];
+  const served = servedOf(token.value as string | string[]);
+  return served ? [served] : [];
+}))];
 
 /**
  * What a build writes for the faces `tokens` name: `fonts.css` and the font files in `path`, and each package's OFL
