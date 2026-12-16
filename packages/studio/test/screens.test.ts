@@ -6,7 +6,7 @@
 // browser, side by side at their own sizes; a click on a card one of them marks opens the inspector, whose edit writes
 // theme.toml and redraws both; and each screen's frame runs no script.
 import { expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { breacan, here, open, project, read, route, setup, studio } from "./harness.ts";
@@ -161,5 +161,36 @@ test("a screen's anatomy is read from its page, and an unknown screen or a broke
   // A column the project has no screen for is dropped from the address.
   await page.goto(`${url}#view=component&name=card&cols=screen%3Anope,screen%3Atv`);
   await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("cols") === "screen:tv");
+  await page.close();
+});
+
+test("a screen redraws when a file it reads changes, without a build", async () => {
+  // The screen draws its own page and stylesheet, read from the project through the part's read().
+  const dir = home(`import { defineAddon } from "breacan";
+export default defineAddon({
+  name: "home", own: true, parts: [],
+  screens: [{ name: "tv", title: "Living room", viewport: "tv", page: async ({ read }) => ({
+    html: (await read("design/screens/tv.html")).replace("/* css */", await read("design/screens/tv.css")),
+  }) }],
+});
+`);
+  mkdirSync(join(dir, "design/screens"), { recursive: true });
+  writeFileSync(join(dir, "design/screens/tv.html"), '<!doctype html><html lang="en"><head><meta charset="utf-8"><style>/* css */</style></head><body><p class="note">First</p></body></html>');
+  writeFileSync(join(dir, "design/screens/tv.css"), ".note { color: rgb(255, 0, 0); }");
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=card&cols=screen%3Atv`);
+  const drawn = (text: string, colour: string) => page.waitForFunction(([text, colour]) => {
+    const doc = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="screen.tv"]')?.contentDocument;
+    const note = doc?.readyState === "complete" ? doc.querySelector(".note") : null;
+    return note?.textContent === text && getComputedStyle(note).color === colour;
+  }, [text, colour] as const, { timeout: 10_000 });
+  await drawn("First", "rgb(255, 0, 0)");
+  // Editing the page and then the stylesheet redraws the frame each time: no build, and theme.toml untouched.
+  const theme = read(dir, "theme.toml");
+  writeFileSync(join(dir, "design/screens/tv.html"), read(dir, "design/screens/tv.html").replace("First", "Second"));
+  await drawn("Second", "rgb(255, 0, 0)");
+  writeFileSync(join(dir, "design/screens/tv.css"), ".note { color: rgb(0, 0, 255); }");
+  await drawn("Second", "rgb(0, 0, 255)");
+  expect(read(dir, "theme.toml")).toBe(theme);
   await page.close();
 });
