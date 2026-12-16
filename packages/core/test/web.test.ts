@@ -146,6 +146,18 @@ test("every component maps to Material and Apple, with a cite or a note", () => 
   expect(share("apple")).toBeGreaterThanOrEqual(0.5);
 });
 
+test("no part draws a hairline border and a drop shadow together", () => {
+  // A thin border under a wide shadow reads as two edges (Impeccable's gpt-thin-border-wide-shadow): a part is either
+  // outlined or raised, in every combination.
+  const tokens = componentTokens().filter((token) => !token.states.length);
+  const byPath = new Map(tokens.map((token) => [token.path, token]));
+  const valueOf = (token: (typeof tokens)[number]): string | undefined => (token.alias ? valueOf(byPath.get(token.alias)!) : token.value);
+  const both = Object.values(Object.groupBy(tokens, (token) => `${token.component} ${token.part} ${JSON.stringify(token.combo)}`))
+    .filter((group) => group!.some((token) => token.property === "elevation") && group!.some((token) => token.property === "border-width" && valueOf(token) !== "0px"))
+    .map((group) => `${group![0]!.component}.${group![0]!.part} ${JSON.stringify(group![0]!.combo)}`);
+  expect(both).toEqual([]);
+});
+
 test("every colour the spec draws reads on its background by the role data's pairs", () => {
   // A text pair's colour must list its background; a border pair is only one whose role has contrast data.
   const broken = drawnPairs().filter(({ color, background }) => !roleAt(color.role)?.contrast?.on.includes(background.role)).map(({ at, color, background }) => `${at}: ${color.role} on ${background.role}`);
