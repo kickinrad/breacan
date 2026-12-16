@@ -75,12 +75,24 @@ test("each frame loads its faces, keeps each style's tracking, and Material draw
     expect(icon.family).toBe('"Material Symbols Outlined"');
     expect(icon.wide, icon.name!).toBeLessThanOrEqual(icon.size);
   }
+  // The face has its FILL axis (issue #333): one glyph draws differently at "FILL" 1 than at "FILL" 0.
+  await material.evaluate(() => {
+    const glyph = Object.assign(document.createElement("span"), { id: "fill-probe", textContent: "home" });
+    glyph.style.cssText = 'position: fixed; inset: 0 auto auto 0; z-index: 9999; font: 48px "Material Symbols Outlined"; font-feature-settings: "liga"; background: white; color: black';
+    document.body.append(glyph);
+  });
+  const glyph = material.locator("#fill-probe");
+  const drawn = async (fill: number) => {
+    await glyph.evaluate((element, fill) => { (element as HTMLElement).style.fontVariationSettings = `"FILL" ${fill}`; }, fill);
+    return glyph.screenshot();
+  };
+  expect(Buffer.compare(await drawn(0), await drawn(1))).not.toBe(0);
   // Web follows the foundation, which is no system, so its frame keeps the theme's own icons, not Material's.
   expect(await web.evaluate(() => getComputedStyle(document.querySelector(".bc-icon")!).fontFamily)).not.toContain("Material Symbols");
 
   // A font file is served beside the framed page: a column's, and an output's that the Theme page draws.
   const files = await page.evaluate(async () => Promise.all(["/platform/android/", "/frame/material/"].map(async (folder) => {
-    const response = await fetch(`${folder}fonts/material-symbols-outlined-latin-wght-normal.woff2`);
+    const response = await fetch(`${folder}fonts/material-symbols-outlined-latin-fill-normal.woff2`);
     return { status: response.status, type: response.headers.get("content-type") };
   })));
   expect(files).toEqual([{ status: 200, type: "font/woff2" }, { status: 200, type: "font/woff2" }]);
