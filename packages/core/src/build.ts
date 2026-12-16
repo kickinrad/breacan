@@ -638,8 +638,17 @@ const entries = (project: Project, field: "panel" | "screen"): PanelEntry[] => {
 
 // One draw of a panel or screen, an output's or one an own addon lists itself, in the mode named, from the project as
 // `build` would give it.
-const draw = async (project: Project, field: "panel" | "screen", name: string, mode: string | undefined) => {
-  const { parts, contextFor, theme } = await machine(project);
+const draw = async (project: Project, field: "panel" | "screen", name: string, mode: string | undefined) => (await drawRead(project, field, name, mode)).page;
+
+/**
+ * One draw of a panel or screen, as `CommandContext.panel` and `screen` give it, with every project file the draw
+ * read, from the project root: theme.toml, its kits and the config, each file a part read to resolve the theme, and
+ * each the page asked for through `read()`, one that was not there included. Studio redraws a page when one of them
+ * changes.
+ */
+export const drawRead = async (project: Project, field: "panel" | "screen", name: string, mode: string | undefined): Promise<{ page: ScreenPage; reads: string[] }> => {
+  const { parts, contextFor, theme, inputs } = await machine(project);
+  const asked: string[] = [];
   const listed = project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((page) => ({ page, addon })));
   const ownEntry = listed.find((each) => each.page.name === name);
   const found = ownEntry ? undefined : parts.find((each) => each.name === name);
@@ -651,13 +660,13 @@ const draw = async (project: Project, field: "panel" | "screen", name: string, m
   if (!drawn) throw new Error(`${where} was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
   // A page calls its own writer code; output() would make it wait on itself.
   const base = contextFor(ownEntry?.addon ?? found!);
-  const context = { ...base, mode: drawn, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name && found ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
+  const context = { ...base, mode: drawn, read: (path: string) => { asked.push(path); return base.read(path); }, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name && found ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
   const page: ScreenPage = await Promise.resolve().then(() => own.page(context)).catch((error) => {
     throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   });
   checkPage(where, field === "screen" ? "{ html, files?, anatomy? }" : "{ html, files? }", page);
   if (field === "screen" && page.anatomy !== undefined) checkScreenAnatomy(where, page.anatomy, page.html);
-  return page;
+  return { page, reads: [...new Set([...inputs, ...asked])] };
 };
 
 // A system's renderer's page, drawing `platform`, which must be on and in its draws; with none, the first it draws that is on.

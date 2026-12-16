@@ -168,8 +168,10 @@ export const openLive = async (context: CommandContext<Record<string, never>>) =
     if (configError !== undefined) return [{ kind: "build", id: "build", message: configError }];
     return (await context.report()).problems;
   };
+  // A file a page drew from changed with no build to follow: every open page loads its frames again.
+  const changed = () => send("reload", {});
   // Takes the text on disk as the text studio built from, after a write the watcher need not rebuild.
   const adopt = async () => { known = await readFile(themeFile, "utf8"); };
 
-  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, review, adopt, fail: report, serial, built, refresh, write, events };
+  return { context, themeFile, file, current: () => current, problem: () => problem, fresh, review, adopt, fail: report, serial, built, refresh, changed, write, events };
 };
