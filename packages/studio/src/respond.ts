@@ -29,6 +29,7 @@ export interface Studio {
   context: CommandContext<Record<string, never>>;
   live: Live;
   dev?: string;
+  addons?: string[];
 }
 
 /**

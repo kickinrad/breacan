@@ -269,6 +269,31 @@ export default defineAddon({
 
 `screens()` lists `{ name, title, own?, viewport? }` for each screen and runs none, so studio knows each one's size before it draws. `screen(name, mode?)` returns its page, `anatomy` included, and fails as `panel()` does. It also fails for an anatomy table that breaks these rules, naming the screen and the component, part or mark at fault.
 
+For HTML and CSS screens built on the Web output, `webScreen` from `breacan/web` wraps the boilerplate:
+
+```ts
+import { resolve } from "node:path";
+import { defineAddon } from "breacan";
+import { webScreen } from "breacan/web";
+
+export default defineAddon({
+  name: "my-app", own: true, parts: [],
+  screens: [
+    webScreen({
+      name: "home", title: "Home", viewport: "desktop",
+      root: resolve(import.meta.dirname, ".."),
+      html: "design/screens/home.html",
+      css: ["design/screens/shared.css", "design/screens/home.css"],
+      assets: { mark: "mark.svg" },
+    }),
+  ],
+});
+```
+
+`webScreen` links the Web output's stylesheets in cascade order: `fonts.css` when present, the theme stylesheet, system web stylesheets such as `md-sys.css`, and `components.css`. It reads local `html` and `css` files through `context.read()`, so studio reloads the screen live on edits. It also extracts the anatomy table from `data-component` marks via `anatomyTable()`, merged with any `anatomy` override.
+
+`html` may also be a function of `PanelContext`, and `files` adds extra served files. `assets` (`true` or a `{ [key]: path }` map) serves brand assets from `context.theme.assets` via `context.readBytes()`, including mode-specific files and assets from a kit package. It replaces `{{<key>.src}}`, `{{<key>.alt}}`, `{{asset.<key>.src}}` and `{{asset.<key>.alt}}` in HTML and CSS. Set `root` (such as `resolve(import.meta.dirname, "..")`) so relative paths resolve against the addon's project when loaded with `breacan studio --addon`.
+
 ### Helpers
 
 A base and an output both get three helpers:

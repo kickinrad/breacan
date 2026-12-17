@@ -240,11 +240,25 @@ const optionsOf = (addon: Addon, given: Record<string, unknown> = {}, listed: st
   return options;
 };
 
+const loadAddonModule = async (root: string, path: string, version?: number): Promise<Addon> => {
+  const file = resolve(root, path);
+  if (!existsSync(file)) throw new Error(`--addon ${path}: file not found (${file})`);
+  let module;
+  try { module = await import(version === undefined ? pathToFileURL(file).href : `${file}?version=${version}`); }
+  catch (error) { throw new Error(`--addon ${path} did not load: ${(error as Error).message}`, { cause: error }); }
+  const addon = module.default;
+  if (!isTable(addon) || typeof addon.name !== "string" || !Array.isArray(addon.parts)) {
+    throw new Error(`--addon ${path} must export default defineAddon({ name, parts, ... })`);
+  }
+  return addon as unknown as Addon;
+};
+
 /**
  * The project at `cwd`, from its config. `version` reads the config again in a process that already loaded it. The files the
- * config imports are not read again.
+ * config imports are not read again. `extraAddons` loads additional addon modules by path for this session without
+ * touching `breacan.config.ts`.
  */
-export const loadProject = async (cwd: string, version?: number): Promise<Project> => {
+export const loadProject = async (cwd: string, version?: number, extraAddons?: string[]): Promise<Project> => {
   const root = findRoot(cwd);
   const file = join(root, CONFIG);
   let config: Config = {};
@@ -256,7 +270,8 @@ export const loadProject = async (cwd: string, version?: number): Promise<Projec
     catch (error) { throw new Error(`${CONFIG} did not load: ${(error as Error).message}`, { cause: error }); }
     config = checkConfig(module.default);
   }
-  const addons = [builtins, ...(config.addons ?? [])];
+  const extra = extraAddons?.length ? await Promise.all(extraAddons.map((each) => loadAddonModule(root, each, version))) : [];
+  const addons = [builtins, ...(config.addons ?? []), ...extra];
   checkAddons(addons);
   for (const name of Object.keys(config.options ?? {})) {
     if (!addons.some((addon) => addon.name === name)) throw new Error(`${CONFIG}: options names "${name}", which is not an addon here (addons: ${addons.map((addon) => addon.name).join(", ")})`);

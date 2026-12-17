@@ -22,6 +22,7 @@ The core's command line and its lint rules.
 | `action [<name>]` | Lists the project's actions, or runs one once a person says yes (see [Action](commands.md#action)). |
 | `blend [<platform>] [<change>…]` | Shows each platform's blend, or sets which parts take its design system's values, then builds (see [Blend](blend.md#set-a-blend)). |
 | `lint` | Flags hand-typed values, and breaches of a data rules file (see [Lint](commands.md#lint)). |
+| `studio` | Serves the local preview and editor (`@breacan/studio`, with `--port`, `--dev` and repeatable `--addon`; see [Studio](studio.md)). |
 
 `breacan init` takes `--name` (default: the folder's name), `--from`, `--foundation`, `--addons` (comma-separated, default `studio,design-md`, or `none`) and `--yes` (take every default). With no terminal to ask on, a prompt takes its default as `--yes` does.
 

@@ -6,10 +6,11 @@
 // browser, side by side at their own sizes; a click on a card one of them marks opens the inspector, whose edit writes
 // theme.toml and redraws both; and each screen's frame runs no script.
 import { expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
-import { breacan, here, open, project, read, route, setup, studio } from "./harness.ts";
+import { breacan, core, here, open, project, read, route, setup, studio } from "./harness.ts";
 
 setup();
 
@@ -193,4 +194,111 @@ export default defineAddon({
   await drawn("Second", "rgb(0, 0, 255)");
   expect(read(dir, "theme.toml")).toBe(theme);
   await page.close();
+});
+
+test("webScreen renders with automatic anatomy and live-reloads on HTML and CSS edits", async () => {
+  const dir = home(`import { defineAddon } from "breacan";
+import { webScreen } from "breacan/web";
+export default defineAddon({
+  name: "home", own: true, parts: [],
+  screens: [
+    webScreen({
+      name: "app",
+      title: "App Home",
+      viewport: "desktop",
+      html: "design/screens/app.html",
+      css: ["design/screens/shared.css", "design/screens/app.css"],
+    }),
+  ],
+});
+`);
+  mkdirSync(join(dir, "design/screens"), { recursive: true });
+  writeFileSync(join(dir, "design/screens/app.html"), '<article class="bc-card" data-component="card" data-variant="" data-state=""><h3 class="bc-card__headline">First</h3><p class="bc-card__supporting">Ready</p></article>');
+  writeFileSync(join(dir, "design/screens/shared.css"), "body { margin: 0; padding: 16px; }");
+  writeFileSync(join(dir, "design/screens/app.css"), ".bc-card .bc-card__supporting { color: rgb(255, 0, 0); }");
+
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=component&name=card&cols=screen%3Aapp`);
+  const drawn = (headline: string, colour: string) => page.waitForFunction(([headline, colour]) => {
+    const doc = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="screen.app"]')?.contentDocument;
+    const h = doc?.readyState === "complete" ? doc.querySelector(".bc-card__headline") : null;
+    const p = doc?.querySelector(".bc-card__supporting");
+    return h?.textContent === headline && p != null && getComputedStyle(p).color === colour;
+  }, [headline, colour] as const, { timeout: 10_000 });
+
+  await drawn("First", "rgb(255, 0, 0)");
+  // Automatic anatomy: clicking the card opens Studio's inspector on card.root.
+  const frame = (await (await page.$('iframe[data-renderer="screen.app"]'))!.contentFrame())!;
+  await frame.click(".bc-card", { position: { x: 8, y: 8 } });
+  await page.waitForFunction(() => location.hash.includes("part=root"));
+  expect(await page.textContent("#inspect-heading")).toBe("card root");
+
+  // Live reload on HTML and CSS edits without touching theme.toml.
+  const theme = read(dir, "theme.toml");
+  writeFileSync(join(dir, "design/screens/app.html"), read(dir, "design/screens/app.html").replace("First", "Updated"));
+  await drawn("Updated", "rgb(255, 0, 0)");
+  writeFileSync(join(dir, "design/screens/app.css"), ".bc-card .bc-card__supporting { color: rgb(0, 128, 0); }");
+  await drawn("Updated", "rgb(0, 128, 0)");
+  expect(read(dir, "theme.toml")).toBe(theme);
+  await page.close();
+});
+
+test("breacan studio --addon loads an external app's screens cleanly with live reload and no config edit", async () => {
+  const kitDir = project();
+  expect(breacan(kitDir, "build")).toEqual({ exitCode: 0, out: expect.any(String) });
+  const configBefore = read(kitDir, "breacan.config.ts");
+
+  const external = mkdtempSync(join(tmpdir(), "breacan-consumer-app-"));
+  try {
+    mkdirSync(join(external, "design/screens"), { recursive: true });
+    mkdirSync(join(external, "node_modules"), { recursive: true });
+    symlinkSync(core, join(external, "node_modules/breacan"));
+    writeFileSync(join(external, "design/screens/porch.html"), '<article class="bc-card" data-component="card" data-variant="" data-state=""><h3 class="bc-card__headline">Porchlight</h3><p class="bc-card__supporting">Warm</p></article>');
+    writeFileSync(join(external, "design/screens/porch.css"), ".bc-card .bc-card__supporting { color: rgb(200, 100, 0); }");
+    writeFileSync(join(external, "design/addon.ts"), `import { resolve } from "node:path";
+import { defineAddon } from "breacan";
+import { webScreen } from "breacan/web";
+export default defineAddon({
+  name: "porchlight-screens",
+  own: true,
+  parts: [],
+  screens: [
+    webScreen({
+      name: "porchlight",
+      title: "Porchlight",
+      viewport: "desktop",
+      root: resolve(import.meta.dirname, ".."),
+      html: "design/screens/porch.html",
+      css: "design/screens/porch.css",
+    }),
+  ],
+});
+`);
+
+    // Invalid --addon fails fast naming the path.
+    const bad = breacan(kitDir, "studio", "--port", "0", "--addon", "./no-such-addon.ts");
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.out).toContain("--addon ./no-such-addon.ts: file not found");
+
+    const { url } = await studio(kitDir, "--addon", join(external, "design/addon.ts"));
+    const page = await open(`${url}#view=component&name=card&cols=screen%3Aporchlight`);
+    const drawn = (headline: string, colour: string) => page.waitForFunction(([headline, colour]) => {
+      const doc = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="screen.porchlight"]')?.contentDocument;
+      const h = doc?.readyState === "complete" ? doc.querySelector(".bc-card__headline") : null;
+      const p = doc?.querySelector(".bc-card__supporting");
+      return h?.textContent === headline && p != null && getComputedStyle(p).color === colour;
+    }, [headline, colour] as const, { timeout: 10_000 });
+
+    await drawn("Porchlight", "rgb(200, 100, 0)");
+    // Live reload when the external consumer app's screen files change.
+    writeFileSync(join(external, "design/screens/porch.html"), readFileSync(join(external, "design/screens/porch.html"), "utf8").replace("Porchlight", "Porchlight v2"));
+    await drawn("Porchlight v2", "rgb(200, 100, 0)");
+    writeFileSync(join(external, "design/screens/porch.css"), ".bc-card .bc-card__supporting { color: rgb(0, 100, 200); }");
+    await drawn("Porchlight v2", "rgb(0, 100, 200)");
+    // Kit's breacan.config.ts was never touched.
+    expect(read(kitDir, "breacan.config.ts")).toBe(configBefore);
+    await page.close();
+  } finally {
+    rmSync(external, { recursive: true, force: true });
+  }
 });

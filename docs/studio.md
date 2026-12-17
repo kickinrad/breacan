@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Studio
 
-`@breacan/studio`, a default addon `init` installs, adds the command `breacan studio [--port <n>] [--dev <url>]`. It serves a page on 127.0.0.1 (port 4400 by default; `0` picks a free one) and prints its address.
+`@breacan/studio`, a default addon `init` installs, adds the command `breacan studio [--port <n>] [--dev <url>] [--addon <path>]`. It serves a page on 127.0.0.1 (port 4400 by default; `0` picks a free one) and prints its address.
 
 The page has a header, a navigator and the views. The header shows the theme's name, its foundation ("Foundation: Material 3", or "Foundation: Tartan" on the built-in one) and the kits it uses by name, the mode switch, and a check badge. The badge shows only when something fails. It counts the problems `breacan check` finds, or says the build fails when the check stops at the build, and opens the review panel on the place that shows (see [Review](#review)). Studio's own chrome takes the scheme of the mode the header shows.
 
@@ -50,6 +50,8 @@ A screen of the project's own addon (see [Screens](addons.md#screens)) is a colu
 A screen's frame has `sandbox` with `allow-same-origin` alone, and its page comes with a CSP to match (`sandbox allow-same-origin`). It runs no script and sends no form, so it cannot call the edit API, but studio can read its page. When the screen returns an anatomy table, a click on a part it marks opens the inspector, as in a renderer's frame.
 
 The mode pins each frame to one of the theme's modes, through `data-theme` on the frame's root. A screen draws the mode itself, from its address. `--dev <url>` adds the Project live column, with the project's own pages from its dev server, off until ticked. That frame is another origin, so it shows its page as it is, and the mode does not reach it.
+
+`--addon <path>` (repeatable) loads one or more external addon modules for that studio session only, without editing `breacan.config.ts`. A kit author can preview a consumer app's screens alongside the kit (`breacan studio --addon ../my-app/design/addon.ts`) without coupling the kit to the app. A missing path, bad default export, or contract mismatch fails before the server starts, naming the path. Files read by those screens through `context.read()` or `context.readBytes()` are watched live, so edits redraw the screen without a restart.
 
 The address's hash holds the view, the name and the inspected part. It also holds every choice Preview makes, and `review=open` while the review panel shows, so a reload or a copied link opens the same view. An example is `#view=component&name=switch&cols=web,ios&mode=day&modes=all&size=tablet&show=selected&from=shared`. A choice left at its default stays out of the hash.
 

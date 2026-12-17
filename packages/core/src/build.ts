@@ -563,11 +563,16 @@ export const commandContext = (loaded: Project, part: Holder, args: string[]): C
     queue = next.catch(() => undefined);
     return next;
   };
+  let extraAddons: string[] = [];
   return {
     root: project.root,
     args,
     options: project.optionsFor(part),
-    reload: () => serial(async () => { project = await loadProject(project.root, ++loads); }),
+    reload: (options) => serial(async () => {
+      const nextAddons = options?.addons ?? extraAddons;
+      project = await loadProject(project.root, ++loads, nextAddons);
+      extraAddons = nextAddons;
+    }),
     build: () => serial(() => build(project)),
     check: () => serial(() => check(project)),
     // A fix is checked by a full resolve, which report() runs; problems() gives none.
@@ -660,7 +665,11 @@ export const drawRead = async (project: Project, field: "panel" | "screen", name
   if (!drawn) throw new Error(`${where} was asked for the mode "${mode}", which the theme lacks (modes: ${theme.modes.map((each) => each.name).join(", ")})`);
   // A page calls its own writer code; output() would make it wait on itself.
   const base = contextFor(ownEntry?.addon ?? found!);
-  const context = { ...base, mode: drawn, read: (path: string) => { asked.push(path); return base.read(path); }, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name && found ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
+  const readBytes = async (path: string) => {
+    asked.push(path);
+    return new Uint8Array(await readFile(resolve(project.root, path)));
+  };
+  const context = { ...base, mode: drawn, read: (path: string) => { asked.push(path); return base.read(path); }, readBytes, output: (asked: string, when?: { ifPresent?: boolean }) => asked === name && found ? Promise.reject(new Error(`a ${field} cannot ask for its own output ("${name}"): call its writer code directly`)) : base.output(asked, when) };
   const page: ScreenPage = await Promise.resolve().then(() => own.page(context)).catch((error) => {
     throw new Error(`${where} failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   });

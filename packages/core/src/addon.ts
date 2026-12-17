@@ -451,9 +451,11 @@ export interface SystemLayer {
   dtcgFiles(): Promise<OutputFile[]>;
 }
 
-/** What a panel gets: the output's own context, and the `mode` it draws, one of `theme.modes`, with its `scheme`. */
+/** What a panel gets: the output's own context, the `mode` it draws, and `readBytes` for binary files. */
 export interface PanelContext<O> extends OutputContext<O> {
   mode: ThemeMode;
+  /** Reads a file from the project root as bytes and records it as a read, so studio redraws the page when it changes. */
+  readBytes(path: string): Promise<Uint8Array>;
 }
 
 /**
@@ -528,7 +530,7 @@ export interface CommandContext<O> {
    * shortcut: files breacan.config.ts imports are read once; restart studio after editing them. Upgrade when Bun can evict a module.
    * shortcut: context.options and parts a command holds stay as started after reload(); upgrade when a command needs them fresh.
    */
-  reload(): Promise<void>;
+  reload(options?: { addons?: string[] }): Promise<void>;
   build(): Promise<OutputFile[]>;
   check(): Promise<void>;
   /**
