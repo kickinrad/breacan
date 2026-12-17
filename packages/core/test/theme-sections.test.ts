@@ -420,3 +420,22 @@ test("a list of themes chains its entries in order, later over earlier, over the
   expect(says({ "app/theme.toml": 'theme = "fruit"\n' })).toContain('theme names "fruit", which is a foundation, not a kit: write foundation = "fruit"');
   expect(says({ "app/theme.toml": 'base = "tartan"\n' })).toContain('unknown key "base"');
 });
+
+test("[[contrast.pairs]] holds a [tokens] colour in every mode, so a mode that breaks it fails naming that mode", () => {
+  const theme = (min: number) => `\n[tokens]\n"app.status.ok" = "teal"\n\n[[contrast.pairs]]\nfg = "app.status.ok"\nbg = "color.surface.default"\nmin = ${min}\nwhy = "status text on the page"\n`;
+  // Night's teal (#73daca) reads 11.12:1 on its crust, and day's (#118c74) 4.18:1 on white: 4 holds in both.
+  const held = tokyo(theme(4));
+  const built = breacan(held, "build");
+  expect(built.stderr).toBe("");
+  expect(breacan(held, "check").exitCode).toBe(0);
+  // At 4.5 day breaks the pair and night does not: the failure is day's alone, and the check fails with it.
+  const broken = tokyo(theme(4.5));
+  const failed = breacan(broken, "build").stderr;
+  expect(failed).toContain('the mode "day" does not hold:\napp.status.ok (#118c74) reads 4.18:1 on color.surface.default (#ffffff), below the 4.5:1 that the required pair needs');
+  expect(failed).not.toContain("#73daca");
+  // A pair raised after a good build fails the check too, with the same finding.
+  writeFileSync(join(held, "theme.toml"), readFileSync(join(held, "theme.toml"), "utf8").replace("min = 4\n", "min = 4.5\n"));
+  const checked = breacan(held, "check");
+  expect(checked.exitCode).toBe(1);
+  expect(checked.stderr + checked.stdout).toContain("app.status.ok (#118c74) reads 4.18:1 on color.surface.default (#ffffff), below the 4.5:1 that the required pair needs");
+});

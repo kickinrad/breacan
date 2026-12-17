@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { ROLES, type Problem, type Token, type TokenValues } from "breacan";
 import { SPEC } from "breacan/components";
 import { cssTypography, cssValue } from "breacan/css";
-import { facesOf } from "breacan/fonts";
+import { facesOf, servedOf } from "breacan/fonts";
 import { blocksOf, guidanceChain, mergeChain } from "breacan/guidance";
 import { languageName, themeLabel } from "../../names.ts";
 import { bodyOf, fromPage, json, NO_STORE, type Studio, type View } from "../../respond.ts";
@@ -145,11 +145,10 @@ export default ({ context, live }: Studio, fonts: { from?: string; also?: string
     return { modes, type, corners: sizes(byGroup("corner")), spacing: sizes(byGroup("space")), ...(from ? { foundationName: from.foundation } : { sourcesError: (said as { error: string }).error }) };
   };
 
-  // The faces the type scale names that studio can load, from the first mode's type styles.
+  // The faces the type scale draws in that studio can load, from the first mode's type styles: each stack's first served face.
   const faces = () => {
     const families = (live.current().permutations[0]?.tokens ?? []).filter((token) => token.type === "typography")
-      .flatMap((token) => { const family = (token.value as TokenValues["typography"]).fontFamily; return Array.isArray(family) ? family : [family]; })
-      .map(String);
+      .flatMap((token) => servedOf([(token.value as TokenValues["typography"]).fontFamily].flat().map(String)) ?? []);
     return faceSheet(families, fonts.from, fonts.also);
   };
 

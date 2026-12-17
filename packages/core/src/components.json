@@ -246,7 +246,7 @@
         "children": { "type": "nodes" }
       },
       "parts": {
-        "root": { "background": "color.surface.raised", "color": "color.text.default", "border-color": "color.border.default", "border-width": "1px", "corner": "corner.container", "padding-block": "space.md", "padding-inline": "space.md", "gap": "space.sm", "elevation": "elevation.raised" },
+        "root": { "background": "color.surface.raised", "color": "color.text.default", "border-color": "color.border.default", "border-width": "1px", "corner": "corner.container", "padding-block": "space.md", "padding-inline": "space.md", "gap": "space.sm" },
         "headline": { "color": "color.text.default", "type": "type.heading" },
         "supporting": { "color": "color.text.muted", "type": "type.body" }
       },

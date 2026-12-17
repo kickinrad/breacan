@@ -118,3 +118,26 @@ test("a named face the table does not know warns; generic families do not", () =
   fontFiles(tokens, "src/styles/fonts", here, (message) => warned.push(message), here);
   expect(warned).toEqual(["Comic Neue has no font package Breacán knows; it is not bundled"]);
 });
+
+test("Material Symbols is served with its FILL axis, so an icon can draw filled", () => {
+  const dir = project('body = ["Inter", "sans-serif"]\nicon = "Material Symbols Outlined"');
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const css = readFileSync(join(dir, "src/styles/fonts/fonts.css"), "utf8");
+  // fill.css is the package's weight and FILL face (https://fontsource.org/fonts/material-symbols-outlined/install).
+  expect(css).toContain("url(files/material-symbols-outlined-latin-fill-normal.woff2)");
+  expect(css).not.toContain("material-symbols-outlined-latin-wght-normal.woff2");
+  const file = "material-symbols-outlined-latin-fill-normal.woff2";
+  expect(new Uint8Array(readFileSync(join(dir, "src/styles/fonts/files", file)))).toEqual(new Uint8Array(packaged("@fontsource-variable/material-symbols-outlined", file)));
+});
+
+test("a stack bundles its first served face, not the served faces behind it", () => {
+  const dir = project('body = ["Google Sans Flex", "Roboto", "sans-serif"]\ndisplay = ["Google Sans Flex", "Roboto", "sans-serif"]\nmono = ["Comic Mono", "Cascadia Code", "monospace"]');
+  expect(breacan(dir, "build").exitCode).toBe(0);
+  const written = [...new Bun.Glob("**/*").scanSync(join(dir, "src/styles/fonts"))];
+  expect(written.some((path) => path.startsWith("files/google-sans-flex-"))).toBe(true);
+  // Roboto falls behind Google Sans Flex, which is served, so it is the viewer's own; Cascadia Code stands in for
+  // Comic Mono, which is not served.
+  expect(written.filter((path) => path.includes("roboto"))).toEqual([]);
+  expect(written.some((path) => path.startsWith("files/cascadia-code-"))).toBe(true);
+  expect(readFileSync(join(dir, "src/styles/fonts/fonts.css"), "utf8")).not.toContain("Roboto");
+});

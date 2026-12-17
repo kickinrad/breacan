@@ -20,12 +20,14 @@
 //
 // GET /api/anatomy/screen?name=<screen> gives a screen's anatomy table, from the page drawn for the theme's default
 // mode (a screen keeps its table the same in every mode, as it keeps its files), or {} for a screen that gives none.
-import { statSync } from "node:fs";
-import { join } from "node:path";
+import { type FSWatcher, statSync, watch } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { ScreenPage } from "breacan";
 import { NO_STORE, bodyOf, esc, json, type Studio, type View } from "../../respond.ts";
 
 const TIMEOUT = 10_000;
+/** A drawn page, and every project file the draw read (`drawRead` in the core's build). */
+interface Drawn { page: ScreenPage; reads: string[] }
 /** What a page is drawn as: a panel, or a screen of the project's own app, which is a panel in every rule. */
 type Field = "panel" | "screen";
 const POLICY = "default-src 'none'; style-src 'unsafe-inline' 'self'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'";
@@ -36,11 +38,11 @@ const HEADERS: Record<Field, Record<string, string>> = {
 
 // One draw of a panel, in a worker so a panel that blocks or never answers cannot hold up studio's other requests; the
 // worker ends when it answers or when TIMEOUT passes.
-const draw = (root: string, field: Field, name: string, mode: string | undefined) => new Promise<ScreenPage>((resolve, reject) => {
+const draw = (root: string, field: Field, name: string, mode: string | undefined) => new Promise<Drawn>((resolve, reject) => {
   const worker = new Worker(new URL("./worker.ts", import.meta.url).href);
   const done = (finish: () => void) => { clearTimeout(timer); worker.terminate(); finish(); };
   const timer = setTimeout(() => done(() => reject(new Error(`the ${name} ${field} took longer than ${TIMEOUT / 1000} s to draw`))), TIMEOUT);
-  worker.onmessage = ({ data }) => done(() => (data.error === undefined ? resolve(data.page) : reject(new Error(data.error))));
+  worker.onmessage = ({ data }) => done(() => (data.error === undefined ? resolve({ page: data.page, reads: data.reads }) : reject(new Error(data.error))));
   worker.onerror = (event) => done(() => reject(new Error(event.message)));
   // A worker that ends without answering (a panel that exits) is no reason to wait out the timeout.
   worker.addEventListener("close", () => done(() => reject(new Error(`the ${name} ${field} stopped without drawing`))));
@@ -76,23 +78,54 @@ const decoded = (piece: string) => { try { return decodeURIComponent(piece); } c
 const stamp = (path: string) => { try { return statSync(path).mtimeMs; } catch { return 0; } };
 
 export const frames = ({ context, live }: Studio): View => {
-  // Each drawn page by panel and mode, kept while nothing it reads has changed: a page and each of its files come from
+  // Each drawn page by panel and mode, kept while nothing it read has changed: a page and each of its files come from
   // one draw, and a burst of requests starts one worker. It holds the build it was drawn from (a build, here or on disk,
-  // replaces it), and the modified times of theme.toml, its kits and the config. A failed draw is dropped, so the next
-  // request draws again.
-  // shortcut: a file a panel reads on its own does not change the key, so its change shows after
-  // the next build; upgrade when a part can name the files it reads.
-  const drawn = new Map<string, { build: unknown; stamps: string; page: Promise<ScreenPage> }>();
-  const pageOf = async (field: Field, name: string, mode: string | undefined) => {
-    const { file, kits } = await context.theme();
-    const stamps = [file, ...kits.map((kit) => kit.file), "breacan.config.ts"].map((path) => stamp(join(context.root, path))).join();
+  // replaces it), and the modified time of each file the draw read: theme.toml, its kits, the config, and each file the
+  // page read itself, such as a screen's own HTML. A failed draw is dropped, so the next request draws again.
+  // shortcut: a file is stamped once its draw ends, so an edit while a page draws shows at the next edit; upgrade if
+  // a draw ever takes long enough for that to matter.
+  const drawn = new Map<string, { build: unknown; page: Promise<Drawn & { stamps: number[] }> }>();
+  const stamps = (reads: string[]) => reads.map((path) => stamp(resolve(context.root, path)));
+  const fresh = async (kept: { page: Promise<Drawn & { stamps: number[] }> }) => {
+    const { reads, stamps: then } = await kept.page;
+    return stamps(reads).every((each, at) => each === then[at]);
+  };
+
+  // A change to a file a kept page read drops that page and tells each open page to load its frames again. theme.toml
+  // is live's to watch: a change there builds, and the build reloads every frame.
+  const watched = new Map<string, FSWatcher>();
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const onChange = () => {
+    clearTimeout(pending);
+    pending = setTimeout(async () => {
+      const stale = (await Promise.all([...drawn].map(async ([key, kept]) => ((await fresh(kept).catch(() => true)) ? undefined : key)))).filter((key) => key !== undefined);
+      for (const key of stale) drawn.delete(key);
+      if (stale.length) live.changed();
+    }, 100);
+  };
+  const watchAll = (reads: string[]) => {
+    for (const path of reads.map((each) => resolve(context.root, each)).filter((each) => each !== live.themeFile)) {
+      // The folder, not the file: an editor that saves by replacing the file would end a watch on the file, and a file
+      // the page looked for that is not there yet can still appear.
+      const folder = dirname(path);
+      if (watched.has(folder)) continue;
+      try { watched.set(folder, watch(folder, onChange).on("error", (error) => console.error(`studio: not watching ${folder}: ${error.message}`))); }
+      catch (error) { console.error(`studio: not watching ${folder}: ${(error as Error).message}`); }
+    }
+  };
+
+  const pageOf = async (field: Field, name: string, mode: string | undefined): Promise<ScreenPage> => {
     const key = `${field}\0${name}\0${mode ?? ""}`;
     const kept = drawn.get(key);
-    if (kept && kept.build === live.current() && kept.stamps === stamps) return kept.page;
-    const page = draw(context.root, field, name, mode).then((each) => checked(field, name, each));
-    drawn.set(key, { build: live.current(), stamps, page });
+    if (kept && kept.build === live.current() && await fresh(kept).catch(() => false)) return (await kept.page).page;
+    const page = draw(context.root, field, name, mode).then((each) => {
+      checked(field, name, each.page);
+      watchAll(each.reads);
+      return { ...each, stamps: stamps(each.reads) };
+    });
+    drawn.set(key, { build: live.current(), page });
     page.catch(() => { if (drawn.get(key)?.page === page) drawn.delete(key); });
-    return page;
+    return (await page).page;
   };
   return {
     // Each panel's output name and title, read without running any panel.
