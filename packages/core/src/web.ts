@@ -10,8 +10,8 @@
 // The Web output writes the theme's stylesheet and this one, and Tartan's renderer (`renderTartan`, on the core's tartan base) draws a
 // static page that shows every component in every state and the spec's screens. Another platform's renderer copies this shape: read the spec, map each property to the
 // platform's own, and draw each component with the platform's real controls.
-import { join, normalize } from "node:path";
-import { defineAddon, defineOutput, type AnatomyTable, type OptionsOf, type OutputContext, type OutputFile, type RenderedPage, type SystemContext, type Token } from "./addon.ts";
+import { extname, join, normalize, relative, resolve } from "node:path";
+import { defineAddon, defineOutput, type AnatomyTable, type OptionsOf, type OutputContext, type OutputFile, type OwnScreen, type PageFile, type PanelContext, type RenderedPage, type ScreenPage, type SystemContext, type Token, type Viewport } from "./addon.ts";
 import { axes, casesOf, children, componentTokens, instanceMarks, marks, propProblems, SPEC, tabStates, type ComponentSpec, type ComponentToken, type ScreenNode, type Spec } from "./components.ts";
 import { anatomySelector, cssFont, cssValue, cssVar, stylesheet, withTracking } from "./css.ts";
 import { fontFiles } from "./fonts.ts";
@@ -486,6 +486,8 @@ export interface WebFiles {
 // global symbol, so a reader that loads another copy of the core still finds it.
 const WRITTEN = Symbol.for("breacan.web.written");
 const written: WeakMap<OutputFile[], WebFiles> = ((globalThis as Record<symbol, unknown>)[WRITTEN] ??= new WeakMap()) as WeakMap<OutputFile[], WebFiles>;
+const META = Symbol.for("breacan.web.meta");
+const meta: WeakMap<OutputFile[], { folder: string; fonts: string }> = ((globalThis as Record<symbol, unknown>)[META] ??= new WeakMap()) as WeakMap<OutputFile[], { folder: string; fonts: string }>;
 
 // The Web output: the stylesheet of Web's family with Web's blend applied, the files of each served face the theme
 // names (./fonts.ts), components.css from the layer of the design system Web follows (Tartan's unless that system gives
@@ -519,6 +521,7 @@ const write = async ({ platforms, options, layer, warn }: OutputContext<OptionsO
   }
   const files = named.flatMap(([, each]) => each);
   written.set(files, { stylesheet: stylesheetFile, ...(componentsFile && { components: componentsFile }), system: named.at(-1)![1] });
+  meta.set(files, { folder: options.path, fonts: options.fonts });
   return files;
 };
 
@@ -545,3 +548,143 @@ export async function readWeb({ output }: Pick<OutputContext<unknown>, "output">
   if (!found) throw new Error(`${by} reads the Web output's stylesheet, and the output "web" here is not breacan/web's: give the project's own output another name, and add import web from "breacan/web" with web in addons`);
   return found;
 }
+
+/** Options for `webScreen`: a declarative Studio screen backed by the Web output's stylesheets and project-local HTML/CSS. */
+export interface WebScreenOptions {
+  /** Screen identifier, used in Studio URLs and `cols=screen:<name>`. */
+  name: string;
+  /** Human-readable title shown in Studio. */
+  title: string;
+  /** Viewport size (e.g. `"desktop"`, `"tv"`, `"phone"`, `"tablet"`, or `{ width, height }`). */
+  viewport?: Viewport;
+  /** HTML body markup: a file path (resolved from `root`, or the project root) or a loader function. */
+  html: string | ((context: PanelContext<Record<string, unknown>>) => string | Promise<string>);
+  /** Optional CSS file path or list of paths, inlined in order after the Web output's stylesheets. */
+  css?: string | string[];
+  /** Optional base directory for resolving relative `html` and `css` paths (e.g. `import.meta.dirname`). */
+  root?: string;
+  /** Optional extra files served beside the screen, or a function returning them. */
+  files?: PageFile[] | ((context: PanelContext<Record<string, unknown>>) => PageFile[] | Promise<PageFile[]>);
+  /**
+   * Optional brand assets from `context.theme.assets` to serve beside the screen and substitute into HTML/CSS
+   * (`{{<key>.src}}`, `{{<key>.alt}}`, `{{asset.<key>.src}}`, `{{asset.<key>.alt}}`). Pass `true` to expose every
+   * theme asset under `assets/`, or a map of asset key to served path (e.g. `{ mark: "mark.svg", "texture.grain": "grain.jpg" }`).
+   */
+  assets?: boolean | Record<string, string>;
+  /** Optional extra anatomy entries merged over the auto-extracted `anatomyTable()` entries. */
+  anatomy?: AnatomyTable;
+}
+
+const withModeSuffix = (target: string, mode: string): string => {
+  const ext = extname(target);
+  return ext ? `${target.slice(0, -ext.length)}-${mode}${ext}` : `${target}-${mode}`;
+};
+
+const isSafeAssetTarget = (target: string): boolean => {
+  const plain = target.replace(/^\.\//, "");
+  return plain !== "" && !plain.startsWith("/") && !plain.includes("\\") && !plain.includes("\0")
+    && plain.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+};
+
+/**
+ * Creates an `OwnScreen` that draws a project's HTML/CSS screen on the Web output's stylesheets (`fonts.css`, theme
+ * stylesheet, system web files and `components.css`), reads every local file through `context.read()` so Studio reloads
+ * it live on edits, and extracts the anatomy table for every marked `data-component` automatically.
+ */
+export const webScreen = (options: WebScreenOptions): OwnScreen => {
+  const { name, title, viewport, html, css, root, files, assets, anatomy: extraAnatomy } = options;
+  if (typeof name !== "string" || !name.trim()) throw new Error("webScreen: name must be a non-empty string");
+  if (typeof title !== "string" || !title.trim()) throw new Error(`webScreen "${name}": title must be a non-empty string`);
+  if (typeof html !== "function" && (typeof html !== "string" || !html.trim())) throw new Error(`webScreen "${name}": html must be a file path or a function`);
+  const cssPaths = css === undefined ? [] : Array.isArray(css) ? css : [css];
+  if (!cssPaths.every((each) => typeof each === "string" && each.trim() !== "")) throw new Error(`webScreen "${name}": css must be a file path or a list of file paths`);
+  if (root !== undefined && (typeof root !== "string" || !root.trim())) throw new Error(`webScreen "${name}": root must be a non-empty directory path`);
+  if (assets !== undefined && typeof assets !== "boolean") {
+    if (assets === null || typeof assets !== "object" || Array.isArray(assets)) throw new Error(`webScreen "${name}": assets must be true, false, or an object mapping asset keys to file paths`);
+    for (const [key, target] of Object.entries(assets)) {
+      if (!key.trim() || typeof target !== "string" || !isSafeAssetTarget(target)) {
+        throw new Error(`webScreen "${name}": assets[${JSON.stringify(key)}] must be a relative file path, not ${JSON.stringify(target)}`);
+      }
+    }
+  }
+  const pathOf = (file: string) => (root !== undefined ? resolve(root, file) : file);
+
+  return {
+    name,
+    title,
+    ...(viewport !== undefined && { viewport }),
+    async page(context): Promise<ScreenPage> {
+      const web = await readWeb(context, { by: `screen "${name}"` });
+      const rawWebFiles = await context.output("web");
+      const info = meta.get(rawWebFiles);
+      if (!info) throw new Error(`webScreen "${name}": could not read Web output folder metadata`);
+      const rel = (filePath: string) => relative(info.folder, filePath).split("\\").join("/");
+      const webFiles: PageFile[] = rawWebFiles.map((file) => ({ path: rel(file.path), content: file.content }));
+      const fontsCss = join(info.fonts, "fonts.css").split("\\").join("/").replace(/^\.\//, "");
+      const stylesheets = [
+        ...(webFiles.some((file) => file.path === fontsCss) ? [fontsCss] : []),
+        rel(web.stylesheet.path),
+        ...web.system.filter((file) => file.path.endsWith(".css")).map((file) => rel(file.path)),
+        ...(web.components ? [rel(web.components.path)] : []),
+      ];
+
+      const [bodyRaw, cssTexts, extraFiles] = await Promise.all([
+        typeof html === "function" ? html(context) : context.read(pathOf(html)),
+        Promise.all(cssPaths.map((each) => context.read(pathOf(each)))),
+        typeof files === "function" ? files(context) : (files ?? []),
+      ]);
+
+      const assetFiles: PageFile[] = [];
+      const replacements: [string, string][] = [];
+      if (assets) {
+        const entries: [string, string][] = assets === true
+          ? context.theme.assets.map((asset) => [asset.key, `assets/${asset.key}${extname(asset.path)}`])
+          : Object.entries(assets);
+        for (const [key, target] of entries) {
+          const found = context.theme.assets.find((asset) => asset.key === key);
+          if (!found) throw new Error(`webScreen "${name}": theme.toml's [assets] names no "${key}"`);
+          const hasModes = found.modes !== undefined && Object.keys(found.modes).length > 0;
+          const servedFor = (modeName: string) => (hasModes ? withModeSuffix(target, modeName) : target);
+          if (hasModes) {
+            const perMode = await Promise.all(context.theme.modes.map(async ({ name: modeName }) => ({
+              path: servedFor(modeName),
+              content: await context.readBytes(found.modes?.[modeName] ?? found.path),
+            })));
+            assetFiles.push(...perMode);
+          } else {
+            assetFiles.push({ path: target, content: await context.readBytes(found.path) });
+          }
+          const src = servedFor(context.mode.name);
+          const alt = esc(found.alt ?? "");
+          replacements.push([`{{asset.${key}.src}}`, src], [`{{asset.${key}.alt}}`, alt], [`{{${key}.src}}`, src], [`{{${key}.alt}}`, alt]);
+        }
+      }
+
+      const substitute = (text: string) => replacements.reduce((acc, [token, value]) => acc.replaceAll(token, value), text);
+      const body = substitute(bodyRaw);
+      const styles = cssTexts.map(substitute).join("\n");
+      const styleBlock = styles ? `<style>\n${styles}\n</style>\n` : "";
+      const document = `<!doctype html>
+<html lang="en" data-theme="${esc(context.mode.name)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+${stylesheets.map((sheet) => `<link rel="stylesheet" href="${esc(sheet)}">`).join("\n")}
+${styleBlock}</head>
+<body>
+${body}
+</body>
+</html>
+`;
+      const marked = new Set([...body.matchAll(/\bdata-component="([^"]+)"/g)].map(([, component]) => component!));
+      const extracted = Object.fromEntries(Object.entries(anatomyTable()).filter(([component]) => marked.has(component)));
+      const anatomy = extraAnatomy ? { ...extracted, ...extraAnatomy } : extracted;
+      return {
+        html: document,
+        files: [...webFiles, ...assetFiles, ...extraFiles],
+        ...(Object.keys(anatomy).length > 0 && { anatomy }),
+      };
+    },
+  };
+};

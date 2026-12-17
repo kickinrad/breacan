@@ -38,7 +38,7 @@ const HEADERS: Record<Field, Record<string, string>> = {
 
 // One draw of a panel, in a worker so a panel that blocks or never answers cannot hold up studio's other requests; the
 // worker ends when it answers or when TIMEOUT passes.
-const draw = (root: string, field: Field, name: string, mode: string | undefined) => new Promise<Drawn>((resolve, reject) => {
+const draw = (root: string, field: Field, name: string, mode: string | undefined, addons?: string[]) => new Promise<Drawn>((resolve, reject) => {
   const worker = new Worker(new URL("./worker.ts", import.meta.url).href);
   const done = (finish: () => void) => { clearTimeout(timer); worker.terminate(); finish(); };
   const timer = setTimeout(() => done(() => reject(new Error(`the ${name} ${field} took longer than ${TIMEOUT / 1000} s to draw`))), TIMEOUT);
@@ -46,7 +46,7 @@ const draw = (root: string, field: Field, name: string, mode: string | undefined
   worker.onerror = (event) => done(() => reject(new Error(event.message)));
   // A worker that ends without answering (a panel that exits) is no reason to wait out the timeout.
   worker.addEventListener("close", () => done(() => reject(new Error(`the ${name} ${field} stopped without drawing`))));
-  worker.postMessage({ root, field, name, mode });
+  worker.postMessage({ root, field, name, mode, addons });
 });
 
 // A file's path is from the panel's own folder: relative, one segment after another, with no ".", ".." or backslash,
@@ -77,7 +77,7 @@ const notFound = () => new Response("Not found", { status: 404 });
 const decoded = (piece: string) => { try { return decodeURIComponent(piece); } catch { return undefined; } };
 const stamp = (path: string) => { try { return statSync(path).mtimeMs; } catch { return 0; } };
 
-export const frames = ({ context, live }: Studio): View => {
+export const frames = ({ context, live, addons }: Studio): View => {
   // Each drawn page by panel and mode, kept while nothing it read has changed: a page and each of its files come from
   // one draw, and a burst of requests starts one worker. It holds the build it was drawn from (a build, here or on disk,
   // replaces it), and the modified time of each file the draw read: theme.toml, its kits, the config, and each file the
@@ -118,7 +118,7 @@ export const frames = ({ context, live }: Studio): View => {
     const key = `${field}\0${name}\0${mode ?? ""}`;
     const kept = drawn.get(key);
     if (kept && kept.build === live.current() && await fresh(kept).catch(() => false)) return (await kept.page).page;
-    const page = draw(context.root, field, name, mode).then((each) => {
+    const page = draw(context.root, field, name, mode, addons).then((each) => {
       checked(field, name, each.page);
       watchAll(each.reads);
       return { ...each, stamps: stamps(each.reads) };

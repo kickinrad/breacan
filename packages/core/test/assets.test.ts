@@ -105,6 +105,39 @@ test("a package kit's assets stay inside its package", () => {
   expect(out.out).toContain("the asset logo names ../../outside.svg, which lies outside its project or package");
 });
 
+test("a package kit exporting ./design/theme.toml resolves assets from its package, even when symlinked", () => {
+  const pkg = mkdtempSync(join(tmpdir(), "breacan-kit-pkg-"));
+  dirs.push(pkg);
+  mkdirSync(join(pkg, "design/assets"), { recursive: true });
+  mkdirSync(join(pkg, "textures"), { recursive: true });
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "kit-pkg", exports: { "./theme.toml": "./design/theme.toml" } }));
+  writeFileSync(join(pkg, "design/theme.toml"), `name = "kit-pkg"
+[assets]
+mark = { path = "assets/mark.svg", alt = "Kit mark" }
+"texture.grain" = { path = "../textures/grain.jpg", tile = true }
+${MODES}[modes.night.assets]
+mark = "assets/mark-dark.svg"
+`);
+  writeFileSync(join(pkg, "design/assets/mark.svg"), SVG("red"));
+  writeFileSync(join(pkg, "design/assets/mark-dark.svg"), SVG("black"));
+  writeFileSync(join(pkg, "textures/grain.jpg"), "grain-bytes");
+
+  const dir = project({ "app/theme.toml": 'name = "consumer"\ntheme = "kit-pkg"\n' });
+  symlinkSync(pkg, join(dir, "node_modules/kit-pkg"));
+
+  const assets = built(dir);
+  expect(assets).toEqual([
+    { key: "mark", path: expect.stringMatching(/design\/assets\/mark\.svg$/), alt: "Kit mark", modes: { night: expect.stringMatching(/design\/assets\/mark-dark\.svg$/) } },
+    { key: "texture.grain", path: expect.stringMatching(/textures\/grain\.jpg$/), tile: true },
+  ]);
+  for (const each of assets) {
+    expect(readFileSync(join(dir, each.path), "utf8").length).toBeGreaterThan(0);
+    for (const modePath of Object.values(each.modes ?? {})) expect(readFileSync(join(dir, modePath as string), "utf8").length).toBeGreaterThan(0);
+  }
+  const checked = breacan(dir, "check");
+  expect(checked.exitCode, checked.out).toBe(0);
+});
+
 describe("a bad asset fails the build, naming it", () => {
   const refused = (table: string, message: string, extra: Record<string, string> = {}, link?: [string, string]) => {
     const dir = project({ "app/theme.toml": `name = "bad"\n${table}\n`, "app/assets/logo.svg": SVG("red"), "app/assets/notes.txt": "x", ...extra });

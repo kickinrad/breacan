@@ -21,7 +21,7 @@ import review from "./views/review/server.ts";
 import theme from "./views/theme/server.ts";
 import values from "./views/values/server.ts";
 
-export interface StudioOptions { port: number; dev?: string }
+export interface StudioOptions { port: number; dev?: string; addons?: string[] }
 
 const HERE = new URL("./", import.meta.url);
 // Studio's views, each a folder in views/, in the order the page loads them.
@@ -30,9 +30,10 @@ const VIEWS = { files, inspector, library, project, review, theme, values };
 const ASSET = new RegExp(`^/(client/[a-z-]+\\.(js|css)|views/(${Object.keys(VIEWS).join("|")})/(client\\.js|style\\.css))$`);
 const ASSET_TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
 
-export const serve = async (context: CommandContext<Record<string, never>>, { port, dev }: StudioOptions) => {
+export const serve = async (context: CommandContext<Record<string, never>>, { port, dev, addons }: StudioOptions) => {
+  if (addons?.length) await context.reload({ addons });
   const live = await openLive(context);
-  const studio: Studio = { context, live, dev };
+  const studio: Studio = { context, live, dev, ...(addons?.length && { addons }) };
   const views: View[] = await Promise.all(Object.values(VIEWS).map((view) => view(studio)));
   const names = Object.keys(VIEWS);
   const styles = [...(await readdir(new URL("client/", HERE))).filter((name) => name.endsWith(".css")).sort().map((name) => `client/${name}`),
