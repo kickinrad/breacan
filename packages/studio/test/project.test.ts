@@ -80,22 +80,28 @@ export const own = (pair = false) => {
 };
 const problems = (page: Page) => page.$$eval("#review .problem", (items) => items.map((each) => [each.getAttribute("data-kind"), each.getAttribute("data-id")]));
 
-test("a project's own addon shows its screen and panel under Project, and its action asks before it runs", async () => {
+test("a project's own addon shows its screen in Preview, its panel under Project, and its action asks before it runs", async () => {
   const dir = own();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(url);
-  // The Project place lists the addon's screen, panel and the actions, under their headings.
-  await page.click('#navigator a.place[data-place="project"]');
-  await page.waitForSelector("#project-frame:not([hidden])");
-  expect(await page.$$eval('#navigator li[data-place="project"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["Home", "Brand", "Actions"]);
-  const frame = async () => (await (await page.$("#project-iframe"))!.contentFrame())!;
-  await (await frame()).waitForFunction(() => document.body.textContent?.includes("The home screen in day"));
-  expect(await page.getAttribute("#project-iframe", "title")).toBe("The Home screen");
+  // App screens live in Screens on the far-left navigator, while Project lists panels and actions.
+  await page.click('#navigator a.place[data-place="screens"]');
+  await page.waitForSelector('#library-panel a[data-view="app"][data-name="app-brand"]');
+  await page.click('#library-panel a[data-view="app"][data-name="app-brand"]');
+  const screenHas = (text: string) => page.waitForFunction((want) => {
+    const doc = document.querySelector<HTMLIFrameElement>('iframe[data-renderer="screen.app-brand"]')?.contentDocument;
+    return doc?.readyState === "complete" && doc.body?.textContent?.includes(want);
+  }, text);
+  await screenHas("The home screen in day");
   // The screen draws in the mode the header shows.
   await page.check("#mode-night");
-  await (await frame()).waitForFunction(() => document.body.textContent?.includes("The home screen in night"));
-  await page.click('#navigator a[data-view="project-panel"]');
+  await screenHas("The home screen in night");
+  // The Project place lists the addon's panel and actions, without duplicating the screen.
+  await page.click('#navigator a.place[data-place="project"]');
+  await page.waitForSelector("#project-frame:not([hidden])");
+  expect(await page.$$eval('#navigator li[data-place="project"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["Brand", "Actions"]);
+  const frame = async () => (await (await page.$("#project-iframe"))!.contentFrame())!;
   await (await frame()).waitForFunction(() => document.body.textContent?.includes("Brand of harbour"));
   // Actions: cancelling the question runs nothing; answering yes runs it and shows what it returned.
   await page.click('#navigator a[data-view="project-actions"]');

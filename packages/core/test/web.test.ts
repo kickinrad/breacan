@@ -189,6 +189,14 @@ test("tabs are a static specimen: no tablist, tab or tabpanel roles, no tab stop
   expect(css(built.dir)).toContain('.bc-tabs__tab[data-selected="true"]::after');
 });
 
+test("compact controls expand their touch target with a ::after overlay instead of outer margin", () => {
+  const sheet = css(built.dir);
+  expect(sheet).toContain('.bc-chip::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--comp-chip-root-target)) / 2)); inset-inline: 0; }');
+  expect(sheet).toContain('.bc-button::after { content: ""; position: absolute; inset-block: min(0px, calc((100% - var(--comp-button-root-target)) / 2)); inset-inline: 0; }');
+  expect(sheet).toContain('.bc-icon-button::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--comp-icon-button-root-target)) / 2)); }');
+  expect(sheet).not.toMatch(/\.bc-(?:chip|button|icon-button)\s*\{\s*margin(?:-block)?:/);
+});
+
 test("the page shows interactive-looking controls as static specimens: no script-driven ARIA, no dead links", () => {
   const html = builtPage;
   expect(html).not.toMatch(/aria-pressed|aria-selected|role="(?:tablist|tab|tabpanel|menu|menuitem|listbox|option|slider|combobox)"|href="#"/);

@@ -53,6 +53,7 @@ test("a screen opens alone in every frame; a component shows alone at the top of
     const frame = await frameOf(page, platform);
     await shown(frame, [first!]);
   }
+  await page.click('#navigator a.place[data-place="components"]');
   await page.click('#library-panel a[data-name="button"]');
   for (const platform of ["tartan", "material", "apple"]) {
     const frame = await frameOf(page, platform);
@@ -71,9 +72,9 @@ test("a screen opens alone in every frame; a component shows alone at the top of
       return Math.abs(share - 0.5) < 0.02;
     });
   }
-  // The Library opens on its first component.
+  // Components opens on its first component.
   await page.click('#navigator a.place[data-place="theme"]');
-  await page.click('#navigator a.place[data-place="library"]');
+  await page.click('#navigator a.place[data-place="components"]');
   await page.waitForFunction(() => location.hash.includes("view=component"));
   expect(route(page)).toEqual({ view: "component", name: Object.keys(SPEC.components)[0], mode: "day" });
   await shown(await frameOf(page, "material"), [Object.keys(SPEC.components)[0]!]);
@@ -184,8 +185,8 @@ test("the navigator holds exactly Theme, Preview and Files on a kit with nothing
   await quiet.close();
   const page = await open(`${url}#view=screen`);
   // The fixture adds no screen, panel or action of its own, so Project is not a place.
-  expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
-  expect(await page.getAttribute('#navigator a.place[data-place="library"]', "aria-current")).toBe("true");
+  expect(await page.$$eval("#navigator a.place", (links) => links.map((each) => each.textContent))).toEqual(["Theme", "Components", "Screens", "Files"]);
+  expect(await page.getAttribute('#navigator a.place[data-place="screens"]', "aria-current")).toBe("true");
   // Theme's pages: the specimen and Tokens; Review is a panel the badge opens.
   await page.click('#navigator a.place[data-place="theme"]');
   expect(await page.$$eval('#navigator li[data-place="theme"] a:not(.place)', (links) => links.map((each) => each.textContent))).toEqual(["Tokens"]);
@@ -558,14 +559,14 @@ test("a column that fails to draw gets a frame that says why, keeps its group in
   const dir = project(own(`() => { throw new Error("own cannot draw this"); }`));
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url, server } = await studio(dir);
-  const page = await open(`${url}#view=screen`);
+  const page = await open(`${url}#view=component`);
   const failed = await frameOf(page, "own");
   expect(await failed.textContent("body[data-error] p")).toBe("iOS could not be drawn:");
   expect(await failed.textContent("body[data-error] pre")).toContain("own cannot draw this");
   expect(await (await frameOf(page, "tartan")).$('[data-component="button"]')).not.toBeNull();
   expect(await page.$$eval("#frames figcaption strong", (list) => list.map((each) => each.textContent))).toEqual(["Web", "iOS"]);
-  await page.waitForSelector('#library-panel .group[data-source="ios"]');
-  expect(await page.textContent('#library-panel .group[data-source="ios"]')).toBe("iOSNot drawn. Its column says why.");
+  await page.waitForSelector('#library-panel .group[data-group="platform"] .group-note');
+  expect(await page.textContent('#library-panel .group[data-group="platform"] .group-note')).toBe("iOS not drawn. Its column says why.");
   await page.close();
   server.kill();
   expect(await new Response(server.stderr).text()).toContain("studio: iOS could not be drawn: own cannot draw this");
@@ -580,14 +581,14 @@ test("a column that drew and then fails under a theme that still builds keeps it
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
-  const group = '#library-panel .group[data-source="ios"]';
-  expect(await page.textContent(group)).toBe("iOSglow");
+  const group = '#library-panel .group[data-group="platform"]';
+  expect(await page.$$eval(`${group} a`, (list) => list.map((each) => [each.querySelector("span")?.textContent, each.querySelector(".meta")?.textContent]))).toEqual([["glow", "iOS"]]);
   writeFileSync(join(dir, "fail"), "");
   // A change that still builds rebuilds, and the frames draw again.
   writeFileSync(join(dir, "theme.toml"), `${read(dir, "theme.toml")}\n# touched\n`);
   await page.waitForSelector(`${group} .group-note`);
-  expect(await page.textContent(`${group} .group-note`)).toBe("Not drawn. Its column says why.");
-  expect(await page.$$eval(`${group} a`, (list) => list.map((each) => each.textContent))).toEqual(["glow"]);
+  expect(await page.textContent(`${group} .group-note`)).toBe("iOS not drawn. Its column says why.");
+  expect(await page.$$eval(`${group} a span:first-child`, (list) => list.map((each) => each.textContent))).toEqual(["glow"]);
   expect(await (await frameOf(page, "own")).textContent("body[data-error] pre")).toContain("own broke");
   // Drawn again, the note goes.
   rmSync(join(dir, "fail"));
@@ -719,8 +720,8 @@ test("on a theme with one failing pair, the badge reads 1 problem on every place
   expect(breacan(dir, "check").out.match(/ reads [\d.]+:1 on /g)).toHaveLength(1);
   const { url } = await studio(dir);
   const page = await open(url);
-  expect(await page.$$eval("#navigator a.place", (list) => list.map((each) => each.textContent))).toEqual(["Theme", "Preview", "Files"]);
-  for (const place of ["theme", "library", "files"]) {
+  expect(await page.$$eval("#navigator a.place", (list) => list.map((each) => each.textContent))).toEqual(["Theme", "Components", "Screens", "Files"]);
+  for (const place of ["theme", "components", "screens", "files"]) {
     await page.click(`#navigator a.place[data-place="${place}"]`);
     const view = route(page).view;
     expect(await page.textContent("#check")).toBe("1 problem");

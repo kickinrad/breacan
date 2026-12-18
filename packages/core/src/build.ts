@@ -633,11 +633,11 @@ export const commandContext = (loaded: Project, part: Holder, args: string[]): C
 // The outputs that have a panel or a screen, then each one an own addon lists itself, each with its title; `own` marks
 // a project's own addon's, and a screen's entry carries the viewport it names.
 const entries = (project: Project, field: "panel" | "screen"): PanelEntry[] => {
-  const entry = (name: string, page: { title: string; viewport?: Viewport }, own: boolean | undefined): PanelEntry =>
-    ({ name, title: page.title, ...(own && { own: true as const }), ...(page.viewport !== undefined && { viewport: page.viewport }) });
+  const entry = (name: string, page: { title: string; viewport?: Viewport }, addon: string, own: boolean | undefined): PanelEntry =>
+    ({ name, title: page.title, addon, ...(own && { own: true as const }), ...(page.viewport !== undefined && { viewport: page.viewport }) });
   return [
-    ...project.addons.flatMap((addon) => addon.parts.flatMap((part) => (part.kind === "output" && part[field] !== undefined ? [entry(part.name, part[field], addon.own)] : []))),
-    ...project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((each) => entry(each.name, each, true))),
+    ...project.addons.flatMap((addon) => addon.parts.flatMap((part) => (part.kind === "output" && part[field] !== undefined ? [entry(part.name, part[field], addon.name, addon.own)] : []))),
+    ...project.addons.flatMap((addon) => (addon[`${field}s`] ?? []).map((each) => entry(each.name, each, addon.name, true))),
   ];
 };
 

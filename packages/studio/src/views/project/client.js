@@ -2,17 +2,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-// The Project place: what the project's own addon adds, shown only when it adds a screen, a panel or an action. Its
-// screens and panels draw in a sandboxed frame in the mode the header shows, and its actions run only after a person
-// answers the question each asks, with its result shown after. A project's checks show in Review.
+// The Project place: what the project's own addon adds, shown only when it adds a panel or an action. Its panels draw
+// in a sandboxed frame in the mode the header shows, and its actions run only after a person answers the question each
+// asks, with its result shown after. A project's checks show in Review.
 import { make, region } from "/client/dom.js";
 
 export const order = 6;
 
 const own = (list = []) => list.filter((each) => each.own);
-// The screen and panel pages are declared even with none, so a link to one that is gone is told so by name.
+// App screens live under Screens; Project holds panels and actions.
 export const pages = (state) => [
-  { view: "project-screen", place: "project", noun: "screen", heading: "Screens", names: own(state.projectScreens).map(({ name }) => name), titles: Object.fromEntries(own(state.projectScreens).map(({ name, title }) => [name, title])) },
   { view: "project-panel", place: "project", noun: "panel", heading: "Panels", names: own(state.panels).map(({ name }) => name), titles: Object.fromEntries(own(state.panels).map(({ name, title }) => [name, title])) },
   ...(own(state.actions).length ? [{ view: "project-actions", place: "project", label: "Actions" }] : []),
 ];
@@ -22,7 +21,7 @@ let drawn = false;
 // Each action's last answer, by name, kept over a redraw.
 const results = new Map();
 
-const addressOf = (route) => `/${route.view === "project-screen" ? "screen" : "panel"}/${encodeURIComponent(route.name)}/?mode=${encodeURIComponent(route.mode)}`;
+const addressOf = (route) => `/panel/${encodeURIComponent(route.name)}/?mode=${encodeURIComponent(route.mode)}`;
 
 const post = async (path, body) => {
   const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -87,13 +86,13 @@ export const draw = (next) => {
 };
 
 export const update = (route) => {
-  const framed = route.view === "project-screen" || route.view === "project-panel";
+  const framed = route.view === "project-panel";
   document.getElementById("project-frame").hidden = !framed;
   document.getElementById("actions").hidden = route.view !== "project-actions";
   if (!framed) return;
   const frame = document.getElementById("project-iframe");
-  const title = (route.view === "project-screen" ? state.projectScreens : state.panels).find(({ name }) => name === route.name)?.title;
-  frame.title = `The ${title} ${route.view === "project-screen" ? "screen" : "panel"}`;
+  const title = state.panels.find(({ name }) => name === route.name)?.title;
+  frame.title = `The ${title} panel`;
   if (frame.getAttribute("src") !== addressOf(route)) frame.src = addressOf(route);
 };
 

@@ -95,8 +95,12 @@ const selectors = (spec: Spec, { component: name, combo, part, states }: Compone
   });
 };
 
-// Each token's declarations. `target` keeps the hit area: as spacing around a part with a visual height or size,
-// which WCAG 2.2's 2.5.8 counts, or as the minimum height of a part with none.
+// Components whose visual box can be smaller than `size.touch` and expand their hit area through a zero-layout `::after`
+// overlay instead of outer margin (which otherwise leaks into parent container padding).
+const HIT_OVERLAY = new Set(["button", "icon-button", "chip"]);
+
+// Each token's declarations. `target` keeps the hit area: through a `::after` overlay for compact controls (`HIT_OVERLAY`),
+// as a minimum height for taller parts, or as the root's minimum height when the part has no fixed height of its own.
 const declare = (spec: Spec, token: ComponentToken): string => {
   const value = variable(token.path);
   const part = spec.components[token.component]!.parts[token.part]!;
@@ -126,17 +130,28 @@ const declare = (spec: Spec, token: ComponentToken): string => {
       const square = sibling("size");
       const tall = square ?? sibling("height");
       if (!tall) return `min-block-size: ${value}`;
-      const gap = `max(0px, calc((${value} - ${tall}) / 2))`;
-      return square ? `margin: ${gap}` : `margin-block: ${gap}`;
+      if (HIT_OVERLAY.has(token.component)) return "";
+      return `min-block-size: max(${tall}, ${value})`;
     }
   }
   throw new Error(`web: no CSS for the property ${token.property}`);
 };
 
+const hitTarget = (spec: Spec, token: ComponentToken): string[] => {
+  if (token.property !== "target" || !HIT_OVERLAY.has(token.component)) return [];
+  const part = spec.components[token.component]!.parts[token.part]!;
+  const sibling = (property: string) => (!token.states.length && part[property] !== undefined ? variable(token.path.replace(/[^.]+$/, property)) : undefined);
+  const square = sibling("size");
+  if (!(square ?? sibling("height"))) return [];
+  const inset = `min(0px, calc((100% - ${variable(token.path)}) / 2))`;
+  const box = square ? `inset: ${inset}` : `inset-block: ${inset}; inset-inline: 0`;
+  return selectors(spec, token).map((selector) => `${selector}::after { content: ""; position: absolute; ${box}; }`);
+};
+
 // Each component's structure: layout and drawing that no token names.
 const STRUCTURE: Record<string, string> = {
-  button: `.bc-button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; text-decoration: none; }`,
-  "icon-button": `.bc-icon-button { display: inline-grid; place-items: center; padding: 0; border: 0; cursor: pointer; }
+  button: `.bc-button { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; cursor: pointer; text-decoration: none; }`,
+  "icon-button": `.bc-icon-button { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; cursor: pointer; }
 .bc-icon { inline-size: var(--bc-icon-size); block-size: var(--bc-icon-size); overflow: hidden; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }`,
   "text-field": `.bc-text-field { display: grid; }
 .bc-text-field__input { box-sizing: border-box; inline-size: 100%; }`,
@@ -166,7 +181,7 @@ const STRUCTURE: Record<string, string> = {
 .bc-slider__input::-moz-range-progress { block-size: var(--comp-slider-track-height); border-radius: var(--comp-slider-track-corner); }
 .bc-slider__input::-webkit-slider-thumb { appearance: none; border: 0; margin-block-start: calc((var(--comp-slider-track-height) - var(--comp-slider-thumb-size)) / 2); }
 .bc-slider__input::-moz-range-thumb { border: 0; }`,
-  chip: `.bc-chip { display: inline-flex; align-items: center; box-sizing: border-box; cursor: pointer; }`,
+  chip: `.bc-chip { position: relative; display: inline-flex; align-items: center; box-sizing: border-box; cursor: pointer; }`,
   tabs: `.bc-tabs__tablist { display: flex; }
 .bc-tabs__tab { position: relative; border: 0; cursor: default; }
 .bc-tabs__tab::after { content: none; position: absolute; inset: auto var(--comp-tabs-tab-padding-inline) 0; }
@@ -240,7 +255,10 @@ export const componentCss = (styled: Token[], spec: Spec = SPEC, styledModes: Co
   const variables = [`:root {\n${components.map(line).join("\n")}\n}`, ...blocks].join("\n");
   const rules = componentTokens(spec).flatMap((token) => {
     const body = declare(spec, token);
-    return body ? selectors(spec, token).map((selector) => `${selector} { ${body}; }`) : [];
+    return [
+      ...(body ? selectors(spec, token).map((selector) => `${selector} { ${body}; }`) : []),
+      ...hitTarget(spec, token),
+    ];
   });
   const structure = Object.keys(spec.components).map((name) => STRUCTURE[name]).filter(Boolean);
   const states = Object.entries(spec.components).filter(([, each]) => each.interactive).map(([name]) => interaction(name, FOCUSABLE[name]!));
