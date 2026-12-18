@@ -13,7 +13,7 @@
 // values.
 import { $, layerName, make, region, status } from "/client/dom.js";
 import { go } from "/client/route.js";
-import { columnsShown, drawerOf, onFrameLoad, SCREEN_FRAME } from "/views/library/client.js";
+import { columnsShown, drawerOf, onFrameLoad, refit, SCREEN_FRAME } from "/views/library/client.js";
 import { edit, keeping, list, reachOf, refusal } from "/views/values/client.js";
 
 export const order = 80;
@@ -22,6 +22,14 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 let state;
 let route;
 let shown = false;
+// On screen views (`app` / `screen`), the inspector stays collapsed until a part is picked or the toolbar toggles it.
+let pinned = null;
+const panelVisible = () => {
+  if (!shown) return false;
+  if (route?.part || choices || details?.error) return true;
+  if (pinned !== null) return pinned;
+  return route?.view === "component";
+};
 // The parts one spot holds, while the person picks one: [{ path, part }], and the mode of the frame they sit in.
 let choices;
 let choicesMode;
@@ -175,10 +183,13 @@ const close = () => {
   const part = details?.part;
   picked++;
   choices = undefined;
+  details = undefined;
+  if (route?.view === "app" || route?.view === "screen") pinned = false;
   if (route.part) go(route, { part: undefined });
   else paint();
-  // The focus goes back to the part's entry in the list, where a keyboard user left it.
-  (document.getElementById(`inspect-part-${part}`) ?? $("inspector")).focus();
+  // Return focus to the part entry when the panel stays open, or to the toolbar Inspect toggle when it collapses.
+  if (panelVisible()) (document.getElementById(`inspect-part-${part}`) ?? $("inspector")).focus();
+  else ($("bar-inspect") ?? $("inspector-skip"))?.focus();
 };
 
 // The number of the click that gets to act: a close, or a later click, drops one still reading its anatomy table.
@@ -382,8 +393,20 @@ const detailsOf = () => {
 
 const paint = () => {
   const aside = region("inspector", "side", { "aria-label": "Inspector", tabindex: "-1" });
-  aside.hidden = !shown;
-  if (!shown) return;
+  const visible = panelVisible();
+  const changed = aside.hidden !== !visible;
+  aside.hidden = !visible;
+  const toggle = document.getElementById("bar-inspect");
+  if (toggle) {
+    toggle.hidden = !shown;
+    toggle.setAttribute("aria-pressed", String(visible));
+    toggle.textContent = visible ? "Inspecting" : "Inspect";
+  }
+  if (!visible) {
+    mark();
+    if (changed) requestAnimationFrame(() => refit());
+    return;
+  }
   const component = componentShown();
   const list = component && make("nav", { class: "parts", "aria-label": `Parts of ${component}` },
     make("h2", { text: `${component} parts` }),
@@ -399,13 +422,29 @@ const paint = () => {
       : [make("p", { class: "hint", text: frameShown() ? "Click a part in a frame, or pick one from the list." : NOTHING })];
   aside.replaceChildren(...[pickFrom, list, make("div", { class: "details", "aria-live": "polite" }, ...body)].filter(Boolean));
   mark();
+  if (changed) requestAnimationFrame(() => refit());
 };
+
+window.addEventListener("studio-toggle-inspector", () => {
+  if (!shown) return;
+  const visible = panelVisible();
+  if (visible && (route?.part || choices || details?.error)) {
+    pinned = false;
+    close();
+    return;
+  }
+  pinned = !visible;
+  paint();
+});
 
 // A skip link at the head of the views' column, so a keyboard reaches the inspector without passing every frame.
 const skip = () => {
   const link = document.getElementById("inspector-skip") ?? $("views").insertAdjacentElement("afterbegin", make("button", {
     type: "button", id: "inspector-skip", class: "skip", text: "Skip to the inspector",
-    onclick: () => (document.querySelector("#inspector .parts button, #inspect-heading") ?? $("inspector")).focus(),
+    onclick: () => {
+      if (!panelVisible()) { pinned = true; paint(); }
+      (document.querySelector("#inspector .parts button, #inspect-heading") ?? $("inspector")).focus();
+    },
   }));
   link.hidden = !shown;
 };
@@ -447,7 +486,8 @@ export const draw = (next) => {
 export const update = (next, page) => {
   const before = route;
   route = next;
-  shown = page.view === "screen" || page.view === "component";
+  shown = page.view === "app" || page.view === "screen" || page.view === "component";
+  if (before && before.view !== route.view) pinned = null;
   skip();
   if (!before || before.part !== route.part || before.cols !== route.cols || before.mode !== route.mode || before.name !== route.name || before.view !== route.view) {
     if (before && (before.name !== route.name || before.view !== route.view)) { choices = undefined; reasons.clear(); }

@@ -60,9 +60,11 @@ test("two of a project's own screens show side by side in Preview, the televisio
   const page = await open(`${url}#view=component&name=card&${COLS}`);
   await frameNamed(page, "tv");
   await frameNamed(page, "desk");
-  // The bar offers each platform and each screen, by its title, and ticks the screens the address names.
+  // The horizontal bar offers only platforms (never overflowing with screens); screens live in the sidebar and Compare popover.
   expect(await page.$$eval<[string, string | null, boolean][], HTMLInputElement>('input[name="library-cols"]', (each) => each.map((input) => [input.value, input.nextElementSibling!.textContent, input.checked])))
-    .toEqual([["web", "Web", false], ["ios", "iOS", false], ["android", "Android", false], ["screen:tv", "Living room", true], ["screen:desk", "Dashboard", true]]);
+    .toEqual([["web", "Web", false], ["ios", "iOS", false], ["android", "Android", false]]);
+  expect(await page.$$eval<[string, string | null, boolean][], HTMLInputElement>('#bar-compare input[name="compare-col"]', (each) => each.filter((input) => input.value.startsWith("screen:")).map((input) => [input.value, input.nextElementSibling!.textContent, input.checked])))
+    .toEqual([["screen:tv", "Living room", true], ["screen:desk", "Dashboard", true]]);
   const boxes = await page.$$eval("#frames figure:not([hidden])", (figures) => figures.map((figure) => {
     const device = figure.querySelector<HTMLElement>(".device")!;
     const viewport = device.querySelector<HTMLElement>(".viewport")!.getBoundingClientRect();
@@ -86,7 +88,8 @@ test("two of a project's own screens show side by side in Preview, the televisio
   await page.waitForFunction(() => location.hash.includes("cols=web"));
   await page.waitForFunction(() => document.querySelector('#frames figure[data-frame="web"] iframe')?.getBoundingClientRect().width);
   const shown = await page.$$eval("#frames figure:not([hidden])", (figures) => figures.map((figure) => ({ frame: figure.dataset.frame, x: figure.getBoundingClientRect().x, y: figure.getBoundingClientRect().y })));
-  expect(shown.sort((a, b) => a.x - b.x).map((each) => [each.frame, each.y])).toEqual([["web", tv!.y], ["screen:tv", tv!.y], ["screen:desk", tv!.y]]);
+  const ordered = shown.sort((a, b) => a.x - b.x);
+  expect(ordered.map((each) => [each.frame, each.y])).toEqual([["web", ordered[0]!.y], ["screen:tv", ordered[0]!.y], ["screen:desk", ordered[0]!.y]]);
   await page.close();
 });
 
@@ -137,10 +140,8 @@ test("a screen's frame keeps studio's origin but runs no script, and its page is
   expect(csp).not.toContain("allow-scripts");
   // A screen the project lacks is not found.
   expect((await fetch(`${url}screen/nope/`)).status).toBe(404);
-  // The Project place still frames a screen with no allow-same-origin.
-  await page.goto(`${url}#view=project-screen&name=tv`);
-  await page.waitForSelector("#project-iframe[src]");
-  expect(await page.getAttribute("#project-iframe", "sandbox")).toBe("");
+  // App screens are not duplicated under Project when no panels or actions exist.
+  expect(await page.$('#navigator a.place[data-place="project"]')).toBeNull();
   await page.close();
 });
 
@@ -301,4 +302,121 @@ export default defineAddon({
   } finally {
     rmSync(external, { recursive: true, force: true });
   }
+});
+
+test("app screens use grouped sidebar navigation, context toolbar, opt-in Compare, responsive fit, and collapsible inspector", async () => {
+  const dir = home(`import { defineAddon } from "breacan";
+import { cssValue } from "breacan/css";
+const anatomy = { card: { root: [{ selector: ".tile" }] } };
+const pageFor = (label) => ({ mode, permutations }) => {
+  const tokens = permutations.find((each) => each.mode.name === mode.name).components;
+  const value = (path) => cssValue(tokens.find((each) => each.path === path));
+  return { anatomy, html: \`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+body { margin: 0; padding: 24px; font: 16px system-ui; }
+.tile { padding: 32px; background: \${value("comp.card.root.background")}; color: \${value("comp.card.root.color")}; }
+</style></head><body><article class="tile" data-component="card" data-variant="" data-state="">\${label}</article></body></html>\` };
+};
+export default defineAddon({
+  name: "porchlight-screens", own: true, parts: [],
+  screens: [
+    { name: "porch-home", title: "Porchlight — Home", page: pageFor("Home") },
+    { name: "porch-tv", title: "Porchlight — TV", viewport: "tv", page: pageFor("TV") },
+  ],
+});
+`);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=app&name=porch-home`);
+  await frameNamed(page, "porch-home");
+  // Far-left nav highlights Screens; grouped sidebar strips the redundant "Porchlight — " prefix and collapses Kit templates.
+  expect(await page.getAttribute('#navigator a.place[data-place="screens"]', "aria-current")).toBe("true");
+  expect(await page.textContent('#library-panel details.group[data-group="app"] h2')).toBe("Porchlight");
+  expect(await page.$$eval('#library-panel details.group[data-group="app"] a', (links) => links.map((a) => a.textContent))).toEqual(["Home", "TV"]);
+  expect(await page.getAttribute('#library-panel details.group[data-group="templates"]', "open")).toBeNull();
+  // Context toolbar hides platform columns and component state chips on app screens.
+  expect(await page.isHidden("#bar-cols")).toBe(true);
+  expect(await page.isHidden("#bar-fold")).toBe(true);
+  expect(await page.isVisible("#bar-size")).toBe(true);
+  // Inspector is collapsed by default on app screens, giving full canvas width.
+  expect(await page.isHidden("#inspector")).toBe(true);
+  expect(await page.getAttribute("#bar-inspect", "aria-pressed")).toBe("false");
+  // Responsive screen defaults to Desktop and scales inside its pane without right-edge clipping or scrollbars.
+  const deskFit = await page.evaluate(() => {
+    const pane = document.querySelector('#frames figure[data-frame="screen:porch-home"] .pane')!.getBoundingClientRect();
+    const vp = document.querySelector<HTMLElement>('#frames figure[data-frame="screen:porch-home"] .viewport')!;
+    const dev = document.querySelector<HTMLElement>('#frames figure[data-frame="screen:porch-home"] .device')!;
+    return {
+      device: dev.dataset.device,
+      fits: vp.getBoundingClientRect().right <= pane.right + 1,
+      overflowX: getComputedStyle(vp).overflowX,
+    };
+  });
+  expect(deskFit).toEqual({ device: "browser", fits: true, overflowX: "hidden" });
+  // Switching to Phone updates device chrome to phone.
+  await page.click('#bar-size label:has-text("Phone")');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#frames figure[data-frame="screen:porch-home"] .device')?.dataset.device === "phone");
+  // Clicking the Compare popover adds the TV screen side by side.
+  await page.click("#bar-compare-summary");
+  await page.click('#bar-compare input[value="screen:porch-tv"]');
+  await frameNamed(page, "porch-tv");
+  expect(await page.textContent("#bar-compare-summary")).toBe("Compare (+1)");
+  // Switching from Screens (with Compare active) to Components drops `cols` cleanly, and back again.
+  await page.click('#navigator a.place[data-place="components"]');
+  await page.waitForFunction(() => location.hash.includes("view=component") && !location.hash.includes("cols=") && document.querySelector('#frames figure[data-frame="web"]:not([hidden])') != null);
+  expect(await page.$$eval("#frames figure:not([hidden])", (els) => els.map((el) => el.getAttribute("data-frame")))).toEqual(["web", "ios", "android"]);
+  await page.click('#navigator a.place[data-place="screens"]');
+  await page.waitForFunction(() => location.hash.includes("view=app") && !location.hash.includes("cols=") && document.querySelector('#frames figure[data-frame="screen:porch-home"]:not([hidden])') != null);
+  await frameNamed(page, "porch-home");
+  expect(await page.$$eval("#frames figure:not([hidden])", (els) => els.map((el) => el.getAttribute("data-frame")))).toEqual(["screen:porch-home"]);
+  // Keyboard skip link expands the collapsed inspector on Screens.
+  await page.focus("#inspector-skip");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#inspector:not([hidden])");
+  await page.click("#bar-inspect");
+  await page.waitForFunction(() => document.getElementById("inspector")?.hidden === true);
+  // Clicking a marked component opens the collapsed inspector automatically.
+  const f = (await (await page.$('iframe[data-renderer="screen.porch-home"]'))!.contentFrame())!;
+  await f.click(".tile", { position: { x: 8, y: 8 } });
+  await page.waitForSelector("#inspector:not([hidden]) #inspect-heading");
+  expect(await page.getAttribute("#bar-inspect", "aria-pressed")).toBe("true");
+  // Closing the inspected part collapses the inspector on Screens and returns focus to the toolbar toggle.
+  await page.click("#inspector .close");
+  await page.waitForFunction(() => document.getElementById("inspector")?.hidden === true);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("bar-inspect");
+  // Switching directly to the fixed TV screen hides the Size toggle, hugs the scaled viewport, and shows the fixed-size badge.
+  await page.click('#library-panel a[data-view="app"][data-name="porch-tv"]');
+  await page.waitForFunction(() => document.getElementById("bar-size")?.hidden === true);
+  expect(await page.textContent("#bar-size-fixed")).toBe("Fixed size · TV, 1280 × 720");
+  const tvFit = await page.evaluate(() => {
+    const dev = document.querySelector<HTMLElement>('#frames figure[data-frame="screen:porch-tv"] .device')!;
+    const vp = document.querySelector<HTMLElement>('#frames figure[data-frame="screen:porch-tv"] .viewport')!;
+    return {
+      alignSelf: getComputedStyle(dev).alignSelf,
+      overflowX: getComputedStyle(vp).overflowX,
+      hugsHeight: Math.abs(dev.getBoundingClientRect().height - vp.getBoundingClientRect().height) <= 24,
+    };
+  });
+  expect(tvFit).toEqual({ alignSelf: "start", overflowX: "hidden", hugsHeight: true });
+  await page.close();
+});
+
+test("clicking a screen frame whose anatomy fails surfaces the error even when the inspector starts collapsed", async () => {
+  const dir = home(`import { defineAddon } from "breacan";
+export default defineAddon({
+  name: "broken-screens", own: true, parts: [],
+  screens: [{
+    name: "bad-anatomy", title: "Bad anatomy",
+    page: () => ({ html: '<!doctype html><html><body><p class="x">Click me</p></body></html>' }),
+  }],
+});
+`);
+  const { url } = await studio(dir);
+  const page = await open(`${url}#view=app&name=bad-anatomy`);
+  await page.route("**/api/anatomy/screen*", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "broken anatomy" }) }));
+  await page.waitForFunction(() => document.querySelector<HTMLIFrameElement>('iframe[data-renderer="screen.bad-anatomy"]')?.contentDocument?.querySelector(".x") != null);
+  expect(await page.isHidden("#inspector")).toBe(true);
+  const f = (await (await page.$('iframe[data-renderer="screen.bad-anatomy"]'))!.contentFrame())!;
+  await f.click(".x");
+  await page.waitForSelector("#inspector:not([hidden]) .reason");
+  expect(await page.textContent("#inspector .reason")).toContain("broken anatomy");
+  await page.close();
 });

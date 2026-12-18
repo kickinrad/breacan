@@ -251,8 +251,8 @@ test("a project's own addon lists a screen, a panel, a check, a rule and an acti
   const dir = own();
   expect(breacan(dir, "build").stderr).toBe("");
   const out = JSON.parse(breacan(dir, "probe").stdout);
-  expect(out.screens).toEqual([{ name: "home", title: "Home", own: true }]);
-  expect(out.panels).toEqual([{ name: "notes", title: "Notes", own: true }, { name: "broken", title: "Broken", own: true }]);
+  expect(out.screens).toEqual([{ name: "home", title: "Home", addon: "my-app", own: true }]);
+  expect(out.panels).toEqual([{ name: "notes", title: "Notes", addon: "my-app", own: true }, { name: "broken", title: "Broken", addon: "my-app", own: true }]);
   expect(out.actions).toEqual([{ name: "wave", summary: "Wave at the theme.", addon: "my-app", own: true }]);
   // The addon writes nothing, so it adds no output: only the Web output is listed.
   expect(out.outputs).toEqual(["web"]);
@@ -328,12 +328,12 @@ test("a screen names the size it is drawn at, a preset or a width and height, an
   expect(breacan(dir, "build").stderr).toBe("");
   const out = probe(dir);
   expect(out.screens).toEqual([
-    { name: "site", title: "Site", own: true, viewport: "desktop" },
-    { name: "tv", title: "Living room", own: true, viewport: "tv" },
-    { name: "phone", title: "Phone", own: true, viewport: "phone" },
-    { name: "tablet", title: "Tablet", own: true, viewport: "tablet" },
-    { name: "kiosk", title: "Kiosk", own: true, viewport: { width: 1080, height: 1920 } },
-    { name: "plain", title: "Plain", own: true },
+    { name: "site", title: "Site", addon: "my-app", own: true, viewport: "desktop" },
+    { name: "tv", title: "Living room", addon: "my-app", own: true, viewport: "tv" },
+    { name: "phone", title: "Phone", addon: "my-app", own: true, viewport: "phone" },
+    { name: "tablet", title: "Tablet", addon: "my-app", own: true, viewport: "tablet" },
+    { name: "kiosk", title: "Kiosk", addon: "my-app", own: true, viewport: { width: 1080, height: 1920 } },
+    { name: "plain", title: "Plain", addon: "my-app", own: true },
   ]);
   // A screen's anatomy table comes back with its page; a screen without one has none.
   const anatomy = { card: { root: [{ selector: ".tile" }], headline: [{ selector: ".tile-title" }], supporting: [{ selector: ".tile-note" }] } };

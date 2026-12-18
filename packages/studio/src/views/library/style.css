@@ -4,26 +4,50 @@ SPDX-FileCopyrightText: 2026 William Tierney
 SPDX-License-Identifier: Apache-2.0
 */
 
-/* Preview: its panel beside the navigator, then the compare bar over the columns of frames. */
+/* Preview: its panel beside the navigator, then the context-aware toolbar over the columns of frames. */
 .library { display: grid; grid-template-columns: var(--nav-w) minmax(0, 1fr); overflow: hidden; }
-.library-panel { display: grid; align-content: start; gap: 0.75rem; min-block-size: 0; overflow: auto; padding: 0.75rem 0.75rem 3rem; border-inline-end: 1px solid var(--line); }
-.library-panel ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.library-panel h2 { margin: 0 0 0.125rem; padding-inline: 0.5rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
-.library-panel a { display: block; padding: 0.25rem 0.5rem; border-radius: 6px; color: var(--ink-2); text-decoration: none; overflow-wrap: anywhere; }
+.library-panel { display: grid; align-content: start; gap: 0.625rem; min-block-size: 0; overflow: auto; padding: 0.75rem 0.75rem 3rem; border-inline-end: 1px solid var(--line); }
+.library-panel ul { display: grid; gap: 1px; margin: 0.125rem 0 0; padding: 0; list-style: none; }
+.library-panel details.group > summary { display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.5rem; border-radius: 6px; list-style: none; cursor: pointer; user-select: none; }
+.library-panel details.group > summary::-webkit-details-marker { display: none; }
+.library-panel details.group > summary::before { content: ""; inline-size: 0.4rem; block-size: 0.4rem; border-inline-end: 1.5px solid var(--ink-3); border-block-end: 1.5px solid var(--ink-3); transform: rotate(-45deg); transition: transform 140ms var(--ease); flex: none; }
+.library-panel details.group[open] > summary::before { transform: rotate(45deg); }
+.library-panel details.group > summary:hover { background: var(--raise); }
+.library-panel h2 { margin: 0; font-size: 0.75rem; font-weight: 600; color: var(--ink-3); }
+.library-panel .count { margin-inline-start: auto; font-size: 0.6875rem; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.library-panel a { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.5rem 0.25rem 1.25rem; border-radius: 6px; color: var(--ink-2); text-decoration: none; overflow-wrap: anywhere; }
+.library-panel a .meta { font-size: 0.6875rem; color: var(--ink-3); white-space: nowrap; flex: none; }
 .library-panel a:hover { background: var(--raise); color: var(--ink); }
-.library-panel a[aria-current] { background: var(--mark-soft); color: var(--ink); }
-.sources { justify-self: start; flex-wrap: wrap; }
-.empty-group, .group-note { margin: 0; padding-inline: 0.5rem; color: var(--ink-2); }
+.library-panel a[aria-current] { background: var(--mark-soft); color: var(--ink); font-weight: 500; }
+.group-note { margin: 0.125rem 0 0; padding-inline: 0.5rem; color: var(--ink-2); }
 /* The select that stands in for the lists below 48rem. */
 .pick { display: none; align-items: center; gap: 0.5rem; }
 .pick span { min-inline-size: 3rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
 .pick select { flex: 1; min-inline-size: 0; }
-.sources span { padding-inline: 0.5rem; }
-.work { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; }
+.work { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; max-inline-size: 100%; overflow: hidden; }
 
-/* The compare bar: one row of choices that wraps, each a segmented control or a group of filter chips. */
-.compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 1rem; border-block-end: 1px solid var(--line); }
+/* The compare bar: one compact, context-aware row that never stretches past its column. */
+.compare-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-inline-size: 0; max-inline-size: 100%; padding: 0.625rem 1rem; border-block-end: 1px solid var(--line); }
 .only { margin: 0; color: var(--ink-2); }
+.size-note { font-size: 0.8125rem; color: var(--ink-2); padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); white-space: nowrap; }
+/* Opt-in Compare popover: keeps the bar clean even with 20+ screens across multiple addons. */
+.compare-picker { position: relative; }
+.compare-picker > summary { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink-2); font-weight: 500; list-style: none; cursor: pointer; white-space: nowrap; }
+.compare-picker > summary::-webkit-details-marker { display: none; }
+.compare-picker > summary:hover, .compare-picker[open] > summary { border-color: var(--line-strong); color: var(--ink); background: var(--raise); }
+.compare-menu { position: absolute; inset-block-start: calc(100% + 0.35rem); inset-inline-start: 0; z-index: 20; min-inline-size: 16rem; max-inline-size: 22rem; max-block-size: 24rem; overflow: auto; padding: 0.625rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); display: grid; gap: 0.5rem; }
+.compare-menu__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-block-end: 0.375rem; border-block-end: 1px solid var(--line); font-size: 0.75rem; font-weight: 600; color: var(--ink-3); }
+.compare-group { display: grid; gap: 0.125rem; }
+.compare-group h3 { margin: 0.25rem 0 0.125rem; font-size: 0.75rem; font-weight: 600; color: var(--ink-3); }
+.compare-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.compare-group label { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.375rem; border-radius: 6px; cursor: pointer; color: var(--ink-2); }
+.compare-group label:hover { background: var(--raise); color: var(--ink); }
+.compare-group input { margin: 0; accent-color: var(--mark); }
+.compare-group input:disabled + span { color: var(--ink); font-weight: 500; }
+/* Collapsible Inspector toggle button in the toolbar. */
+.inspect-toggle { margin-inline-start: auto; padding: 0.25rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+.inspect-toggle:hover { border-color: var(--line-strong); color: var(--ink); background: var(--raise); }
+.inspect-toggle[aria-pressed="true"] { border-color: var(--mark); background: var(--mark-soft); color: var(--ink); }
 /* The chips: open above 48rem and folded below it; the summary names them either way. */
 .cases { flex-basis: 100%; }
 .cases summary { margin-block-end: 0.375rem; cursor: pointer; font-size: 0.75rem; font-weight: 500; color: var(--ink-3); }
@@ -37,36 +61,42 @@ SPDX-License-Identifier: Apache-2.0
 .kept { margin: 0; padding: 0.375rem 1rem; color: var(--ink); background: var(--bad-soft); }
 
 /* The columns, side by side; each holds a pane per mode shown, and each pane a frame scaled to fit it. */
-.frames { grid-row: 3; display: grid; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--modes, 1), minmax(18rem, 1fr)); gap: 0 1px; min-block-size: 0; overflow: auto; background: var(--line); }
+.frames { grid-row: 3; display: grid; grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--modes, 1), minmax(18rem, 1fr)); gap: 0 1px; min-block-size: 0; min-inline-size: 0; overflow: auto; background: var(--line); }
 /* Each column spans the rows: its caption, then a pane per mode, so the panes line up across the columns. */
-.frame { display: grid; grid-row: span calc(var(--modes, 1) + 1); grid-template-rows: subgrid; margin: 0; min-block-size: 0; background: var(--bg); }
+.frame { display: grid; grid-row: span calc(var(--modes, 1) + 1); grid-template-rows: subgrid; margin: 0; min-block-size: 0; min-inline-size: 0; background: var(--bg); }
 .frame figcaption { display: flex; flex-wrap: wrap; align-content: start; gap: 0.25rem 0.5rem; align-items: center; padding: 0.5rem 0.75rem; }
 .frame .missing, .frame .address { color: var(--ink-2); font-size: 0.75rem; }
 .frame .address { font-family: var(--mono); }
-.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; padding: 0 0.75rem 0.75rem; }
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; min-inline-size: 0; padding: 0 0.75rem 0.75rem; }
 .pane + .pane { border-block-start: 1px solid var(--line); }
 .pane .mode { margin: 0; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; color: var(--ink-2); text-transform: capitalize; }
 .pane .mode:empty { display: none; }
 .viewport { grid-row: 2; position: relative; min-block-size: 0; overflow: auto hidden; }
 
-/* A column's device, drawn in CSS alone: a browser window for Web, a phone for iOS and Android. */
+/* A column's device, drawn in CSS alone: a browser window for Desktop/Web, a phone or tablet bezel when selected. */
 .device { grid-row: 2; position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 0; overflow: hidden; }
 .device[data-device="browser"] { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); }
 .device[data-device="browser"] .chrome { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0.625rem; border-block-end: 1px solid var(--line); background: var(--raise); }
+.device:not([data-device="browser"]) .chrome { display: none; }
 .device .dots { display: block; inline-size: 2.6rem; block-size: 0.6rem; background: radial-gradient(circle at 0.3rem 50%, var(--line-strong) 0.3rem, transparent 0.32rem), radial-gradient(circle at 1.3rem 50%, var(--line-strong) 0.3rem, transparent 0.32rem), radial-gradient(circle at 2.3rem 50%, var(--line-strong) 0.3rem, transparent 0.32rem); }
 .device .url { flex: 1; max-inline-size: 18rem; block-size: 1.1rem; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
-.device[data-device="phone"] { justify-self: center; inline-size: 100%; max-inline-size: calc(390px + 1.25rem); border: 0.625rem solid oklch(22% 0.005 70); border-radius: 2.75rem; background: oklch(22% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
+.device[data-device="phone"] { justify-self: center; inline-size: auto; max-inline-size: 100%; border: 0.625rem solid oklch(22% 0.005 70); border-radius: 2.75rem; background: oklch(22% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
+.device[data-device="phone"][data-platform="ios"], .device[data-device="phone"][data-platform="android"] { inline-size: 100%; max-inline-size: calc(390px + 1.25rem); }
 .device[data-device="phone"] .viewport { border-radius: 2.125rem; }
-.device[data-device="phone"] .chrome { position: absolute; z-index: 1; inset-block-start: 0.5rem; inset-inline-start: 50%; translate: -50% 0; pointer-events: none; background: oklch(12% 0 0); }
+.device[data-device="phone"][data-platform="ios"] .chrome, .device[data-device="phone"][data-platform="android"] .chrome { display: block; position: absolute; z-index: 1; inset-block-start: 0.5rem; inset-inline-start: 50%; translate: -50% 0; pointer-events: none; background: oklch(12% 0 0); }
+.device[data-device="phone"][data-platform="ios"] .chrome > *, .device[data-device="phone"][data-platform="android"] .chrome > * { display: none; }
 .device[data-platform="ios"] .chrome { inline-size: 5.5rem; block-size: 1.5rem; border-radius: 999px; }
 .device[data-platform="android"] .chrome { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; }
+/* A responsive app screen hugs its scaled viewport cleanly (centered for phone/tablet, full-fit for desktop). */
+.device[data-responsive-screen] { justify-self: center; inline-size: auto; max-inline-size: 100%; }
+.device[data-responsive-screen] .viewport { overflow: hidden; }
 /* A project's own screen at a size of its own keeps its shape: its device hugs the scaled frame, centred in the pane. */
 .device[data-fixed] { justify-self: center; align-self: start; max-inline-size: none; inline-size: auto; }
 .device[data-fixed] .viewport { overflow: hidden; }
 /* Its column holds the device at the column's width, so the device fits the column rather than widen it. */
 .frame--screen { grid-template-columns: minmax(0, 1fr); }
 .frame--screen .size { color: var(--ink-2); font-size: 0.75rem; }
-.device[data-device="tablet"] { border: 0.75rem solid oklch(22% 0.005 70); border-radius: 1.5rem; background: oklch(22% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
+.device[data-device="tablet"] { justify-self: center; inline-size: auto; max-inline-size: 100%; border: 0.75rem solid oklch(22% 0.005 70); border-radius: 1.5rem; background: oklch(22% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }
 .device[data-device="tablet"] .viewport { border-radius: 0.5rem; }
 /* A television: a thin bezel, and a stand below it. */
 .device[data-device="tv"] { overflow: visible; margin-block-end: 1.25rem; border: 0.5rem solid oklch(18% 0.005 70); border-radius: 0.5rem; background: oklch(18% 0.005 70); box-shadow: 0 0 0 1px var(--line-strong); }

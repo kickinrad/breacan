@@ -6,7 +6,7 @@
 // - view and name: one of the pages the views declare (a screen or a component by name, the Theme page, a panel);
 // - mode: the mode every frame is pinned to;
 // - part: the part of the component the inspector shows;
-// - cols, modes, size, show and from: Preview's own choices, which its pages' `settle` reads;
+// - cols, modes, size and show: Components/Screens' own choices, which their pages' `settle` reads;
 // - review: "open" while the review panel shows, on any page.
 //
 // A view declares its pages as `{ view, place, names?, label?, heading?, noun?, listed?, settle? }`: `place`, the
@@ -14,7 +14,7 @@
 // "component"), `label` or `heading` for the navigator, `listed: false` when the navigator lists only its place, and
 // `settle(asked)` when it keeps choices of its own: it returns `{ route, missed }`, the choices it can show and what
 // it could not, each as `[noun, value]`.
-const KEYS = ["view", "name", "cols", "mode", "modes", "size", "show", "from", "part", "review"];
+const KEYS = ["view", "name", "cols", "mode", "modes", "size", "show", "part", "review"];
 
 export const read = () => {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -27,10 +27,15 @@ export const href = (route) => {
   return `#${params}`;
 };
 
-/** The route with `changes`; a new view or name drops the part, which belonged to the old one. */
+const colsGroup = (view) => (view === "app" ? "app" : view === "preview" ? "preview" : "spec");
+
+/** The route with `changes`; a new view or name drops the part, and crossing column models drops `cols`. */
 export const moved = (route, changes) => {
   const next = { ...route, ...changes };
   if (next.view !== route.view || next.name !== route.name) next.part = changes.part;
+  if (next.view !== route.view && colsGroup(next.view) !== colsGroup(route.view) && !Object.hasOwn(changes, "cols")) {
+    next.cols = undefined;
+  }
   return next;
 };
 

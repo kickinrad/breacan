@@ -205,7 +205,7 @@ test("with the keyboard alone, a user picks a component, opens the inspector on 
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=screen`);
+  const page = await open(`${url}#view=component&name=button`);
   const focused = () => page.evaluate(() => {
     const element = document.activeElement as HTMLElement | null;
     return element?.id || (element?.dataset.name && `nav:${element.dataset.name}`) || element?.tagName;

@@ -257,7 +257,7 @@ test("a panel is listed by title without running, draws each mode, and a missing
   expect(said.exitCode).toBe(0);
   const { listed, day, night, failed } = last(said.stdout);
   // The throwing panel is still listed.
-  expect(listed).toEqual([["notes", "Notes"], ["throws", "Throws"], ["untitled", "Untitled"], ["bare-panel", "Bare"], ["null-panel", "Null"], ["no-html", "No html"], ["files-panel", "Files"], ["self", "Self"]].map(([name, title]) => ({ name, title })));
+  expect(listed).toEqual([["notes", "Notes"], ["throws", "Throws"], ["untitled", "Untitled"], ["bare-panel", "Bare"], ["null-panel", "Null"], ["no-html", "No html"], ["files-panel", "Files"], ["self", "Self"]].map(([name, title]) => ({ name, title, addon: "probe" })));
   const untitled = Bun.spawnSync(["bun", join(core, "bin/breacan.mjs"), "panels"], { cwd: dir, env: { ...process.env, UNTITLED: "1" } });
   // A malformed panel fails when the project loads, naming its addon and output, so no call reaches a sibling.
   expect(untitled.exitCode).not.toBe(0);

@@ -261,6 +261,7 @@ export interface OwnScreen extends Screen<Record<string, unknown>> {
 export interface PanelEntry {
   name: string;
   title: string;
+  addon?: string;
   own?: true;
   viewport?: Viewport;
 }

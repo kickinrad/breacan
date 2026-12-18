@@ -156,47 +156,51 @@ test("the size draws the browser at a phone's, a tablet's or a desktop's width, 
   await page.close();
 });
 
-test("the panel filters by source: Shared lists the spec's, a column its own previews, which its column alone shows, and Project the project's", async () => {
+test("Components and Screens are separate places, and Platform previews deduplicate across columns", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
   const page = await open(`${url}#view=component&name=button`);
   const groups = () => page.$$eval("#library-panel .group", (list) => list.filter((each) => !(each as HTMLElement).hidden).map((each) => each.querySelector("h2")!.textContent));
-  expect(await page.$$eval("#library-panel .sources label", (list) => list.map((each) => each.textContent))).toEqual(["All", "Shared", "Android", "Project"]);
-  expect(await groups()).toEqual(["Components", "Screens", "Android"]);
-  await page.click('#library-panel .sources label:has-text("Shared")');
-  await page.waitForFunction(() => location.hash.includes("from=shared"));
-  expect(await groups()).toEqual(["Components", "Screens"]);
-  await page.click('#library-panel .sources label:has-text("Android")');
-  await page.waitForFunction(() => location.hash.includes("from=android"));
-  expect(await groups()).toEqual(["Android"]);
-  await page.click('#library-panel a[data-name="android.elevation"]');
+  expect(await groups()).toEqual(["Components", "Platform"]);
+  expect(await page.$$eval('#library-panel .group[data-group="platform"] a', (list) => list.map((each) => [each.dataset.name, each.querySelector("span")?.textContent, each.querySelector(".meta")?.textContent]))).toEqual([["elevation", "elevation", "Android"]]);
+  await page.click('#library-panel a[data-name="elevation"]');
   await page.waitForFunction(() => location.hash.includes("view=preview"));
-  expect(route(page)).toMatchObject({ view: "preview", name: "android.elevation", from: "android" });
+  expect(route(page)).toMatchObject({ view: "preview", name: "elevation" });
   const material = (await frames(page)).find(({ column }) => column === "android")!.frame;
   await material.waitForFunction(() => document.getElementById("elevation")?.checkVisibility() && !document.querySelector("[data-component]:not([data-variant])")?.checkVisibility());
   expect(await columns(page)).toEqual(["android"]);
   expect(await page.textContent("#bar-only")).toBe("Only Android has elevation.");
   expect(await page.isHidden("#bar-cols")).toBe(true);
-  // Back on a component, the columns return.
-  await page.click('#library-panel .sources label:has-text("All")');
+  // Back on a component, all columns return.
   await page.click('#library-panel a[data-name="button"]');
   await page.waitForFunction(() => document.querySelectorAll("#frames figure:not([hidden])").length === 3);
   expect(await columns(page)).toEqual(["web", "ios", "android"]);
-  // The project's own source lists nothing until the project adds a screen, and says so.
-  await page.click('#library-panel .sources label:has-text("Project")');
-  await page.waitForFunction(() => location.hash.includes("from=project"));
-  expect(await groups()).toEqual(["Project"]);
-  expect(await page.textContent('#library-panel .group[data-source="project"] p')).toBe("Your project adds no screens yet.");
+  // Switching to Screens shows Kit templates (expanded when no app screens exist).
+  await page.click('#navigator a.place[data-place="screens"]');
+  await page.waitForSelector('#library-panel .group[data-group="templates"]');
+  expect(await groups()).toEqual(["Kit templates"]);
   await page.close();
+  // On Tokyo Material (where both Web and Android follow Material 3), elevation merges into ONE Platform item comparing both columns.
+  const tk = tokyo();
+  expect(breacan(tk, "build").exitCode).toBe(0);
+  const tkStudio = await studio(tk);
+  const tkPage = await open(`${tkStudio.url}#view=component&name=button`);
+  expect(await tkPage.$$eval('#library-panel .group[data-group="platform"] a', (list) => list.map((each) => [each.dataset.name, each.querySelector(".meta")?.textContent]))).toEqual([["elevation", "Web · Android"]]);
+  await tkPage.click('#library-panel a[data-name="elevation"]');
+  await tkPage.waitForSelector('#library-panel a[data-name="elevation"][aria-current="page"]');
+  expect(await columns(tkPage)).toEqual(["web", "android"]);
+  expect(await tkPage.isVisible("#bar-cols")).toBe(true);
+  expect(await tkPage.$$eval('#bar-cols label:not([hidden])', (list) => list.map((each) => each.textContent))).toEqual(["Web", "Android"]);
+  await tkPage.close();
 });
 
 test("a link with choices studio lacks says so and shows the rest", async () => {
   const dir = project();
   expect(breacan(dir, "build").exitCode).toBe(0);
   const { url } = await studio(dir);
-  const page = await open(`${url}#view=component&name=switch&cols=ios,nope&size=huge&from=elsewhere&modes=some`);
-  expect(await page.textContent("#status.problem")).toBe('No column "nope". No mode choice "some". No size "huge". No source "elsewhere". Showing switch.');
+  const page = await open(`${url}#view=component&name=switch&cols=ios,nope&size=huge&modes=some`);
+  expect(await page.textContent("#status.problem")).toBe('No column "nope". No mode choice "some". No size "huge". Showing switch.');
   expect(route(page)).toEqual({ view: "component", name: "switch", cols: "ios", mode: "day" });
   expect(await columns(page)).toEqual(["ios"]);
   // The last column ticked stays ticked.
@@ -267,23 +271,19 @@ test("crossing 48rem in either direction swaps the panel's lists for its selects
   await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
   const shape = () => page.evaluate(() => ({
     lists: document.querySelector<HTMLElement>("#library-panel .group")!.checkVisibility(),
-    selects: ["library-source", "library-pick"].map((id) => document.getElementById(id)!.checkVisibility()),
+    select: document.getElementById("library-pick")!.checkVisibility(),
     open: (document.getElementById("bar-fold") as HTMLDetailsElement).open,
     // The fold's summary stays in the page, so a screen reader names the chips at every width.
     summary: document.querySelector("#bar-fold summary")!.checkVisibility(),
   }));
-  const wide = { lists: true, selects: [false, false], open: true, summary: true };
-  const narrow = { lists: false, selects: [true, true], open: false, summary: true };
+  const wide = { lists: true, select: false, open: true, summary: true };
+  const narrow = { lists: false, select: true, open: false, summary: true };
   expect(await shape()).toEqual(wide);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForFunction(() => !(document.getElementById("bar-fold") as HTMLDetailsElement).open);
   expect(await shape()).toEqual(narrow);
-  // The source select narrows the page select to that source's pages.
-  await page.selectOption("#library-source", "android");
-  await page.waitForFunction(() => location.hash.includes("from=android"));
-  expect(await page.$$eval("#library-pick option", (list) => list.map((each) => each.textContent))).toEqual(["elevation"]);
-  await page.selectOption("#library-source", "");
-  await page.waitForFunction(() => !location.hash.includes("from="));
+  await page.selectOption("#library-pick", "component slider");
+  await page.waitForFunction(() => location.hash.includes("name=slider"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForFunction(() => (document.getElementById("bar-fold") as HTMLDetailsElement).open);
   expect(await shape()).toEqual(wide);

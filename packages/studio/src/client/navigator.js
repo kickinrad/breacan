@@ -13,8 +13,8 @@ import { href, moved } from "./route.js";
 /** Studio's places, in the navigator's order. Every page a view declares names one as its `place`. */
 export const PLACES = [
   { id: "theme", label: "Theme" },
-  // The Library, which shows as Preview.
-  { id: "library", label: "Preview" },
+  { id: "components", label: "Components" },
+  { id: "screens", label: "Screens" },
   { id: "files", label: "Files" },
   { id: "project", label: "Project" },
 ];
