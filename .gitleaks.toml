@@ -3,8 +3,8 @@
 useDefault = true
 
 [[allowlists]]
-description = "Golden output digests (current layout, and the pre-#179 layout still present in history for full scans)"
+description = "Golden output digests (current layout and its subfolders, and the pre-#179 layout still present in history for full scans)"
 paths = [
-    '''^tests/kits/golden/[^/]+\.json$''',
+    '''^tests/kits/golden/.+\.json$''',
     '''^tests/kits/[^/]+\.golden\.json$''',
 ]
